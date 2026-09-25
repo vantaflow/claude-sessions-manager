@@ -111,5 +111,13 @@
     "dmg": {
       "title": "Claude Sessions ${version}"
     }
+  },
+  "homepage": "https://vantaflow.github.io/claude-sessions-manager/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vantaflow/claude-sessions-manager.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vantaflow/claude-sessions-manager/issues"
   }
 }
