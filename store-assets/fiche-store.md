@@ -41,7 +41,7 @@ Nécessite Claude Code, installé séparément (https://docs.claude.com/claude-c
 
 **Mots-clés** : Claude, Claude Code, IA, terminal, sessions, développeur, git, worktree
 
-**Copyright** : © 2026 Vanta Flow — licence MIT
+**Copyright** : © 2026 vantaflow — licence MIT
 
 ---
 
