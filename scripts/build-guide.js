@@ -134,7 +134,7 @@ ${toc.map(x => `    <a href="#${x.id}"><span>${x.n}</span>${esc(x.t.replace(/`/g
 ${out.join('\n')}
   </main>
 </div>
-<footer>© 2026 Vanta Flowzouz · <a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/LICENSE">Licence MIT</a> · <a href="privacy.html">Confidentialité</a> · <a href="https://github.com/vantaflow/claude-sessions-manager/issues">Signaler un problème</a></footer>
+<footer>© 2026 vantaflow · <a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/LICENSE">Licence MIT</a> · <a href="privacy.html">Confidentialité</a> · <a href="https://github.com/vantaflow/claude-sessions-manager/issues">Signaler un problème</a></footer>
 <script>
 // Section courante surlignée dans le sommaire.
 const links = [...document.querySelectorAll('aside.toc a')];

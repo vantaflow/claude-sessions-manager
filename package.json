@@ -39,7 +39,7 @@
     "terminal",
     "sessions"
   ],
-  "author": "Vanta Flowzouz",
+  "author": "vantaflow",
   "license": "MIT",
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
@@ -61,7 +61,7 @@
   "build": {
     "appId": "com.claude-sessions.app",
     "productName": "Claude Sessions",
-    "copyright": "Vanta Flowzouz",
+    "copyright": "vantaflow",
     "asar": false,
     "npmRebuild": false,
     "directories": {

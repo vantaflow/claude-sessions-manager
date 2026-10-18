@@ -17,7 +17,7 @@ Pourquoi : le Microsoft Store signe lui-même les applications qu'il distribue �
 |---|---|
 | `Package/Identity/Name` (ex. `12345Vanta Flow.ClaudeSessions`) | `APPX_IDENTITY_NAME` |
 | `Package/Identity/Publisher` (ex. `CN=1A2B3C4D-…`) | `APPX_PUBLISHER` |
-| `Package/Properties/PublisherDisplayName` (ex. `Vanta Flowzouz`) | `APPX_PUBLISHER_DISPLAY_NAME` |
+| `Package/Properties/PublisherDisplayName` (ex. `vantaflow`) | `APPX_PUBLISHER_DISPLAY_NAME` |
 
 ## 3. Enregistrer les valeurs dans GitHub
 
