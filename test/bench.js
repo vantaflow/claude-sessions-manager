@@ -124,6 +124,16 @@ const allIdle = async () => {
     res.streamCpuSec = Object.fromEntries(Object.keys(after).map(k => [k, +((after[k].cpu - (before[k]?.cpu || 0))).toFixed(1)]));
     res.streamCpuSec.server = +(srvAfter.cpu - srvBefore.cpu).toFixed(1);
     res.streamMemMB = mb(Object.values(after).reduce((a, v) => a + v.mem, 0));
+    // ---------------------------------------------------------------- 4. toutes les sessions ouvertes une à une
+    // (terminaux libérés au fur et à mesure : copies gardées) puis mémoire
+    const ids = await win.evaluate(() => [...sessions.keys()]);
+    for (const id of ids) { await win.evaluate(id => select(id), id); await sleep(400); }
+    await sleep(3000);
+    const tour = byType(await metrics());
+    res.afterTour = {
+      rendererMB: mb(tour.Renderer?.mem || 0), totalMB: mb(Object.values(tour).reduce((a, v) => a + v.mem, 0)),
+      ...(await win.evaluate(() => ({ terminals: terms.size, copies: typeof snaps === 'undefined' ? 0 : snaps.size, copiesMB: typeof snaps === 'undefined' ? 0 : Math.round([...snaps.values()].reduce((a, x) => a + x.d.length * 2, 0) / 1048576) }))),
+    };
   } catch (e) { res.error = String(e.stack || e); }
   finally {
     await quit();
