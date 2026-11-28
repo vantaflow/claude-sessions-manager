@@ -97,6 +97,7 @@ const allIdle = async () => {
     res.idleMemMB.total = mb(Object.values(idle).reduce((a, v) => a + v.mem, 0));
     res.idleMemMB.server = mb(srvIdle.rss);
     res.terminals = await win.evaluate(() => terms.size);
+    { const c = await win.context().newCDPSession(win); await c.send('HeapProfiler.collectGarbage'); res.idleJsHeapMB = mb((await c.send('Runtime.getHeapUsage')).usedSize); }
 
     // ---------------------------------------------------------------- 3. toutes les sessions écrivent
     const before = byType(await metrics()), srvBefore = procSelf(serverPid());
@@ -129,9 +130,13 @@ const allIdle = async () => {
     const ids = await win.evaluate(() => [...sessions.keys()]);
     for (const id of ids) { await win.evaluate(id => select(id), id); await sleep(400); }
     await sleep(3000);
+    const cdp = await win.context().newCDPSession(win);
+    const heap = async () => mb((await cdp.send('Runtime.getHeapUsage')).usedSize);
+    const heapBefore = await heap();
+    await cdp.send('HeapProfiler.collectGarbage'); await sleep(1000); await cdp.send('HeapProfiler.collectGarbage'); await sleep(2000);
     const tour = byType(await metrics());
     res.afterTour = {
-      rendererMB: mb(tour.Renderer?.mem || 0), totalMB: mb(Object.values(tour).reduce((a, v) => a + v.mem, 0)),
+      jsHeapBeforeGcMB: heapBefore, jsHeapAfterGcMB: await heap(), rendererMB: mb(tour.Renderer?.mem || 0), totalMB: mb(Object.values(tour).reduce((a, v) => a + v.mem, 0)),
       ...(await win.evaluate(() => ({ terminals: terms.size, copies: typeof snaps === 'undefined' ? 0 : snaps.size, copiesMB: typeof snaps === 'undefined' ? 0 : Math.round([...snaps.values()].reduce((a, x) => a + x.d.length * 2, 0) / 1048576) }))),
     };
   } catch (e) { res.error = String(e.stack || e); }
