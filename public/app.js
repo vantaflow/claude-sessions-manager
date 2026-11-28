@@ -90,6 +90,8 @@ function ensureTerm(id) {
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
+  const ser = window.SerializeAddon ? new SerializeAddon.SerializeAddon() : null; // copie avant libération (syncTerms)
+  if (ser) term.loadAddon(ser);
   term.loadAddon(new WebLinksAddon.WebLinksAddon((e, uri) => window.open(uri, '_blank')));
   term.open(el);
   term.onData(d => { send({ t: 'input', id, d }); if (d.includes('\r')) attachmentsSent(id); });
@@ -157,7 +159,7 @@ function ensureTerm(id) {
     return true;
   });
   el.style.setProperty('--term-bg', termTheme().background); // fond de la marge du terminal
-  const t = { term, fit, el };
+  const t = { term, fit, el, ser, pos: null }; // pos : position de la sortie déjà écrite (serveur : bufEnd)
   terms.set(id, t);
   return t;
 }
@@ -178,14 +180,52 @@ function gpu(t, on) {
 // réponse (contexte du centre d'attention). Les autres n'ont pas de terminal : le serveur garde leur sortie et ne
 // l'envoie pas (seulement un signal d'activité) ; ouvrir la session recrée le terminal et relit son historique.
 // Avec 20 sessions actives, c'est 20 terminaux de 10 000 lignes et 20 flux décodés en continu de moins.
-const KEEP_TERMS = 6;
-let recentTerms = [], lastSub = '';
+// Historique identique : avant d'être libéré, un terminal est copié (module de sérialisation de xterm : texte,
+// couleurs, ses 10 000 lignes et la position de défilement) avec la position de la sortie déjà écrite. À la
+// réouverture, la copie est réaffichée puis le serveur n'envoie que la suite. La copie est faite un peu après le
+// clic (pas de saccade) ; une copie pèse bien moins qu'un terminal.
+let KEEP_TERMS = 6;
+let recentTerms = [], lastSub = '', lastSubIds = new Set();
+const snaps = new Map(); // id -> { d, pos, y, bottom }
+const dropLater = new Set();
+const wantedTerms = () => new Set([...visibleIds(), ...recentTerms.slice(0, KEEP_TERMS).filter(id => sessions.has(id)), ...[...sessions.values()].filter(s => s.status === 'attention').map(s => s.id)]);
 function syncTerms() {
-  const want = new Set([...visibleIds(), ...recentTerms.filter(id => sessions.has(id)), ...[...sessions.values()].filter(s => s.status === 'attention').map(s => s.id)]);
-  for (const id of [...terms.keys()]) if (!want.has(id)) dropTerm(id);
-  for (const id of want) ensureTerm(id);
+  const want = wantedTerms();
+  for (const id of terms.keys()) if (!want.has(id) && !dropLater.has(id)) { dropLater.add(id); scheduleDrops(); }
+  for (const id of want) { dropLater.delete(id); if (!terms.has(id)) ensureTerm(id); }
   const sub = JSON.stringify([...want].sort());
-  if (sub !== lastSub && ws && ws.readyState === 1) { lastSub = sub; send({ t: 'sub', ids: [...want] }); }
+  if (sub === lastSub || !ws || ws.readyState !== 1) return;
+  // terminaux qui s'ajoutent : position déjà connue (terminal encore là ou copie gardée) → seulement la suite
+  const from = {};
+  for (const id of want) {
+    if (lastSubIds.has(id)) continue;
+    const tt = terms.get(id), sn = snaps.get(id);
+    if (tt?.pos != null && !sn) from[id] = tt.pos;
+    else if (sn?.pos != null) from[id] = sn.pos;
+  }
+  lastSub = sub; lastSubIds = want;
+  send({ t: 'sub', ids: [...want], from });
+}
+let dropTimer = null;
+function scheduleDrops() {
+  if (dropTimer) return;
+  const run = () => {
+    dropTimer = null;
+    const want = wantedTerms();
+    for (const id of dropLater) {
+      dropLater.delete(id);
+      const tt = terms.get(id);
+      if (!tt || want.has(id)) continue;
+      if (tt.ser && tt.pos != null && !snaps.has(id)) {
+        try {
+          const b = tt.term.buffer.active;
+          snaps.set(id, { d: tt.ser.serialize({ scrollback: 10000 }), pos: tt.pos, y: b.viewportY, bottom: b.viewportY >= b.baseY });
+        } catch { }
+      }
+      dropTerm(id);
+    }
+  };
+  dropTimer = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 500 }) : setTimeout(run, 200);
 }
 
 function zoom(k) {
@@ -376,7 +416,7 @@ function connect() {
       // Liste rediffusée (ordre, etc.) sans replay : ne pas effacer les terminaux existants.
       for (const s of m.list) sessions.set(s.id, s);
       // nouvelle connexion : terminaux remis à zéro, relus à la demande (« sub » renvoyé par syncTerms)
-      if (fresh) for (const tt of terms.values()) tt.term.reset();
+      if (fresh) { for (const tt of terms.values()) { tt.term.reset(); tt.pos = null; } snaps.clear(); lastSubIds = new Set(); }
       fresh = false;
       if (!sessions.has(active)) active = sorted()[0]?.id || null;
       render(); select(active); setLayout(layout);
@@ -385,10 +425,20 @@ function connect() {
     } else if (m.t === 'replay' || m.t === 'out') {
       const tt = terms.get(m.id);
       if (!tt) { if (m.t === 'out' && m.id !== active) bump(m.id); return; } // terminal non gardé : relu quand on l'ouvre
-      tt.term.write(termData(m.d));
+      if (m.t === 'replay') {
+        const sn = snaps.get(m.id); snaps.delete(m.id);
+        if (!m.delta) tt.term.reset(); // relecture complète : jamais en double
+        if (sn && (m.delta || m.gap)) {
+          tt.term.write(sn.d);
+          if (m.gap) tt.term.write('\r\n\x1b[90m[csm] ── sortie trop longue pendant que la session était cachée : début non gardé ──\x1b[0m\r\n');
+        }
+        tt.term.write(termData(m.d), () => { if (sn && !sn.bottom && m.delta) tt.term.scrollToLine(sn.y); });
+      } else tt.term.write(termData(m.d));
+      tt.pos = m.p ?? null;
       if (m.t === 'out' && m.id !== active) bump(m.id);
       if (m.t === 'replay' && visibleIds().includes(m.id)) scheduleRedraw(m.id);
     } else if (m.t === 'clear') {
+      snaps.delete(m.id);
       terms.get(m.id)?.term.reset();
     } else if (m.t === 'session') {
       const prev = sessions.get(m.s.id);
@@ -432,6 +482,7 @@ function connect() {
 
 function removeLocal(id) {
   sessions.delete(id);
+  snaps.delete(id); dropLater.delete(id);
   dropTerm(id);
 }
 function dropTerm(id) {

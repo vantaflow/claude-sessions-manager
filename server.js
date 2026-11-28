@@ -765,15 +765,20 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   });
 }
 
+// Position de la fin de la sortie (nombre de caractères écrits depuis le démarrage du serveur) : la fenêtre la garde
+// avec la copie d'un terminal libéré (public/app.js syncTerms) et ne redemande que la suite.
+const bufEnd = s => (s.bufCut || 0) + s.buf.length;
 function appendOut(s, d) {
   s.buf += d; s.bufDirty = true;
   if (s.buf.length > SCROLLBACK_MAX) {
     // coupe au prochain saut de ligne pour limiter les séquences d'échappement tronquées
     let cut = s.buf.length - SCROLLBACK_MAX;
     const nl = s.buf.indexOf('\n', cut);
-    s.buf = s.buf.slice(nl > 0 ? nl + 1 : cut);
+    cut = nl > 0 ? nl + 1 : cut;
+    s.bufCut = (s.bufCut || 0) + cut; // position de s.buf[0] dans toute la sortie de la session (bufEnd)
+    s.buf = s.buf.slice(cut);
   }
-  const data = JSON.stringify({ t: 'out', id: s.id, d });
+  const data = JSON.stringify({ t: 'out', id: s.id, d, p: bufEnd(s) });
   const now = Date.now();
   for (const c of clients) if (wsReady(c) && (!s.lock || ctx.wsCan?.(s, c))) {
     if (!c.lazy || c.sub.has(s.id)) c.send(data);
@@ -1074,6 +1079,7 @@ const STATIC = {
   '/addon-fit.js': 'node_modules/@xterm/addon-fit/lib/addon-fit.js',
   '/addon-web-links.js': 'node_modules/@xterm/addon-web-links/lib/addon-web-links.js',
   '/addon-webgl.js': 'node_modules/@xterm/addon-webgl/lib/addon-webgl.js',
+  '/addon-serialize.js': 'node_modules/@xterm/addon-serialize/lib/addon-serialize.js',
 };
 
 // Aucun script inline ni ressource externe ; WebSocket limité au serveur local ; pas d'intégration dans un cadre.
@@ -1380,10 +1386,16 @@ server.on('upgrade', (req, sock, head) => {
       if (!m || typeof m !== 'object' || Array.isArray(m)) return; // « null », « 5 »… : ignorés
       if (m.t === 'sub' && Array.isArray(m.ids)) {
         // terminaux demandés par la fenêtre : relecture de ceux qui s'ajoutent, puis leur sortie en direct
+        // from[id] : position jusqu'où la fenêtre a déjà ce terminal (copie gardée) → seulement la suite (delta) ;
+        // position plus ancienne que la sortie gardée ici → tout, signalé (gap) ; sinon tout.
         const next = new Set(m.ids.filter(id => typeof id === 'string').slice(0, 64));
         for (const id of next) {
           const s = sessions.get(id);
-          if (!ws.sub.has(id) && s?.buf && (!s.lock || ctx.wsCan?.(s, ws))) ws.send(JSON.stringify({ t: 'replay', id, d: s.buf }));
+          if (ws.sub.has(id) || !s || (s.lock && !ctx.wsCan?.(s, ws))) continue;
+          const from = Number(m.from?.[id]), start = s.bufCut || 0, end = bufEnd(s);
+          if (m.from?.[id] != null && from >= start && from <= end) ws.send(JSON.stringify({ t: 'replay', id, d: s.buf.slice(from - start), p: end, delta: true }));
+          else if (m.from?.[id] != null && from < start) ws.send(JSON.stringify({ t: 'replay', id, d: s.buf, p: end, gap: true }));
+          else if (s.buf) ws.send(JSON.stringify({ t: 'replay', id, d: s.buf, p: end }));
         }
         ws.sub = next;
         return;
