@@ -136,6 +136,12 @@ const allIdle = async () => {
     await cdp.send('HeapProfiler.collectGarbage'); await sleep(1000); await cdp.send('HeapProfiler.collectGarbage'); await sleep(2000);
     const tour = byType(await metrics());
     res.afterTour = {
+      liveTerminals: await (async () => {
+        const { result: proto } = await cdp.send('Runtime.evaluate', { expression: 'Terminal.prototype' });
+        const { objects } = await cdp.send('Runtime.queryObjects', { prototypeObjectId: proto.objectId });
+        const { result } = await cdp.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { return this.length; }', returnByValue: true });
+        return result.value;
+      })(),
       jsHeapBeforeGcMB: heapBefore, jsHeapAfterGcMB: await heap(), rendererMB: mb(tour.Renderer?.mem || 0), totalMB: mb(Object.values(tour).reduce((a, v) => a + v.mem, 0)),
       ...(await win.evaluate(() => ({ terminals: terms.size, copies: typeof snaps === 'undefined' ? 0 : snaps.size, copiesMB: typeof snaps === 'undefined' ? 0 : Math.round([...snaps.values()].reduce((a, x) => a + x.d.length * 2, 0) / 1048576) }))),
     };
