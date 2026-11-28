@@ -157,6 +157,21 @@ async function prompt(text) {
   // publication : l'affichage est réécrit (état « publié »)
   if (/publie :/.test(text) && process.env.CSM_VIEW_FILE) fs.writeFileSync(process.env.CSM_VIEW_FILE, JSON.stringify({ title: 'Publié', sections: [{ kind: 'text', text: 'publié' }] }));
   if (/montre-jeton/.test(text)) out(`\r\nJETON:${process.env.CSM_TOKEN}\r\n`);
+  // comme l'indicateur de Claude Code : « redessine N » réécrit N fois les 5 mêmes lignes en bas de l'écran
+  // (beaucoup de sortie, aucune ligne de plus dans le terminal)
+  if (/^redessine (\d+)/.test(text)) {
+    const n = Number(RegExp.$1);
+    out('\r\n\r\n\r\n\r\n\r\n');
+    for (let k = 0; k < n; k += 200) {
+      let chunk = '';
+      for (let j = k; j < Math.min(n, k + 200); j++) {
+        chunk += '\x1b[5A';
+        for (let l = 0; l < 5; l++) chunk += `\r\x1b[2K\x1b[33m✻ Réflexion ${j} · ligne ${l} ${'·'.repeat(60)}\x1b[0m\r\n`;
+      }
+      out(chunk);
+      await new Promise(r => setTimeout(r, 5));
+    }
+  }
   // mesure de performance (test/bench.js) : « flot N S » écrit N lignes colorées réparties sur S secondes
   if (/^flot (\d+) (\d+)/.test(text)) {
     const n = Number(RegExp.$1), ms = Number(RegExp.$2) * 1000, batch = Math.max(1, Math.ceil(n / Math.max(1, ms / 50)));
