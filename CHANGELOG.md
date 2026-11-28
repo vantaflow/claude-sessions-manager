@@ -5,10 +5,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ## [3.84.1] — 2026-11-28
 ### Corrigé
 - **Historique identique après réouverture d'une session.** En 3.84.0, une session dont le terminal avait été libéré était relue depuis la sortie gardée par le serveur (2 Mo). Pour une session qui redessine beaucoup (indicateur de Claude Code), cela pouvait montrer moins loin en arrière qu'avant. La fenêtre garde maintenant une copie compacte du terminal avant de le libérer (texte, couleurs, ses 10 000 lignes et la position de défilement) ; à la réouverture, elle la réaffiche et le serveur n'envoie que la suite écrite entre-temps. Si une session cachée écrit plus que ce que garde le serveur, un repère le signale à l'endroit du saut.
+- Terminaux gardés entiers : les sessions affichées, celles qui attendent une réponse et les **3** dernières ouvertes (6 en 3.84.0). Les autres sont gardées en copie, une vingtaine de fois plus légère qu'un terminal plein (environ 1,6 Mo contre 35 Mo pour 10 000 lignes).
 
 ## [3.84.0] — 2026-11-28
 ### Amélioré
-- **Fenêtre plus légère avec beaucoup de sessions.** Seuls les terminaux utiles restent en mémoire : les sessions affichées, les 3 dernières ouvertes et celles qui attendent une réponse. Les autres sessions continuent de tourner ; le serveur garde leur sortie et n'envoie à la fenêtre qu'un signal d'activité (pastille « non lu »). Ouvrir une de ces sessions recrée son terminal avec tout son historique. Mesure avec 20 sessions actives (`npm run bench`) :
+- **Fenêtre plus légère avec beaucoup de sessions.** Seuls les terminaux utiles restent en mémoire : les sessions affichées, les 6 dernières ouvertes et celles qui attendent une réponse. Les autres sessions continuent de tourner ; le serveur garde leur sortie et n'envoie à la fenêtre qu'un signal d'activité (pastille « non lu »). Ouvrir une de ces sessions recrée son terminal avec tout son historique. Mesure avec 20 sessions actives (`npm run bench`) :
   - mémoire de la page : 591 → 175 Mo (application entière : 976 → 556 Mo) ;
   - processeur de la page quand toutes les sessions écrivent : 8,9 → 3,6 s pour 15 s ;
   - ouverture de l'app jusqu'à la fin de la relecture des historiques : 2,3 → 0,6 s ;
