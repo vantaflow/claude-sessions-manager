@@ -1075,7 +1075,8 @@ test('historique identique : terminal libéré puis rouvert, même quand sa sort
   // ~4 Mo de redessin (comme l'indicateur de Claude Code) : plus rien du repère dans la sortie gardée par le serveur
   await win.keyboard.type('redessine 7000');
   await win.keyboard.press('Enter');
-  await win.waitForFunction(id => sessions.get(id)?.status === 'idle' && Date.now() - sessions.get(id).statusSince > 500, id, { timeout: 120000 });
+  await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = b.length - 1; y >= 0; y--) if (b.getLine(y).translateToString().includes('Réflexion 6999')) return true; return false; }, id, { timeout: 120000 });
+  await win.waitForFunction(id => sessions.get(id)?.status === 'idle' && Date.now() - sessions.get(id).statusSince > 500, id, { timeout: 60000 });
   assert.equal((await win.evaluate(() => api('GET', '/api/search?q=repere-histo'))).length, 0, 'le serveur ne l’a plus');
   assert.ok(await has('echo: repere-histo'), 'le terminal l’a encore');
   const lines = await win.evaluate(id => terms.get(id).term.buffer.active.length, id);
