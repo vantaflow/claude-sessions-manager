@@ -75,7 +75,7 @@ const allIdle = async () => {
     await launch();
     await win.evaluate(async ({ n, cwd }) => { for (let i = 0; i < n; i++) await api('POST', '/api/sessions', { cwd, name: `bench-${i}` }); }, { n: N, cwd: WORK });
     await allIdle();
-    await win.evaluate(h => { for (const s of sessions.values()) send({ t: 'input', id: s.id, d: `flot ${h} 0\r` }); }, HIST);
+    await win.evaluate(h => { for (const s of sessions.values()) send({ t: 'input', id: s.id, d: `flot ${h} 10\r` }); }, HIST);
     await sleep(3000); await allIdle();
     await quit();
 
