@@ -16,6 +16,7 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Serveur fourni sans l'app Electron (embarqué dans l'exécutable) | electron/main.js | ✅ | ⬜ |
 | Recherche dans la liste (Ctrl+K) | app.js | ✅ | ⬜ |
 | Terminal d'une session (sortie, saisie, redimensionnement, contenu d'avant) | app.js | ✅ | ⬜ |
+| Terminaux à la demande (3.84) : seuls les terminaux utiles gardés entiers, copie compacte des autres, `/ws?lazy=1` + messages `sub` (avec `from`), `act`, positions `p` | app.js | ⬜ (reçoit toute la sortie, comme avant) | ⬜ |
 | Session affichée signalée (`shown` : veille, réveil) | app.js | ✅ | ⬜ |
 | Nouvelle session (dossier, nom, groupe, modèle, mode, premier prompt) | newsession | ✅ | ⬜ |
 | Nouvelle session : worktree, modèle de session, arguments | newsession | ✅ | ⬜ |
@@ -49,7 +50,7 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Vues des extensions (format structuré : dessinées en natif, sans fenêtre web) | extensions.js | ✅ | ⬜ |
 | Aperçu Claude Design d'une session (nouveau, natif d'abord) | — | ✅ | ⬜ |
 | À traiter (demandes de toutes les sessions) | attention.js | ✅ | ⬜ |
-| Recherche dans les sessions | app.js | ✅ | ⬜ |
+| Recherche dans les sessions (3.84 : `GET /api/search` pour les sessions sans terminal) | app.js | ✅ | ⬜ |
 | Bienvenue (premier lancement) | app.js | ✅ | ⬜ |
 | Ramener dans csm (session lancée hors de l'app) | app.js | ✅ | ⬜ |
 | Panneau de session : Chronologie, Consommation, Prompts, Mémoire | panel.js | ✅ | ⬜ |
