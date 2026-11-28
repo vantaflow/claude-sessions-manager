@@ -4029,6 +4029,10 @@ test('fenêtre à la demande (lazy) : texte des seuls terminaux demandés, relec
     ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id] }));
     await waitFor(() => got.some(m => m.t === 'replay' && m.id === B.id && m.d.includes('echo: lazy-2')), 5000, 'relecture de B');
     assert.equal(got.filter(m => m.t === 'replay' && m.id === A.id).length, 1);
+    // recherche (palette) dans les sessions sans terminal : faite par le serveur, codes de couleur retirés
+    const found = await api('GET', `/api/search?q=${encodeURIComponent('ECHO: LAZY-2')}&skip=${A.id}`);
+    assert.ok(found.some(r => r.id === B.id && r.line.includes('echo: lazy-2') && !r.line.includes('\x1b')));
+    assert.equal((await api('GET', `/api/search?q=lazy-1&skip=${A.id}`)).filter(r => r.id === A.id).length, 0, 'session sautée');
     // une fenêtre classique (sans lazy) reçoit toujours tout
     const c = await wsClient();
     await waitFor(() => (c.out[B.id] || '').includes('echo: lazy-2'), 5000, 'fenêtre classique : relecture de toutes les sessions');
