@@ -5,7 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ## [3.84.1] — 2026-11-28
 ### Corrigé
 - **Historique identique après réouverture d'une session.** En 3.84.0, une session dont le terminal avait été libéré était relue depuis la sortie gardée par le serveur (2 Mo). Pour une session qui redessine beaucoup (indicateur de Claude Code), cela pouvait montrer moins loin en arrière qu'avant. La fenêtre garde maintenant une copie compacte du terminal avant de le libérer (texte, couleurs, ses 10 000 lignes et la position de défilement) ; à la réouverture, elle la réaffiche et le serveur n'envoie que la suite écrite entre-temps. Si une session cachée écrit plus que ce que garde le serveur, un repère le signale à l'endroit du saut.
-- Terminaux gardés entiers : les sessions affichées, celles qui attendent une réponse et les **3** dernières ouvertes (6 en 3.84.0). Les autres sont gardées en copie, une vingtaine de fois plus légère qu'un terminal plein (environ 1,6 Mo contre 35 Mo pour 10 000 lignes).
+- Terminaux gardés entiers : les sessions affichées, celles qui attendent une réponse et les **3** dernières ouvertes (6 en 3.84.0). Les autres sont gardées en copie compacte (moins de 1 Mo pour 10 000 lignes). Mesure avec 20 sessions ouvertes l'une après l'autre (`npm run bench`) : page à 235 Mo, contre 591 Mo en 3.83.
 
 ## [3.84.0] — 2026-11-28
 ### Amélioré
