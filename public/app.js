@@ -174,6 +174,20 @@ function gpu(t, on) {
   } else if (!on && t.webgl) { try { t.webgl.dispose(); } catch { } t.webgl = null; }
 }
 
+// Terminaux gardés en mémoire : sessions affichées, les KEEP_TERMS dernières ouvertes et celles qui attendent une
+// réponse (contexte du centre d'attention). Les autres n'ont pas de terminal : le serveur garde leur sortie et ne
+// l'envoie pas (seulement un signal d'activité) ; ouvrir la session recrée le terminal et relit son historique.
+// Avec 20 sessions actives, c'est 20 terminaux de 10 000 lignes et 20 flux décodés en continu de moins.
+const KEEP_TERMS = 6;
+let recentTerms = [], lastSub = '';
+function syncTerms() {
+  const want = new Set([...visibleIds(), ...recentTerms.filter(id => sessions.has(id)), ...[...sessions.values()].filter(s => s.status === 'attention').map(s => s.id)]);
+  for (const id of [...terms.keys()]) if (!want.has(id)) dropTerm(id);
+  for (const id of want) ensureTerm(id);
+  const sub = JSON.stringify([...want].sort());
+  if (sub !== lastSub && ws && ws.readyState === 1) { lastSub = sub; send({ t: 'sub', ids: [...want] }); }
+}
+
 function zoom(k) {
   let size = LS.get('csm.font', 14);
   size = k === '0' ? 14 : Math.max(9, Math.min(28, size + (k === '-' ? -1 : 1)));
@@ -324,6 +338,7 @@ function renderPanes() {
   grid.dataset.layout = layout;
   while (paneEls().length < 4) grid.appendChild(makePane());
   paneEls().forEach((p, i) => { p.hidden = i >= n; });
+  syncTerms();
   const shown = new Set(visibleIds());
   for (const [id, tt] of terms) {
     const slot = shown.has(id) ? paneEls()[panes.indexOf(id)].querySelector('.pslot') : $('#park');
@@ -348,9 +363,9 @@ function sendShown() {
 }
 
 function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws?token=${TOKEN}`);
+  ws = new WebSocket(`ws://${location.host}/ws?token=${TOKEN}&lazy=1`);
   let fresh = true; // 1re liste de cette connexion : suivie d'un replay, les terminaux peuvent être remis à zéro
-  ws.onopen = () => { lastShown = ''; $('#conn').classList.remove('off'); checkServerVersion(); };
+  ws.onopen = () => { lastShown = ''; lastSub = ''; $('#conn').classList.remove('off'); checkServerVersion(); };
   ws.onclose = () => { $('#conn').classList.add('off'); setTimeout(connect, 1500); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
@@ -359,12 +374,18 @@ function connect() {
       const ids = new Set(m.list.map(s => s.id));
       for (const id of [...sessions.keys()]) if (!ids.has(id)) removeLocal(id);
       // Liste rediffusée (ordre, etc.) sans replay : ne pas effacer les terminaux existants.
-      for (const s of m.list) { const isNew = !terms.has(s.id); sessions.set(s.id, s); const t = ensureTerm(s.id); if (fresh || isNew) t.term.reset(); }
+      for (const s of m.list) sessions.set(s.id, s);
+      // nouvelle connexion : terminaux remis à zéro, relus à la demande (« sub » renvoyé par syncTerms)
+      if (fresh) for (const tt of terms.values()) tt.term.reset();
       fresh = false;
       if (!sessions.has(active)) active = sorted()[0]?.id || null;
       render(); select(active); setLayout(layout);
+    } else if (m.t === 'act') {
+      if (m.id !== active) bump(m.id);
     } else if (m.t === 'replay' || m.t === 'out') {
-      ensureTerm(m.id).term.write(termData(m.d));
+      const tt = terms.get(m.id);
+      if (!tt) { if (m.t === 'out' && m.id !== active) bump(m.id); return; } // terminal non gardé : relu quand on l'ouvre
+      tt.term.write(termData(m.d));
       if (m.t === 'out' && m.id !== active) bump(m.id);
       if (m.t === 'replay' && visibleIds().includes(m.id)) scheduleRedraw(m.id);
     } else if (m.t === 'clear') {
@@ -372,7 +393,7 @@ function connect() {
     } else if (m.t === 'session') {
       const prev = sessions.get(m.s.id);
       sessions.set(m.s.id, m.s);
-      ensureTerm(m.s.id);
+      if (!prev || (prev.status === 'attention') !== (m.s.status === 'attention')) syncTerms();
       notifyTransition(prev, m.s);
       window.dispatchEvent(new CustomEvent('csm:session', { detail: { prev, s: m.s } }));
       render();
@@ -411,8 +432,11 @@ function connect() {
 
 function removeLocal(id) {
   sessions.delete(id);
+  dropTerm(id);
+}
+function dropTerm(id) {
   const t = terms.get(id);
-  if (t) { t.term.dispose(); t.el.remove(); terms.delete(id); }
+  if (t) { try { t.webgl?.dispose(); } catch { } t.term.dispose(); t.el.remove(); terms.delete(id); }
 }
 
 const unread = new Set();
@@ -788,6 +812,7 @@ function renderBar() {
 function select(id) {
   if (!id || !sessions.has(id)) { active = null; LS.set('csm.active', null); render(); return; }
   active = id; LS.set('csm.active', id);
+  recentTerms = [id, ...recentTerms.filter(x => x !== id)].slice(0, KEEP_TERMS);
   unread.delete(id);
   const n = LAYOUTS[layout] || 1;
   const at = panes.indexOf(id);
