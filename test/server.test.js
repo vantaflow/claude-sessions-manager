@@ -4006,3 +4006,35 @@ test('reprise pendant une mise à jour npm de Claude Code (Windows : node + cli.
     await B.stop();
   }
 });
+
+test('fenêtre à la demande (lazy) : texte des seuls terminaux demandés, relecture à la demande, signal d’activité pour les autres', async () => {
+  const cwd = fs.mkdtempSync(path.join(TMP, 'lazy-'));
+  const A = await api('POST', '/api/sessions', { cwd, name: 'lazy-a' }), B = await api('POST', '/api/sessions', { cwd, name: 'lazy-b' });
+  await idle(A.id); await idle(B.id);
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${token}&lazy=1`, { headers: { Host: `127.0.0.1:${PORT}` } });
+  const got = []; ws.on('message', raw => got.push(JSON.parse(raw)));
+  await new Promise(r => ws.on('open', r));
+  try {
+    await waitFor(() => got.some(m => m.t === 'sessions'), 5000, 'liste');
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(got.filter(m => m.t === 'replay').length, 0, 'aucune relecture à la connexion');
+    ws.send(JSON.stringify({ t: 'sub', ids: [A.id] }));
+    await waitFor(() => got.some(m => m.t === 'replay' && m.id === A.id && /FAUX CLAUDE/.test(m.d)), 5000, 'relecture de A demandée');
+    ws.send(JSON.stringify({ t: 'input', id: A.id, d: 'lazy-1\r' }));
+    ws.send(JSON.stringify({ t: 'input', id: B.id, d: 'lazy-2\r' }));
+    await waitFor(() => got.some(m => m.t === 'out' && m.id === A.id && m.d.includes('echo: lazy-1')), 10000, 'sortie de A en direct');
+    await waitFor(() => got.some(m => m.t === 'act' && m.id === B.id), 10000, 'activité de B signalée');
+    assert.equal(got.filter(m => (m.t === 'out' || m.t === 'replay') && m.id === B.id).length, 0, 'pas le texte de B');
+    // B demandée ensuite : sa relecture contient ce qu'elle a écrit entre-temps ; A n'est pas relue une 2e fois
+    ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id] }));
+    await waitFor(() => got.some(m => m.t === 'replay' && m.id === B.id && m.d.includes('echo: lazy-2')), 5000, 'relecture de B');
+    assert.equal(got.filter(m => m.t === 'replay' && m.id === A.id).length, 1);
+    // une fenêtre classique (sans lazy) reçoit toujours tout
+    const c = await wsClient();
+    await waitFor(() => (c.out[B.id] || '').includes('echo: lazy-2'), 5000, 'fenêtre classique : relecture de toutes les sessions');
+    c.ws.close();
+  } finally {
+    ws.close();
+    for (const s of [A, B]) await api('DELETE', `/api/sessions/${s.id}`).catch(() => { });
+  }
+});
