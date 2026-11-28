@@ -1,0 +1,125 @@
+'use strict';
+// Mesure de performance de l'application (pas un test : rien n'échoue). Lancer : npm run bench
+// N sessions (faux claude) avec un long historique, puis :
+//  1. relance de l'app : temps jusqu'à l'interface prête, puis jusqu'à la fin de la relecture des historiques ;
+//  2. mémoire des processus (app au repos) ;
+//  3. toutes les sessions écrivent en continu pendant S secondes : CPU de chaque processus, plus longue image
+//     de l'interface (saccade) et temps de réponse d'un clic dans la liste.
+// Variables : BENCH_SESSIONS (20), BENCH_HISTORY (lignes par session, 20000), BENCH_SECONDS (15), BENCH_OUT (fichier JSON).
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { _electron: electron } = require('playwright-core');
+
+const N = Number(process.env.BENCH_SESSIONS) || 20, HIST = Number(process.env.BENCH_HISTORY) || 20000, SECS = Number(process.env.BENCH_SECONDS) || 15;
+const ROOT = path.join(__dirname, '..');
+const PORT = 19000 + Math.floor(Math.random() * 900);
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-bench-'));
+const HOME = path.join(TMP, 'home'), DATA = path.join(TMP, 'data'), WORK = path.join(TMP, 'projet');
+for (const d of [HOME, DATA, WORK]) fs.mkdirSync(d, { recursive: true });
+fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ onboarded: true, lang: 'fr', autoUpdate: false, memoryAIWelcomed: true }));
+const env = {
+  ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', HOME, USERPROFILE: HOME,
+  CSM_READY_WATCH_MS: '15000', CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
+};
+for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|ELECTRON_RUN_AS_NODE)/.test(k)) delete env[k];
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const mb = b => Math.round(b / 1024 / 1024);
+let app, win;
+async function launch() {
+  const t0 = Date.now();
+  app = await electron.launch({ args: [ROOT], env, timeout: 60000 });
+  win = await app.firstWindow();
+  await win.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 60000 });
+  await sleep(300);
+  await win.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 60000 });
+  return Date.now() - t0;
+}
+async function quit() {
+  try { await Promise.race([app.evaluate(({ app: a }) => { a.exit(0); }), sleep(3000)]); } catch { }
+  try { app.process().kill(); } catch { }
+  await sleep(1000);
+}
+const serverPid = () => Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8'));
+// mémoire (Mo) et temps CPU cumulé (s) d'un processus et de ses descendants (Linux/macOS)
+function procTree(pid) {
+  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,time='], { encoding: 'utf8' }).trim().split('\n').map(l => l.trim().split(/\s+/));
+  const kids = new Map(); for (const [p, pp] of rows) (kids.get(pp) || kids.set(pp, []).get(pp)).push(p);
+  const want = new Set([String(pid)]); for (const p of want) for (const c of kids.get(p) || []) want.add(c);
+  const sec = t => t.split(/[:-]/).map(Number).reduce((a, x) => a * 60 + x, 0);
+  let rss = 0, cpu = 0; for (const [p, , r, t] of rows) if (want.has(p)) { rss += Number(r) * 1024; cpu += sec(t.replace(/\.\d+$/, '')); }
+  return { rss, cpu };
+}
+// processus Electron : mémoire par type, CPU cumulé par type
+const metrics = () => app.evaluate(({ app: a }) => a.getAppMetrics().map(m => ({ type: m.type, mem: m.memory.workingSetSize * 1024, cpu: m.cpu.cumulativeCPUUsage || 0 })));
+function byType(list) { const o = {}; for (const m of list) { const k = m.type === 'Tab' ? 'Renderer' : m.type; o[k] = o[k] || { mem: 0, cpu: 0 }; o[k].mem += m.mem; o[k].cpu += m.cpu; } return o; }
+const allIdle = () => win.waitForFunction(n => { const l = [...sessions.values()]; return l.length >= n && l.every(s => s.status === 'idle'); }, N, { timeout: 600000, polling: 500 });
+
+(async () => {
+  const res = { sessions: N, historyLines: HIST, streamSeconds: SECS, platform: process.platform };
+  try {
+    // ---------------------------------------------------------------- préparation : N sessions avec historique
+    await launch();
+    await win.evaluate(async ({ n, cwd }) => { for (let i = 0; i < n; i++) await api('POST', '/api/sessions', { cwd, name: `bench-${i}` }); }, { n: N, cwd: WORK });
+    await allIdle();
+    await win.evaluate(h => { for (const s of sessions.values()) send({ t: 'input', id: s.id, d: `flot ${h} 0\r` }); }, HIST);
+    await sleep(3000); await allIdle();
+    await quit();
+
+    // ---------------------------------------------------------------- 1. relance avec N historiques
+    res.launchMs = await launch();
+    // fin de la relecture : plus aucun message pendant 1 s
+    res.replayDoneMs = res.launchMs + await win.evaluate(() => new Promise(done => {
+      const t0 = performance.now(); let last = t0;
+      const on = () => { last = performance.now(); };
+      addEventListener('csm:ws', on);
+      const iv = setInterval(() => { if (performance.now() - last > 1000) { clearInterval(iv); removeEventListener('csm:ws', on); done(Math.round(last - t0)); } }, 100);
+    }));
+    await sleep(3000);
+    // ---------------------------------------------------------------- 2. mémoire au repos
+    const idle = byType(await metrics()), srvIdle = procTree(serverPid());
+    res.idleMemMB = Object.fromEntries(Object.entries(idle).map(([k, v]) => [k, mb(v.mem)]));
+    res.idleMemMB.total = mb(Object.values(idle).reduce((a, v) => a + v.mem, 0));
+    res.idleMemMB.server = mb(srvIdle.rss);
+    res.terminals = await win.evaluate(() => terms.size);
+
+    // ---------------------------------------------------------------- 3. toutes les sessions écrivent
+    const before = byType(await metrics()), srvBefore = procTree(serverPid());
+    await win.evaluate(() => {
+      window.benchFrames = { max: 0, long: 0, n: 0 };
+      let prev = performance.now();
+      const f = now => { const d = now - prev; prev = now; const b = window.benchFrames; b.n++; if (d > b.max) b.max = d; if (d > 50) b.long++; if (!b.stop) requestAnimationFrame(f); };
+      requestAnimationFrame(f);
+    });
+    await win.evaluate(s => { for (const x of sessions.values()) send({ t: 'input', id: x.id, d: `flot ${s * 200} ${s}\r` }); }, SECS);
+    // pendant le flot : temps de réaction d'un clic dans la liste (changement de session affichée)
+    await sleep(SECS * 500);
+    const clicks = [];
+    for (let i = 0; i < 5; i++) {
+      const t0 = Date.now();
+      await win.evaluate(i => { const li = document.querySelectorAll('#list li[data-id]')[i + 1]; li?.click(); return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }, i);
+      clicks.push(Date.now() - t0);
+      await sleep(300);
+    }
+    res.clickMs = { max: Math.max(...clicks), avg: Math.round(clicks.reduce((a, b) => a + b, 0) / clicks.length) };
+    await sleep(SECS * 500 + 2000);
+    const frames = await win.evaluate(() => { window.benchFrames.stop = true; return window.benchFrames; });
+    res.frames = { maxGapMs: Math.round(frames.max), over50ms: frames.long, total: frames.n };
+    const after = byType(await metrics()), srvAfter = procTree(serverPid());
+    res.streamCpuSec = Object.fromEntries(Object.keys(after).map(k => [k, +((after[k].cpu - (before[k]?.cpu || 0))).toFixed(1)]));
+    res.streamCpuSec.server = srvAfter.cpu - srvBefore.cpu;
+    res.streamMemMB = mb(Object.values(after).reduce((a, v) => a + v.mem, 0));
+  } catch (e) { res.error = String(e.stack || e); }
+  finally {
+    await quit();
+    try { process.kill(serverPid()); } catch { }
+    await sleep(800);
+    try { fs.rmSync(TMP, { recursive: true, force: true }); } catch { }
+  }
+  const out = JSON.stringify(res, null, 2);
+  console.log(out);
+  if (process.env.BENCH_OUT) fs.writeFileSync(process.env.BENCH_OUT, out);
+  process.exit(0);
+})();
