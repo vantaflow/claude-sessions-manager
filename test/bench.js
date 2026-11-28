@@ -135,11 +135,7 @@ const allIdle = async () => {
     const heapBefore = await heap();
     await cdp.send('HeapProfiler.collectGarbage'); await sleep(1000); await cdp.send('HeapProfiler.collectGarbage'); await sleep(2000);
     const tour = byType(await metrics());
-    if (process.env.BENCH_HEAP) {
-      const chunks = []; cdp.on('HeapProfiler.addHeapSnapshotChunk', e => chunks.push(e.chunk));
-      await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
-      fs.writeFileSync(process.env.BENCH_HEAP, chunks.join(''));
-    }
+
     res.afterTour = {
       liveTerminals: await (async () => {
         const { result: proto } = await cdp.send('Runtime.evaluate', { expression: 'Terminal.prototype' });
@@ -150,6 +146,15 @@ const allIdle = async () => {
       jsHeapBeforeGcMB: heapBefore, jsHeapAfterGcMB: await heap(), rendererMB: mb(tour.Renderer?.mem || 0), totalMB: mb(Object.values(tour).reduce((a, v) => a + v.mem, 0)),
       ...(await win.evaluate(() => ({ terminals: terms.size, copies: typeof snaps === 'undefined' ? 0 : snaps.size, copiesMB: typeof snaps === 'undefined' ? 0 : Math.round([...snaps.values()].reduce((a, x) => a + x.d.length * 2, 0) / 1048576) }))),
     };
+    // décomposition : sans les copies, puis avec le seul terminal affiché
+    const gcHeap = async () => { await cdp.send('HeapProfiler.collectGarbage'); await sleep(500); await cdp.send('HeapProfiler.collectGarbage'); return heap(); };
+    res.afterTour.lines = await win.evaluate(() => [...terms.values()].map(t => t.term.buffer.active.length));
+    await win.evaluate(() => snaps.clear());
+    res.afterTour.heapWithoutCopiesMB = await gcHeap();
+    await win.evaluate(() => { KEEP_TERMS = 0; recentTerms = []; syncTerms(); });
+    await sleep(1500);
+    res.afterTour.heapOneTerminalMB = await gcHeap();
+    res.afterTour.terminalsLeft = await win.evaluate(() => terms.size);
   } catch (e) { res.error = String(e.stack || e); }
   finally {
     await quit();
