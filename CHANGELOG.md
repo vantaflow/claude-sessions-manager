@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.84.1] — 2026-11-28
+### Corrigé
+- **Historique identique après réouverture d'une session.** En 3.84.0, une session dont le terminal avait été libéré était relue depuis la sortie gardée par le serveur (2 Mo). Pour une session qui redessine beaucoup (indicateur de Claude Code), cela pouvait montrer moins loin en arrière qu'avant. La fenêtre garde maintenant une copie compacte du terminal avant de le libérer (texte, couleurs, ses 10 000 lignes et la position de défilement) ; à la réouverture, elle la réaffiche et le serveur n'envoie que la suite écrite entre-temps. Si une session cachée écrit plus que ce que garde le serveur, un repère le signale à l'endroit du saut.
+
 ## [3.84.0] — 2026-11-28
 ### Amélioré
 - **Fenêtre plus légère avec beaucoup de sessions.** Seuls les terminaux utiles restent en mémoire : les sessions affichées, les 6 dernières ouvertes et celles qui attendent une réponse. Les autres sessions continuent de tourner ; le serveur garde leur sortie et n'envoie à la fenêtre qu'un signal d'activité (pastille « non lu »). Ouvrir une de ces sessions recrée son terminal avec tout son historique. Mesure avec 20 sessions actives (`npm run bench`) :
