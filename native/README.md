@@ -25,6 +25,10 @@ référence.
 - **Même dépôt, même version.** Les apps natives sont construites depuis ce dépôt et publiées avec le même tag
   `v*` que l'app Electron, avec le serveur de cette version. Une version native ne parle jamais à un serveur d'une
   autre version (vérifié au démarrage par `GET /api/version`, à brancher).
+- **Sortie des terminaux** : sans paramètre, une connexion `/ws` reçoit la sortie de toutes les sessions (ce que
+  fait le client natif aujourd'hui). Depuis la 3.84, l'interface web se connecte avec `?lazy=1` et ne demande que
+  les terminaux qu'elle affiche (message `sub`, suite seulement grâce à `from` et aux positions `p`) ; même
+  allègement possible en natif, inscrit dans [`PARITY.md`](PARITY.md).
 - **Les deux interfaces peuvent tourner ensemble** sur la même machine : elles se branchent sur le même serveur
   (port 7890 par défaut) et voient les mêmes sessions en direct.
 
