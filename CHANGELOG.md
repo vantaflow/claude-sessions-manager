@@ -2,7 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.84.1] — 2026-11-28
+## [3.84.2] — 2026-11-29
+3.84.1 n'a pas été publiée (un test de la compilation Windows supposait un comportement propre à macOS et Linux) ; tout ce qui suit est dans cette version.
+
 ### Corrigé
 - **Historique identique après réouverture d'une session.** En 3.84.0, une session dont le terminal avait été libéré était relue depuis la sortie gardée par le serveur (2 Mo). Pour une session qui redessine beaucoup (indicateur de Claude Code), cela pouvait montrer moins loin en arrière qu'avant. La fenêtre garde maintenant une copie compacte du terminal avant de le libérer (texte, couleurs, ses 10 000 lignes et la position de défilement) ; à la réouverture, elle la réaffiche et le serveur n'envoie que la suite écrite entre-temps. Si une session cachée écrit plus que ce que garde le serveur, un repère le signale à l'endroit du saut.
 - Terminaux gardés entiers : les sessions affichées, celles qui attendent une réponse et les **3** dernières ouvertes (6 en 3.84.0). Les autres sont gardées en copie compacte (moins de 1 Mo pour 10 000 lignes). Mesure avec 20 sessions ouvertes l'une après l'autre (`npm run bench`) : page à 235 Mo, contre 591 Mo en 3.83.
