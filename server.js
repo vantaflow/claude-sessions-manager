@@ -774,7 +774,12 @@ function appendOut(s, d) {
     s.buf = s.buf.slice(nl > 0 ? nl + 1 : cut);
   }
   const data = JSON.stringify({ t: 'out', id: s.id, d });
-  for (const c of clients) if (wsReady(c) && (!s.lock || ctx.wsCan?.(s, c))) c.send(data);
+  const now = Date.now();
+  for (const c of clients) if (wsReady(c) && (!s.lock || ctx.wsCan?.(s, c))) {
+    if (!c.lazy || c.sub.has(s.id)) c.send(data);
+    // fenêtre qui n'affiche pas ce terminal : un signal d'activité (pastille « non lu »), au plus une fois par seconde
+    else if (now - (c.actAt.get(s.id) || 0) >= 1000) { c.actAt.set(s.id, now); c.send(JSON.stringify({ t: 'act', id: s.id })); }
+  }
 }
 
 function createSession({ name, cwd, args, resume, fork, ...more }) {
@@ -1364,11 +1369,25 @@ server.on('upgrade', (req, sock, head) => {
   wss.handleUpgrade(req, sock, head, ws => {
     clients.add(ws);
     ws.csmRemote = url.searchParams.get('remote') ? decodeURIComponent(url.searchParams.get('remote')).slice(0, 80) : ''; // pilote (lib/remote/host.js)
+    // fenêtre « à la demande » (lazy=1, public/app.js) : ne reçoit le texte que des terminaux qu'elle demande (message
+    // « sub ») et un signal d'activité pour les autres. Sans ce paramètre (client natif, pilote, anciennes
+    // versions) : tout, comme avant.
+    ws.lazy = url.searchParams.get('lazy') === '1'; ws.sub = new Set(); ws.actAt = new Map();
     ws.send(JSON.stringify({ t: 'sessions', list: [...sessions.values()].map(publicView) }));
-    for (const s of sessions.values()) if (s.buf && !s.lock) ws.send(JSON.stringify({ t: 'replay', id: s.id, d: s.buf }));
+    if (!ws.lazy) for (const s of sessions.values()) if (s.buf && !s.lock) ws.send(JSON.stringify({ t: 'replay', id: s.id, d: s.buf }));
     ws.on('message', raw => {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (!m || typeof m !== 'object' || Array.isArray(m)) return; // « null », « 5 »… : ignorés
+      if (m.t === 'sub' && Array.isArray(m.ids)) {
+        // terminaux demandés par la fenêtre : relecture de ceux qui s'ajoutent, puis leur sortie en direct
+        const next = new Set(m.ids.filter(id => typeof id === 'string').slice(0, 64));
+        for (const id of next) {
+          const s = sessions.get(id);
+          if (!ws.sub.has(id) && s?.buf && (!s.lock || ctx.wsCan?.(s, ws))) ws.send(JSON.stringify({ t: 'replay', id, d: s.buf }));
+        }
+        ws.sub = next;
+        return;
+      }
       if (ctx.onWsMessage?.(ws, m)) return;
       const s = sessions.get(m.id);
       if (!s) return;
