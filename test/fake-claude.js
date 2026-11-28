@@ -157,6 +157,16 @@ async function prompt(text) {
   // publication : l'affichage est réécrit (état « publié »)
   if (/publie :/.test(text) && process.env.CSM_VIEW_FILE) fs.writeFileSync(process.env.CSM_VIEW_FILE, JSON.stringify({ title: 'Publié', sections: [{ kind: 'text', text: 'publié' }] }));
   if (/montre-jeton/.test(text)) out(`\r\nJETON:${process.env.CSM_TOKEN}\r\n`);
+  // mesure de performance (test/bench.js) : « flot N S » écrit N lignes colorées réparties sur S secondes
+  if (/^flot (\d+) (\d+)/.test(text)) {
+    const n = Number(RegExp.$1), ms = Number(RegExp.$2) * 1000, batch = Math.max(1, Math.ceil(n / Math.max(1, ms / 50)));
+    for (let k = 0; k < n; k += batch) {
+      let chunk = '';
+      for (let j = k; j < Math.min(n, k + batch); j++) chunk += `\x1b[3${j % 7 + 1}m● ligne ${j}\x1b[0m outil Read(src/fichier-${j % 97}.js) — ${'x'.repeat(j % 60)}\r\n`;
+      out(chunk);
+      if (ms) await new Promise(r => setTimeout(r, 50));
+    }
+  }
   if (/touch (\S+)/.test(text)) fs.writeFileSync(path.join(cwd, RegExp.$1), `créé par le faux claude (${turn})\n`);
   out(`\r\n● ${reply}\r\n`);
   if (/attends/.test(text)) await hook('Notification', { message: 'Claude attend ta permission' });
