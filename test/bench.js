@@ -35,7 +35,7 @@ async function launch() {
   await win.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 60000 });
   await sleep(300);
   await win.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 60000 });
-  return Date.now() - t0;
+  return t0;
 }
 async function quit() {
   try { await Promise.race([app.evaluate(({ app: a }) => { a.exit(0); }), sleep(3000)]); } catch { }
@@ -44,10 +44,18 @@ async function quit() {
 }
 const serverPid = () => Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8'));
 // mémoire (Mo) et temps CPU cumulé (s) d'un processus et de ses descendants (Linux/macOS)
-function procTree(pid) {
+const HZ = 100;
+function procSelf(pid) {
+  if (process.platform === 'linux') {
+    const st = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' ');
+    return { rss: Number(st[21]) * 4096, cpu: (Number(st[11]) + Number(st[12])) / HZ };
+  }
+  return procTree(pid, true);
+}
+function procTree(pid, self) {
   const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,time='], { encoding: 'utf8' }).trim().split('\n').map(l => l.trim().split(/\s+/));
   const kids = new Map(); for (const [p, pp] of rows) (kids.get(pp) || kids.set(pp, []).get(pp)).push(p);
-  const want = new Set([String(pid)]); for (const p of want) for (const c of kids.get(p) || []) want.add(c);
+  const want = new Set([String(pid)]); if (!self) for (const p of want) for (const c of kids.get(p) || []) want.add(c);
   const sec = t => t.split(/[:-]/).map(Number).reduce((a, x) => a * 60 + x, 0);
   let rss = 0, cpu = 0; for (const [p, , r, t] of rows) if (want.has(p)) { rss += Number(r) * 1024; cpu += sec(t.replace(/\.\d+$/, '')); }
   return { rss, cpu };
@@ -72,24 +80,26 @@ const allIdle = async () => {
     await quit();
 
     // ---------------------------------------------------------------- 1. relance avec N historiques
-    res.launchMs = await launch();
+    const t0 = await launch();
+    res.launchMs = Date.now() - t0;
     // fin de la relecture : plus aucun message pendant 1 s
-    res.replayDoneMs = res.launchMs + await win.evaluate(() => new Promise(done => {
-      const t0 = performance.now(); let last = t0;
+    await win.evaluate(() => new Promise(done => {
+      let last = performance.now();
       const on = () => { last = performance.now(); };
       addEventListener('csm:ws', on);
-      const iv = setInterval(() => { if (performance.now() - last > 1000) { clearInterval(iv); removeEventListener('csm:ws', on); done(Math.round(last - t0)); } }, 100);
+      const iv = setInterval(() => { if (performance.now() - last > 1000) { clearInterval(iv); removeEventListener('csm:ws', on); done(); } }, 50);
     }));
+    res.replayDoneMs = Date.now() - t0 - 1000;
     await sleep(3000);
     // ---------------------------------------------------------------- 2. mémoire au repos
-    const idle = byType(await metrics()), srvIdle = procTree(serverPid());
+    const idle = byType(await metrics()), srvIdle = procSelf(serverPid());
     res.idleMemMB = Object.fromEntries(Object.entries(idle).map(([k, v]) => [k, mb(v.mem)]));
     res.idleMemMB.total = mb(Object.values(idle).reduce((a, v) => a + v.mem, 0));
     res.idleMemMB.server = mb(srvIdle.rss);
     res.terminals = await win.evaluate(() => terms.size);
 
     // ---------------------------------------------------------------- 3. toutes les sessions écrivent
-    const before = byType(await metrics()), srvBefore = procTree(serverPid());
+    const before = byType(await metrics()), srvBefore = procSelf(serverPid());
     await win.evaluate(() => {
       window.benchFrames = { max: 0, long: 0, n: 0 };
       let prev = performance.now();
@@ -110,9 +120,9 @@ const allIdle = async () => {
     await sleep(SECS * 500 + 2000);
     const frames = await win.evaluate(() => { window.benchFrames.stop = true; return window.benchFrames; });
     res.frames = { maxGapMs: Math.round(frames.max), over50ms: frames.long, total: frames.n };
-    const after = byType(await metrics()), srvAfter = procTree(serverPid());
+    const after = byType(await metrics()), srvAfter = procSelf(serverPid());
     res.streamCpuSec = Object.fromEntries(Object.keys(after).map(k => [k, +((after[k].cpu - (before[k]?.cpu || 0))).toFixed(1)]));
-    res.streamCpuSec.server = srvAfter.cpu - srvBefore.cpu;
+    res.streamCpuSec.server = +(srvAfter.cpu - srvBefore.cpu).toFixed(1);
     res.streamMemMB = mb(Object.values(after).reduce((a, v) => a + v.mem, 0));
   } catch (e) { res.error = String(e.stack || e); }
   finally {
