@@ -4029,6 +4029,20 @@ test('fenêtre à la demande (lazy) : texte des seuls terminaux demandés, relec
     ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id] }));
     await waitFor(() => got.some(m => m.t === 'replay' && m.id === B.id && m.d.includes('echo: lazy-2')), 5000, 'relecture de B');
     assert.equal(got.filter(m => m.t === 'replay' && m.id === A.id).length, 1);
+    // copie gardée par la fenêtre : seulement la suite depuis sa position (delta) ; position trop ancienne : tout (gap)
+    const p = got.filter(m => m.id === A.id && m.p != null).pop().p;
+    ws.send(JSON.stringify({ t: 'sub', ids: [B.id] }));
+    ws.send(JSON.stringify({ t: 'input', id: A.id, d: 'lazy-3\r' }));
+    await waitFor(() => got.some(m => m.t === 'act' && m.id === A.id), 10000, 'A cachée : activité');
+    await new Promise(r => setTimeout(r, 500));
+    ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id], from: { [A.id]: p } }));
+    const delta = await waitFor(() => got.find(m => m.t === 'replay' && m.id === A.id && m.delta), 5000, 'suite de A');
+    assert.ok(delta.d.includes('echo: lazy-3') && !delta.d.includes('echo: lazy-1') && !delta.d.includes('FAUX CLAUDE'), 'seulement la suite');
+    assert.ok(delta.p > p);
+    ws.send(JSON.stringify({ t: 'sub', ids: [B.id] }));
+    ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id], from: { [A.id]: -5 } }));
+    const gap = await waitFor(() => got.find(m => m.t === 'replay' && m.id === A.id && m.gap), 5000, 'A : tout, début manquant signalé');
+    assert.ok(gap.d.includes('FAUX CLAUDE'));
     // recherche (palette) dans les sessions sans terminal : faite par le serveur, codes de couleur retirés
     const found = await api('GET', `/api/search?q=${encodeURIComponent('ECHO: LAZY-2')}&skip=${A.id}`);
     assert.ok(found.some(r => r.id === B.id && r.line.includes('echo: lazy-2') && !r.line.includes('\x1b')));
