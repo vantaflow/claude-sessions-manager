@@ -184,7 +184,7 @@ function gpu(t, on) {
 // couleurs, ses 10 000 lignes et la position de défilement) avec la position de la sortie déjà écrite. À la
 // réouverture, la copie est réaffichée puis le serveur n'envoie que la suite. La copie est faite un peu après le
 // clic (pas de saccade) ; une copie pèse bien moins qu'un terminal.
-let KEEP_TERMS = 6;
+let KEEP_TERMS = 3;
 let recentTerms = [], lastSub = '', lastSubIds = new Set();
 const snaps = new Map(); // id -> { d, pos, y, bottom }
 const dropLater = new Set();

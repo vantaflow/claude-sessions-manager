@@ -1093,7 +1093,7 @@ test('historique identique : terminal libéré puis rouvert, même quand sa sort
     assert.ok(await has('echo: repere-histo'), 'repère retrouvé après réouverture');
     assert.ok(await has('Réflexion 6999'), 'fin de la sortie présente');
   } finally {
-    await win.evaluate(() => { KEEP_TERMS = 6; });
+    await win.evaluate(() => { KEEP_TERMS = 3; });
     await win.evaluate(o => api('DELETE', `/api/sessions/${o}`), other).catch(() => { });
   }
 });
