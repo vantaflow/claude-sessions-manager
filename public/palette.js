@@ -244,7 +244,7 @@
   $('#srchClose').onclick = () => $('#dlgSearch').close();
   let srchTimer = null;
   $('#srchInput').oninput = () => { clearTimeout(srchTimer); srchTimer = setTimeout(doSearch, 150); };
-  function doSearch() {
+  async function doSearch() {
     const q = $('#srchInput').value.trim().toLowerCase();
     const out = [];
     if (q.length >= 2) for (const s of sorted()) {
@@ -256,13 +256,29 @@
         if (i >= 0) out.push({ s, y, line, i });
       }
     }
+    // sessions sans terminal dans cette fenêtre (public/app.js syncTerms) : recherche faite par le serveur
+    if (q.length >= 2 && out.length < 300) {
+      try {
+        const more = await api('GET', `/api/search?q=${encodeURIComponent(q)}&skip=${[...terms.keys()].join(',')}`);
+        if ($('#srchInput').value.trim().toLowerCase() !== q) return; // frappe entre-temps : une recherche plus récente suit
+        for (const r of more) { const s = sessions.get(r.id); if (s && out.length < 300) out.push({ s, y: -1, line: r.line, i: r.i }); }
+      } catch { }
+    }
     $('#srchList').innerHTML = out.length ? out.map((r, k) => `<li data-k="${k}"><b>${esc(r.s.name)}</b><code>${esc(r.line.slice(Math.max(0, r.i - 40), r.i))}<mark>${esc(r.line.substr(r.i, q.length))}</mark>${esc(r.line.slice(r.i + q.length, r.i + q.length + 80))}</code></li>`).join('')
-      : q.length >= 2 ? `<li class="hint">${t('Aucun résultat dans les terminaux ouverts.')}</li>` : '';
+      : q.length >= 2 ? `<li class="hint">${t('Aucun résultat dans les sessions.')}</li>` : '';
     $('#srchList').querySelectorAll('li[data-k]').forEach(li => {
       li.onclick = () => {
         const r = out[+li.dataset.k];
         $('#dlgSearch').close(); select(r.s.id);
-        requestAnimationFrame(() => { const tt = terms.get(r.s.id); tt.term.scrollToLine(Math.max(0, r.y - 5)); tt.term.select(r.i, r.y, q.length); });
+        const show = (y, i = r.i) => { const tt = terms.get(r.s.id); tt.term.scrollToLine(Math.max(0, y - 5)); tt.term.select(i, y, q.length); };
+        if (r.y >= 0) return requestAnimationFrame(() => show(r.y));
+        // terminal recréé à l'ouverture : on attend la relecture de son historique pour retrouver la ligne
+        const t0 = Date.now(), find = () => {
+          const b = terms.get(r.s.id)?.term.buffer.active;
+          if (b) for (let y = b.length - 1; y >= 0; y--) { const i = (b.getLine(y)?.translateToString(true) || '').toLowerCase().indexOf(q); if (i >= 0) return show(y, i); }
+          if (Date.now() - t0 < 3000) setTimeout(find, 100);
+        };
+        setTimeout(find, 100);
       };
     });
   }

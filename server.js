@@ -1456,6 +1456,21 @@ async function showCompacted(s) {
   s.hasHistory = true;
   try { const t = await beforeLastCompaction(transcriptPath(s.claudeSessionId)); if (t) appendOut(s, t); } catch { }
 }
+// Recherche dans la sortie des sessions dont la fenêtre n'a pas de terminal (public/palette.js : celles qui en ont
+// un y cherchent elles-mêmes) ; jamais dans une session verrouillée
+const ANSI_RE = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b\][^\x07]*(\x07|\x1b\\)|\x1b[@-_]/g;
+route('GET', /^\/api\/search$/, async ({ res, url }) => {
+  const q = (url.searchParams.get('q') || '').toLowerCase(), skip = new Set((url.searchParams.get('skip') || '').split(','));
+  const out = [];
+  if (q.length >= 2) for (const s of sessions.values()) {
+    if (skip.has(s.id) || s.lock || !s.buf) continue;
+    for (const raw of s.buf.replace(ANSI_RE, '').split(/\r?\n/)) {
+      const line = raw.split('\r').pop(), i = line.toLowerCase().indexOf(q);
+      if (i >= 0) { out.push({ id: s.id, line, i }); if (out.length >= 300) return json(res, 200, out); }
+    }
+  }
+  json(res, 200, out);
+});
 // Réglages de lancement changés (langue des réponses, mémoire, compactage…) : Claude Code ne les lit qu'au
 // démarrage. Sessions ouvertes avec d'anciens réglages : relancées dans leur conversation, tout de suite si elles
 // sont au repos, sinon dès qu'elles ont fini leur tour.
