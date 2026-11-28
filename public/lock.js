@@ -62,6 +62,7 @@
   // Reverrouille ici : ticket oublié, terminal vidé (le contenu ne reste pas en mémoire de la page).
   function purge(id) {
     tickets.delete(id);
+    snaps.delete(id); // copie d'un terminal libéré (public/app.js) : effacée aussi
     const tt = terms.get(id);
     if (tt) { tt.term.reset(); tt.term.clear(); }
     overlays(); render();
