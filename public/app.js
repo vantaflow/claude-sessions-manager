@@ -186,7 +186,8 @@ function gpu(t, on) {
 // clic (pas de saccade) ; une copie pèse bien moins qu'un terminal.
 let KEEP_TERMS = 3;
 let recentTerms = [], lastSub = '', lastSubIds = new Set();
-const snaps = new Map(); // id -> { d, pos, y, bottom }
+const snaps = new Map(); // id -> { d (Uint8Array), pos, y, bottom }
+const utf8 = new TextEncoder();
 const dropLater = new Set();
 const wantedTerms = () => new Set([...visibleIds(), ...recentTerms.slice(0, KEEP_TERMS).filter(id => sessions.has(id)), ...[...sessions.values()].filter(s => s.status === 'attention').map(s => s.id)]);
 function syncTerms() {
@@ -219,7 +220,9 @@ function scheduleDrops() {
       if (tt.ser && tt.pos != null && !snaps.has(id)) {
         try {
           const b = tt.term.buffer.active;
-          snaps.set(id, { d: tt.ser.serialize({ scrollback: 10000 }), pos: tt.pos, y: b.viewportY, bottom: b.viewportY >= b.baseY });
+          // en octets UTF-8 d'un seul bloc : la chaîne produite est faite de milliers de morceaux, qui pèsent
+          // chacun bien plus que leur texte (27 Mo de texte occupaient ~230 Mo) ; xterm relit ces octets tels quels
+          snaps.set(id, { d: utf8.encode(tt.ser.serialize({ scrollback: 10000 })), pos: tt.pos, y: b.viewportY, bottom: b.viewportY >= b.baseY });
         } catch { }
       }
       dropTerm(id);

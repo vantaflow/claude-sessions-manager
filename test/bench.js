@@ -144,7 +144,7 @@ const allIdle = async () => {
         return result.value;
       })(),
       jsHeapBeforeGcMB: heapBefore, jsHeapAfterGcMB: await heap(), rendererMB: mb(tour.Renderer?.mem || 0), totalMB: mb(Object.values(tour).reduce((a, v) => a + v.mem, 0)),
-      ...(await win.evaluate(() => ({ terminals: terms.size, copies: typeof snaps === 'undefined' ? 0 : snaps.size, copiesMB: typeof snaps === 'undefined' ? 0 : Math.round([...snaps.values()].reduce((a, x) => a + x.d.length * 2, 0) / 1048576) }))),
+      ...(await win.evaluate(() => ({ terminals: terms.size, copies: typeof snaps === 'undefined' ? 0 : snaps.size, copiesMB: typeof snaps === 'undefined' ? 0 : Math.round([...snaps.values()].reduce((a, x) => a + x.d.length, 0) / 1048576) }))),
     };
     // décomposition : sans les copies, puis avec le seul terminal affiché
     const gcHeap = async () => { await cdp.send('HeapProfiler.collectGarbage'); await sleep(500); await cdp.send('HeapProfiler.collectGarbage'); return heap(); };
