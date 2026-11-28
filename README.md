@@ -6,6 +6,12 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ![Claude Sessions : sessions par groupe avec leur état, terminal de la session active, quotas en bas de la barre latérale](docs/img/app-dark.png)
 
+### Nouveautés (3.84)
+
+- **Fenêtre plus légère avec beaucoup de sessions** (3.84, historique identique en 3.84.2) : avec 20 sessions actives, la page passe de 591 à 175 Mo et consomme deux fois moins de processeur ; l'historique de chaque session reste le même. → [§ 3](#3-lécran-principal)
+- **Rechercher dans les sessions** couvre toutes les sessions, même celles sans terminal en mémoire (recherche faite par le serveur).
+- **Reprendre** ne demande plus plusieurs clics pendant une mise à jour de Claude Code (3.83.2 et 3.83.3) ; filtres **En cours · En veille · Travaillent · Attendent** (3.80 à 3.83).
+
 ### Nouveautés (3.61 à 3.66)
 
 - **Mémoire IA** (3.62) : à la fin de chaque session, Haiku écrit un résumé fiable et retient décisions, corrections et choses à faire ; la session suivante du dossier le reçoit et Claude peut chercher dans toute la mémoire. Les anciennes sessions s'y ajoutent sur demande (3.65) ; analyse quelques minutes après chaque échange (3.65.2) ; une fiche par sujet dans les longues sessions (3.66). → [§ 16 ter](#16-ter-mémoire-des-sessions)
@@ -90,7 +96,7 @@ Tu peux fermer la fenêtre à tout moment : les sessions continuent en arrière-
 - **Clic droit** partout : menu adapté (session, terminal, champ de saisie, historique, icône de la zone de notification).
 - **Liens** : un clic sur une adresse web du terminal l'ouvre dans ton navigateur, qu'elle soit écrite en clair ou affichée comme lien par Claude Code (OSC 8, 3.82.1).
 - **Copier depuis le terminal** (3.67) : Claude Code coupe lui-même ses lignes à la largeur de la fenêtre. Le texte copié est remis en forme : lignes d'un même paragraphe recollées, retrait et espaces de fin retirés (le code et les listes gardent leurs lignes). Clic droit › *Copier tel quel* pour la sélection brute. Windows : <kbd>Ctrl</kbd>+<kbd>C</kbd> (avec une sélection), <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd> ou <kbd>Ctrl</kbd>+<kbd>Inser</kbd> pour copier ; <kbd>Ctrl</kbd>+<kbd>V</kbd>, <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>V</kbd> ou <kbd>Maj</kbd>+<kbd>Inser</kbd> pour coller.
-- **Légèreté** (3.84) : seuls les terminaux utiles restent en mémoire de la fenêtre (sessions affichées, les 3 dernières ouvertes, celles qui attendent ta réponse). Les autres sessions continuent de tourner : le serveur garde leur sortie et la fenêtre ne reçoit qu'un signal d'activité (pastille « non lu »). Avant de libérer un terminal, la fenêtre en garde une copie compacte (texte, couleurs, ses 10 000 lignes, position de défilement) : rouvrir la session réaffiche exactement le même historique, puis la suite écrite entre-temps (3.84.2). Avec 20 sessions actives : fenêtre deux fois moins gourmande en mémoire et en processeur, ouverture de l'app avec ses historiques 4 fois plus rapide. `npm run bench` refait la mesure.
+- **Légèreté** (3.84) : seuls les terminaux utiles restent entiers en mémoire de la fenêtre : sessions affichées, celles qui attendent ta réponse et les 3 dernières ouvertes. Les autres sessions continuent de tourner : le serveur garde leur sortie et la fenêtre ne reçoit qu'un signal d'activité (pastille « non lu »). Avant de libérer un terminal, la fenêtre en garde une copie compacte (texte, couleurs, ses 10 000 lignes, position de défilement, moins de 1 Mo) : rouvrir la session réaffiche exactement le même historique, puis la suite écrite entre-temps (3.84.2). Mesure avec 20 sessions actives (`npm run bench`) : page à 175 Mo au lieu de 591 (235 Mo après avoir ouvert les 20 l'une après l'autre), deux fois moins de processeur quand elles écrivent, historiques chargés en 0,6 s au lieu de 2,3 s à l'ouverture de l'app.
 - **Molette** : fait défiler le terminal ; dans Claude Code plein écran (`"tui": "fullscreen"` dans `~/.claude/settings.json`), elle fait défiler la conversation de Claude Code (3.68.1 : même quand le terminal a perdu le suivi de la souris).
 
 ### États d'une session
