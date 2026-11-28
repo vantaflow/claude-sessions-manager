@@ -2,6 +2,16 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.84.0] — 2026-11-28
+### Amélioré
+- **Fenêtre plus légère avec beaucoup de sessions.** Seuls les terminaux utiles restent en mémoire : les sessions affichées, les 6 dernières ouvertes et celles qui attendent une réponse. Les autres sessions continuent de tourner ; le serveur garde leur sortie et n'envoie à la fenêtre qu'un signal d'activité (pastille « non lu »). Ouvrir une de ces sessions recrée son terminal avec tout son historique. Mesure avec 20 sessions actives (`npm run bench`) :
+  - mémoire de la page : 591 → 175 Mo (application entière : 976 → 556 Mo) ;
+  - processeur de la page quand toutes les sessions écrivent : 8,9 → 3,6 s pour 15 s ;
+  - ouverture de l'app jusqu'à la fin de la relecture des historiques : 2,3 → 0,6 s ;
+  - en contrepartie, la première ouverture d'une session qui n'était plus en mémoire prend environ 0,1 s de plus (relecture de son historique).
+- **Rechercher dans les sessions** cherche aussi dans les sessions sans terminal en mémoire (recherche faite par le serveur).
+- Le client natif, le pilotage à distance et les versions précédentes reçoivent toujours toute la sortie, comme avant.
+
 ## [3.83.3] — 2026-11-27
 ### Corrigé
 - **« Reprendre » sous Windows** : le correctif de la 3.83.2 couvre maintenant aussi Claude Code installé par npm (le cas courant sous Windows), lancé par node.exe et cli.js. Pendant sa mise à jour, cli.js disparaît ou change alors que node.exe reste : la session partait quand même et s’arrêtait aussitôt. Elle attend maintenant la fin de la mise à jour, comme sous macOS.
