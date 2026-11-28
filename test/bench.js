@@ -135,6 +135,11 @@ const allIdle = async () => {
     const heapBefore = await heap();
     await cdp.send('HeapProfiler.collectGarbage'); await sleep(1000); await cdp.send('HeapProfiler.collectGarbage'); await sleep(2000);
     const tour = byType(await metrics());
+    if (process.env.BENCH_HEAP) {
+      const chunks = []; cdp.on('HeapProfiler.addHeapSnapshotChunk', e => chunks.push(e.chunk));
+      await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+      fs.writeFileSync(process.env.BENCH_HEAP, chunks.join(''));
+    }
     res.afterTour = {
       liveTerminals: await (async () => {
         const { result: proto } = await cdp.send('Runtime.evaluate', { expression: 'Terminal.prototype' });
