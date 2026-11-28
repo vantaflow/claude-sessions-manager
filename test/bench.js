@@ -55,7 +55,10 @@ function procTree(pid) {
 // processus Electron : mémoire par type, CPU cumulé par type
 const metrics = () => app.evaluate(({ app: a }) => a.getAppMetrics().map(m => ({ type: m.type, mem: m.memory.workingSetSize * 1024, cpu: m.cpu.cumulativeCPUUsage || 0 })));
 function byType(list) { const o = {}; for (const m of list) { const k = m.type === 'Tab' ? 'Renderer' : m.type; o[k] = o[k] || { mem: 0, cpu: 0 }; o[k].mem += m.mem; o[k].cpu += m.cpu; } return o; }
-const allIdle = () => win.waitForFunction(n => { const l = [...sessions.values()]; return l.length >= n && l.every(s => s.status === 'idle'); }, N, { timeout: 600000, polling: 500 });
+const allIdle = async () => {
+  try { await win.waitForFunction(n => { const l = [...sessions.values()]; return l.length >= n && l.every(s => s.status === 'idle'); }, N, { timeout: 180000, polling: 500 }); }
+  catch (e) { throw new Error('sessions pas au repos : ' + JSON.stringify(await win.evaluate(() => [...sessions.values()].map(s => `${s.name}:${s.status}:${s.message}`)))); }
+};
 
 (async () => {
   const res = { sessions: N, historyLines: HIST, streamSeconds: SECS, platform: process.platform };
