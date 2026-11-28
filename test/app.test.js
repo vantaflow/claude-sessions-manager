@@ -1101,3 +1101,38 @@ test('fermer la fenêtre ne coupe pas les sessions', async () => {
   const list = await r.json();
   assert.ok(list.filter(s => s.alive).length >= 2, 'sessions toujours actives');
 });
+
+test('historique identique : terminal libéré puis rouvert, même quand sa sortie dépasse ce que garde le serveur', async () => {
+  await win.click('[data-layout="1"]');
+  const id = await win.evaluate(() => [...sessions.values()].find(s => s.name === 'e2e').id);
+  await win.evaluate(id => select(id), id);
+  const has = (txt) => win.evaluate(([id, txt]) => { const tt = terms.get(id); if (!tt) return false; const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt]);
+  await win.waitForFunction(id => sessions.get(id)?.status === 'idle', id, { timeout: 60000 });
+  await win.click('.term.show');
+  await win.keyboard.type('repere-histo');
+  await win.keyboard.press('Enter');
+  await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: repere-histo')) return true; return false; }, id, { timeout: 30000 });
+  // ~4 Mo de redessin (comme l'indicateur de Claude Code) : plus rien du repère dans la sortie gardée par le serveur
+  await win.keyboard.type('redessine 7000');
+  await win.keyboard.press('Enter');
+  await win.waitForFunction(id => sessions.get(id)?.status === 'idle' && Date.now() - sessions.get(id).statusSince > 500, id, { timeout: 120000 });
+  assert.equal((await win.evaluate(() => api('GET', '/api/search?q=repere-histo'))).length, 0, 'le serveur ne l’a plus');
+  assert.ok(await has('echo: repere-histo'), 'le terminal l’a encore');
+  const lines = await win.evaluate(id => terms.get(id).term.buffer.active.length, id);
+  // libéré : une autre session affichée, aucun terminal gardé en plus
+  const other = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'histo-autre' })).id, WORK);
+  try {
+    await win.evaluate(() => { KEEP_TERMS = 0; });
+    await win.evaluate(o => select(o), other);
+    await win.waitForFunction(id => !terms.has(id) && snaps.has(id), id, { timeout: 10000 });
+    // rouvert : la copie puis la suite, rien de perdu
+    await win.evaluate(id => select(id), id);
+    await win.waitForFunction(id => terms.has(id) && !snaps.has(id), id, { timeout: 10000 });
+    await win.waitForFunction(([id, n]) => terms.get(id).term.buffer.active.length >= n, [id, lines], { timeout: 10000 });
+    assert.ok(await has('echo: repere-histo'), 'repère retrouvé après réouverture');
+    assert.ok(await has('Réflexion 6999'), 'fin de la sortie présente');
+  } finally {
+    await win.evaluate(() => { KEEP_TERMS = 6; });
+    await win.evaluate(o => api('DELETE', `/api/sessions/${o}`), other).catch(() => { });
+  }
+});
