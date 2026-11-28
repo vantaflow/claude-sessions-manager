@@ -1465,7 +1465,7 @@ route('GET', /^\/api\/search$/, async ({ res, url }) => {
   if (q.length >= 2) for (const s of sessions.values()) {
     if (skip.has(s.id) || s.lock || !s.buf) continue;
     for (const raw of s.buf.replace(ANSI_RE, '').split(/\r?\n/)) {
-      const line = raw.split('\r').pop(), i = line.toLowerCase().indexOf(q);
+      const line = raw.replace(/\r+$/, '').split('\r').pop(), i = line.toLowerCase().indexOf(q);
       if (i >= 0) { out.push({ id: s.id, line, i }); if (out.length >= 300) return json(res, 200, out); }
     }
   }
