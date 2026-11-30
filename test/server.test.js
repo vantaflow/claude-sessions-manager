@@ -984,7 +984,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
       if (t) {
         const T = txOf(sp), [, uid, ver, n] = t;
         if (!uid) stats.lists++;
-        if (!uid) return send(200, { items: [...T.meta.entries()].map(([uid, m]) => ({ uid, ...m })) });
+        if (!uid) return send(200, { items: [...T.meta.entries()].map(([uid, m]) => ({ uid, ...m })), ...(stats.epoch ? { epoch: stats.epoch } : {}) });
         if (n !== undefined && q.method === 'PUT') { T.chunks.set(`${uid}/${ver}/${n}`, raw); return send(200, { ok: true }); }
         if (n !== undefined) {
           const c = T.chunks.get(`${uid}/${ver}/${n}`);
@@ -1305,6 +1305,33 @@ test('synchro : mémoire des sessions partagée entre machines, chiffrée', asyn
   } finally {
     await api('PUT', '/api/settings', { syncCode: '' });
     fake.srv.close();
+  }
+});
+
+test('synchro : serveur reparti de zéro (nouvelle époque de stockage) : règles et skills renvoyés', async () => {
+  const { encodeCode, txVersion } = require('../lib/sync');
+  const KEY = 'e'.repeat(32);
+  const C = path.join(HOME, '.claude');
+  const uidOf = p => 'cf-' + txVersion(KEY, Buffer.from('cf-path|' + p));
+  fs.mkdirSync(path.join(C, 'skills', 'epoque'), { recursive: true });
+  fs.writeFileSync(path.join(C, 'skills', 'epoque', 'SKILL.md'), 'skill de test époque');
+  const fake = await fakeSyncServer([KEY]);
+  fake.stats.epoch = 'e1';
+  const has = () => fake.tx(KEY).meta.has(uidOf('skills/epoque/SKILL.md'));
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-epoque', claudeSyncReview: true });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return has(); }, 15000, 'skill envoyée');
+    // serveur vidé sans changer d'époque : rien n'est renvoyé (la machine croit l'avoir déjà envoyée)
+    fake.tx(KEY).meta.clear(); fake.tx(KEY).chunks.clear();
+    await api('POST', '/api/sync/now'); await api('POST', '/api/sync/now');
+    assert.equal(has(), false, 'sans nouvelle époque, pas de renvoi');
+    // nouvelle époque annoncée : tout repart
+    fake.stats.epoch = 'e2';
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return has(); }, 15000, 'skill renvoyée après la nouvelle époque');
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' });
+    fake.srv.close();
+    fs.rmSync(path.join(C, 'skills', 'epoque'), { recursive: true, force: true });
   }
 });
 

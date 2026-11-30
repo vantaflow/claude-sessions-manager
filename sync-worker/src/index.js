@@ -30,14 +30,16 @@
 // Authorization: Bearer <clé d'accès>, dérivée du code par l'app (le code, qui sert aussi à chiffrer, ne vient
 // jamais ici). Une clé est acceptée si son empreinte est dans csm_auth (rattachée à un espace), dans csm_spaces,
 // ou si elle figure dans le secret SYNC_KEYS. Le serveur ne garde que des empreintes.
-// Stockage : métadonnées dans D1, morceaux chiffrés dans R2 (BUCKET, clé <space>/<uid>/<ver>/<n>), place occupée
-// tenue dans csm_usage (aucune requête ne relit toutes les lignes).
+// Stockage : métadonnées dans D1, morceaux chiffrés (clé <space>/<uid>/<ver>/<n>) dans le stockage choisi par STORE
+// (src/store.js : Durable Object de l'espace par défaut, S3 compatible ou R2 en secours) ; place occupée tenue dans
+// csm_usage (aucune requête ne relit toutes les lignes).
 // Limites : 5 créations d'espace par jour et par adresse (/64 en IPv6), 2000 par jour au total ; par espace
-// 5000 lignes et 1 Gio de données ; 8 Gio au total (R2 gratuit : 10 Go).
+// 5000 lignes ; place par espace et au total selon le stockage (LIMITS, sous ses limites gratuites).
 // Le rev est attribué dans SQL : D1 sérialise les écritures, deux push simultanés n'ont jamais le même rev.
 
 import LOADER from '../web/loader.html';
 import REMOTE_CRYPTO from '../web/remote-crypto.txt';
+import { store, storeKind, LIMITS, blobHandler } from './store.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -55,8 +57,11 @@ const DAY = 86400000;
 const PER_IP_PER_DAY = 5;
 const PER_DAY = 2000;
 const CHUNK_MAX = 1024 * 1024 + 64, MAX_CHUNKS = 40;
-const SPACE_MAX = 1024 * 1024 * 1024;      // octets par espace (1 Gio ; R2 gratuit : 10 Go au total)
-const TOTAL_MAX = 8 * 1024 * 1024 * 1024;  // octets de conversations tous espaces confondus (R2 gratuit : 10 Go)
+// octets par espace et tous espaces confondus : selon le stockage (sous ses limites gratuites, src/store.js)
+const spaceMax = env => LIMITS[storeKind(env)].space;
+const totalMax = env => LIMITS[storeKind(env)].total;
+// époque du stockage : changée à chaque nouveau départ (changement de stockage) ; les apps renvoient alors tout
+const epochOf = env => String(env.STORE_EPOCH || '');
 const ROWS_MAX = 5000;                     // sessions / groupes / modèles par espace (hors suppressions)
 const TOMBSTONE_DAYS = 90;                 // suppressions gardées 90 jours (le temps que toutes les machines les voient)
 // Horloges : une date à plus d'1 h dans le futur est refusée (tolérance large : une horloge un peu en avance ne
@@ -90,11 +95,14 @@ export class Hub {
   constructor(state, env) {
     this.state = state;
     this.staleMs = Number(env?.RELAY_STALE_MS) || 75e3;
+    // morceaux chiffrés de l'espace (stockage "do") : table dans la base SQLite de l'objet
+    this.blob = state.storage.sql ? blobHandler(state.storage.sql) : null;
     // « ping » de maintien de la connexion : répondu sans réveiller l'objet
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/blob/')) return this.blob ? this.blob(req, url) : json({ error: 'stockage indisponible' }, 501);
     if (url.pathname === '/notify') {
       const from = url.searchParams.get('from') || '';
       for (const ws of this.state.getWebSockets()) {
@@ -203,12 +211,12 @@ const totalBytes = async env => (await env.DB.prepare('SELECT COALESCE(SUM(bytes
 const addUsage = (env, space, delta) => env.DB.prepare(
   'INSERT INTO csm_usage (space, bytes) VALUES (?1, MAX(0, ?2)) ON CONFLICT(space) DO UPDATE SET bytes = MAX(0, bytes + ?2)',
 ).bind(space, delta);
-// Efface des morceaux : objets R2 d'abord (par lots), puis lignes D1 et place occupée (requêtes groupées).
-// Si R2 échoue, les lignes restent et le prochain ménage réessaie : aucun objet ne reste sans sa ligne.
+// Efface des morceaux : stockage d'abord, puis lignes D1 et place occupée (requêtes groupées).
+// Si le stockage échoue, les lignes restent et le prochain ménage réessaie : aucun morceau ne reste sans sa ligne.
 // rows = [{ space, uid, ver, n, size }]
 async function dropParts(env, rows) {
   if (!rows.length) return;
-  for (let i = 0; i < rows.length; i += 1000) await env.BUCKET.delete(rows.slice(i, i + 1000).map(r => partKey(r.space, r.uid, r.ver, r.n)));
+  await store(env).del(rows.map(r => partKey(r.space, r.uid, r.ver, r.n)));
   const del = env.DB.prepare('DELETE FROM csm_parts WHERE space = ? AND uid = ? AND ver = ? AND n = ?');
   const freed = new Map();
   for (const r of rows) freed.set(r.space, (freed.get(r.space) || 0) + (r.size || 0));
@@ -229,11 +237,11 @@ async function transcripts(req, env, space, parts, ctx) {
     const { results } = await env.DB.prepare(
       'SELECT uid, cid, ver, chunks, size, updatedAt, origin FROM csm_transcripts WHERE space = ?',
     ).bind(space).all();
-    return json({ items: results });
+    return json({ items: results, epoch: epochOf(env) });
   }
   if (n !== undefined && req.method === 'GET') {
-    const obj = await env.BUCKET.get(partKey(space, uid, ver, idx));
-    return obj ? new Response(obj.body, { headers: { 'content-type': 'application/octet-stream' } }) : json({ error: 'not found' }, 404);
+    const buf = await store(env).get(partKey(space, uid, ver, idx));
+    return buf ? new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }) : json({ error: 'not found' }, 404);
   }
   if (n !== undefined && req.method === 'PUT') {
     const body = new Uint8Array(await req.arrayBuffer());
@@ -245,16 +253,16 @@ async function transcripts(req, env, space, parts, ctx) {
       const pend = await env.DB.prepare('SELECT COUNT(*) AS c FROM csm_parts WHERE space = ? AND ok = 0 AND at > ?').bind(space, Date.now() - 3600e3).first();
       if (pend.c >= PENDING_MAX) return json({ error: 'too many pending chunks' }, 429);
     }
-    if (await usedBytes(env, space) + delta > SPACE_MAX) return json({ error: 'space full' }, 413);
-    if (await totalBytes(env) + delta > TOTAL_MAX) return json({ error: 'server full' }, 507);
-    // la ligne d'abord (en attente) : si l'écriture R2 échoue, le ménage nocturne la retire
+    if (await usedBytes(env, space) + delta > spaceMax(env)) return json({ error: 'space full' }, 413);
+    if (await totalBytes(env) + delta > totalMax(env)) return json({ error: 'server full' }, 507);
+    // la ligne d'abord (en attente) : si l'écriture du morceau échoue, le ménage nocturne la retire
     await env.DB.batch([
       env.DB.prepare(
         'INSERT INTO csm_parts (space, uid, ver, n, size, at, ok) VALUES (?, ?, ?, ?, ?, ?, 0) ON CONFLICT(space, uid, ver, n) DO UPDATE SET size = excluded.size, at = excluded.at',
       ).bind(space, uid, ver, idx, body.length, Date.now()),
       addUsage(env, space, delta),
     ]);
-    await env.BUCKET.put(partKey(space, uid, ver, idx), body);
+    await store(env).put(partKey(space, uid, ver, idx), body);
     return json({ ok: true });
   }
   if (uid && ver === undefined && req.method === 'PUT') {
@@ -435,17 +443,12 @@ export default {
            COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM csm_transcripts WHERE space = ? GROUP BY k`,
       ).bind(space).all();
       const parts = Object.fromEntries(results.map(r => [r.k, { n: r.n, bytes: r.bytes }]));
-      return json({ bytes: await usedBytes(env, space), max: SPACE_MAX, sessions: c.sessions, transcripts: c.transcripts, parts });
+      return json({ bytes: await usedBytes(env, space), max: spaceMax(env), store: storeKind(env), sessions: c.sessions, transcripts: c.transcripts, parts });
     }
     if (url.pathname === '/space') {
       if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);
-      // morceaux R2 (listés par préfixe : y compris ceux qu'aucune ligne ne référence), puis toutes les lignes
-      let cursor;
-      do {
-        const page = await env.BUCKET.list({ prefix: space + '/', cursor, limit: 1000 });
-        if (page.objects.length) await env.BUCKET.delete(page.objects.map(o => o.key));
-        cursor = page.truncated ? page.cursor : undefined;
-      } while (cursor);
+      // tous les morceaux de l'espace (y compris ceux qu'aucune ligne ne référence), puis toutes les lignes
+      await store(env).clear(space);
       await env.DB.batch(['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_web', 'csm_auth', 'csm_spaces']
         .map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
       return json({ ok: true });
@@ -490,7 +493,7 @@ export default {
         dels.push(it.deleted ? it.uid : null);
       }
       const out = stmts.length ? (await env.DB.batch(stmts)).slice(0, stmts.length) : [];
-      // conversation d'une session supprimée : liste, morceaux (R2) et place occupée libérés — seulement si la
+      // conversation d'une session supprimée : liste, morceaux et place occupée libérés — seulement si la
       // suppression a été appliquée (une suppression plus ancienne que la ligne en vigueur ne touche à rien)
       const gone = dels.filter((u, i) => u && out[i]?.meta?.changes);
       for (const u of gone) {
