@@ -15,7 +15,7 @@ Pourquoi : le Microsoft Store signe lui-même les applications qu'il distribue �
 
 | Partner Center | Secret GitHub à créer |
 |---|---|
-| `Package/Identity/Name` (ex. `12345KhalilBenazzouz.ClaudeSessions`) | `APPX_IDENTITY_NAME` |
+| `Package/Identity/Name` (ex. `12345VantaFlow.ClaudeSessions`) | `APPX_IDENTITY_NAME` |
 | `Package/Identity/Publisher` (ex. `CN=1A2B3C4D-…`) | `APPX_PUBLISHER` |
 | `Package/Properties/PublisherDisplayName` (ex. `vantaflow`) | `APPX_PUBLISHER_DISPLAY_NAME` |
 

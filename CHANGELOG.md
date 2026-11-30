@@ -864,7 +864,7 @@ Regroupe les 3.45.0 et 3.45.1, jamais publiées (test du premier lancement écri
   - claude-mem est **installé automatiquement** quand il est choisi et absent. L'état de l'installation s'affiche dans Réglages.
   - Il est activé ou coupé pour les sessions de l'app seulement, via `enabledPlugins` dans leur fichier `--settings`. Le terminal n'est pas touché.
 - **Compactage automatique** (Réglages › Général). Par défaut, les sessions de l'app compactent à **la fenêtre complète du modèle**. Autres choix : vers 400 000 tokens, vers 200 000 tokens, ou le réglage de Claude Code.
-- À propos : « Créé par Khalil », avec un lien vers son profil LinkedIn.
+- À propos : « Créé par Vanta Flow », avec un lien vers son profil GitHub.
 ### Corrigé
 - **Compactage en boucle** : `CLAUDE_CODE_AUTO_COMPACT_WINDOW` réglé bas dans `~/.claude/settings.json` (128000 par exemple) faisait compacter vers 95 000 tokens, toutes les quelques minutes, même avec Opus 1M. Il est maintenant remplacé pour les sessions de l'app.
 - Après un compactage, la mémoire des sessions n'est plus réinjectée : le résumé la contient déjà.
