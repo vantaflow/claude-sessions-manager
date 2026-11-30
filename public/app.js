@@ -855,6 +855,7 @@ function renderSonarBadge(s) {
   b.title = st.state === 'issues' ? (st.issues || []).map(i => `${i.f}:${i.l} [${i.r}] ${i.m}`).join('\n') + (st.n > (st.issues || []).length ? `\n… (${st.n})` : '') + '\n\n' + t('Cliquer pour relancer l’analyse')
     : st.state === 'error' ? `${st.message || ''}\n\n${t('Cliquer pour relancer l’analyse')}`
     : t('Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour analyser maintenant les fichiers modifiés.');
+  if (st.note) b.title += `\n\n${t('Non vérifié')} : ${st.note}`; // C# : projet qui ne compile pas sur cette machine…
 }
 $('#curSonar').onclick = () => {
   const s = sessions.get(active);
