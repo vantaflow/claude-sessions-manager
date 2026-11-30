@@ -119,7 +119,8 @@ function nodeRunner(script) {
   return `"${fwd(file)}"`;
 }
 const HOOK_RUNNER = nodeRunner('hook.js');
-const hookCmd = (ev) => [{ hooks: [{ type: 'command', command: `${HOOK_RUNNER} ${ev}`, timeout: 15 }] }];
+// fin de tour (idle) : jusqu'à 10 min, le temps d'une analyse Sonar (lib/sonar.js) ; réponse immédiate sinon
+const hookCmd = (ev) => [{ hooks: [{ type: 'command', command: `${HOOK_RUNNER} ${ev}`, timeout: ev === 'idle' ? 600 : 15 }] }];
 const HOOKS = {
   SessionStart: hookCmd('start'),
   UserPromptSubmit: hookCmd('working'),
@@ -464,7 +465,7 @@ const STORE = path.join(DATA, 'sessions.json');
 const sessions = new Map();
 
 // Champs ajoutés par les modules (lib/*) : mémorisés et envoyés à l'interface tels quels.
-const EXTRA_FIELDS = ['group', 'pinned', 'color', 'worktree', 'queue', 'quotaWait', 'alerts', 'remote', 'syncId', 'origin', 'syncCwd', 'type', 'paused', 'quotaStop', 'sleeping', 'noSleep'];
+const EXTRA_FIELDS = ['group', 'pinned', 'color', 'worktree', 'queue', 'quotaWait', 'alerts', 'remote', 'syncId', 'origin', 'syncCwd', 'type', 'paused', 'quotaStop', 'sleeping', 'noSleep', 'sonar', 'sonarState'];
 const extra = s => Object.fromEntries(EXTRA_FIELDS.filter(k => s[k] !== undefined).map(k => [k, s[k]]));
 
 // Appelés après chaque écriture de sessions.json (lib/sync : repère les changements à envoyer).
@@ -1219,6 +1220,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/hook' && req.method === 'POST') {
       const { csm, event, data } = await readBody(req);
+      let hookOut = {};
       const s = sessions.get(csm);
       if (!s) return json(res, 404, {});
       if (data && data.session_id && s.claudeSessionId !== data.session_id) { s.claudeSessionId = data.session_id; persist(); }
@@ -1248,7 +1250,12 @@ const server = http.createServer(async (req, res) => {
       }
       else if (event === 'attention') setStatus(s, 'attention', (data && data.message) || 'attend une réponse');
       else if (event === 'idle') {
+        // analyse Sonar du code écrit pendant le tour (lib/sonar.js) : problèmes trouvés, Claude continue et les corrige
+        const verdict = ctx.sonarStop ? await ctx.sonarStop(s, data || {}).catch(() => null) : null;
+        if (verdict?.block) { broadcast({ t: 'session', s: publicView(s) }); return json(res, 200, { block: true, reason: verdict.reason }); }
         setStatus(s, 'idle', 'terminé');
+        if (verdict?.attention) setStatus(s, 'attention', verdict.attention);
+        if (verdict?.message) hookOut = { message: verdict.message }; // bilan Sonar affiché dans le terminal
         emit('idle', s);
         // Nom donné avant que le transcript existe (ou nouvel id après /clear) : on l'écrit maintenant.
         if (s.named && s.claudeSessionId && s.titleFor !== s.claudeSessionId && writeCustomTitle(s.claudeSessionId, s.name)) {
@@ -1256,7 +1263,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       broadcast({ t: 'session', s: publicView(s) });
-      return json(res, 200, {});
+      return json(res, 200, hookOut);
     }
     if (p === '/api/sessions' && req.method === 'GET') return json(res, 200, [...sessions.values()].map(publicView));
     if (p === '/api/sessions' && req.method === 'POST') {
@@ -1548,7 +1555,7 @@ const ctx = {
 ctx.appendNote = (s, text) => appendOut(s, `\r\n\x1b[90m${text}\x1b[0m\r\n`);
 ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle = true; };
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
-for (const mod of ['lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep']) {
+for (const mod of ['lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar']) {
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
 }
 
