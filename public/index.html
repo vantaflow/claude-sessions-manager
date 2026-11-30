@@ -63,6 +63,7 @@
         <button id="btnRename" class="ren show" title="Renommer (Ctrl+Alt+R)" aria-label="Renommer"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
         <span id="curMsg" class="msg"></span>
         <span id="curBranch" class="branch" hidden></span>
+        <button id="curSonar" type="button" class="sonarBadge" hidden></button>
       </div>
       <span id="curCwd" class="cwd"><bdi></bdi></span>
     </div>
@@ -445,6 +446,13 @@
         <label>Prévenir combien de jours avant <input type="number" min="1" max="30" data-set="authWarnDays"></label>
         <label class="check"><input type="checkbox" data-set="commitSignature"> <span><span>Signer les commits et les PR faits par Claude</span> (<code>Co-Authored-By: Claude…</code>, <span>« Generated with Claude Code », lien de la session</span>). <span>Décoché : aucune signature.</span></span></label>
         <label class="check"><input type="checkbox" data-set="statusLine"> <span>Afficher les quotas et l'heure de leur réinitialisation sous chaque session (si tu n'as pas ta propre barre d'état Claude Code)</span></label>
+        <fieldset class="syncWhat">
+          <legend>Qualité du code (Sonar)</legend>
+          <label class="check"><input type="checkbox" data-set="sonar"> <span><b>Analyser le code écrit par Claude</b> à la fin de chaque tour, avec les règles Sonar, sur cette machine. S'il y a des problèmes dans les lignes qu'il vient d'écrire, Claude les corrige avant de rendre la main. Rien n'est envoyé : ni compte, ni serveur. Se règle aussi pour une seule session (clic droit sur la session).</span></label>
+          <label>Corrections demandées à Claude au plus, par tour <input type="number" min="1" max="10" data-set="sonarMaxTries"></label>
+          <label>Règles ignorées <input data-set="sonarIgnore" placeholder="S1220,S3903" spellcheck="false"></label>
+          <p class="hint" id="sonarState"></p>
+        </fieldset>
         <fieldset class="syncWhat memChoice">
           <legend>Mémoire des sessions</legend>
           <label class="check"><input type="checkbox" data-set="memoryAI"> <span><b>Mémoire IA</b> (recommandé) : à la fin de chaque session, Haiku écrit un résumé fiable (sujet, état réel, prochaine étape) et retient les décisions, corrections et choses à faire. La session suivante du dossier le reçoit, et Claude peut chercher dans toute la mémoire. Coût : une petite part de ton quota, une fois par session.</span></label>

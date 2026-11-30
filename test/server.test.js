@@ -19,7 +19,7 @@ for (const d of [HOME, DATA, WORK, path.join(TMP, 'mem')]) fs.mkdirSync(d, { rec
 const ENV = {
   ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', HOME, USERPROFILE: HOME,
   CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
-  CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500',
+  CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
   CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
   CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
   GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@example.com',
@@ -2722,6 +2722,74 @@ test('export / import des sessions dans un fichier (changer d’ordinateur)', as
   const names = [];
   await readArchive(ex.path, '', h => { if (h.k === 'session') names.push([h.d.name, h.len]); }, false);
   assert.ok(names.some(([n, len]) => n === 'Importée' && len === conv.length));
+});
+
+test('Sonar : lignes modifiées pendant le tour (git) : ajoutées, modifiées, nouveau fichier ; pas les anciennes modifications', async () => {
+  const { changedLines } = require('../lib/sonar');
+  const repo = path.join(TMP, 'sonar-repo'); fs.mkdirSync(repo, { recursive: true });
+  const git = (...a) => require('child_process').execFileSync('git', a, { cwd: repo, env: ENV, stdio: 'pipe' });
+  git('init', '-q'); fs.writeFileSync(path.join(repo, 'a.js'), 'l1\nl2\nl3\nl4\n'); fs.writeFileSync(path.join(repo, 'vieux.js'), 'x\n');
+  git('add', '.'); git('commit', '-q', '-m', 'base');
+  fs.writeFileSync(path.join(repo, 'vieux.js'), 'x modifié avant le tour\n');
+  const old = new Date(Date.now() - 60e3); fs.utimesSync(path.join(repo, 'vieux.js'), old, old);
+  const since = Date.now() - 1000;
+  fs.writeFileSync(path.join(repo, 'a.js'), 'l1\nL2 modifiée\nl3\nl4\najoutée\n');
+  fs.writeFileSync(path.join(repo, 'neuf.py'), 'print(1)\n');
+  const { files } = await changedLines(repo, since);
+  const get = n => [...files].find(([f]) => path.basename(f) === n)?.[1];
+  assert.deepEqual([...get('a.js')].sort(), [2, 5], 'lignes modifiées et ajoutées');
+  assert.equal(get('neuf.py'), 'all', 'nouveau fichier : toutes ses lignes');
+  assert.equal(get('vieux.js'), undefined, 'modifié avant le tour : pas reproché');
+});
+
+test('Sonar : fin de tour refusée tant qu’il reste des problèmes (Claude corrige), 3 essais au plus, puis attente', async () => {
+  const FAKE = ENV.CSM_SONAR_FAKE;
+  const issue = { file: 'src/a.js', line: 3, rule: 'javascript:S1481', message: 'Remove the unused variable' };
+  fs.writeFileSync(FAKE, JSON.stringify([issue]));
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'sonar' });
+  await idle(S.id);
+  const hook = (event, data = {}) => api('POST', '/api/hook', { csm: S.id, event, data });
+  try {
+    // désactivée (réglage par défaut) : fin de tour normale
+    assert.deepEqual(await hook('idle'), {});
+    await api('POST', `/api/sessions/${S.id}/meta`, { sonar: true });
+    await hook('working', { prompt: 'écris du code' });
+    let r = await hook('idle', { stop_hook_active: false });
+    assert.equal(r.block, true, 'problème : Claude doit corriger');
+    assert.match(r.reason, /src\/a\.js:3 \[javascript:S1481\] Remove the unused variable/);
+    assert.equal((await session(S.id)).sonarState.n, 1);
+    for (let i = 0; i < 2; i++) assert.equal((await hook('idle', { stop_hook_active: true })).block, true, `essai ${i + 2}`);
+    // 4e fin de tour : plus de blocage, la session attend l'utilisateur avec le bilan
+    r = await hook('idle', { stop_hook_active: true });
+    assert.equal(r.block, undefined);
+    assert.match(r.message, /1 problème\(s\) restant\(s\) après 3/);
+    const s = await session(S.id);
+    assert.equal(s.status, 'attention');
+    assert.match(s.message, /Sonar : 1 problème restant/);
+    // nouveau tour, code corrigé : fin normale, pastille verte
+    fs.writeFileSync(FAKE, '[]');
+    await hook('working', { prompt: 'continue' });
+    assert.deepEqual(await hook('idle', { stop_hook_active: false }), {});
+    assert.equal((await session(S.id)).sonarState.state, 'ok');
+    assert.equal((await session(S.id)).status, 'idle');
+    // coupée pour cette session alors que le réglage général est activé
+    await api('PUT', '/api/settings', { sonar: true });
+    await api('POST', `/api/sessions/${S.id}/meta`, { sonar: false });
+    fs.writeFileSync(FAKE, JSON.stringify([issue]));
+    assert.deepEqual(await hook('idle', { stop_hook_active: false }), {});
+    // hook.js : la décision est transmise à Claude Code (decision: block)
+    await api('POST', `/api/sessions/${S.id}/meta`, { sonar: true });
+    const out = require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'hook.js'), 'idle'], {
+      input: JSON.stringify({ session_id: 'x', stop_hook_active: false }),
+      env: { ...ENV, CSM_ID: S.id, CSM_PORT: String(PORT), CSM_TOKEN: token }, encoding: 'utf8',
+    });
+    const d = JSON.parse(out);
+    assert.equal(d.decision, 'block');
+    assert.match(d.reason, /Analyse Sonar/);
+  } finally {
+    await api('PUT', '/api/settings', { sonar: false });
+    await api('DELETE', `/api/sessions/${S.id}`);
+  }
 });
 
 test('plafond de quota d’une session : demande d’enregistrer, pause, reprise à la réinitialisation', async () => {
