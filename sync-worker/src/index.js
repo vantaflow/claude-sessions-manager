@@ -496,9 +496,12 @@ export default {
       // conversation d'une session supprimée : liste, morceaux et place occupée libérés — seulement si la
       // suppression a été appliquée (une suppression plus ancienne que la ligne en vigueur ne touche à rien)
       const gone = dels.filter((u, i) => u && out[i]?.meta?.changes);
-      for (const u of gone) {
-        const parts = (await env.DB.prepare('SELECT space, uid, ver, n, size FROM csm_parts WHERE space = ? AND uid = ?').bind(space, u).all()).results;
-        await env.DB.prepare('DELETE FROM csm_transcripts WHERE space = ? AND uid = ?').bind(space, u).run();
+      // en une seule fois pour toutes les sessions supprimées : le nombre de requêtes D1 par appel est limité
+      // (bien plus bas sur l'offre gratuite), une machine peut en supprimer 500 d'un coup
+      if (gone.length) {
+        const list = JSON.stringify(gone);
+        const parts = (await env.DB.prepare('SELECT space, uid, ver, n, size FROM csm_parts WHERE space = ?1 AND uid IN (SELECT value FROM json_each(?2))').bind(space, list).all()).results;
+        await env.DB.prepare('DELETE FROM csm_transcripts WHERE space = ?1 AND uid IN (SELECT value FROM json_each(?2))').bind(space, list).run();
         await dropParts(env, parts);
       }
       const applied = out.filter(r => r.meta?.changes).length;
