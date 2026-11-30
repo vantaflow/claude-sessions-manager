@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [À venir]
+### Corrigé
+- Serveur de synchro : beaucoup de sessions supprimées d’un coup (500) pouvaient échouer (erreur 500), le serveur faisait deux requêtes par session. Une seule requête pour toutes maintenant. Déjà déployé sur le serveur public.
+
 ## [3.84.3] — 2026-11-30
 ### Corrigé
 - **« Synchro : erreur » (HTTP 500)** : le serveur de synchro public gardait les conversations chiffrées dans Cloudflare R2, désactivé sur le compte. Elles sont maintenant dans la base du Durable Object de chaque espace, incluse dans l'offre Workers gratuite, sans moyen de paiement : au-delà des limites, l'envoi échoue, rien n'est facturé. Place par espace : 900 Mo.
