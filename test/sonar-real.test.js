@@ -72,3 +72,33 @@ test('Sonar réel : JavaScript et C#, seulement les lignes écrites pendant le t
   console.log(`deuxième analyse en ${((Date.now() - t2) / 1000).toFixed(1)} s`);
   await call('DELETE', `/api/sessions/${S.id}`);
 });
+
+test('Sonar réel : projet .NET Framework 4.8 (ancien format) compilé par MSBuild de Visual Studio', { skip: (!REAL || process.platform !== 'win32') && 'CSM_SONAR_REAL=1 sous Windows avec Visual Studio' }, async () => {
+  const repo = path.join(TMP, 'repo-net48'); fs.mkdirSync(path.join(repo, 'old'), { recursive: true });
+  const git = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, stdio: 'pipe' });
+  git('init', '-q');
+  fs.writeFileSync(path.join(repo, 'old', 'Old.csproj'), `<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props')" />
+  <PropertyGroup><Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration><OutputType>Library</OutputType><TargetFrameworkVersion>v4.8</TargetFrameworkVersion><AssemblyName>Old</AssemblyName><OutputPath>bin\\</OutputPath></PropertyGroup>
+  <ItemGroup><Reference Include="System" /></ItemGroup>
+  <ItemGroup><Compile Include="Service.cs" /></ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\\Microsoft.CSharp.targets" />
+</Project>
+`);
+  fs.writeFileSync(path.join(repo, 'old', 'Service.cs'), 'namespace Demo\n{\n    public class Service\n    {\n        public int Ok(int a) { return a; }\n    }\n}\n');
+  git('add', '.'); git('commit', '-q', '-m', 'base');
+  const S = await call('POST', '/api/sessions', { cwd: repo, name: 'sonar-net48' });
+  await waitFor(async () => (await call('GET', '/api/sessions')).find(s => s.id === S.id && s.status === 'idle'), 30000, 'session prête');
+  await call('POST', `/api/sessions/${S.id}/meta`, { sonar: true });
+  await call('POST', '/api/hook', { csm: S.id, event: 'working', data: { prompt: 'écris du code' } });
+  await new Promise(r => setTimeout(r, 1100));
+  fs.writeFileSync(path.join(repo, 'old', 'Service.cs'), 'namespace Demo\n{\n    public class Service\n    {\n        public int Ok(int a) { return a; }\n        public int Calc(int a)\n        {\n            string password = "admin123";\n            if (a == a) { return 1; }\n            return 0;\n        }\n    }\n}\n');
+  const t1 = Date.now();
+  const r = await call('POST', '/api/hook', { csm: S.id, event: 'idle', data: { stop_hook_active: false } });
+  console.log(`analyse .NET Framework en ${((Date.now() - t1) / 1000).toFixed(1)} s\n${r.reason || JSON.stringify(r)}`);
+  assert.equal(r.block, true);
+  assert.match(r.reason, /old\/Service\.cs:8 \[S2068\]/, 'mot de passe en dur');
+  assert.match(r.reason, /old\/Service\.cs:9 \[S1764\]/, 'comparaison identique');
+  await call('DELETE', `/api/sessions/${S.id}`);
+});
