@@ -2,7 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [À venir]
+## [3.85.0] — 2026-11-30
+### Ajouté
+- **Qualité du code : analyse Sonar** (Réglages › Général, ou par session). À la fin de chaque tour, les lignes que Claude vient d'écrire sont analysées avec les règles Sonar ; s'il y a des problèmes, Claude les corrige avant de rendre la main (3 fois au plus par tour, réglable), puis la session attend l'utilisateur avec la liste. Tout se passe sur la machine, sans compte ni serveur : règles Sonar pour Roslyn via `dotnet build` pour le C# (projet non modifié), moteur de SonarQube for IDE pour JavaScript, TypeScript, Python, Java, Go, PHP, HTML et XML. Un seul moteur, lancé au besoin, en priorité basse, arrêté après 5 minutes sans analyse. Pastille Sonar dans la barre de la session.
 ### Corrigé
 - Serveur de synchro : beaucoup de sessions supprimées d’un coup (500) pouvaient échouer (erreur 500), le serveur faisait deux requêtes par session. Une seule requête pour toutes maintenant. Déjà déployé sur le serveur public.
 
