@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.84.3] — 2026-11-30
+### Corrigé
+- **« Synchro : erreur » (HTTP 500)** : le serveur de synchro public gardait les conversations chiffrées dans Cloudflare R2, désactivé sur le compte. Elles sont maintenant dans la base du Durable Object de chaque espace, incluse dans l'offre Workers gratuite, sans moyen de paiement : au-delà des limites, l'envoi échoue, rien n'est facturé. Place par espace : 900 Mo.
+### Ajouté
+- Serveur de synchro : stockage interchangeable (`STORE`). Durable Objects par défaut, stockage compatible S3 en secours (Backblaze B2 : 10 Go gratuits), R2 toujours possible. Procédure de bascule dans le README.
+- Quand le serveur de synchro repart de zéro (nouvelle « époque » de stockage), l'app renvoie tout ce qu'elle a : conversations, règles, skills, agents, notes de Claude, mémoires et coffre. Avant, seules les conversations étaient renvoyées.
+
 ## [3.84.2] — 2026-11-29
 3.84.1 n'a pas été publiée (un test de la compilation Windows supposait un comportement propre à macOS et Linux) ; tout ce qui suit est dans cette version.
 

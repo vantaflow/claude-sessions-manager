@@ -1,4 +1,5 @@
-// Tests du Worker de synchro sur un vrai runtime local (wrangler dev : D1 et R2 locaux, dossier temporaire).
+// Tests du Worker de synchro sur un vrai runtime local (wrangler dev : D1 et Durable Objects locaux, dossier temporaire).
+// CSM_TEST_STORE=s3 : mêmes tests avec le stockage de secours S3, contre un faux serveur S3 (test/s3-mock.mjs).
 // npm test (dans sync-worker/) ; aussi lancé par GitHub Actions avant chaque déploiement.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startS3Mock } from './s3-mock.mjs';
 
 const DIR = path.dirname(fileURLToPath(new URL('.', import.meta.url)));
 // wrangler lancé par node directement : même commande sous Linux, macOS et Windows
@@ -15,7 +17,7 @@ const WRANGLER = process.execPath, W = path.join(DIR, 'node_modules', 'wrangler'
 const PORT = 8800 + Math.floor(Math.random() * 500);
 const U = `http://127.0.0.1:${PORT}`;
 const STATE = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-worker-'));
-let dev;
+let dev, s3;
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 async function space() {
@@ -37,14 +39,19 @@ const V = c => c.repeat(32);
 
 before(async () => {
   execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--file', 'schema.sql'], { cwd: DIR, stdio: 'ignore' });
-  dev = spawn(WRANGLER, [W, 'dev', '--local', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', STATE, '--test-scheduled', '--var', 'RELAY_STALE_MS:1500', '--show-interactive-dev-session=false'], { cwd: DIR, stdio: 'ignore' });
+  const vars = ['RELAY_STALE_MS:1500', 'STORE_EPOCH:test-epoch'];
+  if (process.env.CSM_TEST_STORE === 's3') {
+    s3 = await startS3Mock('csm-test');
+    vars.push('STORE:s3', `S3_ENDPOINT:http://127.0.0.1:${s3.port}`, 'S3_BUCKET:csm-test', 'S3_REGION:test', 'S3_KEY_ID:id', 'S3_SECRET:secret');
+  }
+  dev = spawn(WRANGLER, [W, 'dev', '--local', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', STATE, '--test-scheduled', ...vars.flatMap(v => ['--var', v]), '--show-interactive-dev-session=false'], { cwd: DIR, stdio: process.env.CSM_TEST_LOG ? ['ignore', fs.openSync(process.env.CSM_TEST_LOG, 'w'), fs.openSync(process.env.CSM_TEST_LOG + '.err', 'w')] : 'ignore' });
   for (let i = 0; i < 120; i++) {
     try { if ((await fetch(U + '/health')).ok) return; } catch { }
     await new Promise(r => setTimeout(r, 500));
   }
   throw new Error('wrangler dev ne répond pas');
 });
-after(() => { dev?.kill(); try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { } }); // Windows : fichiers encore verrouillés
+after(() => { dev?.kill(); s3?.close(); try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { } }); // Windows : fichiers encore verrouillés
 
 test('conversation : envoi, relecture, nouvelle version, suppression de la session', async () => {
   const s = await space(), uid = 'sess-aaaaaa', blob = crypto.randomBytes(300000);
@@ -52,14 +59,15 @@ test('conversation : envoi, relecture, nouvelle version, suppression de la sessi
   assert.equal((await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('a'), chunks: 3, updatedAt: 1 })).status, 409, 'morceau manquant');
   const ok = await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('a'), chunks: 2, size: 1, updatedAt: 1 });
   assert.equal(ok.body.applied, true);
-  const list = (await s.j('GET', '/transcripts')).body.items;
+  const listed = (await s.j('GET', '/transcripts')).body, list = listed.items;
+  assert.equal(listed.epoch, 'test-epoch', 'époque du stockage annoncée (les apps renvoient tout quand elle change)');
   assert.equal(list[0].size, 600000, 'taille comptée par le serveur, pas celle annoncée');
   assert.ok(Buffer.from(await (await s.getPart(uid, V('a'), 1)).arrayBuffer()).equals(blob), 'morceau relu identique');
   assert.equal(usage(s.key), 600000);
 
   await s.putPart(uid, V('b'), 0, blob);
   assert.equal((await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('b'), chunks: 1, updatedAt: 2 })).body.applied, true);
-  assert.equal((await s.getPart(uid, V('a'), 0)).status, 404, 'ancienne version effacée de R2');
+  assert.equal((await s.getPart(uid, V('a'), 0)).status, 404, 'ancienne version effacée du stockage');
   assert.equal(usage(s.key), 300000, 'place libérée');
 
   // version plus ancienne refusée : ses morceaux sont retirés
@@ -124,7 +132,8 @@ test('espace : place occupée, puis effacement complet (changement de code)', as
   await s.j('POST', '/sessions', { items: [{ uid: 'sess-dddddd', data: {}, updatedAt: 1 }] });
   const u = (await s.j('GET', '/usage')).body;
   assert.deepEqual([u.bytes, u.sessions, u.transcripts], [5000, 1, 1]);
-  assert.equal(u.max, 1024 * 1024 * 1024, 'limite : 1 Gio par espace');
+  assert.equal(u.max, (process.env.CSM_TEST_STORE === 's3' ? 1024 : 900) * 1024 * 1024, 'limite par espace, sous l’offre gratuite du stockage');
+  assert.equal(u.store, process.env.CSM_TEST_STORE || 'do');
   assert.deepEqual(u.parts, { conversations: { n: 1, bytes: 5000 } }, 'détail par catégorie');
   const other = await space();
   await other.putPart('sess-eeeeee', V('a'), 0, blob);
