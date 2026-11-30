@@ -528,22 +528,40 @@ Les conversations s'envoient et se reçoivent **en flux**, morceau par morceau :
 - **Fermeture, veille, extinction** : à l'arrêt du serveur (mise à jour, *Redémarrer le serveur*), une dernière synchro part avant la sortie (au plus 12 s) ; la mise en veille, l'extinction et le verrouillage de l'écran lancent aussi une synchro. Les derniers renommages, mises en pause et conversations ne restent plus bloqués sur la machine qu'on éteint.
 - **Ne partage ton code qu'avec tes propres machines** : il donne accès à tes sessions et à leurs conversations. **Désactiver** l'efface de cette machine.
 
-**Machines** (Réglages › Synchronisation › *Machines*) : chaque machine de l'espace (nom, système, version de l'app, mémoire choisie, dernière synchro), « cette machine » en tête, et la **place occupée sur le serveur de synchro** (par exemple « 94 Mo sur 1 Go », avec le détail : conversations, configuration de Claude, claude-mem, mémoire intégrée). Ce n'est pas le disque de ta machine : c'est l'espace chiffré partagé par tes machines, limité à 1 Go ; plein, le serveur refuse les nouvelles conversations (le reste continue).
+**Machines** (Réglages › Synchronisation › *Machines*) : chaque machine de l'espace (nom, système, version de l'app, mémoire choisie, dernière synchro), « cette machine » en tête, et la **place occupée sur le serveur de synchro** (par exemple « 94 Mo sur 1 Go », avec le détail : conversations, configuration de Claude, claude-mem, mémoire intégrée). Ce n'est pas le disque de ta machine : c'est l'espace chiffré partagé par tes machines, limité à 900 Mo ; plein, le serveur refuse les nouvelles conversations (le reste continue).
 
 - **Retirer** enlève une machine de la liste ; elle y revient si elle se synchronise encore, puisqu'elle a toujours le code.
 - **Changer de code (couper l'accès d'une machine)…** coupe vraiment l'accès : un nouveau code est créé, tout ce que cette machine a (sessions, conversations, mémoire, configuration) part dans le nouvel espace, puis **l'ancien espace est effacé du serveur**. Les machines restées sur l'ancien code reçoivent « code refusé » ; saisis le nouveau code sur celles que tu gardes (Réglages › Synchronisation › J'ai déjà un code), elles y renvoient alors ce qu'elles ont.
 
-**Serveur de synchro** : par défaut, l'app utilise le serveur public du projet (Worker Cloudflare : métadonnées dans une base D1, conversations chiffrées dans R2, jusqu'à 1 Go par espace). Il ne voit jamais le code ni le contenu en clair, et limite la création d'espaces et la place occupée. **Code créé avant la 3.8** : il avait été tiré par le serveur ; il continue de fonctionner (rattaché automatiquement à la nouvelle clé d'accès), mais pour un chiffrement de bout en bout strict, crée un nouveau code (Désactiver, puis Créer un code) et saisis-le sur tes autres machines. Tu peux héberger le tien (gratuit) avec [`sync-worker/`](sync-worker), puis mettre son adresse dans Réglages › Synchronisation › Avancé › **Serveur** :
+**Serveur de synchro** : par défaut, l'app utilise le serveur public du projet (Worker Cloudflare : métadonnées dans une base D1, conversations chiffrées dans la base du Durable Object de chaque espace, jusqu'à 900 Mo par espace ; offre Workers gratuite, sans moyen de paiement : au-delà des limites, l'envoi échoue, rien n'est facturé). Il ne voit jamais le code ni le contenu en clair, et limite la création d'espaces et la place occupée. **Code créé avant la 3.8** : il avait été tiré par le serveur ; il continue de fonctionner (rattaché automatiquement à la nouvelle clé d'accès), mais pour un chiffrement de bout en bout strict, crée un nouveau code (Désactiver, puis Créer un code) et saisis-le sur tes autres machines. Tu peux héberger le tien (gratuit) avec [`sync-worker/`](sync-worker), puis mettre son adresse dans Réglages › Synchronisation › Avancé › **Serveur** :
 
 ```bash
 cd sync-worker
 npx wrangler d1 create csm-sync          # puis mets son database_id dans wrangler.toml
 npx wrangler d1 execute csm-sync --remote --file schema.sql
-npx wrangler r2 bucket create csm-sync-chunks   # morceaux chiffrés des conversations (R2 gratuit : 10 Go)
 npx wrangler deploy                       # affiche l'adresse https://csm-sync.<toi>.workers.dev
 ```
 
-Mise à jour d'un serveur existant : `npx wrangler d1 execute csm-sync --remote --file migrations/2026-10-02-parts-ok.sql` une fois, puis `npx wrangler deploy`. Les tests du Worker : `cd sync-worker && npm install && npm test` (serveur local, D1 et R2 locaux) ; GitHub Actions les lance à chaque modification et déploie au tag si le secret `CLOUDFLARE_API_TOKEN` est configuré.
+Mise à jour d'un serveur existant : `npx wrangler d1 execute csm-sync --remote --file migrations/2026-10-02-parts-ok.sql` une fois, puis `npx wrangler deploy`.
+
+**Stockage des conversations chiffrées** (`STORE` dans `sync-worker/wrangler.toml`, code dans `sync-worker/src/store.js`) :
+
+| `STORE` | Où | Gratuit | Au-delà |
+|---|---|---|---|
+| `do` (par défaut) | base SQLite du Durable Object de chaque espace | 1 Go par espace, 5 Go au total, sans carte | l'envoi échoue, rien n'est facturé |
+| `s3` (plan de secours) | tout stockage compatible S3, par exemple Backblaze B2 | B2 : 10 Go, sans carte | B2 facture si aucun plafond n'est réglé : mettre *Caps & Alerts* à 0 $ |
+| `r2` | Cloudflare R2 | 10 Go | demande un moyen de paiement, facturé au-delà |
+
+Passer au plan de secours (Backblaze B2) :
+1. Créer un bucket privé, régler son cycle de vie sur « Keep only the last version » et les plafonds à 0 $.
+2. Créer une clé d'application limitée à ce bucket (lecture et écriture). La clé maître ne marche pas avec l'accès S3.
+3. `npx wrangler secret put S3_KEY_ID` puis `npx wrangler secret put S3_SECRET` (keyID et applicationKey).
+4. Dans `wrangler.toml` : `STORE = "s3"`, décommenter `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, et **changer `STORE_EPOCH`** (par exemple la date du jour).
+5. `npx wrangler d1 execute csm-sync --remote --command "DELETE FROM csm_parts; DELETE FROM csm_transcripts; DELETE FROM csm_usage;"` puis `npx wrangler deploy`.
+
+La nouvelle époque (`STORE_EPOCH`) prévient les apps (3.84.3 et plus) que le serveur repart de zéro : chacune renvoie ses conversations, sa configuration de Claude, ses mémoires et son coffre au tour suivant. Les données ne sont jamais perdues : chaque machine garde les siennes.
+
+Les tests du Worker : `cd sync-worker && npm install && npm test` (serveur local, deux séries : Durable Objects, puis S3 contre un faux serveur S3) ; GitHub Actions les lance à chaque modification et déploie au tag si le secret `CLOUDFLARE_API_TOKEN` est configuré.
 
 Chaque code a son propre espace. Le serveur refuse tout code qu'il n'a pas créé et ne stocke que les champs listés plus haut.
 
