@@ -474,7 +474,9 @@ function connect() {
       window.dispatchEvent(new CustomEvent('csm:memai', { detail: m.id })); // onglet Mémoire du panneau
     } else if (m.t === 'templates' || m.t === 'prompts') {
       window.dispatchEvent(new CustomEvent(`csm:${m.t}`, { detail: m[m.t] }));
-    } else if (m.t === 'removed') {
+    } else if (m.t === 'sonar') {
+    window.csmFeatures.renderSonar?.(m.status);
+  } else if (m.t === 'removed') {
       removeLocal(m.id);
       panes = panes.map(x => (x === m.id ? null : x));
       if (active === m.id) active = visibleIds()[0] || sorted()[0]?.id || null;
@@ -842,6 +844,24 @@ function stateText(s, sep) {
   if (!s.alive && s.paused) return /^en pause sur /.test(s.message || '') ? t('en pause sur') + ' ' + s.message.slice(13) : t('en pause');
   return `${STATUS_LABEL[s.status] || s.status}${s.message && s.status !== 'working' ? sep + t(s.message) : ''}`;
 }
+// Analyse Sonar (lib/sonar.js) : activée pour la session (choix de la session, sinon réglage général)
+const sonarOn = s => (s.sonar === true || s.sonar === false ? s.sonar : !!SETTINGS.sonar);
+function renderSonarBadge(s) {
+  const b = $('#curSonar'), st = s.sonarState || {};
+  b.hidden = !sonarOn(s);
+  if (b.hidden) return;
+  b.className = `sonarBadge ${st.state || ''}`;
+  b.textContent = st.state === 'running' ? t('Sonar…') : st.state === 'ok' ? t('Sonar ✓') : st.state === 'issues' ? `Sonar · ${st.n}` : st.state === 'error' ? t('Sonar : erreur') : 'Sonar';
+  b.title = st.state === 'issues' ? (st.issues || []).map(i => `${i.f}:${i.l} [${i.r}] ${i.m}`).join('\n') + (st.n > (st.issues || []).length ? `\n… (${st.n})` : '') + '\n\n' + t('Cliquer pour relancer l’analyse')
+    : st.state === 'error' ? `${st.message || ''}\n\n${t('Cliquer pour relancer l’analyse')}`
+    : t('Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour analyser maintenant les fichiers modifiés.');
+}
+$('#curSonar').onclick = () => {
+  const s = sessions.get(active);
+  if (!s || s.sonarState?.state === 'running') return;
+  api('POST', `/api/sessions/${s.id}/sonar`).catch(e => toast(t(e.message), true));
+};
+
 function renderBar() {
   const s = sessions.get(active);
   if (!s) return;
@@ -855,6 +875,7 @@ function renderBar() {
   $('#btnPause').hidden = !s.alive; // en pause / arrêtée : « Reprendre » à la place
   $('#btnRestart .lbl').textContent = s.alive ? t('Relancer') : (s.claudeSessionId ? t('Reprendre') : t('Relancer'));
   window.csmFeatures?.renderTypeBar?.(s); // type de session d'une extension (public/extensions.js)
+  renderSonarBadge(s);
   $('#curBranch').hidden = !s.worktree;
   $('#curBranch').textContent = s.worktree ? `⎇ ${s.worktree.branch}` : '';
   $('#curBranch').title = s.worktree ? `${t('Worktree')} : ${s.worktree.path}\n${t('base')} : ${s.worktree.base}` : '';
@@ -1189,6 +1210,7 @@ function moreItems(id) {
     [t('Mettre en pause'), () => pauseSession(id), { disabled: !s.alive }],
     [t('Mettre en veille'), () => api('POST', `/api/sessions/${id}/sleep`).catch(e => toast(t(e.message), true)), { disabled: !s.alive || s.status === 'working' || s.status === 'attention' }],
     [s.noSleep ? t('Autoriser la mise en veille') : t('Ne jamais mettre en veille'), () => api('POST', `/api/sessions/${id}/meta`, { noSleep: !s.noSleep })],
+    [sonarOn(s) ? t('Désactiver l’analyse Sonar pour cette session') : t('Activer l’analyse Sonar pour cette session'), () => api('POST', `/api/sessions/${id}/meta`, { sonar: !sonarOn(s) })],
     [window.csmFeatures.quotaStopLabel?.(s) || t('Plafond de quota…'), () => window.csmFeatures.openQuotaStop(id)],
     [t('Arrêter'), () => api('POST', `/api/sessions/${id}/kill`), { disabled: !s.alive }],
     ...(window.csmNative?.toTray ? ['-', [trayLabel(), () => window.csmNative.toTray()]] : []),

@@ -203,6 +203,19 @@ Bouton **± Modifications** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>) ou ⋯
 
 **Exporter une conversation** : ⋯ › Exporter → Markdown (fichier ou presse-papiers) ou impression / PDF.
 
+### Qualité du code : analyse Sonar
+
+Réglages › Général › **Qualité du code (Sonar)**, ou pour une seule session : clic droit › *Activer l'analyse Sonar pour cette session*. À la fin de chaque tour où Claude a modifié du code, CSM analyse **les lignes qu'il vient d'écrire** avec les règles Sonar. S'il trouve des problèmes (bug, faille, mot de passe en dur, code mort, erreur de compilation…), Claude ne rend pas la main : il reçoit la liste et corrige. Au plus 3 fois par tour (réglable), puis la session passe en « attend une réponse » avec les problèmes restants.
+
+- **Tout se passe sur ta machine** : pas de compte, pas de serveur, rien n'est envoyé. Azure DevOps, GitHub ou le pipeline du projet ne sont pas touchés.
+- **C#** : les règles Sonar pour Roslyn (`SonarAnalyzer.CSharp`), ajoutées par CSM à un `dotnet build` du projet qui contient le fichier, sans modifier le projet. Il faut le SDK .NET (`dotnet`).
+- **JavaScript, TypeScript, Python, Java, Go, PHP, HTML, XML** : le moteur de SonarQube for IDE, avec son propre Java. **Kotlin** n'est pas couvert.
+- **Seulement le code écrit pendant le tour** (lignes ajoutées ou modifiées dans un dépôt git) : le code existant autour n'est pas reproché à Claude.
+- **Performances** : un seul moteur pour toutes les sessions, lancé seulement à la fin d'un tour qui a modifié du code, en priorité basse, arrêté après 5 minutes sans analyse (environ 570 Mo de mémoire tant qu'il tourne). Une fois chaud, environ une demi-seconde par fichier.
+- **Installation** : à la première activation, une seule fois (environ 250 Mo, versions et empreintes vérifiées).
+- **Pastille Sonar** dans la barre de la session : en cours, ✓, ou le nombre de problèmes (survol : la liste ; clic : nouvelle analyse des fichiers modifiés).
+- **Règles ignorées** : par défaut `S1220`, `S3903` (paquet ou espace de noms manquant) et `S1135` (TODO). Les erreurs de compilation ne sont jamais ignorées.
+
 ### Skills disponibles
 
 Bouton **Skills** (pièce de puzzle, à droite de « Rechercher, agir… » en haut de la barre latérale), <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd>, ⋯ › Skills disponibles, ou la palette : la fenêtre **Skills disponibles** liste **tous les skills que tu peux lancer dans CSM**, avec ce que fait chacun (la description de son `SKILL.md`) : *Personnels* (`~/.claude/skills`), un groupe par **plugin activé** (`/plugin:nom`), puis ceux du **dossier de la session active** (`.claude/skills`). Ce n'est pas un historique : rien n'indique qu'un skill a déjà servi.

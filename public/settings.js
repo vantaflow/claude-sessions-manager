@@ -39,6 +39,7 @@
       saveSettings({ [k]: v });
       if (k === 'memoryEngine') api('GET', '/api/sync').then(renderEngine).catch(() => { });
       if (k === 'memoryAI') renderAiState();
+      if (k === 'sonar') { if (v) api('POST', '/api/sonar/install').then(renderSonar).catch(() => { }); else renderSonar(); }
       if (k === 'remoteControl') setTimeout(() => window.csmFeatures.renderRemote?.(), 1500);
       // réglages lus par Claude Code au démarrage : proposer de relancer les sessions ouvertes
       if (['replyLanguage', 'memoryEngine', 'memoryAI', 'autoCompactWindow', 'statusLine', 'commitSignature', 'classicTerminal', 'rtk'].includes(k)) setTimeout(offerApply, 400);
@@ -177,10 +178,24 @@
     });
     $('#memAiBackStop')?.addEventListener('click', async () => { await api('DELETE', '/api/memory/ai/backfill'); renderAiState(); });
   }
+  // Analyse Sonar (lib/sonar.js) : état de l'installation du moteur (une fois, au premier usage)
+  async function renderSonar(st) {
+    const el = $('#sonarState'); if (!el) return;
+    if (!st || !('installed' in st)) { try { st = await api('GET', '/api/sonar'); } catch { return; } }
+    if (!st.supported) { el.textContent = t('Pas disponible sur ce système.'); return; }
+    const csharp = st.dotnet ? '' : ` ${t('C# : SDK .NET introuvable (dotnet), les fichiers C# ne sont pas analysés.')}`;
+    el.innerHTML = st.installing ? `${t('Installation du moteur')}… ${st.progress} %`
+      : st.error ? `⚠ ${esc(st.error)} <button type="button" id="sonarRetry">${t('Réessayer')}</button>`
+      : st.installed ? `${t('Moteur installé')} (SonarQube for IDE ${esc(st.version)}, ${t('règles C#')} ${esc(st.csharp)}). ${t('Langages : C#, JavaScript, TypeScript, Python, Java, Go, PHP, HTML, XML. Kotlin n’est pas couvert.')}${csharp}`
+      : `${t('Le moteur s’installe à la première activation (environ 250 Mo, une seule fois).')}`;
+    $('#sonarRetry')?.addEventListener('click', () => api('POST', '/api/sonar/install').then(renderSonar));
+  }
+  window.csmFeatures.renderSonar = renderSonar;
   function renderEngine(st) {
     const el = $('#memEngineInfo');
     if (!el || !st) return;
     renderAiState();
+    renderSonar();
     $('#memSuggest').hidden = st.memSuggest !== 'claude-mem' || SETTINGS.memoryEngine === 'claude-mem';
     if (SETTINGS.memoryEngine === 'off') { el.textContent = t('Mémoire désactivée : choisis-en une pour l’activer.'); return; }
     const mi = st.memInstall || '';
