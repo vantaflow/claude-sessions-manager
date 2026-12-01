@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.86.0] — 2026-12-01
+### Ajouté
+- **Chaque session sait qu'elle tourne dans CSM.** Au démarrage, à la reprise, après `/clear` et après un compactage, Claude reçoit le contexte de la session (nom, groupe, dossier, worktree) et les règles de CSM qui s'appliquent : sessions voisines et messages entre elles, ne jamais arrêter CSM ni les autres `claude`, veille, pause et reprise sur une autre machine, messages automatiques (file d'attente, demandes programmées, plafond de quota), mémoire IA, secrets du coffre, commits sans signature, analyse Sonar, Remote Control. Une règle n'apparaît que si elle s'applique. Réglages › Général (activé par défaut).
+
 ## [3.85.2] — 2026-12-01
 (La 3.85.1 n'a pas été publiée : un test n'était pas à jour.)
 

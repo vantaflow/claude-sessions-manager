@@ -3877,6 +3877,27 @@ test('affichage classique de Claude Code par défaut (défilement du terminal), 
     assert.equal(await modeOf({ classicTerminal: false }), 'plein-ecran', 'décoché : plein écran de Claude Code');
   } finally { c.ws.close(); await api('PUT', '/api/settings', { classicTerminal: true }); }
 });
+test('contexte CSM : chaque session sait qu’elle tourne dans CSM (démarrage, reprise, compactage), réglage pour le couper', async () => {
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'contexte-csm', group: 'Clients/Acme' });
+  await idle(S.id);
+  const start = source => api('POST', '/api/hook', { csm: S.id, event: 'start', data: { source } });
+  try {
+    for (const src of ['startup', 'resume', 'compact']) {
+      const r = await start(src);
+      assert.match(r.context || '', /Claude Sessions Manager \(CSM\)/, `contexte au ${src}`);
+      assert.match(r.context, /« contexte-csm », groupe « Clients › Acme »/);
+      assert.match(r.context, /Ne jamais arrêter, tuer ni relancer CSM/);
+    }
+    assert.match((await start('startup')).context, /aucune ligne d'attribution/, 'commits sans signature (réglage par défaut)');
+    assert.doesNotMatch((await start('startup')).context, /Qualité du code/, 'Sonar coupé : pas de règle Sonar');
+    await api('PUT', '/api/settings', { csmContext: false });
+    assert.doesNotMatch((await start('startup')).context || '', /Claude Sessions Manager/, 'réglage coupé');
+  } finally {
+    await api('PUT', '/api/settings', { csmContext: true });
+    await api('DELETE', `/api/sessions/${S.id}`);
+  }
+});
+
 test('skills : /api/skills liste ceux du dossier, les personnels et les commandes, avec la commande qui les appelle', async () => {
   const sk = path.join(HOME, '.claude', 'skills', 'srv-skill');
   fs.mkdirSync(sk, { recursive: true });
