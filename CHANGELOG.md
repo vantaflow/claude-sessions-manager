@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.85.1] — 2026-12-01
+### Corrigé
+- **« Réduire dans la zone de notification » manquait au clic droit sur une session** : le menu reprenait celui du bouton ⋯ en retirant son dernier élément, qui était devenu cette entrée (et le doublon « Arrêter » restait). L'entrée est de retour en fin de menu, « Arrêter » n'y figure plus qu'une fois. Si l'icône de la zone de notification n'a pas pu être créée, la fenêtre est réduite dans la barre des tâches au lieu de ne rien faire.
+### Modifié
+- **Skills disponibles** liste aussi les commandes (`~/.claude/commands`, celles du dossier et des plugins), marquées « commande », avec *Lancer* et les raccourcis. Elles étaient déjà synchronisées entre machines (Agents et commandes) mais n'apparaissaient pas dans la fenêtre.
+
 ## [3.85.0] — 2026-11-30
 ### Ajouté
 - **Qualité du code : analyse Sonar** (Réglages › Général, ou par session). À la fin de chaque tour, les lignes que Claude vient d'écrire sont analysées avec les règles Sonar ; s'il y a des problèmes, Claude les corrige avant de rendre la main (3 fois au plus par tour, réglable), puis la session attend l'utilisateur avec la liste. Tout se passe sur la machine, sans compte ni serveur : règles Sonar pour Roslyn pour le C# (projet non modifié), via `dotnet build` ou, pour les projets .NET Framework, MSBuild de Visual Studio ; moteur de SonarQube for IDE pour JavaScript, TypeScript, Python, Java, Go, PHP, HTML et XML. Un seul moteur, lancé au besoin, en priorité basse, arrêté après 5 minutes sans analyse. Pastille Sonar dans la barre de la session.

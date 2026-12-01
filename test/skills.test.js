@@ -1,5 +1,5 @@
 'use strict';
-// Liste des skills d'une session (pas les commandes) (lib/skills.js) : sources, noms d'appel, descriptions, plugins coupés.
+// Liste des skills et commandes d'une session (lib/skills.js) : sources, noms d'appel, descriptions, plugins coupés.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -48,8 +48,12 @@ test('sources, commandes d’appel et descriptions', () => {
   assert.equal(by['/revue'].source, 'user');
   assert.equal(by['/plie'].description, 'Première ligne et la suite');
   assert.equal(by['/plie'].args, '<fichier>');
-  assert.ok(!by['/deploie'] && !by['/git:nettoie'] && !by['/outils:rapport'], 'les commandes (commands/*.md) ne sont pas listées');
-  assert.ok(l.every(s => s.kind === 'skill'));
+  // commandes (commands/**/*.md) : listées comme les skills, le sous-dossier ne change pas le nom
+  assert.equal(by['/deploie'].kind, 'command');
+  assert.equal(by['/deploie'].description, 'Déploie en recette');
+  assert.equal(by['/nettoie'].description, 'Nettoie les branches fusionnées');
+  assert.equal(by['/outils:rapport'].args, '[semaine]');
+  assert.equal(by['/revue'].kind, 'skill');
   assert.equal(by['/outils:mesure'].plugin, 'outils');
   assert.equal(by['/commun'].description, 'version du dossier', 'le dossier passe avant le personnel');
   assert.equal(l.filter(s => s.command === '/commun').length, 1);
