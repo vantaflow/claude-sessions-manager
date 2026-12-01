@@ -71,6 +71,26 @@ test('créer une session depuis l’interface et échanger', async () => {
   await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: bonjour e2e')) return true; return false; }, null, { timeout: 45000 });
 });
 
+test('clic droit sur une session : « Réduire dans la zone de notification » présent et range la fenêtre', async () => {
+  const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+  const wasVisible = await visible();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].show());
+  try {
+    const id = await win.evaluate(() => [...sessions.values()].find(s => s.name === 'e2e').id);
+    await win.click(`#list li[data-id="${id}"]`, { button: 'right' });
+    const labels = await win.evaluate(() => [...document.querySelectorAll('#ctx button')].map(b => b.firstChild.textContent));
+    assert.equal(labels.filter(l => l === 'Arrêter').length, 1, '« Arrêter » une seule fois');
+    assert.equal(labels.at(-1), process.platform === 'darwin' ? 'Réduire dans la barre des menus' : 'Réduire dans la zone de notification', 'en fin de menu');
+    await win.locator('#ctx button').last().click();
+    await new Promise(r => setTimeout(r, 500));
+    // pendant les tests, pas d'icône dans la zone de notification (CSM_HIDE_WINDOW) : la fenêtre est réduite
+    assert.ok(await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; return !w.isVisible() || w.isMinimized(); }), 'fenêtre rangée');
+  } finally {
+    await app.evaluate(({ BrowserWindow }, was) => { const w = BrowserWindow.getAllWindows()[0]; w.restore(); if (was) w.show(); else w.hide(); }, wasVisible);
+    await app.evaluate(({ app: a }) => a.dock?.show?.()); // macOS : le choix explicite retire aussi l'icône du Dock
+  }
+});
+
 test('filtre par état : En cours, En veille, Travaillent, Attendent ; re-clic = toutes (nombres, groupes masqués, gardé)', async () => {
   const shown = () => win.evaluate(() => [...document.querySelectorAll('#list li[data-id]')].map(li => sessions.get(li.dataset.id)?.name));
   assert.ok((await shown()).includes('e2e'));

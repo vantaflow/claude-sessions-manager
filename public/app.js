@@ -1085,10 +1085,11 @@ function sessionItems(id) {
     [t('Ouvrir dans…'), () => showMenu(openItems(id), ...lastMenuPos)],
     ['Copier le chemin', () => clip.copy(s.cwd)],
     '-',
-    ...moreItems(id).slice(0, -1),
+    ...moreItems(id, true),
     ...(s.claudeSessionId ? [['Copier l’identifiant de session', () => clip.copy(s.claudeSessionId)]] : []),
     '-',
     ['Fermer', () => closeSession(id), { kbd: id === active ? `${MOD}+Alt+W` : '' }],
+    ...trayItems(),
   ];
 }
 // Menu clic droit sur une session de la liste.
@@ -1186,7 +1187,8 @@ $('#emptyNew').onclick = () => openNew();
 $('#btnCompact').onclick = () => saveSettings({ compactSidebar: !SETTINGS.compactSidebar });
 $('#paneHintX').onclick = () => { LS.set('csm.paneHintOff', true); updatePaneHint(); };
 document.querySelectorAll('[data-layout]').forEach(b => { b.onclick = () => setLayout(b.dataset.layout); });
-function moreItems(id) {
+// forList : menu du clic droit sur une session, qui a déjà « Arrêter » en tête et la zone de notification à la fin
+function moreItems(id, forList = false) {
   const s = sessions.get(id); if (!s) return [];
   return [
     [t('File d’attente…'), () => window.csmFeatures.openQueue(id), { kbd: `${MOD}+Alt+Q` }],
@@ -1213,11 +1215,11 @@ function moreItems(id) {
     [s.noSleep ? t('Autoriser la mise en veille') : t('Ne jamais mettre en veille'), () => api('POST', `/api/sessions/${id}/meta`, { noSleep: !s.noSleep })],
     [sonarOn(s) ? t('Désactiver l’analyse Sonar pour cette session') : t('Activer l’analyse Sonar pour cette session'), () => api('POST', `/api/sessions/${id}/meta`, { sonar: !sonarOn(s) })],
     [window.csmFeatures.quotaStopLabel?.(s) || t('Plafond de quota…'), () => window.csmFeatures.openQuotaStop(id)],
-    [t('Arrêter'), () => api('POST', `/api/sessions/${id}/kill`), { disabled: !s.alive }],
-    ...(window.csmNative?.toTray ? ['-', [trayLabel(), () => window.csmNative.toTray()]] : []),
+    ...(forList ? [] : [[t('Arrêter'), () => api('POST', `/api/sessions/${id}/kill`), { disabled: !s.alive }], ...trayItems()]),
   ];
 }
 // Réduire (bouton de la fenêtre) va dans la barre des tâches ; la zone de notification se choisit ici
+const trayItems = () => (window.csmNative?.toTray ? ['-', [trayLabel(), () => window.csmNative.toTray()]] : []);
 const trayLabel = () => window.csmNative?.platform === 'darwin' ? t('Réduire dans la barre des menus') : t('Réduire dans la zone de notification');
 $('#btnKill').onclick = () => active && api('POST', `/api/sessions/${active}/kill`);
 // Pause : arrêt, puis mémoire et synchro enregistrées avant de rendre la main (le serveur attend les deux)
