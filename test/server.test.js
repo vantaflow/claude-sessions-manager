@@ -4009,6 +4009,51 @@ test('sessions entre elles : une session voit les autres et réveille une sessio
   }
 });
 
+test('sessions entre machines : une session d’une machine réveille une session en veille d’une autre, par le relais (accès limité)', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer();
+  const c = await wsClient();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'cle-azure' });
+  try {
+    await idle(S.id);
+    c.input(S.id, 'avant-dodo\r');
+    await waitFor(() => (c.out[S.id] || '').includes('echo: avant-dodo'), 15000, 'conversation commencée');
+    await idle(S.id);
+    await api('POST', `/api/sessions/${S.id}/sleep`);
+    await waitFor(async () => { const x = await session(S.id); return x.sleeping && !x.alive; }, 15000, 'mise en veille');
+    // pilotage NON autorisé : seules les routes des sessions entre elles passent
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-maison' });
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-portable' });
+    await waitFor(async () => (await api('GET', '/api/remote/status')).host.connected, 10000, 'joignable par le relais sans pilotage');
+    await waitFor(async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); return (await B.call('GET', '/api/remote/machines')).body.find(m => m.name === 'pc-maison' && m.peers); }, 15000, 'machine vue');
+    const pcDev = (await B.call('GET', '/api/remote/machines')).body.find(m => m.name === 'pc-maison').dev;
+    assert.equal((await B.call('POST', '/api/remote/open', { dev: pcDev })).status, 409, 'toujours pas pilotable');
+    const list = await B.call('GET', '/api/peers');
+    assert.equal(list.status, 200, list.text);
+    const it = list.body.find(x => x.name === 'cle-azure' && x.machine === 'pc-maison');
+    assert.ok(it, list.text);
+    assert.equal(it.state, 'en veille');
+    assert.equal((await api('GET', '/api/remote/status')).host.pilots.length, 0, 'pas affichée comme pilotée');
+    const w = await B.call('POST', '/api/peers/wake', { session: 'cle-azure', machine: 'pc-maison', message: 'lance-la-commande' });
+    assert.equal(w.status, 200, w.text);
+    assert.match(w.body.text, /« cle-azure » sur pc-maison se réveille/);
+    await waitFor(() => (c.out[S.id] || '').includes('lance-la-commande'), 20000, 'message reçu sur l’autre machine');
+    assert.match(c.out[S.id], /de la machine mac-portable \(via CSM\)/);
+    // sans préciser la machine : trouvée ailleurs ; machine fermée aux autres : refusée
+    assert.equal((await B.call('POST', '/api/peers/wake', { session: 'cle-azure', message: 'encore' })).status, 200);
+    await api('PUT', '/api/settings', { peerMachines: false });
+    const no = await B.call('POST', '/api/peers/wake', { session: 'cle-azure', machine: 'pc-maison', message: 'refuse' });
+    assert.ok(no.status >= 400, no.text);
+  } finally {
+    c.ws.close();
+    await api('DELETE', `/api/sessions/${S.id}`);
+    await api('PUT', '/api/settings', { syncCode: '', syncServer: '', peerMachines: true });
+    await B.stop(); fake.srv.close();
+  }
+});
+
 test('veille : busyBelow trouve une commande de Claude Code sous le processus de la session', () => {
   const { busyBelow } = require('../lib/sleep');
   const table = [{ pid: 10, ppid: 1, cmd: 'claude' }, { pid: 11, ppid: 10, cmd: 'node mcp-server.js' }, { pid: 12, ppid: 11, cmd: '/bin/zsh -c source ~/.claude/shell-snapshots/snap.sh && gradle test' }, { pid: 20, ppid: 1, cmd: '/bin/zsh -c source shell-snapshots/x' }];

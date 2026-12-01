@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.88.0] — 2026-12-01
+### Ajouté
+- **Les sessions se parlent d'une machine à l'autre.** Avec la synchronisation, l'outil `sessions` liste aussi les sessions des autres machines, et `reveiller` (nouveau paramètre `machine`, facultatif) leur écrit ou les réveille : utile pour demander à une session d'une autre machine ce qu'elle seule peut faire (clé, accès, réseau). Passage par le relais chiffré du pilotage à distance, en accès limité aux routes des sessions entre elles : la machine appelée n'est pas pilotable et n'affiche pas de pilote ; une requête venue d'une autre machine n'est jamais relayée plus loin. Réglage « Aussi avec les sessions de mes autres machines » (coché par défaut, jamais changé à distance). Les deux machines doivent être en 3.88.0 ou plus.
+
 ## [3.87.2] — 2026-12-01
 ### Corrigé
 - **macOS : l'app ne démarrait plus après une mise à jour interrompue** (« Library not loaded: Electron Framework »). La mise à jour s'installe quand l'app se ferme ; l'ancienne version était vidée puis la nouvelle recopiée (~400 Mo). Un Mac éteint ou redémarré pendant cette copie laissait une app incomplète. La nouvelle version est maintenant copiée à côté, puis échangée en deux renommages : une coupure garde l'ancienne version intacte.
