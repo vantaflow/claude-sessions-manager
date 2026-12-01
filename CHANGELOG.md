@@ -2,7 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.85.1] — 2026-12-01
+## [3.85.2] — 2026-12-01
+(La 3.85.1 n'a pas été publiée : un test n'était pas à jour.)
+
 ### Corrigé
 - **« Réduire dans la zone de notification » manquait au clic droit sur une session** : le menu reprenait celui du bouton ⋯ en retirant son dernier élément, qui était devenu cette entrée (et le doublon « Arrêter » restait). L'entrée est de retour en fin de menu, « Arrêter » n'y figure plus qu'une fois. Si l'icône de la zone de notification n'a pas pu être créée, la fenêtre est réduite dans la barre des tâches au lieu de ne rien faire.
 ### Modifié
