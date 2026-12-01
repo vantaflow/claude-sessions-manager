@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.87.0] — 2026-12-01
+### Ajouté
+- **Une session peut réveiller une autre session en veille.** Les messages de Claude Code (SendMessage) n'atteignent pas une session en veille : son Claude est arrêté. Chaque session reçoit deux outils de CSM (serveur MCP csm-memoire) : `sessions` liste les autres sessions et leur état, `reveiller` réveille une session dans sa conversation avec un message, reçu dès qu'elle est prête et signé de la session d'origine. Sur une session éveillée, le message part tout de suite si elle est prête, à la fin de son tour si elle travaille. Une session en pause, arrêtée ou verrouillée reste réservée à l'utilisateur. Le contexte donné à chaque session l'explique. Suit le réglage « Accepter les messages entre sessions ».
+
 ## [3.86.0] — 2026-12-01
 ### Ajouté
 - **Chaque session sait qu'elle tourne dans CSM.** Au démarrage, à la reprise, après `/clear` et après un compactage, Claude reçoit le contexte de la session (nom, groupe, dossier, worktree) et les règles de CSM qui s'appliquent : sessions voisines et messages entre elles, ne jamais arrêter CSM ni les autres `claude`, veille, pause et reprise sur une autre machine, messages automatiques (file d'attente, demandes programmées, plafond de quota), mémoire IA, secrets du coffre, commits sans signature, analyse Sonar, Remote Control. Une règle n'apparaît que si elle s'applique. Réglages › Général (activé par défaut).
