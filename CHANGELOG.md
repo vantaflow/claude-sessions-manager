@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.87.2] — 2026-12-01
+### Corrigé
+- **macOS : l'app ne démarrait plus après une mise à jour interrompue** (« Library not loaded: Electron Framework »). La mise à jour s'installe quand l'app se ferme ; l'ancienne version était vidée puis la nouvelle recopiée (~400 Mo). Un Mac éteint ou redémarré pendant cette copie laissait une app incomplète. La nouvelle version est maintenant copiée à côté, puis échangée en deux renommages : une coupure garde l'ancienne version intacte.
+
 ## [3.87.1] — 2026-12-01
 ### Corrigé
 - Test de la liste des outils du serveur MCP csm-memoire mis à jour (la 3.87.0 n'est pas sortie).
