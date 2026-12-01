@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.87.1] — 2026-12-01
+### Corrigé
+- Test de la liste des outils du serveur MCP csm-memoire mis à jour (la 3.87.0 n'est pas sortie).
+
 ## [3.87.0] — 2026-12-01
 ### Ajouté
 - **Une session peut réveiller une autre session en veille.** Les messages de Claude Code (SendMessage) n'atteignent pas une session en veille : son Claude est arrêté. Chaque session reçoit deux outils de CSM (serveur MCP csm-memoire) : `sessions` liste les autres sessions et leur état, `reveiller` réveille une session dans sa conversation avec un message, reçu dès qu'elle est prête et signé de la session d'origine. Sur une session éveillée, le message part tout de suite si elle est prête, à la fin de son tour si elle travaille. Une session en pause, arrêtée ou verrouillée reste réservée à l'utilisateur. Le contexte donné à chaque session l'explique. Suit le réglage « Accepter les messages entre sessions ».
