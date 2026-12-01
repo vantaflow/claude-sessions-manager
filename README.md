@@ -224,7 +224,8 @@ Bouton **Skills** (pièce de puzzle, à droite de « Rechercher, agir… » en h
 - **Lancer** écrit `/nom ` dans la saisie de la **session active** et ferme la fenêtre : tu ajoutes ta demande puis Entrée.
 - **⌨** range un skill sur un raccourci <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>1</kbd>…<kbd>9</kbd>, utilisable depuis le terminal (re-clic pour le retirer). Les raccourcis sont rappelés en haut de la fenêtre.
 - Palette (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>) : section **Skills** ; le préfixe `@` n'affiche qu'eux.
-- Les plugins coupés (réglages de Claude Code ou du dossier, claude-mem quand la mémoire IA est active) n'apparaissent pas, ni les commandes `commands/*.md`.
+- Les **commandes** (`~/.claude/commands/*.md`, `.claude/commands` du dossier, celles des plugins) y figurent aussi, marquées « commande », avec les mêmes boutons *Lancer* et ⌨.
+- Les plugins coupés (réglages de Claude Code ou du dossier, claude-mem quand la mémoire IA est active) n'apparaissent pas.
 
 ## 9. Historique et sessions ouvertes dans un terminal
 
