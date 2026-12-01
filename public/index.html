@@ -446,6 +446,7 @@
         <label>Prévenir combien de jours avant <input type="number" min="1" max="30" data-set="authWarnDays"></label>
         <label class="check"><input type="checkbox" data-set="commitSignature"> <span><span>Signer les commits et les PR faits par Claude</span> (<code>Co-Authored-By: Claude…</code>, <span>« Generated with Claude Code », lien de la session</span>). <span>Décoché : aucune signature.</span></span></label>
         <label class="check"><input type="checkbox" data-set="statusLine"> <span>Afficher les quotas et l'heure de leur réinitialisation sous chaque session (si tu n'as pas ta propre barre d'état Claude Code)</span></label>
+        <label class="check"><input type="checkbox" data-set="csmContext"> <span><b>Dire à chaque session qu'elle tourne dans CSM</b>, avec ses règles : autres sessions en parallèle, ne jamais arrêter CSM, veille et reprise, mémoire, coffre, commits sans signature, analyse Sonar… Donné à Claude au démarrage, à la reprise et après un compactage.</span></label>
         <fieldset class="syncWhat">
           <legend>Qualité du code (Sonar)</legend>
           <label class="check"><input type="checkbox" data-set="sonar"> <span><b>Analyser le code écrit par Claude</b> à la fin de chaque tour, avec les règles Sonar, sur cette machine. S'il y a des problèmes dans les lignes qu'il vient d'écrire, Claude les corrige avant de rendre la main. Rien n'est envoyé : ni compte, ni serveur. Se règle aussi pour une seule session (clic droit sur la session).</span></label>

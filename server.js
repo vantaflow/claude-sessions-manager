@@ -1234,7 +1234,8 @@ const server = http.createServer(async (req, res) => {
         emit('start', s, data || {});
         // mémoire native (lib/memory.js) : contexte des sessions précédentes du dossier, affiché à Claude par hook.js.
         // Pas après un compactage : le résumé l'inclut déjà, le réinjecter remplirait le contexte pour rien.
-        const context = data && data.source === 'compact' ? '' : ctx.memoryContext?.(s, data && data.session_id) || '';
+        // + contexte CSM (lib/csmcontext.js) : à chaque démarrage, compactage compris (le résumé ne le garde pas toujours)
+        const context = [ctx.csmContext?.(s) || '', data && data.source === 'compact' ? '' : ctx.memoryContext?.(s, data && data.session_id) || ''].filter(Boolean).join('\n\n');
         // résumé visible dans le terminal (mémoire IA), aux mêmes moments : pas après un compactage
         const display = data && data.source === 'compact' ? '' : ctx.memoryDisplay?.(s, data && data.session_id) || '';
         broadcast({ t: 'session', s: publicView(s) });
@@ -1555,7 +1556,7 @@ const ctx = {
 ctx.appendNote = (s, text) => appendOut(s, `\r\n\x1b[90m${text}\x1b[0m\r\n`);
 ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle = true; };
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
-for (const mod of ['lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar']) {
+for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar']) {
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
 }
 

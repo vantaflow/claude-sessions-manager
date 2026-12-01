@@ -203,6 +203,17 @@ Bouton **± Modifications** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>) ou ⋯
 
 **Exporter une conversation** : ⋯ › Exporter → Markdown (fichier ou presse-papiers) ou impression / PDF.
 
+### Chaque session sait qu'elle tourne dans CSM
+
+Au démarrage de chaque session, à sa reprise, après `/clear` et après un compactage, CSM donne à Claude le contexte dans lequel il travaille : le nom de la session, son groupe, son dossier, son worktree, et les règles de CSM qui s'appliquent.
+- D'autres sessions tournent en parallèle (messages entre sessions possibles).
+- Ne jamais arrêter, tuer ni relancer CSM.
+- La session peut être mise en veille, en pause ou reprise sur une autre machine : l'état du travail est à garder dans le dépôt.
+- Messages qui arrivent seuls (file d'attente, demandes programmées, plafond de quota).
+- Outils de la mémoire IA, secrets du coffre en variables d'environnement, commits sans signature, analyse Sonar, Remote Control, selon les réglages.
+
+Une règle n'apparaît que si elle s'applique à la session. Réglages › Général › *Dire à chaque session qu'elle tourne dans CSM* (activé par défaut).
+
 ### Qualité du code : analyse Sonar
 
 Réglages › Général › **Qualité du code (Sonar)**, ou pour une seule session : clic droit › *Activer l'analyse Sonar pour cette session*. À la fin de chaque tour où Claude a modifié du code, CSM analyse **les lignes qu'il vient d'écrire** avec les règles Sonar. S'il trouve des problèmes (bug, faille, mot de passe en dur, code mort, erreur de compilation…), Claude ne rend pas la main : il reçoit la liste et corrige. Au plus 3 fois par tour (réglable), puis la session passe en « attend une réponse » avec les problèmes restants.
