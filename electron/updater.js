@@ -212,10 +212,14 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     await beforeInstall({ auto });
     const mode = macMode(dest), who = os.userInfo().username.replace(/[^\w.-]/g, '');
     log(`[maj] installation macOS : ${mode}`);
+    // La copie (longue : ~400 Mo) se fait d'abord à côté (.new), l'ancienne app restant intacte ; l'échange
+    // ne prend ensuite que deux renommages. Avant la 3.87.2, l'app était vidée puis recopiée : un Mac éteint ou
+    // redémarré pendant la copie (installation en quittant) laissait une app sans Electron Framework, qui
+    // plantait au lancement (« Library not loaded »).
     const steps = {
-      replace: 'rm -rf "$CSM_DEST.old"; mv "$CSM_DEST" "$CSM_DEST.old" && if ditto "$CSM_SRC" "$CSM_DEST"; then rm -rf "$CSM_DEST.old"; else rm -rf "$CSM_DEST"; mv "$CSM_DEST.old" "$CSM_DEST"; fi',
-      inplace: 'rm -rf "$CSM_DEST/Contents.old"; mv "$CSM_DEST/Contents" "$CSM_DEST/Contents.old" && if ditto "$CSM_SRC/Contents" "$CSM_DEST/Contents"; then rm -rf "$CSM_DEST/Contents.old"; else rm -rf "$CSM_DEST/Contents"; mv "$CSM_DEST/Contents.old" "$CSM_DEST/Contents"; fi',
-      admin: `osascript -e "do shell script \"rm -rf '$CSM_DEST' && ditto '$CSM_SRC' '$CSM_DEST' && chown -R ${who}:staff '$CSM_DEST' && xattr -cr '$CSM_DEST'\" with prompt \"Claude Sessions installe la version ${staged.version}. Mot de passe demandé une seule fois : les prochaines mises à jour s'installeront sans.\" with administrator privileges"`,
+      replace: 'rm -rf "$CSM_DEST.new" "$CSM_DEST.old"; ditto "$CSM_SRC" "$CSM_DEST.new" && mv "$CSM_DEST" "$CSM_DEST.old" && { mv "$CSM_DEST.new" "$CSM_DEST" || mv "$CSM_DEST.old" "$CSM_DEST"; }; rm -rf "$CSM_DEST.new" "$CSM_DEST.old"',
+      inplace: 'rm -rf "$CSM_DEST/Contents.new" "$CSM_DEST/Contents.old"; ditto "$CSM_SRC/Contents" "$CSM_DEST/Contents.new" && mv "$CSM_DEST/Contents" "$CSM_DEST/Contents.old" && { mv "$CSM_DEST/Contents.new" "$CSM_DEST/Contents" || mv "$CSM_DEST/Contents.old" "$CSM_DEST/Contents"; }; rm -rf "$CSM_DEST/Contents.new" "$CSM_DEST/Contents.old"',
+      admin: `osascript -e "do shell script \"rm -rf '$CSM_DEST.new' && ditto '$CSM_SRC' '$CSM_DEST.new' && rm -rf '$CSM_DEST' && mv '$CSM_DEST.new' '$CSM_DEST' && chown -R ${who}:staff '$CSM_DEST' && xattr -cr '$CSM_DEST'\" with prompt \"Claude Sessions installe la version ${staged.version}. Mot de passe demandé une seule fois : les prochaines mises à jour s'installeront sans.\" with administrator privileges"`,
     };
     const script = [
       // un seul script par app à remplacer : un second (installation demandée deux fois) s'arrête ici
