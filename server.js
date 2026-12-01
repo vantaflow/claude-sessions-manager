@@ -426,7 +426,9 @@ function sessionSettings(withStatusLine) {
   // claude-mem : coupé pour les sessions de l'app quand la mémoire IA est active (lib/memai)
   o.enabledPlugins = { 'claude-mem@thedotmack': engine === 'claude-mem' && st.memoryAI === false };
   // outils de recherche de la mémoire IA (MCP csm-memoire, lecture seule) : sans demande d'autorisation à chaque appel
-  if (st.memoryAI !== false) o.permissions = { allow: ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] };
+  // et outils des sessions entre elles (voir et réveiller une autre session, lib/peers.js)
+  const allow = [...(st.memoryAI !== false ? ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] : []), ...(st.peerMessages !== false ? ['mcp__csm-memoire__sessions', 'mcp__csm-memoire__reveiller'] : [])];
+  if (allow.length) o.permissions = { allow };
   // Langue des réponses de Claude (réglage « language » de Claude Code) : par défaut celle de l'app
   const lang = replyLanguage(st);
   if (lang) o.language = lang;
@@ -1190,7 +1192,8 @@ const server = http.createServer(async (req, res) => {
   if (!p.startsWith('/api/')) { res.writeHead(404); return res.end(); }
   const tk = String(req.headers['x-csm-token'] || '');
   // jeton des hooks : le hook, et la lecture de la mémoire IA par le serveur MCP csm-memoire (lib/memai/mcp.js)
-  const hookOk = p === '/api/hook' || (req.method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p));
+  const hookOk = p === '/api/hook' || (req.method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p))
+    || (req.method === 'GET' && p === '/api/peers') || (req.method === 'POST' && p === '/api/peers/wake'); // sessions entre elles (lib/peers.js)
   if (!(tk === TOKEN || (hookOk && tk === HOOK_TOKEN))) return json(res, 401, { error: 'token' });
   // pilotage à distance (lib/remote/host.js) : ce qui reste réservé à la machine elle-même
   if (req.headers['x-csm-remote']) {
@@ -1556,7 +1559,7 @@ const ctx = {
 ctx.appendNote = (s, text) => appendOut(s, `\r\n\x1b[90m${text}\x1b[0m\r\n`);
 ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle = true; };
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
-for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar']) {
+for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers']) {
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
 }
 

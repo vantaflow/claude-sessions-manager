@@ -3961,6 +3961,54 @@ test('veille : session au repos arrêtée et gardée, jamais si affichée, « ja
   }
 });
 
+test('sessions entre elles : une session voit les autres et réveille une session en veille avec un message (MCP csm-memoire)', async () => {
+  const c = await wsClient();
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'eveilleuse' });
+  const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'dormeuse' });
+  let mcp;
+  try {
+    c.ws.send(JSON.stringify({ t: 'shown', ids: [A.id] }));
+    await idle(A.id); await idle(B.id);
+    c.input(B.id, 'avant-dodo\r'); // conversation non vide : reprise possible
+    await waitFor(() => (c.out[B.id] || '').includes('echo: avant-dodo'), 15000, 'conversation commencée');
+    await idle(B.id);
+    await api('POST', `/api/sessions/${B.id}/sleep`);
+    await waitFor(async () => { const s = await session(B.id); return s.sleeping && !s.alive; }, 15000, 'mise en veille');
+    // le vrai serveur MCP, comme Claude Code le lance pour la session A (jeton des hooks, identifiant de la session)
+    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    const direct = await req('GET', '/api/peers', undefined, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': A.id } });
+    assert.equal(direct.status, 200, `jeton des hooks (${String(hook).length} car.) : ${direct.text}`);
+    mcp = require('child_process').spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: A.id } });
+    let out = ''; mcp.stdout.on('data', d => { out += d; });
+    let rid = 0;
+    const rpc = async (method, params) => {
+      const id = ++rid; mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+      return waitFor(() => out.split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).find(m => m && m.id === id), 10000, method);
+    };
+    await rpc('initialize', {});
+    const names = (await rpc('tools/list', {})).result.tools.map(t => t.name);
+    assert.ok(names.includes('sessions') && names.includes('reveiller'), names.join(','));
+    const list = (await rpc('tools/call', { name: 'sessions', arguments: {} })).result.content[0].text;
+    assert.match(list, /« dormeuse » · en veille/);
+    assert.ok(!list.includes('« eveilleuse »'), 'la session qui demande n’est pas dans la liste');
+    const r = (await rpc('tools/call', { name: 'reveiller', arguments: { session: 'dormeuse', message: 'reveille-toi' } })).result;
+    assert.ok(!r.isError, r.content[0].text);
+    assert.match(r.content[0].text, /« dormeuse » se réveille/);
+    // réveillée dans sa conversation, le message arrive avec son origine
+    await waitFor(() => (c.out[B.id] || '').includes('reveille-toi'), 20000, 'message reçu après le réveil');
+    assert.match(c.out[B.id], /Message de la session « eveilleuse » \(via CSM\)/);
+    const s = await session(B.id);
+    assert.ok(s.alive && !s.sleeping);
+    // session inconnue, et le jeton des hooks n'ouvre rien d'autre
+    assert.ok((await rpc('tools/call', { name: 'reveiller', arguments: { session: 'personne' } })).result.isError);
+    assert.equal((await req('GET', '/api/sessions', undefined, { headers: { 'X-CSM-Token': hook } })).status, 401);
+  } finally {
+    try { mcp?.kill(); } catch { }
+    c.ws.close();
+    for (const x of [A, B]) await api('DELETE', `/api/sessions/${x.id}`);
+  }
+});
+
 test('veille : busyBelow trouve une commande de Claude Code sous le processus de la session', () => {
   const { busyBelow } = require('../lib/sleep');
   const table = [{ pid: 10, ppid: 1, cmd: 'claude' }, { pid: 11, ppid: 10, cmd: 'node mcp-server.js' }, { pid: 12, ppid: 11, cmd: '/bin/zsh -c source ~/.claude/shell-snapshots/snap.sh && gradle test' }, { pid: 20, ppid: 1, cmd: '/bin/zsh -c source shell-snapshots/x' }];
