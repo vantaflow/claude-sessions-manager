@@ -389,7 +389,8 @@ function registerIpc() {
   });
   ipcMain.on('csm:focus', e => { if (trusted(e)) showWindow(); });
   ipcMain.on('csm:pilot-origin', (e, origin) => { if (trusted(e) && typeof origin === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(origin)) pilotAllowed = origin; });
-  ipcMain.on('csm:to-tray', e => { if (trusted(e) && tray) toTray(true); });
+  // pas d'icône dans la zone de notification (création impossible) : réduite dans la barre des tâches plutôt que rien
+  ipcMain.on('csm:to-tray', e => { if (!trusted(e)) return; if (tray) toTray(true); else if (win && !win.isDestroyed()) win.minimize(); });
   ipcMain.on('csm:notify', (e, o) => { if (trusted(e) && o && typeof o === 'object') notify(o.title, o.body, typeof o.id === 'string' ? o.id : ''); });
   // Réglages › Notifications › Tester : montre une notification et dit par quel moyen elle passe
   ipcMain.handle('csm:notify-test', e => {
