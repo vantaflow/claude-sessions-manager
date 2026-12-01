@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.89.0] — 2026-12-01
+### Modifié
+- **Un message vers une autre machine va à l'équivalent de la session qui écrit.** Une session demandait du travail sur une autre machine et le message tombait chez une autre session (par exemple « CSM ») : la copie de la même session y était arrêtée, donc masquée de `sessions` et refusée par `reveiller`. Maintenant, `reveiller` avec `machine` et sans `session` écrit à l'équivalent (même session synchronisée) ; arrêté, il est relancé dans sa conversation (en pause ou verrouillé : réservé à l'utilisateur). `sessions` le montre (« ton équivalent »). Le message reçu dit comment répondre (session et machine d'origine), et le contexte des sessions l'explique. Les deux machines doivent être en 3.89.0 ou plus.
+
 ## [3.88.0] — 2026-12-01
 ### Ajouté
 - **Les sessions se parlent d'une machine à l'autre.** Avec la synchronisation, l'outil `sessions` liste aussi les sessions des autres machines, et `reveiller` (nouveau paramètre `machine`, facultatif) leur écrit ou les réveille : utile pour demander à une session d'une autre machine ce qu'elle seule peut faire (clé, accès, réseau). Passage par le relais chiffré du pilotage à distance, en accès limité aux routes des sessions entre elles : la machine appelée n'est pas pilotable et n'affiche pas de pilote ; une requête venue d'une autre machine n'est jamais relayée plus loin. Réglage « Aussi avec les sessions de mes autres machines » (coché par défaut, jamais changé à distance). Les deux machines doivent être en 3.88.0 ou plus.
