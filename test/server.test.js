@@ -4040,7 +4040,21 @@ test('sessions entre machines : une session d’une machine réveille une sessio
     assert.equal(w.status, 200, w.text);
     assert.match(w.body.text, /« cle-azure » sur pc-maison se réveille/);
     await waitFor(() => (c.out[S.id] || '').includes('lance-la-commande'), 20000, 'message reçu sur l’autre machine');
-    assert.match(c.out[S.id], /de la machine mac-portable \(via CSM\)/);
+    assert.match(c.out[S.id], /de la machine mac-portable \(pour lui répondre : outil reveiller/);
+    // 3.89 : la copie de cle-azure sur mac-portable écrit à pc-maison sans nommer de session → son équivalent,
+    // relancé même arrêté (avant : masqué de `sessions` et refusé, le message partait vers une autre session)
+    await api('POST', `/api/sessions/${S.id}/kill`);
+    await waitFor(async () => { const x = await session(S.id); return !x.alive && !x.sleeping; }, 15000, 'arrêtée');
+    let copy;
+    await waitFor(async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); copy = (await B.call('GET', '/api/sessions')).body.find(x => x.name === 'cle-azure'); return copy; }, 15000, 'copie synchronisée sur mac-portable');
+    const seen = await B.call('GET', '/api/peers', undefined, { 'X-CSM-From': copy.id });
+    assert.ok(seen.body.find(x => x.name === 'cle-azure' && x.machine === 'pc-maison' && x.equivalent), seen.text);
+    const eq = await B.call('POST', '/api/peers/wake', { machine: 'pc-maison', message: 'pour-mon-equivalent' }, { 'X-CSM-From': copy.id });
+    assert.equal(eq.status, 200, eq.text);
+    assert.match(eq.body.text, /ton équivalent/);
+    await waitFor(() => (c.out[S.id] || '').includes('pour-mon-equivalent'), 20000, 'équivalent relancé, message reçu');
+    // sans session et sans équivalent (pas d'en-tête de session) : refusé, rien n'est envoyé ailleurs
+    assert.ok((await B.call('POST', '/api/peers/wake', { machine: 'pc-maison', message: 'perdu' })).status >= 400);
     // sans préciser la machine : trouvée ailleurs ; machine fermée aux autres : refusée
     assert.equal((await B.call('POST', '/api/peers/wake', { session: 'cle-azure', message: 'encore' })).status, 200);
     await api('PUT', '/api/settings', { peerMachines: false });
