@@ -221,7 +221,7 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.equal((await answer(1)).result.serverInfo.name, 'csm-memoire');
   rpc(2, 'tools/list', {});
-  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
+  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'amis']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
   rpc(3, 'tools/call', { name: 'chercher', arguments: { q: 'choix' } });
   const found = (await answer(3)).result.content[0].text;
   const id = (found.match(/^([\w-]+:\d+)/m) || [])[1];
@@ -982,6 +982,11 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
         if (!S || S.closed) return send(404, { error: 'salon inconnu' });
         if (sha(key) !== S.auth) return send(401, { error: 'unauthorized' });
         if (q.method === 'DELETE') { S.closed = true; S.msgs = []; for (const w of S.socks) w.close(4410); return send(200, { ok: true }); }
+        if (su.searchParams.get('e') === '1') { // trame éphémère : relayée aux autres membres, jamais gardée
+          const frame = JSON.stringify({ t: 'eph', at: Date.now(), m: su.searchParams.get('m'), d: JSON.parse(b).d });
+          for (const w of S.socks) if (w.member !== su.searchParams.get('m')) w.send(frame);
+          return send(200, { ok: true });
+        }
         const f = { t: 'msg', seq: ++S.seq, at: Date.now(), m: su.searchParams.get('m'), d: JSON.parse(b).d };
         S.msgs.push(f);
         for (const w of S.socks) w.send(JSON.stringify(f));
@@ -1059,6 +1064,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
       return wss.handleUpgrade(q, sock, head, ws => {
         const after = Number(ru.searchParams.get('after')) || 0;
         for (const f of S.msgs) if (f.seq > after) ws.send(JSON.stringify(f));
+        ws.member = ru.searchParams.get('m');
         S.socks.add(ws);
         ws.on('message', m => { if (String(m) === 'ping') ws.send('pong'); });
         ws.on('close', () => S.socks.delete(ws));
@@ -4120,13 +4126,14 @@ test('salons entre utilisateurs : invitation, empreintes, message livré dans la
     await api('PUT', '/api/salons/identity', { name: 'Khalil' });
     const me = await api('GET', '/api/salons');
     assert.match(me.identity.fp, /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/);
-    const inv = await api('POST', '/api/salons', { name: 'Projet', sessionId: S.id });
+    const S2 = await api('POST', '/api/sessions', { cwd: WORK, name: 'autre-projet' }); // non partagée
+    const inv = await api('POST', '/api/salons', { name: 'Projet', sessionIds: [S.id] });
     assert.match(inv.code, /^csm-ami:/);
     assert.equal(decodeInvite(inv.code).fp, me.identity.fp, 'le code porte l’empreinte de celui qui invite');
     // l'ami rejoint : il reconnaît d'office celui qui l'invite (empreinte du code)
     await B.call('PUT', '/api/salons/identity', { name: 'Karim' });
     const SB = (await B.call('POST', '/api/sessions', { cwd: WORK, name: 'chez-karim' })).body;
-    const j = await B.call('POST', '/api/salons/join', { code: inv.code, sessionId: SB.id });
+    const j = await B.call('POST', '/api/salons/join', { code: inv.code, sessionIds: [SB.id] });
     assert.equal(j.status, 200, j.text);
     assert.equal(j.body.peer.fp, me.identity.fp);
     assert.equal(j.body.peer.verified, true);
@@ -4139,8 +4146,15 @@ test('salons entre utilisateurs : invitation, empreintes, message livré dans la
     assert.deepEqual((await B.call('GET', '/api/salons')).body.contacts.map(x => x.fp), [me.identity.fp]);
     // ici, on ne peut pas écrire à Karim tant qu'il n'est pas autorisé
     assert.equal((await req('POST', '/api/salons/send', { message: 'x' }, { headers: { 'X-CSM-From': S.id } })).status, 403);
+    // chacun voit les sessions partagées par l'autre (liste signée), seulement celles-là
+    await waitFor(async () => (await B.call('GET', '/api/salons')).body.list[0].peer?.sessions?.length === 1, 15000, 'sessions partagées reçues chez Karim');
+    assert.deepEqual((await B.call('GET', '/api/salons')).body.list[0].peer.sessions, [{ id: S.id, name: 'projet-commun' }]);
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].peer?.sessions?.length === 1, 15000, 'sessions partagées reçues ici');
+    // une session non partagée ne peut pas écrire, et n'est pas joignable
+    assert.equal((await req('POST', '/api/salons/send', { message: 'x' }, { headers: { 'X-CSM-From': S2.id } })).status, 404);
+    assert.equal((await B.call('POST', '/api/salons/send', { message: 'x', session: S2.id }, { 'X-CSM-From': SB.id })).status, 404);
     // son Claude écrit (outil ami : route du jeton des hooks, session d'origine) → mis de côté, pas livré
-    const w = await B.call('POST', '/api/salons/send', { message: 'corrige-le-test-du-panier' }, { 'X-CSM-From': SB.id });
+    const w = await B.call('POST', '/api/salons/send', { message: 'corrige-le-test-du-panier', session: 'projet-commun' }, { 'X-CSM-From': SB.id });
     assert.equal(w.status, 200, w.text);
     await waitFor(async () => (await api('GET', '/api/salons')).list[0].held === 1, 15000, 'message mis de côté');
     assert.doesNotMatch(c.out[S.id] || '', /corrige-le-test-du-panier/, 'jamais livré sans autorisation');
@@ -4148,6 +4162,12 @@ test('salons entre utilisateurs : invitation, empreintes, message livré dans la
     await api('POST', '/api/salons/contacts', { fp: karimFp });
     await waitFor(() => (c.out[S.id] || '').includes('corrige-le-test-du-panier'), 20000, 'message livré dans la session liée');
     assert.match(c.out[S.id], /autre utilisateur, empreinte [0-9A-F-]+, NON vérifiée/);
+    assert.match(c.out[S.id], /depuis sa session « chez-karim »/);
+    // vue du salon : les deux côtés, l'activité de Karim (trames éphémères signées), le fil des échanges
+    const feed = await waitFor(async () => { const f = await api('GET', `/api/salons/${mine.id}/feed`); return f.theirs[0]?.state ? f : null; }, 20000, 'activité de Karim reçue');
+    assert.deepEqual(feed.mine.map(x => x.name), ['projet-commun']);
+    assert.deepEqual(feed.theirs.map(x => x.name), ['chez-karim']);
+    assert.ok(feed.log.some(e => e.dir === 'in' && e.from === 'chez-karim' && e.to === 'projet-commun' && e.text === 'corrige-le-test-du-panier'), JSON.stringify(feed.log));
     // usurpation : quelqu'un qui a le code mais pas la clé de Karim écrit en se faisant passer pour lui → refusé
     const k = decodeInvite(inv.code), token = crypto.createHmac('sha256', Buffer.from(k.key, 'base64url')).update('csm-salon-auth').digest('hex');
     const enc = crypto.createHmac('sha256', Buffer.from(k.key, 'base64url')).update('csm-salon-enc').digest();
@@ -4183,6 +4203,7 @@ test('salons entre utilisateurs : invitation, empreintes, message livré dans la
     c.ws.close();
     for (const x of (await api('GET', '/api/salons')).list) await api('DELETE', `/api/salons/${x.id}`);
     await api('DELETE', `/api/sessions/${S.id}`);
+    for (const x of (await api('GET', '/api/sessions')).filter(x => x.name === 'autre-projet')) await api('DELETE', `/api/sessions/${x.id}`);
     await api('PUT', '/api/settings', { syncCode: '', syncServer: '', friendMessages: false });
     await B.stop(); fake.srv.close();
   }

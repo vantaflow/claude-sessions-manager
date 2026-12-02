@@ -427,7 +427,7 @@ function sessionSettings(withStatusLine) {
   o.enabledPlugins = { 'claude-mem@thedotmack': engine === 'claude-mem' && st.memoryAI === false };
   // outils de recherche de la mémoire IA (MCP csm-memoire, lecture seule) : sans demande d'autorisation à chaque appel
   // et outils des sessions entre elles (voir et réveiller une autre session, lib/peers.js)
-  const allow = [...(st.memoryAI !== false ? ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] : []), ...(st.peerMessages !== false ? ['mcp__csm-memoire__sessions', 'mcp__csm-memoire__reveiller', 'mcp__csm-memoire__ami'] : [])];
+  const allow = [...(st.memoryAI !== false ? ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] : []), ...(st.peerMessages !== false ? ['mcp__csm-memoire__sessions', 'mcp__csm-memoire__reveiller', 'mcp__csm-memoire__ami', 'mcp__csm-memoire__amis'] : [])];
   if (allow.length) o.permissions = { allow };
   // Langue des réponses de Claude (réglage « language » de Claude Code) : par défaut celle de l'app
   const lang = replyLanguage(st);

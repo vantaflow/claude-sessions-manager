@@ -30,19 +30,23 @@
       return `<li data-id="${esc(s.id)}"><div><b>${esc(s.name)}</b><small>${peer} · ${state}${s.pending ? ` · ${s.pending} ${t('en attente')}` : ''}</small>
           ${s.alert ? `<small class="warn">⚠ ${esc(s.alert)} <button data-a="ack">${t('OK')}</button></small>` : ''}
           ${s.code ? `<small>${t('Code à donner à ton ami (un seul ami par code)')} :</small><textarea readonly rows="2" class="frCode">${esc(s.code)}</textarea><button data-a="copy">${t('Copier')}</button>` : ''}
-          <label>${t('Session liée')} <select data-a="session">${sessOptions(s.sessionId)}</select></label></div>
+          <small>${t('Mes sessions partagées dans ce salon (seules celles-ci discutent avec ton ami)')} :</small>
+          <div class="frShare">${[...sessions.values()].map(x => `<label class="check"><input type="checkbox" data-share value="${esc(x.id)}" ${s.sessionIds.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>
+          ${s.peer?.joined ? `<small>${t('Sessions partagées par')} ${esc(s.peer.name)} : ${s.peer.sessions.length ? s.peer.sessions.map(x => `« ${esc(x.name)} »`).join(', ') : t('aucune pour l\'instant')}</small>` : ''}</div>
         <span class="acts">
           ${s.peer?.joined && !s.peer.allowed ? `<button data-a="allow">${t('Autoriser')}</button><button data-a="refuse" class="danger">${t('Refuser')}</button>` : ''}
           ${s.peer?.joined && !s.peer.verified ? `<button data-a="verify" title="${t('Après avoir comparé vos empreintes de vive voix')}">${t('Vérifié')}</button>` : ''}
           <label class="check"><input type="checkbox" data-a="pause" ${s.paused ? 'checked' : ''}> ${t('Pause')}</label>
+          <button data-a="view">${t('Voir le salon')}</button>
           <button data-a="del" class="danger">${s.host ? t('Fermer') : t('Quitter')}</button></span></li>`;
     }).join('') : `<li class="empty"><small>${t('Aucun salon pour l\'instant.')}</small></li>`;
     $('#frList').querySelectorAll('li[data-id]').forEach(li => {
       const id = li.dataset.id, patch = b => api('PATCH', `/api/salons/${id}`, b).then(render).catch(e => alert(e.message));
-      li.querySelector('[data-a=session]').onchange = e => patch({ sessionId: e.target.value });
+      li.querySelectorAll('[data-share]').forEach(cb => { cb.onchange = () => patch({ sessionIds: [...li.querySelectorAll('[data-share]:checked')].map(x => x.value) }); });
       li.querySelector('[data-a=pause]').onchange = e => patch({ paused: e.target.checked });
       li.querySelector('[data-a=verify]')?.addEventListener('click', () => { if (confirm(t('As-tu comparé les empreintes avec ton ami (de vive voix) et sont-elles identiques ?'))) patch({ verified: true }); });
       li.querySelector('[data-a=ack]')?.addEventListener('click', () => patch({ alert: false }));
+      li.querySelector('[data-a=view]').onclick = () => openSalon(id);
       const s = d.list.find(x => x.id === id);
       li.querySelector('[data-a=allow]')?.addEventListener('click', async () => {
         if (!confirm(`${t('Autoriser')} « ${s.peer.name} » (${s.peer.fp}) ${t('à écrire à tes sessions ? Ses messages mis de côté seront livrés. Compare d\'abord vos empreintes de vive voix.')}`)) return;
@@ -65,15 +69,52 @@
   $('#frInvite').onsubmit = async e => {
     e.preventDefault();
     const f = e.target;
-    try { await api('POST', '/api/salons', { name: f.name.value, sessionId: f.sessionId.value }); f.name.value = ''; } catch (err) { alert(err.message); }
+    try { await api('POST', '/api/salons', { name: f.name.value, sessionIds: f.sessionId.value ? [f.sessionId.value] : [] }); f.name.value = ''; } catch (err) { alert(err.message); }
     render();
   };
   $('#frJoin').onsubmit = async e => {
     e.preventDefault();
     const f = e.target;
-    try { await api('POST', '/api/salons/join', { code: f.code.value, sessionId: f.sessionId.value }); f.code.value = ''; } catch (err) { alert(err.message); }
+    try { await api('POST', '/api/salons/join', { code: f.code.value, sessionIds: f.sessionId.value ? [f.sessionId.value] : [] }); f.code.value = ''; } catch (err) { alert(err.message); }
     render();
   };
   dlg.querySelector('.setNav [data-st=friends]').addEventListener('click', render);
-  window.addEventListener('csm:ws', e => { if (e.detail?.t === 'salons' && opened()) render(); });
+
+  // ---- vue du salon : les sessions des deux côtés, ce qu'elles font, le fil de leurs échanges
+  const sv = $('#dlgSalon');
+  let svId = null, svTimer = null;
+  const hm = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const dot = st => `<i class="svDot ${/travaille/.test(st) ? 'work' : /attend/.test(st) ? 'att' : /prête/.test(st) ? 'idle' : 'off'}"></i>`;
+  const card = (x, mineSide) => `<div class="svSess" ${mineSide ? `data-open="${esc(x.id)}" title="${t('Ouvrir la session')}"` : ''}>${dot(x.state)}<div><b>${esc(x.name)}</b><small>${esc(x.state || t('activité inconnue'))}${x.message ? ' · ' + esc(x.message) : ''}</small></div></div>`;
+  async function renderSalon() {
+    if (!svId || !sv.open) return;
+    let d; try { d = await api('GET', `/api/salons/${svId}/feed`); } catch (e) { $('#svLog').textContent = e.message; return; }
+    const peer = d.peer?.name || t('ton ami');
+    $('#svTitle').textContent = d.name;
+    $('#svPeer').innerHTML = d.peer?.joined ? `${t('avec')} ${esc(peer)} · <code>${esc(d.peer.fp)}</code> · ${d.peer.verified ? t('vérifié') : `<b class="warn">${t('non vérifié')}</b>`}${d.peer.allowed ? '' : ` · <b class="warn">${t('pas autorisé')}</b>`}` : t('en attente de ton ami');
+    $('#svMine').innerHTML = d.mine.length ? d.mine.map(x => card(x, true)).join('') : `<small class="hint">${t('Aucune session partagée : coche-les dans Réglages › Amis.')}</small>`;
+    $('#svTheirsTitle').textContent = `${t('Sessions de')} ${peer}`;
+    $('#svTheirs').innerHTML = d.theirs.length ? d.theirs.map(x => card(x, false)).join('') : `<small class="hint">${t('Aucune session partagée par ton ami.')}</small>`;
+    $('#svSeen').textContent = d.activityAt ? `${t('activité reçue à')} ${hm(d.activityAt)}` : t('pas d\'activité reçue (partage désactivé chez ton ami, ou hors ligne)');
+    $('#svShare').checked = d.shareActivity;
+    const log = $('#svLog'), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    log.innerHTML = d.log.length ? d.log.map(e => `<div class="svMsg ${e.dir}"><small>${hm(e.at)} · ${esc(e.from || (e.dir === 'out' ? t('moi') : peer))} → ${esc(e.to || '?')}${e.held ? ` · <b class="warn">${t('mis de côté (pas autorisé)')}</b>` : ''}</small><div class="svText">${esc(e.text)}</div></div>`).join('')
+      : `<small class="hint">${t('Pas encore d\'échange entre vos sessions.')}</small>`;
+    if (atEnd) log.scrollTop = log.scrollHeight;
+    sv.querySelectorAll('[data-open]').forEach(el => { el.onclick = () => { sv.close(); dlg.close(); window.select?.(el.dataset.open); }; });
+  }
+  function openSalon(id) {
+    svId = id;
+    if (!sv.open) sv.showModal();
+    renderSalon();
+    clearInterval(svTimer); svTimer = setInterval(renderSalon, 3000); // statuts des sessions
+  }
+  $('#svClose').onclick = () => sv.close();
+  sv.addEventListener('close', () => { clearInterval(svTimer); svId = null; });
+  $('#svShare').onchange = e => api('PATCH', `/api/salons/${svId}`, { shareActivity: e.target.checked }).then(renderSalon).catch(err => alert(err.message));
+  window.addEventListener('csm:ws', e => {
+    if (e.detail?.t !== 'salons') return;
+    if (opened()) render();
+    renderSalon();
+  });
 })();

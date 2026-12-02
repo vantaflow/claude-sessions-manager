@@ -187,6 +187,11 @@ test('salons entre utilisateurs : création réservée à un espace, messages en
   for (let i = 0; i < 50 && !a.got.length; i++) await new Promise(r => setTimeout(r, 100));
   assert.deepEqual(a.got.map(x => [x.m, x.d]), [[B, 'chiffre-1']], 'reçu en direct');
   const seq = a.got[0].seq;
+  // trame éphémère (activité) : relayée en direct, jamais gardée pour le rattrapage
+  assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${B}&e=1`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'activite' }) })).status, 200);
+  for (let i = 0; i < 50 && a.got.length < 2; i++) await new Promise(r => setTimeout(r, 100));
+  assert.deepEqual(a.got.slice(1).map(x => [x.t, x.d]), [['eph', 'activite']]);
+  a.got.length = 1;
   await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'chiffre-2' }) });
   const late = await live(B, seq); // arrivé hors connexion : rattrapé après « after »
   for (let i = 0; i < 50 && !late.got.length; i++) await new Promise(r => setTimeout(r, 100));

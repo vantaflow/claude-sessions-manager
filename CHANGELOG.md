@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.91.0] — 2026-12-02
+### Ajouté
+- **Sessions partagées par salon.** Un salon (projet commun avec un ami) relie plusieurs sessions de chaque côté, choisies une à une (aucune par défaut) ; les autres sessions ne voient rien du salon. Chacun reçoit la liste signée des sessions partagées par l'autre (nom, identifiant).
+- **Envoi adressé.** L'outil `ami` prend la session destinataire (nom ou identifiant ; d'office s'il n'y en a qu'une) ; nouvel outil `amis` (salons de la session, sessions partagées par l'ami). Le message reçu dit de quelle session il vient. Message vers une session non partagée : refusé.
+- **Vue du salon** (Réglages › Amis › Voir le salon) : les sessions des deux côtés, ce que fait chacune (statut et action en cours), et le fil des échanges entre elles.
+- **Activité partagée** en trames éphémères (jamais stockées par le serveur), chiffrées et signées : sessions partagées seulement, 120 caractères, jetons, clés et mots de passe masqués, rien pour une session verrouillée, jamais vers un ami pas autorisé ; désactivable par salon.
+### Sécurité
+- Anti-rejeu : un message déjà reçu (même signature) n'est jamais relivré ; une activité de plus de 2 minutes est refusée. Le serveur de synchro relaie les trames éphémères sans les garder (4 Ko, 1500 par heure et par salon).
+
 ## [3.90.0] — 2026-12-02
 ### Ajouté
 - **Salons avec d'autres utilisateurs (Réglages › Amis).** Une de tes sessions et celle d'un ami s'écrivent directement (outil `ami` du serveur MCP csm-memoire), sans copier-coller. Désactivé par défaut (« Accepter les messages d'autres utilisateurs », jamais changé à distance). Seules les personnes autorisées (liste par empreinte) voient leurs messages livrés ; celle qui rejoint une invitation attend ton accord (messages mis de côté), celle dont tu colles le code est autorisée d'office. Identité par CSM (nom et clé Ed25519, empreinte à comparer de vive voix, bouton « Vérifié »), messages signés (clé inconnue refusée et signalée), chiffrés de bout en bout ; code d'invitation à usage unique portant l'empreinte de celui qui invite. Le serveur de synchro gagne un Durable Object « Salon » (messages chiffrés seulement, 500 gardés, 300 par heure). Garde-fous : 30 messages envoyés par heure et par salon, pause, départ, fermeture par le créateur. Les deux CSM doivent être en 3.90.0 ou plus.
