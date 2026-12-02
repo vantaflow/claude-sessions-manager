@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.93.2] — 2026-12-02
+### Corrigé
+- Serveur de synchro, salons : un message refusé par le salon (clé incorrecte, salon fermé) laissait la requête à moitié lue, ce qui pouvait faire échouer la requête suivante (erreur 500). Le message est maintenant lu en entier (taille bornée) avant d'être transmis au salon.
+
 ## [3.93.1] — 2026-12-02
 ### Corrigé
 - **Problèmes de fiabilité et de sécurité relevés par SonarCloud** (porte qualité du nouveau code repassée en A) : promesses dont l'échec n'était pas géré, tris sans fonction de comparaison, expressions régulières au temps d'exécution potentiellement quadratique (réécrites, résultats identiques), caractères de contrôle dans les regex, programmes système appelés par leur chemin complet, droits des exécutables posés limités à l'utilisateur, écriture d'un fichier .md limitée au chemin choisi dans la boîte native, accessibilité de quelques champs. Aucun changement de comportement.

@@ -121,6 +121,14 @@ export async function salonRoutes(req, env, url, spaceOf, sha256) {
   const stub = env.SALON.get(env.SALON.idFromName(id));
   if (url.pathname === '/salon' && req.method === 'DELETE') return stub.fetch('https://salon/close?' + q);
   if (url.pathname === '/salon/live') return stub.fetch(new Request('https://salon/live?' + q, req));
-  if (url.pathname === '/salon/send') return stub.fetch(new Request('https://salon/send?' + q, req));
+  if (url.pathname === '/salon/send') {
+    // corps lu ici (borné) puis transmis en entier : en flux, un refus de l'objet (clé, salon fermé) sans le lire
+    // laissait le flux ouvert et faisait tomber la requête (« Can't read from request stream after response »)
+    if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+    if (Number(req.headers.get('content-length')) > 2 * MSG_MAX) return json({ error: 'message invalide ou trop long' }, 400);
+    const body = await req.text();
+    if (body.length > 2 * MSG_MAX) return json({ error: 'message invalide ou trop long' }, 400);
+    return stub.fetch('https://salon/send?' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  }
   return json({ error: 'not found' }, 404);
 }
