@@ -10,6 +10,8 @@
 //   place, activité), jamais leurs données (chiffrées par les apps). Sans les deux secrets : backoffice fermé.
 //   Mise en place : sync-worker/scripts/admin-setup.mjs.
 
+import { ADMIN_PAGE } from './admin-page.js';
+
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 const DEV = /^[0-9a-f]{12}$/;
 const enc = new TextEncoder();
@@ -189,44 +191,3 @@ export async function adminRoutes(req, env, url, { deleteSpace } = {}) {
   }
   return json({ error: 'not found' }, 404, sec);
 }
-
-// page du backoffice : autonome (aucune ressource externe), tout le texte affiché est échappé
-const ADMIN_PAGE = configured => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>CSM · administration</title>
-<style>
-:root{color-scheme:dark;--bg:#111;--fg:#eee;--mut:#999;--line:#333;--acc:#d9a441;--bad:#e05050}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:0 auto;padding:20px}
-h1{font-size:20px}input,button{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:#1b1b1b;color:var(--fg)}
-button{cursor:pointer}button.bad{border-color:var(--bad);color:var(--bad)}button.acc{border-color:var(--acc);color:var(--acc)}
-.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}.mut{color:var(--mut)}code{font-size:12px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dev{padding:6px 0;border-top:1px dashed var(--line)}.tag{color:var(--bad);font-weight:600}
-form.login{max-width:320px;display:grid;gap:10px}
-</style></head><body><main>
-<h1>Claude Sessions Manager · administration</h1>
-${configured ? '' : '<p class="tag">Backoffice non configuré : lance sync-worker/scripts/admin-setup.mjs.</p>'}
-<form class="login" id="login" hidden><input name="password" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
-<input name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" placeholder="Code à 6 chiffres" autocomplete="one-time-code" required><button class="acc">Se connecter</button><p id="err" class="tag"></p></form>
-<section id="app" hidden><div class="row"><span class="mut" id="sum"></span><input id="q" placeholder="Filtrer (libellé, machine, empreinte)"><button id="out">Se déconnecter</button></div><div id="list"></div></section>
-</main><script>
-const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const when=t=>t?new Date(t).toLocaleString():'—',mb=b=>b?(b/1048576).toFixed(1)+' Mo':'0';
-async function api(p,b){const r=await fetch('/admin/api/'+p,{method:b?'POST':'GET',headers:{'content-type':'application/json'},body:b?JSON.stringify(b):undefined,credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(r.status===401&&p!=='login'){show(false);throw new Error('connexion requise')}if(!r.ok)throw new Error(j.error||r.status);return j}
-function show(app){$('#login').hidden=app;$('#app').hidden=!app}
-let data=[];
-async function load(){try{data=(await api('spaces')).spaces;show(true);render()}catch(e){if(e.message!=='connexion requise')alert(e.message)}}
-function render(){const q=$('#q').value.toLowerCase();const list=data.filter(s=>!q||[s.label,s.space,...s.devices.map(d=>d.name)].join(' ').toLowerCase().includes(q));
-$('#sum').textContent=data.length+' espaces · '+data.filter(s=>s.blocked!==null).length+' bloqués';
-$('#list').innerHTML=list.map((s,i)=>'<div class="card" data-i="'+data.indexOf(s)+'"><div class="row"><b>'+esc(s.label||'Sans libellé')+'</b><code>'+esc(s.space.slice(0,16))+'…</code>'+(s.blocked!==null?'<span class="tag">BLOQUÉ</span>':'')+'<span class="mut">créé '+when(s.createdAt)+' · vu '+when(s.seen)+' · '+s.sessions+' lignes · '+mb(s.bytes)+'</span></div>'
-+'<div class="row"><button data-a="label">Libellé</button>'+(s.blocked!==null?'<button data-a="unblock">Débloquer</button>':'<button class="bad" data-a="block">Bloquer</button>')+'<button class="bad" data-a="wipeall">Effacer toutes ses machines…</button></div>'
-+s.devices.map(d=>{const w=s.wipes.find(x=>x.dev===d.dev);return '<div class="row dev"><span>'+esc(d.name||'machine')+' <code>'+esc(d.dev)+'</code> <span class="mut">vue '+when(d.seen)+'</span></span>'+(w&&!w.done?'<span class="tag">effacement en attente ('+esc(w.origin)+')</span>':w&&w.done?'<span class="mut">effacée '+when(w.done)+'</span>':'<button class="bad" data-a="wipe" data-dev="'+esc(d.dev)+'">Effacer cette machine</button>')+'</div>'}).join('')+'</div>').join('')||'<p class="mut">Aucun espace.</p>'}
-$('#list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const s=data[+b.closest('.card').dataset.i],a=b.dataset.a;
-try{if(a==='label'){const l=prompt('Libellé de cet espace',s.label||'');if(l===null)return;await api('label',{space:s.space,label:l})}
-if(a==='block'){const r=prompt('Bloquer cet espace (tout accès refusé). Raison :','');if(r===null)return;await api('block',{space:s.space,blocked:true,reason:r})}
-if(a==='unblock'){if(!confirm('Débloquer cet espace ?'))return;await api('block',{space:s.space,blocked:false})}
-if(a==='wipe'){if(prompt('Effacer cette machine à sa prochaine connexion (données de CSM et conversations de ses sessions). Tape EFFACER pour confirmer.')!=='EFFACER')return;await api('wipe',{space:s.space,dev:b.dataset.dev})}
-if(a==='wipeall'){if(prompt('Effacer TOUTES les machines de cet espace à leur prochaine connexion. Tape EFFACER TOUT pour confirmer.')!=='EFFACER TOUT')return;const online=confirm('Effacer aussi ses données en ligne (conversations, sessions, coffre chiffrés) ?');await api('wipe',{space:s.space,dev:'*',online})}
-await load()}catch(err){alert(err.message)}};
-$('#q').oninput=render;$('#out').onclick=async()=>{await api('logout',{});show(false)};
-$('#login').onsubmit=async e=>{e.preventDefault();$('#err').textContent='';try{await api('login',{password:e.target.password.value,code:e.target.code.value});e.target.reset();await load()}catch(err){$('#err').textContent=err.message}};
-${configured ? 'load();' : ''}
-</script></body></html>`;

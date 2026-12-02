@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.92.1] — 2026-12-02
+### Modifié
+- **Backoffice d’administration repensé**, de la connexion au tableau de bord : carte de connexion (mot de passe affichable, code en 6 cases avec avance automatique et collage, erreurs expliquées : code incorrect, trop d’essais, non configuré) ; tableau de bord avec chiffres clés servant de filtres (espaces, actifs 24 h, bloqués, effacements en attente), recherche, espaces en cartes (machines en ligne ou hors ligne, dates relatives, état de blocage et d’effacement), fenêtres de confirmation (EFFACER à taper, raison du blocage) au lieu des boîtes du navigateur, notifications, temps de session restant, thème clair ou sombre, mobile, clavier.
+### Corrigé
+- Backoffice : la carte de connexion restait affichée une fois connecté ; « Session expirée » s’affichait à la première visite.
+
 ## [3.92.0] — 2026-12-02
 ### Ajouté
 - **Tout effacer sur cette machine** (Réglages › Sécurité) : données de CSM et conversations Claude Code de ses sessions, secrets que CSM a posés hors de l'app ; cette machine seule ; données en ligne en option. Confirmation EFFACER ; jamais depuis le pilotage à distance.
