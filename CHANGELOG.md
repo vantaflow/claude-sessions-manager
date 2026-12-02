@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.93.3] — 2026-12-02
+### Corrigé
+- Derniers points de fiabilité relevés par SonarCloud : traductions anglaises en double retirées (mêmes textes affichés), rafraîchissements de la palette de commandes dont l'échec n'était pas géré, titre de la vue d'un salon lisible par les lecteurs d'écran avant le chargement.
+
 ## [3.93.2] — 2026-12-02
 ### Corrigé
 - Serveur de synchro, salons : un message refusé par le salon (clé incorrecte, salon fermé) laissait la requête à moitié lue, ce qui pouvait faire échouer la requête suivante (erreur 500). Le message est maintenant lu en entier (taille bornée) avant d'être transmis au salon.
