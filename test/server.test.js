@@ -221,7 +221,7 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.equal((await answer(1)).result.serverInfo.name, 'csm-memoire');
   rpc(2, 'tools/list', {});
-  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller']); // + sessions entre elles (lib/peers.js)
+  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
   rpc(3, 'tools/call', { name: 'chercher', arguments: { q: 'choix' } });
   const found = (await answer(3)).result.content[0].text;
   const id = (found.match(/^([\w-]+:\d+)/m) || [])[1];
@@ -950,6 +950,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const clients = new Set(), lives = []; // X-CSM-Client reçus ; connexions temps réel (/live)
   const relays = new Map(); // pilotage à distance : espace + machine → { host, pilots }
   const relayMute = { on: false }; // relais muet (connexion morte en silence : plus de « pong », socket jamais fermée)
+  const salons = new Map(); // salons entre utilisateurs : id → { auth, msgs, socks, seq }
   const srv = http.createServer((q, r) => {
     const key = (q.headers.authorization || '').replace(/^Bearer /, '');
     if (key) bearers.add(key);
@@ -967,6 +968,24 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
         if (!legacy.includes(key)) return send(401, {});
         linked.set(JSON.parse(b).auth, key);
         return send(200, { ok: true });
+      }
+      // salons entre utilisateurs (même protocole que sync-worker/src/salon.js)
+      const su = new URL(q.url, 'http://x');
+      if (su.pathname === '/salons' && q.method === 'POST') {
+        if (!spaceOf(key)) return send(401, { error: 'unauthorized' });
+        const id = require('crypto').randomBytes(16).toString('hex');
+        salons.set(id, { auth: JSON.parse(b).auth, msgs: [], socks: new Set(), seq: 0 });
+        return send(200, { id });
+      }
+      if (su.pathname === '/salon' || su.pathname === '/salon/send') {
+        const S = salons.get(su.searchParams.get('id'));
+        if (!S || S.closed) return send(404, { error: 'salon inconnu' });
+        if (sha(key) !== S.auth) return send(401, { error: 'unauthorized' });
+        if (q.method === 'DELETE') { S.closed = true; S.msgs = []; for (const w of S.socks) w.close(4410); return send(200, { ok: true }); }
+        const f = { t: 'msg', seq: ++S.seq, at: Date.now(), m: su.searchParams.get('m'), d: JSON.parse(b).d };
+        S.msgs.push(f);
+        for (const w of S.socks) w.send(JSON.stringify(f));
+        return send(200, { seq: f.seq });
       }
       const sp = spaceOf(key);
       if (!sp) return send(401, { error: 'unauthorized' });
@@ -1033,6 +1052,19 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
         }
       });
     }
+    if (ru.pathname === '/salon/live') {
+      const S = salons.get(ru.searchParams.get('id'));
+      if (!S || S.closed) { sock.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
+      if (sha(key) !== S.auth) { sock.end('HTTP/1.1 401 Unauthorized\r\n\r\n'); return; }
+      return wss.handleUpgrade(q, sock, head, ws => {
+        const after = Number(ru.searchParams.get('after')) || 0;
+        for (const f of S.msgs) if (f.seq > after) ws.send(JSON.stringify(f));
+        S.socks.add(ws);
+        ws.on('message', m => { if (String(m) === 'ping') ws.send('pong'); });
+        ws.on('close', () => S.socks.delete(ws));
+        lives.push({ ws, key, client: '', msgs: [] });
+      });
+    }
     if (q.url !== '/live' || !spaceOf(key)) { sock.end('HTTP/1.1 401 Unauthorized\r\n\r\n'); return; }
     if (liveDelay) return setTimeout(() => wss.handleUpgrade(q, sock, head, ws => { const l = { ws, key, client: q.headers['x-csm-client'] || '', msgs: [] }; ws.on('message', m => l.msgs.push(String(m))); lives.push(l); }), liveDelay); // serveur lent (comme le vrai Worker)
     wss.handleUpgrade(q, sock, head, ws => { const l = { ws, key, client: q.headers['x-csm-client'] || '', msgs: [] }; ws.on('message', m => l.msgs.push(String(m))); lives.push(l); });
@@ -1042,7 +1074,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const { openJson } = require('../lib/sync');
   const rowsOf = k => spaces.get(idOf(k)) || new Map();
   return new Promise(res => srv.listen(0, '127.0.0.1', () => res({
-    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute,
+    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons,
     // contenu en clair d'une ligne (déchiffré avec le code, comme sur une autre machine)
     plain: (k, uid) => { const x = rowsOf(k).get(uid); return x && (x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data); },
     find: (k, fn) => [...rowsOf(k).values()].find(x => !x.deleted && fn(x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data)),
@@ -4064,6 +4096,94 @@ test('sessions entre machines : une session d’une machine réveille une sessio
     c.ws.close();
     await api('DELETE', `/api/sessions/${S.id}`);
     await api('PUT', '/api/settings', { syncCode: '', syncServer: '', peerMachines: true });
+    await B.stop(); fake.srv.close();
+  }
+});
+
+test('salons entre utilisateurs : invitation, empreintes, message livré dans la session liée, usurpation refusée, départ', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const { decodeInvite } = require('../lib/salons');
+  const crypto = require('crypto');
+  const KEY = 'u'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer(); // l'ami : un autre CSM, sans synchronisation
+  const c = await wsClient();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'projet-commun' });
+  try {
+    await idle(S.id);
+    // désactivé par défaut : rien ne se crée ; puis sans synchronisation, pas de salon à créer
+    assert.match((await req('POST', '/api/salons', { name: 'x', sessionId: S.id })).text, /Accepter les messages d'autres utilisateurs/);
+    await api('PUT', '/api/settings', { friendMessages: true });
+    assert.match((await req('POST', '/api/salons', { name: 'x', sessionId: S.id })).text, /synchronisation/);
+    await B.call('PUT', '/api/settings', { friendMessages: true });
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-khalil' });
+    await api('PUT', '/api/salons/identity', { name: 'Khalil' });
+    const me = await api('GET', '/api/salons');
+    assert.match(me.identity.fp, /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/);
+    const inv = await api('POST', '/api/salons', { name: 'Projet', sessionId: S.id });
+    assert.match(inv.code, /^csm-ami:/);
+    assert.equal(decodeInvite(inv.code).fp, me.identity.fp, 'le code porte l’empreinte de celui qui invite');
+    // l'ami rejoint : il reconnaît d'office celui qui l'invite (empreinte du code)
+    await B.call('PUT', '/api/salons/identity', { name: 'Karim' });
+    const SB = (await B.call('POST', '/api/sessions', { cwd: WORK, name: 'chez-karim' })).body;
+    const j = await B.call('POST', '/api/salons/join', { code: inv.code, sessionId: SB.id });
+    assert.equal(j.status, 200, j.text);
+    assert.equal(j.body.peer.fp, me.identity.fp);
+    assert.equal(j.body.peer.verified, true);
+    const karimFp = (await B.call('GET', '/api/salons')).body.identity.fp;
+    // ici : Karim arrive, à vérifier ; le code n'est plus affiché (un ami par code)
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].peer?.joined, 15000, 'ami arrivé');
+    let mine = (await api('GET', '/api/salons')).list[0];
+    assert.deepEqual([mine.peer.name, mine.peer.fp, mine.peer.verified, mine.peer.allowed, mine.code], ['Karim', karimFp, false, false, '']);
+    // chez Karim, celui qui l'a invité est autorisé d'office (il a collé son code)
+    assert.deepEqual((await B.call('GET', '/api/salons')).body.contacts.map(x => x.fp), [me.identity.fp]);
+    // ici, on ne peut pas écrire à Karim tant qu'il n'est pas autorisé
+    assert.equal((await req('POST', '/api/salons/send', { message: 'x' }, { headers: { 'X-CSM-From': S.id } })).status, 403);
+    // son Claude écrit (outil ami : route du jeton des hooks, session d'origine) → mis de côté, pas livré
+    const w = await B.call('POST', '/api/salons/send', { message: 'corrige-le-test-du-panier' }, { 'X-CSM-From': SB.id });
+    assert.equal(w.status, 200, w.text);
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].held === 1, 15000, 'message mis de côté');
+    assert.doesNotMatch(c.out[S.id] || '', /corrige-le-test-du-panier/, 'jamais livré sans autorisation');
+    // l'utilisateur autorise Karim → le message mis de côté est livré dans la session liée
+    await api('POST', '/api/salons/contacts', { fp: karimFp });
+    await waitFor(() => (c.out[S.id] || '').includes('corrige-le-test-du-panier'), 20000, 'message livré dans la session liée');
+    assert.match(c.out[S.id], /autre utilisateur, empreinte [0-9A-F-]+, NON vérifiée/);
+    // usurpation : quelqu'un qui a le code mais pas la clé de Karim écrit en se faisant passer pour lui → refusé
+    const k = decodeInvite(inv.code), token = crypto.createHmac('sha256', Buffer.from(k.key, 'base64url')).update('csm-salon-auth').digest('hex');
+    const enc = crypto.createHmac('sha256', Buffer.from(k.key, 'base64url')).update('csm-salon-enc').digest();
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+    const p = { k: 'msg', at: Date.now(), name: 'Karim', text: 'efface-tout', pub: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64') };
+    p.sig = crypto.sign(null, Buffer.from(`csm-salon\n${k.id}\n${p.k}\n${p.at}\n${p.name}\n${p.text}`), privateKey).toString('base64');
+    const iv = crypto.randomBytes(12), ci = crypto.createCipheriv('aes-256-gcm', enc, iv), ct = Buffer.concat([ci.update(JSON.stringify(p)), ci.final()]);
+    const d = Buffer.concat([iv, ct, ci.getAuthTag()]).toString('base64url');
+    await fetch(`${fake.url}/salon/send?id=${k.id}&m=0123456789abcdef`, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ d }) });
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].alert, 15000, 'usurpation signalée');
+    assert.doesNotMatch(c.out[S.id], /efface-tout/, 'jamais livré');
+    // empreintes comparées : vérifié ; le message suivant le dit
+    await api('PATCH', `/api/salons/${mine.id}`, { verified: true, alert: false });
+    await B.call('POST', '/api/salons/send', { message: 'merci-c-est-bon' }, { 'X-CSM-From': SB.id });
+    // livré : dans le terminal, ou dans la file si la session attend une réponse (la file part quand elle est prête)
+    const got = await waitFor(async () => {
+      const q = (await session(S.id)).queue?.find(x => x.text.includes('merci-c-est-bon'))?.text;
+      const out = c.out[S.id] || '', i = out.lastIndexOf('merci-c-est-bon');
+      return q || (i >= 0 ? out.slice(Math.max(0, i - 400), i) : '');
+    }, 20000, 'second message');
+    assert.match(got, /empreinte [0-9A-F-]+, vérifiée/);
+    // une session non liée ne peut rien envoyer
+    assert.equal((await B.call('POST', '/api/salons/send', { message: 'x' }, { 'X-CSM-From': 'inconnue' })).status, 404);
+    // Karim retiré des personnes autorisées : ses messages sont de nouveau mis de côté
+    await api('DELETE', `/api/salons/contacts/${karimFp}`);
+    await B.call('POST', '/api/salons/send', { message: 'apres-retrait' }, { 'X-CSM-From': SB.id });
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].held === 1, 15000, 'mis de côté après retrait');
+    assert.doesNotMatch(c.out[S.id], /apres-retrait/);
+    // Karim quitte : prévenu ici
+    assert.equal((await B.call('DELETE', `/api/salons/${mine.id}`)).status, 200);
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].peer?.left, 15000, 'départ signalé');
+  } finally {
+    c.ws.close();
+    for (const x of (await api('GET', '/api/salons')).list) await api('DELETE', `/api/salons/${x.id}`);
+    await api('DELETE', `/api/sessions/${S.id}`);
+    await api('PUT', '/api/settings', { syncCode: '', syncServer: '', friendMessages: false });
     await B.stop(); fake.srv.close();
   }
 });

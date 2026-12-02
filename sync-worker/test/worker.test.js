@@ -167,6 +167,37 @@ test('temps réel : les autres machines de l’espace sont prévenues, pas l’a
   for (const w of [a, b, o]) w.close();
 });
 
+test('salons entre utilisateurs : création réservée à un espace, messages en direct et rattrapage, clé exigée, fermeture', async () => {
+  const s = await space();
+  const token = crypto.randomBytes(32).toString('hex');
+  assert.equal((await fetch(U + '/salons', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ auth: sha(token) }) })).status, 401, 'sans espace : refusé');
+  const c = await s.j('POST', '/salons', { auth: sha(token) });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  const id = c.body.id;
+  const A = '0123456789abcdef', B = 'fedcba9876543210';
+  const H = { authorization: 'Bearer ' + token, 'content-type': 'application/json' };
+  const live = (m, after = 0, key = token) => new Promise((res, rej) => {
+    const ws = new WebSocket(`${U.replace('http', 'ws')}/salon/live?id=${id}&m=${m}&after=${after}`, { headers: { authorization: 'Bearer ' + key } });
+    ws.got = []; ws.onmessage = e => ws.got.push(JSON.parse(e.data));
+    ws.onopen = () => res(ws); ws.onerror = () => rej(new Error('connexion refusée'));
+  });
+  const a = await live(A);
+  const sent = await fetch(`${U}/salon/send?id=${id}&m=${B}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'chiffre-1' }) });
+  assert.equal(sent.status, 200);
+  for (let i = 0; i < 50 && !a.got.length; i++) await new Promise(r => setTimeout(r, 100));
+  assert.deepEqual(a.got.map(x => [x.m, x.d]), [[B, 'chiffre-1']], 'reçu en direct');
+  const seq = a.got[0].seq;
+  await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'chiffre-2' }) });
+  const late = await live(B, seq); // arrivé hors connexion : rattrapé après « after »
+  for (let i = 0; i < 50 && !late.got.length; i++) await new Promise(r => setTimeout(r, 100));
+  assert.deepEqual(late.got.map(x => x.d), ['chiffre-2']);
+  await assert.rejects(live(A, 0, 'f'.repeat(64)), /refusée/, 'mauvaise clé');
+  assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'x'.repeat(60000) }) })).status, 400, 'trop long');
+  assert.equal((await fetch(`${U}/salon?id=${id}`, { method: 'DELETE', headers: H })).status, 200);
+  assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'apres' }) })).status, 404, 'fermé');
+  for (const w of [a, late]) w.close();
+});
+
 // ---- audit synchro
 test('suppression refusée (plus ancienne que la ligne en vigueur) : la conversation reste', async () => {
   const s = await space(), uid = 'sess-ffffff', blob = crypto.randomBytes(1000);

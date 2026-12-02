@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.90.0] — 2026-12-02
+### Ajouté
+- **Salons avec d'autres utilisateurs (Réglages › Amis).** Une de tes sessions et celle d'un ami s'écrivent directement (outil `ami` du serveur MCP csm-memoire), sans copier-coller. Désactivé par défaut (« Accepter les messages d'autres utilisateurs », jamais changé à distance). Seules les personnes autorisées (liste par empreinte) voient leurs messages livrés ; celle qui rejoint une invitation attend ton accord (messages mis de côté), celle dont tu colles le code est autorisée d'office. Identité par CSM (nom et clé Ed25519, empreinte à comparer de vive voix, bouton « Vérifié »), messages signés (clé inconnue refusée et signalée), chiffrés de bout en bout ; code d'invitation à usage unique portant l'empreinte de celui qui invite. Le serveur de synchro gagne un Durable Object « Salon » (messages chiffrés seulement, 500 gardés, 300 par heure). Garde-fous : 30 messages envoyés par heure et par salon, pause, départ, fermeture par le créateur. Les deux CSM doivent être en 3.90.0 ou plus.
+
 ## [3.89.0] — 2026-12-01
 ### Modifié
 - **Un message vers une autre machine va à l'équivalent de la session qui écrit.** Une session demandait du travail sur une autre machine et le message tombait chez une autre session (par exemple « CSM ») : la copie de la même session y était arrêtée, donc masquée de `sessions` et refusée par `reveiller`. Maintenant, `reveiller` avec `machine` et sans `session` écrit à l'équivalent (même session synchronisée) ; arrêté, il est relancé dans sa conversation (en pause ou verrouillé : réservé à l'utilisateur). `sessions` le montre (« ton équivalent »). Le message reçu dit comment répondre (session et machine d'origine), et le contexte des sessions l'explique. Les deux machines doivent être en 3.89.0 ou plus.
