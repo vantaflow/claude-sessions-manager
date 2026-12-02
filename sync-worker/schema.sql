@@ -78,3 +78,36 @@ CREATE TABLE IF NOT EXISTS csm_web (
   updatedAt INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS csm_web_space ON csm_web(space);
+
+-- 3.92 : sécurité. Espaces bloqués par l'administrateur (tout accès refusé), ordres d'effacement à distance d'une
+-- machine (exécutés à sa prochaine requête : 410 « wipe »), machines vues (identifiant et nom envoyés par l'app,
+-- pour le backoffice et l'effacement ciblé), libellés de l'administrateur, tentatives de connexion au backoffice.
+CREATE TABLE IF NOT EXISTS csm_blocked (
+  space  TEXT PRIMARY KEY,
+  at     INTEGER NOT NULL,
+  reason TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS csm_wipes (
+  space  TEXT NOT NULL,
+  dev    TEXT NOT NULL,
+  at     INTEGER NOT NULL,
+  origin TEXT NOT NULL,              -- « machine » (une autre machine de l'espace) ou « admin »
+  done   INTEGER,                    -- effacement confirmé par la machine
+  PRIMARY KEY (space, dev)
+);
+CREATE TABLE IF NOT EXISTS csm_devices (
+  space TEXT NOT NULL,
+  dev   TEXT NOT NULL,
+  name  TEXT NOT NULL DEFAULT '',
+  seen  INTEGER NOT NULL,
+  PRIMARY KEY (space, dev)
+);
+CREATE TABLE IF NOT EXISTS csm_admin_labels (
+  space TEXT PRIMARY KEY,
+  label TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS csm_admin_tries (
+  ip TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS csm_admin_tries_at ON csm_admin_tries(at);

@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.92.0] — 2026-12-02
+### Ajouté
+- **Tout effacer sur cette machine** (Réglages › Sécurité) : données de CSM et conversations Claude Code de ses sessions, secrets que CSM a posés hors de l'app ; cette machine seule ; données en ligne en option. Confirmation EFFACER ; jamais depuis le pilotage à distance.
+- **Effacement à distance d'une machine** depuis une autre machine de l'espace : ordre posé sur le serveur de synchro, exécuté à la prochaine connexion de la machine visée (410), confirmé ; annulable ; les autres machines jamais touchées.
+- **Backoffice d'administration** du serveur de synchro (`/admin`) : mot de passe (PBKDF2) + code TOTP, session de 30 min, limite d'essais ; espaces, machines vues, activité, place ; bloquer un espace, effacer une machine ou toutes, libellés. Mise en place : `sync-worker/scripts/admin-setup.mjs`.
+### Sécurité
+- Le serveur de synchro connaît maintenant l'identifiant et le nom de chaque machine (en-têtes envoyés par l'app), pour l'effacement ciblé et le backoffice ; les données restent chiffrées et illisibles pour lui.
+
 ## [3.91.1] — 2026-12-02
 ### Corrigé
 - **RTK : toujours la dernière version.** Une vieille copie de `rtk` installée ailleurs (ex. `C:\rtk.exe`) passait devant celle que CSM tient à jour : l'outil Bash de Claude Code recharge le profil du shell avant chaque commande et refait le PATH. Symptômes : « No hook installed — run rtk init -g » sur chaque commande, commandes réécrites par un ancien RTK. CSM passe maintenant à chaque session un script `CLAUDE_ENV_FILE` (lu avant chaque commande Bash) qui remet son RTK en tête du PATH, puis lit le script `CLAUDE_ENV_FILE` de l'utilisateur s'il en avait un. Vaut aussi avec le hook `rtk hook claude` branché par l'utilisateur.

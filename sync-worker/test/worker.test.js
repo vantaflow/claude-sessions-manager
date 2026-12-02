@@ -36,10 +36,21 @@ async function space() {
 const sql = cmd => JSON.parse(execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--json', '--command', cmd], { cwd: DIR, encoding: 'utf8' }))[0].results;
 const usage = key => sql(`SELECT bytes FROM csm_usage WHERE space = '${sha(key)}'`)[0]?.bytes || 0;
 const V = c => c.repeat(32);
+// backoffice (src/security.js) : mot de passe et secret TOTP de test
+const ADMIN_PASS = 'mot-de-passe-admin-test', ADMIN_TOTP = 'JBSWY3DPEHPK3PXP', ADMIN_SALT = 'a1b2c3d4e5f6a7b8';
+const ADMIN_HASH = `pbkdf2$1000$${ADMIN_SALT}$${crypto.pbkdf2Sync(ADMIN_PASS, Buffer.from(ADMIN_SALT, 'hex'), 1000, 32, 'sha256').toString('hex')}`;
+function totpNow(secret = ADMIN_TOTP, t = Date.now()) {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
+  for (const ch of secret) bits += A.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map(b => parseInt(b, 2)));
+  const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(Math.floor(t / 30000)));
+  const h = crypto.createHmac('sha1', key).update(msg).digest(), o = h[19] & 0xf;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
 
 before(async () => {
   execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--file', 'schema.sql'], { cwd: DIR, stdio: 'ignore' });
-  const vars = ['RELAY_STALE_MS:1500', 'STORE_EPOCH:test-epoch'];
+  const vars = ['RELAY_STALE_MS:1500', 'STORE_EPOCH:test-epoch', `ADMIN_PASSWORD_HASH:${ADMIN_HASH}`, `ADMIN_TOTP:${ADMIN_TOTP}`];
   if (process.env.CSM_TEST_STORE === 's3') {
     s3 = await startS3Mock('csm-test');
     vars.push('STORE:s3', `S3_ENDPOINT:http://127.0.0.1:${s3.port}`, 'S3_BUCKET:csm-test', 'S3_REGION:test', 'S3_KEY_ID:id', 'S3_SECRET:secret');
@@ -201,6 +212,52 @@ test('salons entre utilisateurs : création réservée à un espace, messages en
   assert.equal((await fetch(`${U}/salon?id=${id}`, { method: 'DELETE', headers: H })).status, 200);
   assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'apres' }) })).status, 404, 'fermé');
   for (const w of [a, late]) w.close();
+});
+
+test('sécurité : effacement à distance d’une seule machine, espace bloqué, backoffice (mot de passe + TOTP, limite d’essais)', async () => {
+  const s = await space();
+  const A = 'aaaaaaaaaaaa', B = 'bbbbbbbbbbbb';
+  const as = (dev, method, p, body) => fetch(U + p, { method, headers: { ...s.H, 'content-type': 'application/json', 'x-csm-dev': dev, 'x-csm-machine': encodeURIComponent(dev === A ? 'PC bureau' : 'Portable volé') }, body: body && JSON.stringify(body) });
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200);
+  const seen = await (await as(A, 'GET', '/wipe')).json();
+  assert.deepEqual(seen.devices.map(d => d.name).sort(), ['PC bureau', 'Portable volé']);
+  assert.equal((await as(A, 'POST', '/wipe', { dev: A })).status, 400, 'pas soi-même par cette voie');
+  // depuis le PC : effacer le portable volé, et lui seul
+  assert.equal((await as(A, 'POST', '/wipe', { dev: B })).status, 200);
+  const w = await as(B, 'GET', '/sessions');
+  assert.equal(w.status, 410);
+  assert.equal((await w.json()).wipe, true);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200, 'les autres machines ne sont pas touchées');
+  assert.equal((await as(B, 'POST', '/wipe/done')).status, 200, 'confirmation d’effacement');
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200, 'ordre exécuté : plus de 410');
+  // backoffice
+  assert.equal((await fetch(U + '/admin')).status, 200);
+  assert.equal((await fetch(U + '/admin/api/spaces')).status, 401, 'connexion requise');
+  const login = (password, code, ip = '10.0.0.1') => fetch(U + '/admin/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ password, code }) });
+  assert.equal((await login(ADMIN_PASS, '000000')).status, 401, 'mauvais code TOTP');
+  assert.equal((await login('faux', totpNow())).status, 401, 'mauvais mot de passe');
+  const ok = await login(ADMIN_PASS, totpNow());
+  assert.equal(ok.status, 200);
+  const cookie = ok.headers.get('set-cookie').split(';')[0];
+  assert.match(ok.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
+  const adm = (p, body) => fetch(U + '/admin/api/' + p, { method: body ? 'POST' : 'GET', headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const sp = (await (await adm('spaces')).json()).spaces.find(x => x.space === sha(s.key));
+  assert.ok(sp, 'espace listé');
+  assert.ok(sp.devices.some(d => d.dev === A));
+  assert.ok(sp.wipes.find(x => x.dev === B)?.done, 'effacement du portable confirmé');
+  assert.equal((await adm('block', { space: sp.space, blocked: true, reason: 'ordinateur volé' })).status, 200);
+  const blocked = await as(A, 'GET', '/sessions');
+  assert.equal(blocked.status, 403);
+  assert.equal((await blocked.json()).blocked, true);
+  assert.equal((await adm('wipe', { space: sp.space, dev: A })).status, 200, 'effacement depuis le backoffice');
+  assert.equal((await as(A, 'GET', '/sessions')).status, 410, 'l’ordre passe avant le blocage');
+  await as(A, 'POST', '/wipe/done');
+  assert.equal((await adm('block', { space: sp.space, blocked: false })).status, 200);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200, 'débloqué');
+  // trop d'essais : bloqué même avec le bon mot de passe
+  for (let i = 0; i < 5; i++) await login('faux', '000000', '10.9.9.9');
+  assert.equal((await login(ADMIN_PASS, totpNow(), '10.9.9.9')).status, 429);
 });
 
 // ---- audit synchro

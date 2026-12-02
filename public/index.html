@@ -502,6 +502,13 @@
         <p class="hint"><span>Verrouiller une session : menu ⋯ ou clic droit › « Verrouiller par mot de passe… »</span> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>).</p>
         <label class="check"><input type="checkbox" data-set="lockOnHide"> <span>Reverrouiller les sessions quand la fenêtre est réduite ou masquée</span></label>
         <label>Reverrouiller après une inactivité de (minutes, 0 = jamais) <input type="number" min="0" max="600" data-set="autoLockMinutes"></label>
+        <h4>Ordinateur perdu ou volé</h4>
+        <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de CSM et conversations de ses sessions), les autres ne sont pas touchées. Nécessite la synchronisation.</p>
+        <ul id="wipeMachines" class="results"></ul>
+        <h4>Tout effacer sur cette machine</h4>
+        <p class="hint">Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que CSM a rangés dans le trousseau ou les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de <code>~/.claude</code> ne sont pas touchés. Irréversible.</p>
+        <label class="check"><input type="checkbox" id="wipeOnline"> <span>Effacer aussi mes données en ligne (toutes mes machines perdent alors la synchronisation de ces données)</span></label>
+        <div class="row"><input id="wipeConfirm" placeholder="Tape EFFACER" autocomplete="off"> <button id="wipeGo" class="danger" disabled>Tout effacer sur cette machine</button></div>
       </section>
       <section data-st="alerts" hidden>
         <label class="check"><input type="checkbox" data-set="notifications"> <span>Notifications système</span></label>
@@ -803,6 +810,7 @@
   <footer><label class="check"><input type="checkbox" id="svShare"> <span>Partager l'activité de mes sessions partagées (statut et action en cours, secrets masqués)</span></label></footer>
 </dialog>
 <script src="salons.js"></script>
+<script src="wipe.js"></script>
 <script src="remote.js"></script>
 <script src="quotastop.js"></script>
 <script src="mobile.js"></script>

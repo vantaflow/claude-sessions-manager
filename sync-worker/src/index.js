@@ -41,6 +41,7 @@ import LOADER from '../web/loader.html';
 import REMOTE_CRYPTO from '../web/remote-crypto.txt';
 import { store, storeKind, LIMITS, blobHandler } from './store.js';
 import { salonRoutes } from './salon.js';
+import { gate, wipeRoutes, adminRoutes } from './security.js';
 export { Salon } from './salon.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -115,6 +116,12 @@ export class Hub {
       return new Response('ok');
     }
     // pilotage à distance : ticket d'un pilote web (créé après /web/unlock, usage unique), générations d'accès web
+    // sécurité (src/security.js) : effacement demandé pour une machine, ou espace bloqué → les apps reconnectées
+    // refont une requête et reçoivent 410 { wipe } ou 403 { blocked }
+    if (url.pathname === '/wipe') {
+      for (const ws of this.state.getWebSockets()) { if (this.state.getTags(ws).includes('relay')) continue; try { ws.send('wipe'); } catch { } }
+      return new Response('ok');
+    }
     if (url.pathname === '/ticket') {
       const t = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
       await this.state.storage.put('ticket:' + t, { dev: url.searchParams.get('dev'), gen: Number(url.searchParams.get('gen')), at: Date.now() });
@@ -411,6 +418,13 @@ async function sha256Hex(h) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+async function clearSpace(env, space, { keepAccess = false } = {}) {
+  // tous les morceaux de l'espace (y compris ceux qu'aucune ligne ne référence), puis toutes les lignes
+  await store(env).clear(space);
+  const tables = ['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_web', ...(keepAccess ? [] : ['csm_auth', 'csm_spaces'])];
+  await env.DB.batch(tables.map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
+}
+
 async function currentRev(env, space) {
   const row = await env.DB.prepare('SELECT COALESCE(MAX(rev), 0) AS rev FROM csm_sessions WHERE space = ?').bind(space).first();
   return row.rev;
@@ -425,13 +439,22 @@ export default {
     if (url.pathname === '/web' || url.pathname === '/web/') return webPage(LOADER, 'text/html; charset=utf-8', url);
     if (url.pathname === '/web/remote-crypto.js') return webPage(REMOTE_CRYPTO, 'text/javascript; charset=utf-8', url);
     if (url.pathname.startsWith('/web/')) return webPublic(req, env, url);
-    // salons entre utilisateurs (src/salon.js)
-    if (url.pathname === '/salons' || url.pathname === '/salon' || url.pathname.startsWith('/salon/')) return salonRoutes(req, env, url, spaceOf, sha256);
+    // backoffice d'administration (src/security.js)
+    const adm = await adminRoutes(req, env, url, { deleteSpace: (e, sp) => clearSpace(e, sp, { keepAccess: true }) });
+    if (adm) return adm;
+    // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
+    const openSpace = async (r, e) => { const sp = await spaceOf(r, e); return sp && !(await gate(r, e, sp, ctx)) ? sp : null; };
+    if (url.pathname === '/salons' || url.pathname === '/salon' || url.pathname.startsWith('/salon/')) return salonRoutes(req, env, url, openSpace, sha256);
     const tx = url.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32}))?$/);
-    if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa) return json({ error: 'not found' }, 404);
+    const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
+    if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wp) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
     if (!space) return json({ error: 'unauthorized' }, 401);
+    // machine à effacer (410), espace bloqué (403) ; machine vue notée (src/security.js)
+    const stop = await gate(req, env, space, ctx);
+    if (stop) return stop;
+    if (wp) return wipeRoutes(req, env, url, space);
     if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live', req)) : json({ error: 'not found' }, 404);
     if (url.pathname === '/relay') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/relay' + url.search, req)) : json({ error: 'not found' }, 404);
     if (wa) return webAccess(req, env, space, wa[1]);
@@ -451,10 +474,7 @@ export default {
     }
     if (url.pathname === '/space') {
       if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);
-      // tous les morceaux de l'espace (y compris ceux qu'aucune ligne ne référence), puis toutes les lignes
-      await store(env).clear(space);
-      await env.DB.batch(['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_web', 'csm_auth', 'csm_spaces']
-        .map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
+      await clearSpace(env, space);
       return json({ ok: true });
     }
 

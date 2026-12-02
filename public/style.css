@@ -836,3 +836,6 @@ body.compact .palRow .palHint { width: 100%; }
 .svMsg small { opacity: .7; }
 .svText { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 @media (max-width: 700px) { .svCols { grid-template-columns: 1fr; } .svMsg { max-width: 95%; } }
+/* Autodestruction (public/wipe.js) */
+.wipeOverlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.85); color: #fff; font-size: 18px; }
+#wipeMachines .warn { color: var(--warn, #e0a040); }
