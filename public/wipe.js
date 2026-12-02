@@ -23,9 +23,9 @@
         const c = prompt(`${t('Effacer')} « ${name} » ${t('à sa prochaine connexion (données de CSM et conversations de ses sessions) ? Tape EFFACER pour confirmer.')}`);
         if (c !== 'EFFACER') return;
         try { await api('POST', '/api/wipe/remote', { dev, confirm: c }); } catch (e) { alert(e.message); }
-        renderMachines();
+        renderMachines().catch(() => { });
       });
-      li.querySelector('[data-a=cancel]')?.addEventListener('click', async () => { await api('DELETE', `/api/wipe/remote/${dev}`).catch(e => alert(e.message)); renderMachines(); });
+      li.querySelector('[data-a=cancel]')?.addEventListener('click', async () => { await api('DELETE', `/api/wipe/remote/${dev}`).catch(e => alert(e.message)); renderMachines().catch(() => { }); });
     });
   }
 

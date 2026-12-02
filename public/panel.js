@@ -33,12 +33,12 @@
       for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory']) $(`#tab-${n}`).innerHTML = `<p class="hint">🔒 ${t('Session verrouillée')}</p>`;
       return;
     }
-    if (tab === 'changes' || !open) loadChanges(); // compteur de la barre toujours à jour
+    if (tab === 'changes' || !open) loadChanges().catch(() => { }); // compteur de la barre toujours à jour
     if (!open) return;
-    if (tab === 'timeline') loadTimeline();
-    if (tab === 'usage') loadUsage();
-    if (tab === 'prompts') loadPrompts();
-    if (tab === 'memory') loadMemory();
+    if (tab === 'timeline') loadTimeline().catch(() => { });
+    if (tab === 'usage') loadUsage().catch(() => { });
+    if (tab === 'prompts') loadPrompts().catch(() => { });
+    if (tab === 'memory') loadMemory().catch(() => { });
   }
 
   // ---------------------------------------------------------------- Modifications
@@ -82,14 +82,14 @@
         <div id="diffView" class="diff">${selFile ? '' : `<p class="hint">${t('Cliquer un fichier pour voir le diff.')}</p>`}</div>`
         : `<p class="hint">${t('Aucune modification dans ce dossier.')}</p>`}`;
     el.querySelectorAll('.files li').forEach(li => {
-      li.onclick = e => { if (e.target.closest('button')) return; showDiff(files[+li.dataset.i].path); };
+      li.onclick = e => { if (e.target.closest('button')) return; showDiff(files[+li.dataset.i].path).catch(() => { }); };
       li.querySelector('[data-act=discard]').onclick = () => discard(files[+li.dataset.i]);
     });
     el.querySelector('[data-act=refresh]').onclick = () => loadChanges();
     el.querySelector('[data-act=commit]')?.addEventListener('click', commit);
     el.querySelector('[data-act=suggest]')?.addEventListener('click', suggest);
     el.querySelector('[data-act=merge]')?.addEventListener('click', merge);
-    if (selFile && files.some(f => f.path === selFile)) showDiff(selFile, true);
+    if (selFile && files.some(f => f.path === selFile)) showDiff(selFile, true).catch(() => { });
   }
 
   async function showDiff(p, keep) {
@@ -107,7 +107,7 @@
 
   async function discard(f) {
     if (!confirm(`${t('Annuler toutes les modifications de')} ${f.path} ?${f.index === '?' ? '\n' + t('Le fichier (non suivi) sera supprimé.') : ''}`)) return;
-    try { await api('POST', `/api/sessions/${active}/git/discard`, { paths: [f.path] }); if (selFile === f.path) selFile = null; loadChanges(); }
+    try { await api('POST', `/api/sessions/${active}/git/discard`, { paths: [f.path] }); if (selFile === f.path) selFile = null; loadChanges().catch(() => { }); }
     catch (e) { toast(e.message, true); }
   }
 
@@ -129,14 +129,14 @@
     const msg = $('#commitMsg').value.trim();
     if (!msg) { suggest(); return; }
     busy = true;
-    try { await api('POST', `/api/sessions/${active}/git/commit`, { message: msg, all: true }); toast(t('Commit créé')); selFile = null; loadChanges(); }
+    try { await api('POST', `/api/sessions/${active}/git/commit`, { message: msg, all: true }); toast(t('Commit créé')); selFile = null; loadChanges().catch(() => { }); }
     catch (e) { toast(e.message, true); } finally { busy = false; }
   }
 
   async function merge() {
     const s = sessions.get(active); if (!s?.worktree) return;
     if (!confirm(`${t('Fusionner la branche')} ${s.worktree.branch} ${t('dans')} ${s.worktree.base} ?`)) return;
-    try { await api('POST', `/api/sessions/${active}/worktree/merge`); toast(`${t('Fusionné dans')} ${s.worktree.base}`); loadChanges(); }
+    try { await api('POST', `/api/sessions/${active}/worktree/merge`); toast(`${t('Fusionné dans')} ${s.worktree.base}`); loadChanges().catch(() => { }); }
     catch (e) { alert(e.message); }
   }
 
@@ -231,7 +231,7 @@
     el.querySelectorAll('.mtopic header').forEach(h => { h.onclick = () => { const sec = h.parentElement; topicOpen.set(sec.dataset.id, sec.classList.toggle('open')); }; });
     el.querySelector('[data-a=now]')?.addEventListener('click', async () => {
       try { await api('POST', `/api/memory/ai/analyze/${cid}`); toast(t('Analyse demandée')); } catch (err) { toast(err.message, true); }
-      loadMemory();
+      loadMemory().catch(() => { });
     });
   }
   F.showMemory = () => setOpen(true, 'memory');
@@ -246,7 +246,7 @@
     try {
       const [mine, all] = await Promise.all([active ? api('GET', `/api/sessions/${active}/usage`) : null, api('GET', '/api/usage')]);
       const row = (label, u) => `<tr><td>${label}</td><td>${fmtN(u.in + u.cr + u.cw)}</td><td>${fmtN(u.out)}</td><td>${fmt$(u.cost)}</td></tr>`;
-      const days = Object.entries(all.perDay).sort();
+      const days = Object.entries(all.perDay).sort((a, b) => { const x = String(a), y = String(b); return x < y ? -1 : x > y ? 1 : 0; });
       const max = Math.max(1, ...days.map(([, v]) => v));
       el.innerHTML = `
         <h3>${t('Cette session')}</h3>
@@ -324,7 +324,7 @@
     // fin d'un tour de Claude : les fichiers ont pu changer
     if (s.id === active && prev && prev.status !== s.status && (s.status === 'idle' || s.status === 'attention') && !busy) refresh();
   });
-  setInterval(() => { if (document.visibilityState === 'visible') loadChanges(); }, 20000);
+  setInterval(() => { if (document.visibilityState === 'visible') loadChanges().catch(() => { }); }, 20000);
   function debounce(fn, ms) { let h; return () => { clearTimeout(h); h = setTimeout(fn, ms); }; }
   window.addEventListener('csm:ready', () => setOpen(open));
 })();

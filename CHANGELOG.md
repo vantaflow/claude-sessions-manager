@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.93.1] — 2026-12-02
+### Corrigé
+- **Problèmes de fiabilité et de sécurité relevés par SonarCloud** (porte qualité du nouveau code repassée en A) : promesses dont l'échec n'était pas géré, tris sans fonction de comparaison, expressions régulières au temps d'exécution potentiellement quadratique (réécrites, résultats identiques), caractères de contrôle dans les regex, programmes système appelés par leur chemin complet, droits des exécutables posés limités à l'utilisateur, écriture d'un fichier .md limitée au chemin choisi dans la boîte native, accessibilité de quelques champs. Aucun changement de comportement.
+- Worker : déploiement en CI sans scripts d'installation des paquets (`npm ci --ignore-scripts`).
+
 ## [3.93.0] — 2026-12-02
 ### Ajouté
 - **Choix de ton nom** au premier lancement (utilisateurs de la synchronisation ; « Plus tard » le redemande au lancement suivant) : montré à tes amis dans les salons, et envoyé au serveur de synchro (en-tête `x-csm-user`) pour le backoffice, qui l'affiche au lieu d'« Espace sans libellé » (sinon les noms des machines).

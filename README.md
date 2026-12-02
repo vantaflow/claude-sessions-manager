@@ -8,6 +8,8 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ### Nouveautés (3.93.0)
 
+- **3.93.1** : corrections de fiabilité et de sécurité relevées par l'analyse SonarCloud, sans changement de comportement.
+
 - **Ton nom pour tes amis** : au premier lancement de cette version, CSM te demande ton nom (utilisateurs de la synchronisation). Tes amis le voient dans les salons, et l'administrateur de ton serveur de synchro le voit dans son backoffice au lieu d'« Espace sans libellé ».
 - **Mode d'emploi pas à pas** des sessions entre amis, dans Réglages › Amis et ci-dessous (section Sessions entre elles).
 - **Choix des sessions par recherche** : pour inviter, rejoindre ou partager une session dans un salon, tape quelques lettres (nom, dossier ou groupe) au lieu de parcourir la liste de toutes tes sessions.

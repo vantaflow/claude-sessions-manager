@@ -27,7 +27,7 @@
 <form id="gate" autocomplete="off">
   <h1>Claude Sessions</h1>
   <p>Pilotage à distance : saisis le mot de passe choisi sur la machine à piloter. Tout est chiffré dans ce navigateur ; le serveur ne voit rien.</p>
-  <input id="pw" type="password" placeholder="Mot de passe" autocomplete="current-password" required minlength="12">
+  <input id="pw" type="password" aria-label="Mot de passe" placeholder="Mot de passe" autocomplete="current-password" required minlength="12">
   <button type="submit" id="go">Ouvrir</button>
   <p id="msg"></p>
 </form>
@@ -66,7 +66,7 @@
   function tunnel() {
     const t = { pending: new Map(), socks: new Map(), parts: new Map(), seq: 0, conn: null, ws: null, ready: null, retry: 2000 };
     // coupé par la machine (ou accès changé) : plus aucune reconnexion, même demandée par l'interface affichée
-    t.open = () => (t.stopped ? Promise.reject(new Error('pilotage coupé')) : t.ready || (t.ready = new Promise(async (resolve, reject) => {
+    t.open = () => (t.stopped ? Promise.reject(new Error('pilotage coupé')) : t.ready || (t.ready = new Promise((resolve, reject) => { (async () => {
       let tk; try { tk = await ticket(); } catch (e) { t.ready = null; return reject(e); }
       const c = R.hex(R.rand(8)), nP = R.rand(16);
       const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/web/relay?w=${w}&c=${c}&ticket=${tk}`);
@@ -92,7 +92,7 @@
         if (!t.live) return; // pas encore ouvert : l'écran du mot de passe réessaie lui-même
         bar('Reconnexion…'); setTimeout(() => t.open().then(() => bar('')).catch(() => { }), t.retry); t.retry = Math.min(t.retry * 2, 60000);
       };
-    })));
+    })().catch(reject); })));
     const send = async o => { await t.open(); const ws = t.ws; await t.conn.push(o, s => ws.send(s)); };
     // morceaux : numéros bornés, taille plafonnée (comme lib/remote/frames.js)
     const part = (key, i, n, data) => {

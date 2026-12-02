@@ -9,7 +9,7 @@ const { encodeCode, authKey } = require('../lib/sync');
 
 const ROOT = process.env.E2E_ROOT || path.join(__dirname, '..'), WDIR = path.join(__dirname, '..', 'sync-worker'), W = path.join(WDIR, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-web-e2e-'));
-const WPORT = 9300 + Math.floor(Math.random() * 200), CPORT = 19500 + Math.floor(Math.random() * 200);
+const WPORT = 9300 + crypto.randomInt(200), CPORT = 19500 + crypto.randomInt(200);
 const U = `http://127.0.0.1:${WPORT}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms, what) => { const end = Date.now() + ms; let last; while (Date.now() < end) { try { last = await fn(); if (last) return last; } catch (e) { last = e; } await sleep(250); } throw new Error('délai dépassé : ' + what + ' ' + (last?.message || '')); };
@@ -40,7 +40,7 @@ const procs = [];
   if (process.env.E2E_SYNC_ONLY) { await sleep(12000); console.log('sessions (synchro seule) :', JSON.stringify((await api('GET', '/api/sessions')).map(x => ({ name: x.name, syncId: x.syncId || '', msg: x.message })))); return; }
   const web = await api('POST', '/api/remote/web', { password: 'mot-de-passe-de-test-1' });
   if (!web.url) throw new Error('accès web : ' + JSON.stringify(web));
-  console.log('lien :', web.url);
+  console.log('lien :', String(web.url).replace(/[\r\n]/g, ' '));
 
   const browser = await chromium.launch({ executablePath: process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'), headless: true });
   try {

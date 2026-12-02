@@ -83,7 +83,9 @@ export function blobHandler(sql) {
 // ---------------------------------------------------------------- S3 compatible (Backblaze B2, MinIO…)
 function s3Store(env) {
   const aws = new AwsClient({ accessKeyId: env.S3_KEY_ID || '', secretAccessKey: env.S3_SECRET || '', service: 's3', region: env.S3_REGION || 'auto' });
-  const base = `${String(env.S3_ENDPOINT || '').replace(/\/+$/, '')}/${env.S3_BUCKET}`;
+  let endpoint = String(env.S3_ENDPOINT || '');
+  while (endpoint.endsWith('/')) endpoint = endpoint.slice(0, -1);
+  const base = `${endpoint}/${env.S3_BUCKET}`;
   const url = key => `${base}/${key.split('/').map(encodeURIComponent).join('/')}`;
   const check = async (r, what) => { if (!r.ok) throw new Error(`stockage S3 (${what}) : ${r.status} ${(await r.text().catch(() => '')).slice(0, 200)}`.trim()); return r; };
   const xmlEsc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

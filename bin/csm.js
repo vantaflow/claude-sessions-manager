@@ -125,7 +125,7 @@ function macInstall() {
   fs.mkdirSync(path.join(contents, 'Resources'), { recursive: true });
   const exe = path.join(contents, 'MacOS', 'csm');
   fs.writeFileSync(exe, `#!/bin/sh\nexport PATH=${JSON.stringify(process.env.PATH || '/usr/bin:/bin')}\nexec ${JSON.stringify(NODE)} ${JSON.stringify(__filename)} open${PORT === 7890 ? '' : ` --port=${PORT}`}\n`);
-  fs.chmodSync(exe, 0o755);
+  fs.chmodSync(exe, 0o700);
   const hasIcon = macIcon(path.join(contents, 'Resources', 'icon.icns'));
   fs.writeFileSync(path.join(contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -205,17 +205,17 @@ function openWindow() {
       const exe = path.join(base, ...b);
       if (exists(exe)) { spawn(exe, appArgs, { detached: true, stdio: 'ignore' }).unref(); return; }
     }
-    spawn('cmd.exe', ['/c', 'start', '', URL_], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe'), ['/c', 'start', '', URL_], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   } else if (IS_MAC) {
     // Fenêtre « application » (sans onglets ni barre d'adresse) avec un navigateur Chromium si présent.
     for (const app of ['Google Chrome', 'Microsoft Edge', 'Brave Browser', 'Chromium', 'Vivaldi']) {
       if (exists(`/Applications/${app}.app`) || exists(path.join(os.homedir(), 'Applications', `${app}.app`))) {
-        spawn('open', ['-na', app, '--args', ...appArgs], { detached: true, stdio: 'ignore' }).unref(); return;
+        spawn('/usr/bin/open', ['-na', app, '--args', ...appArgs], { detached: true, stdio: 'ignore' }).unref(); return;
       }
     }
-    spawn('open', [URL_], { detached: true, stdio: 'ignore' }).unref();
+    spawn('/usr/bin/open', [URL_], { detached: true, stdio: 'ignore' }).unref();
   } else {
-    spawn('xdg-open', [URL_], { detached: true, stdio: 'ignore' }).unref();
+    spawn('/usr/bin/xdg-open', [URL_], { detached: true, stdio: 'ignore' }).unref();
   }
 }
 

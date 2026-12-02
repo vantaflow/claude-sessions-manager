@@ -6,6 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const { stripAnsi } = require('./lib/ansi');
+const { trimEndChars } = require('./lib/strutil');
 const { execFile } = require('child_process');
 const { beforeLastCompaction } = require('./lib/history-render');
 const pty = require('node-pty');
@@ -115,7 +117,7 @@ function nodeRunner(script) {
     ? `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${process.execPath}" "${js}" %*\r\n`
     : `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec "${process.execPath}" "${js}" "$@"\n`;
   fs.writeFileSync(file, body);
-  if (!IS_WIN) fs.chmodSync(file, 0o755);
+  if (!IS_WIN) fs.chmodSync(file, 0o700);
   return `"${fwd(file)}"`;
 }
 const HOOK_RUNNER = nodeRunner('hook.js');
@@ -149,8 +151,8 @@ function systemLanguage() {
   if (SYS_LANG !== null) return SYS_LANG;
   let l = process.env.CSM_SYS_LANG || '';
   try {
-    if (!l && IS_MAC) l = (require('child_process').execFileSync('defaults', ['read', '-g', 'AppleLanguages'], { encoding: 'utf8', timeout: 3000 }).match(/[a-z]{2}/i) || [''])[0];
-    if (!l && IS_WIN) l = require('child_process').execFileSync('powershell', ['-NoProfile', '-Command', '(Get-Culture).TwoLetterISOLanguageName'], { encoding: 'utf8', timeout: 5000, windowsHide: true }).trim();
+    if (!l && IS_MAC) l = (require('child_process').execFileSync('/usr/bin/defaults', ['read', '-g', 'AppleLanguages'], { encoding: 'utf8', timeout: 3000 }).match(/[a-z]{2}/i) || [''])[0];
+    if (!l && IS_WIN) l = require('child_process').execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-Command', '(Get-Culture).TwoLetterISOLanguageName'], { encoding: 'utf8', timeout: 5000, windowsHide: true }).trim();
   } catch { }
   if (!l) l = (process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '').slice(0, 2);
   return (SYS_LANG = l.toLowerCase());
@@ -662,7 +664,7 @@ function launchedVersion(bin) {
   const cli = /node(\.exe)?$/i.test(bin) && ((process.env.CSM_CLAUDE_ARGS || '').match(/"([^"]*[\\/]@anthropic-ai[\\/]claude-code[\\/]cli\.js)"/) || [])[1];
   if (cli) {
     try {
-      const m = fs.existsSync(cli) && String(JSON.parse(fs.readFileSync(path.join(path.dirname(cli), 'package.json'), 'utf8')).version).match(/(\d+)\.(\d+)\.(\d+)/);
+      const m = fs.existsSync(cli) && String(JSON.parse(fs.readFileSync(path.join(path.dirname(cli), 'package.json'), 'utf8')).version).match(/(?<!\d)(\d+)\.(\d+)\.(\d+)/);
       return m ? m.slice(1).map(Number) : null;
     } catch { return null; }
   }
@@ -903,8 +905,8 @@ function restoreSessions() {
       if (!sessions.has(s.id) || s.pty) return;
       appendOut(s, `\x1b[90m[csm] Session restaurée.\x1b[0m\r\n`);
       spawnSession(s, { resume: s.claudeSessionId || undefined });
-    });
-  }, i * 1200))); // échelonné : évite de lancer N claude + hooks en même temps
+    }).catch(() => { });
+  }, i * 1200))).catch(() => { }); // échelonné : évite de lancer N claude + hooks en même temps
 }
 
 // ---------------------------------------------------------------- historique (~/.claude/projects)
@@ -1121,7 +1123,7 @@ const SECURITY_HEADERS = {
 // ouverture d'un éditeur sur cet écran ; un navigateur (accès web) ne lit pas non plus les valeurs du coffre.
 // Le sélecteur de dossier ouvrirait une fenêtre sur cette machine : le chemin se saisit.
 function remoteForbidden(method, rawPath, kind) {
-  let p; try { p = decodeURIComponent(rawPath).toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, ''); } catch { return 'path'; }
+  let p; try { p = trimEndChars(decodeURIComponent(rawPath).toLowerCase().replace(/\/{2,}/g, '/'), '/'); } catch { return 'path'; }
   if (p === '/api/pick-folder') return 'folder';
   if (p === '/api/shutdown' || p.startsWith('/api/wipe') || p === '/api/sync/rotate' || p === '/api/sync/code' || p.startsWith('/api/sync/machines')) return 'local';
   if (p.startsWith('/api/remote') && !(method === 'GET' && p === '/api/remote/status')) return 'local';
@@ -1497,14 +1499,13 @@ async function showCompacted(s) {
 }
 // Recherche dans la sortie des sessions dont la fenêtre n'a pas de terminal (public/palette.js : celles qui en ont
 // un y cherchent elles-mêmes) ; jamais dans une session verrouillée
-const ANSI_RE = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b\][^\x07]*(\x07|\x1b\\)|\x1b[@-_]/g;
 route('GET', /^\/api\/search$/, async ({ res, url }) => {
   const q = (url.searchParams.get('q') || '').toLowerCase(), skip = new Set((url.searchParams.get('skip') || '').split(','));
   const out = [];
   if (q.length >= 2) for (const s of sessions.values()) {
     if (skip.has(s.id) || s.lock || !s.buf) continue;
-    for (const raw of s.buf.replace(ANSI_RE, '').split(/\r?\n/)) {
-      const line = raw.replace(/\r+$/, '').split('\r').pop(), i = line.toLowerCase().indexOf(q);
+    for (const raw of stripAnsi(s.buf).split(/\r?\n/)) {
+      const line = trimEndChars(raw, '\r').split('\r').pop(), i = line.toLowerCase().indexOf(q);
       if (i >= 0) { out.push({ id: s.id, line, i }); if (out.length >= 300) return json(res, 200, out); }
     }
   }
@@ -1529,7 +1530,15 @@ route('POST', /^\/api\/apply-settings$/, async ({ res }) => {
 // Modèle changé en cours de session (/model dans Claude Code) : repris dans les arguments de la session, pour qu'une
 // relance, une reprise et les autres machines (synchro) utilisent le même. Un alias (« opus ») et l'identifiant
 // complet du même modèle (« claude-opus-5-5 », « …[1m] ») ne changent rien.
-const modelFamily = m => (String(m || '').toLowerCase().match(/opus|sonnet|haiku|fable/) || [String(m || '').toLowerCase().replace(/\[.*\]$/, '')])[0];
+// retire un suffixe « [1m] » : équivalent de .replace(/\[.*\]$/, '') sans retour arrière quadratique
+function dropBracketSuffix(t) {
+  if (!t.endsWith(']')) return t;
+  let from = 0;
+  for (let k = t.length - 1; k >= 0; k--) if ('\n\r\u2028\u2029'.includes(t[k])) { from = k + 1; break; }
+  const i = t.indexOf('[', from);
+  return i >= 0 && i < t.length - 1 ? t.slice(0, i) : t;
+}
+const modelFamily = m => (String(m || '').toLowerCase().match(/opus|sonnet|haiku|fable/) || [dropBracketSuffix(String(m || '').toLowerCase())])[0];
 function followModel(s) {
   if (!s.claudeSessionId || s.lock) return;
   const used = (conversationModelArgs(s.claudeSessionId).match(/^--model (\S+)$/) || [])[1];

@@ -112,13 +112,13 @@ function ensureTerm(id) {
     const files = [...(e.dataTransfer?.files || [])];
     if (!files.length) return;
     e.preventDefault();
-    attachFiles(id, files);
+    attachFiles(id, files).catch(() => { });
   });
   el.addEventListener('paste', e => {
     const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
     if (!files.length) return; // texte : xterm s'en charge
     e.preventDefault(); e.stopImmediatePropagation();
-    attachFiles(id, files);
+    attachFiles(id, files).catch(() => { });
   }, true); // phase de capture : avant le gestionnaire de xterm, qui ne garderait que le texte
   // copie (Cmd+C, menu Édition) : texte remis en forme (lignes recollées, retrait et espaces de fin retirés)
   el.addEventListener('copy', e => {
@@ -150,7 +150,7 @@ function ensureTerm(id) {
     // (événement paste natif). macOS : Cmd+C / Cmd+V sont natifs ; Ctrl+C et Ctrl+V restent à Claude (interrompre,
     // coller une image).
     if (!IS_MAC && term.hasSelection() && ((e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'c') || (e.ctrlKey && !e.shiftKey && e.key === 'Insert'))) {
-      clip.copy(selText(term)); term.clearSelection(); e.preventDefault(); return false;
+      clip.copy(selText(term)).catch(() => { }); term.clearSelection(); e.preventDefault(); return false;
     }
     if (!IS_MAC && e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') { e.preventDefault(); return false; } // rien de sélectionné : pas d'interruption non voulue
     if (!IS_MAC && e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'v') return false; // laisse l'événement paste natif
@@ -194,7 +194,7 @@ function syncTerms() {
   const want = wantedTerms();
   for (const id of terms.keys()) if (!want.has(id) && !dropLater.has(id)) { dropLater.add(id); scheduleDrops(); }
   for (const id of want) { dropLater.delete(id); if (!terms.has(id)) ensureTerm(id); }
-  const sub = JSON.stringify([...want].sort());
+  const sub = JSON.stringify([...want].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
   if (sub === lastSub || !ws || ws.readyState !== 1) return;
   // terminaux qui s'ajoutent : position déjà connue (terminal encore là ou copie gardée) → seulement la suite
   const from = {};
@@ -272,7 +272,8 @@ function fitBar() {
   bar.classList.remove('fit1', 'fit2', 'fit3', 'fit4');
   const over = () => bar.scrollWidth > bar.clientWidth + 1;
   // libellés retirés aussi pour laisser lire le nom ; message masqué et seconde ligne seulement en cas de débordement
-  for (let n = 1; n <= 4 && (over() || (n <= 2 && id && id.clientWidth < 200)); n++) bar.classList.add(`fit${n}`);
+  const narrow = () => !!id && id.clientWidth < 200;
+  for (let n = 1; n <= 4 && (over() || (n <= 2 && narrow())); n++) bar.classList.add(`fit${n}`);
 }
 {
   // minuteur plutôt que requestAnimationFrame : une fenêtre masquée ou couverte (Windows) n'en exécute aucun
@@ -408,7 +409,7 @@ function sendShown() {
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws?token=${TOKEN}&lazy=1`);
   let fresh = true; // 1re liste de cette connexion : suivie d'un replay, les terminaux peuvent être remis à zéro
-  ws.onopen = () => { lastShown = ''; lastSub = ''; $('#conn').classList.remove('off'); checkServerVersion(); };
+  ws.onopen = () => { lastShown = ''; lastSub = ''; $('#conn').classList.remove('off'); checkServerVersion().catch(() => { }); };
   ws.onclose = () => { $('#conn').classList.add('off'); setTimeout(connect, 1500); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
@@ -629,7 +630,7 @@ async function renameGroup(g) {
   await repathGroup(g, gParent(g) ? `${gParent(g)}${GSEP}${leaf}` : leaf);
 }
 // Range le groupe (avec ses sous-groupes) dans dest, ou au premier niveau si dest est vide.
-function moveGroup(g, dest) {
+async function moveGroup(g, dest) {
   if (dest && gUnder(dest, g)) return; // pas dans lui-même ni dans un de ses sous-groupes
   return repathGroup(g, dest ? `${dest}${GSEP}${gLeaf(g)}` : gLeaf(g));
 }
@@ -683,10 +684,10 @@ function groupHeadEvents(el, g) {
   el.ondrop = e => {
     el.classList.remove('dragover');
     const grp = e.dataTransfer.getData('text/csm-group');
-    if (grp) { e.preventDefault(); e.stopPropagation(); if (grp !== g) moveGroup(grp, g); return; }
+    if (grp) { e.preventDefault(); e.stopPropagation(); if (grp !== g) moveGroup(grp, g).catch(() => { }); return; }
     const id = e.dataTransfer.getData('text/csm-session'); if (!id) return;
     e.preventDefault(); e.stopPropagation();
-    moveToGroup(id, g);
+    moveToGroup(id, g).catch(() => { });
   };
   el.oncontextmenu = e => {
     e.preventDefault(); e.stopPropagation();
@@ -714,7 +715,7 @@ function groupHead(g, count) {
       b.ondblclick = e => e.stopPropagation();
       acts.appendChild(b);
     }
-    h.ondblclick = e => { e.stopPropagation(); clearTimeout(groupClickTimer); renameGroup(g); };
+    h.ondblclick = e => { e.stopPropagation(); clearTimeout(groupClickTimer); renameGroup(g).catch(() => { }); };
   }
   groupHeadEvents(h, g);
   return h;
@@ -748,7 +749,7 @@ function renderStFilter() {
   for (const b of document.querySelectorAll('#stFilter button')) {
     const f = b.dataset.f;
     b.textContent = t({ running: 'En cours', sleeping: 'En veille', working: 'Travaillent', attention: 'Attendent' }[f]);
-    const c = document.createElement('b'); c.textContent = all.filter(ST_FILTERS[f]).length; b.appendChild(c);
+    const c = document.createElement('b'); c.textContent = all.filter(x => ST_FILTERS[f](x)).length; b.appendChild(c);
     b.title = f === stFilter ? t('Cliquer pour afficher toutes les sessions') : '';
     b.classList.toggle('on', f === stFilter); b.setAttribute('aria-pressed', f === stFilter ? 'true' : 'false');
   }
@@ -760,7 +761,7 @@ function render() {
   renderStFilter();
   // Sections dans l'ordre de sorted() : épinglées, groupes en arbre (un sous-groupe sous son parent), Sans groupe.
   // Filtre actif : seules les sessions qui travaillent (ou qui attendent), groupes vides masqués.
-  const full = sorted(), list = full.filter(ST_FILTERS[stFilter]), names = groupNames(), filtering = stFilter !== 'all';
+  const full = sorted(), list = full.filter(x => ST_FILTERS[stFilter](x)), names = groupNames(), filtering = stFilter !== 'all';
   const keyOf = s => (s.pinned ? '📌' : gOf(s));
   const showHeads = names.length || list.some(x => x.pinned);
   // replié par un groupe parent : titre masqué
@@ -813,7 +814,7 @@ function render() {
     if (isRemote(s)) { const ph = svgIcon('M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z|M11 18h2', 12); ph.classList.add('remoteIc'); ph.setAttribute('aria-label', t('Accessible depuis l’app Claude')); subEl.prepend(ph); }
     li.onclick = () => select(s.id);
     li.ondblclick = () => renameSession(s.id);
-    li.querySelector('.ren').onclick = e => { e.stopPropagation(); renameSession(s.id); };
+    li.querySelector('.ren').onclick = e => { e.stopPropagation(); renameSession(s.id).catch(() => { }); };
     li.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); sessionMenu(s.id, e.clientX, e.clientY); };
     li.ondragstart = e => { e.dataTransfer.setData('text/plain', s.id); e.dataTransfer.setData('text/csm-session', s.id); };
     li.ondragover = e => { e.preventDefault(); li.classList.add('dragover'); };
@@ -822,10 +823,10 @@ function render() {
       e.preventDefault(); li.classList.remove('dragover');
       const from = e.dataTransfer.getData('text/plain'); if (!from || from === s.id) return;
       const src = sessions.get(from);
-      if (src && !s.pinned && gOf(src) !== gOf(s)) moveToGroup(from, gOf(s));
+      if (src && !s.pinned && gOf(src) !== gOf(s)) moveToGroup(from, gOf(s)).catch(() => { });
       const ids = sorted().map(x => x.id).filter(x => x !== from);
       ids.splice(ids.indexOf(s.id), 0, from);
-      api('POST', '/api/order', { ids });
+      api('POST', '/api/order', { ids }).catch(() => { });
     };
     ul.appendChild(li);
   }
@@ -926,7 +927,7 @@ async function renameSession(id) {
   try { const v = await api('POST', `/api/sessions/${id}/rename`, { name }); sessions.set(id, v); render(); }
   catch (e) { alert(`${t('Renommage impossible')} : ${e.message}`); }
 }
-function startRename() { if (active) renameSession(active); }
+function startRename() { if (active) renameSession(active).catch(() => { }); }
 $('#curName').ondblclick = startRename;
 $('#btnRename').onclick = startRename;
 
@@ -991,7 +992,7 @@ const hasFiles = dt => !!dt && [...dt.types].includes('Files');
 
 let pickTarget = null;
 function pickFiles(id) { pickTarget = id; $('#fileInput').value = ''; $('#fileInput').click(); }
-$('#fileInput').onchange = () => { const f = [...$('#fileInput').files]; if (f.length && pickTarget) attachFiles(pickTarget, f); };
+$('#fileInput').onchange = () => { const f = [...$('#fileInput').files]; if (f.length && pickTarget) attachFiles(pickTarget, f).catch(() => { }); };
 $('#btnAttach').onclick = () => active && pickFiles(active);
 
 async function uploadFile(file) {
@@ -1073,7 +1074,7 @@ window.addEventListener('dragover', e => { if (hasFiles(e.dataTransfer)) e.preve
 window.addEventListener('drop', e => {
   if (!hasFiles(e.dataTransfer)) return;
   e.preventDefault();
-  if (active && !e.target.closest('.term')) attachFiles(active, [...e.dataTransfer.files]);
+  if (active && !e.target.closest('.term')) attachFiles(active, [...e.dataTransfer.files]).catch(() => { });
 });
 
 function sessionItems(id) {
@@ -1099,8 +1100,8 @@ function terminalItems(id) {
   const t = terms.get(id); if (!t) return [];
   const { term } = t;
   return [
-    ['Copier', () => { clip.copy(selText(term)); term.clearSelection(); term.focus(); }, { disabled: !term.hasSelection(), kbd: IS_MAC ? '⌘C' : 'Ctrl+C' }],
-    ['Copier tel quel', () => { clip.copy(term.getSelection()); term.clearSelection(); term.focus(); }, { disabled: !term.hasSelection() }],
+    ['Copier', () => { clip.copy(selText(term)).catch(() => { }); term.clearSelection(); term.focus(); }, { disabled: !term.hasSelection(), kbd: IS_MAC ? '⌘C' : 'Ctrl+C' }],
+    ['Copier tel quel', () => { clip.copy(term.getSelection()).catch(() => { }); term.clearSelection(); term.focus(); }, { disabled: !term.hasSelection() }],
     ['Coller', async () => {
       const imgs = await clip.images();
       if (imgs.length) return attachFiles(id, imgs);
@@ -1123,8 +1124,8 @@ function fieldItems(el) {
   const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? el.value.length;
   const put = txt => { el.focus(); el.setRangeText(txt, a, b, 'end'); el.dispatchEvent(new Event('input', { bubbles: true })); };
   return [
-    ['Couper', () => { clip.copy(el.value.slice(a, b)); put(''); }, { disabled: ro || b <= a, kbd: `${MOD}+X` }],
-    ['Copier', () => { clip.copy(el.value.slice(a, b)); el.focus(); }, { disabled: b <= a, kbd: `${MOD}+C` }],
+    ['Couper', () => { clip.copy(el.value.slice(a, b)).catch(() => { }); put(''); }, { disabled: ro || b <= a, kbd: `${MOD}+X` }],
+    ['Copier', () => { clip.copy(el.value.slice(a, b)).catch(() => { }); el.focus(); }, { disabled: b <= a, kbd: `${MOD}+C` }],
     ['Coller', async () => put(await clip.read()), { disabled: ro, kbd: `${MOD}+V` }],
     '-',
     ['Tout sélectionner', () => { el.focus(); el.select(); }, { kbd: `${MOD}+A` }],
@@ -1309,7 +1310,7 @@ function openNew(tpl) {
   setGroupField(''); // rien de choisi = Sans groupe
   f.worktree.checked = !!SETTINGS.worktreeDefault;
   f.remote.checked = !!SETTINGS.remoteAll;
-  loadHistory();
+  loadHistory().catch(() => { });
   f.dataset.type = ''; showTplInput(null); setQuotaFields(null);
   Promise.all([loadTemplates(), loadExtTemplates()]).then(([list, ext]) => {
     $('#tplRow').hidden = false;
@@ -1325,7 +1326,7 @@ function openNew(tpl) {
       sel.append(g);
     }
     if (tpl) { sel.value = tpl.id; applyTemplate(tpl); }
-  });
+  }).catch(() => { });
   $('#dlgNew').returnValue = ''; // Échap après un « ok » précédent : pas de création fantôme
   $('#dlgNew').showModal();
   checkRepo();
@@ -1465,7 +1466,7 @@ function renderHistory() {
     if (h.managed) ti.insertAdjacentHTML('beforeend', `<span class="tag">${t('ouverte')}</span>`);
     const ren = document.createElement('button');
     ren.className = 'ren'; ren.textContent = '✎'; ren.title = t('Renommer');
-    ren.onclick = e => { e.stopPropagation(); renameHistory(h); };
+    ren.onclick = e => { e.stopPropagation(); renameHistory(h).catch(() => { }); };
     ti.prepend(ren);
     d1.textContent = new Date(h.mtime).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'short', timeStyle: 'short' });
     c.textContent = h.cwd || '';
@@ -1506,7 +1507,7 @@ async function openHistory() {
 async function resumeHistory(h) {
   $('#dlgHistory').close();
   const existing = [...sessions.values()].find(s => s.claudeSessionId === h.id);
-  if (existing) { select(existing.id); if (!existing.alive) api('POST', `/api/sessions/${existing.id}/restart`); return; }
+  if (existing) { select(existing.id); if (!existing.alive) api('POST', `/api/sessions/${existing.id}/restart`).catch(() => { }); return; }
   const s = await api('POST', '/api/sessions', { cwd: h.cwd, name: h.title.slice(0, 40), resume: h.id });
   sessions.set(s.id, s); ensureTerm(s.id); select(s.id);
 }
@@ -1527,7 +1528,7 @@ $('#histSearch').oninput = () => { histSel = 0; renderHistory(); };
 $('#histSearch').onkeydown = e => {
   if (e.key === 'ArrowDown') { histSel++; renderHistory(); e.preventDefault(); }
   else if (e.key === 'ArrowUp') { histSel = Math.max(0, histSel - 1); renderHistory(); e.preventDefault(); }
-  else if (e.key === 'Enter') { const it = renderHistory()[histSel]; if (it) resumeHistory(it); }
+  else if (e.key === 'Enter') { const it = renderHistory()[histSel]; if (it) resumeHistory(it).catch(() => { }); }
 };
 $('#dlgHistory').addEventListener('close', () => terms.get(active)?.term.focus());
 
@@ -1572,11 +1573,11 @@ async function importExternal(items) {
     if (r.done[0]) select(r.done[0].id);
     if (r.errors.length) alert(r.errors.join('\n'));
   } catch (e) { alert(e.message); }
-  finally { $('#btnImportAll').disabled = false; refreshExternal(); }
+  finally { $('#btnImportAll').disabled = false; refreshExternal().catch(() => { }); }
 }
 $('#btnImportAll').onclick = () => external.length && importExternal(external);
 setInterval(refreshExternal, 5000);
-refreshExternal();
+refreshExternal().catch(() => { });
 
 // ------------------------------------------------------------------ raccourcis
 function globalShortcut(e) {
@@ -1588,7 +1589,7 @@ function globalShortcut(e) {
   const list = sorted();
   const idx = list.findIndex(s => s.id === active);
   if (k === 'n') { openNew(); return true; }
-  if (k === 'h') { openHistory(); return true; }
+  if (k === 'h') { openHistory().catch(() => { }); return true; }
   if (k === 'r') { startRename(); return true; }
   if (k === 'w') { $('#btnClose').click(); return true; }
   // Chiffres par touche physique (AZERTY : 1 = « & »). Un caractère AltGr (@ # { [ | \ ^ ] }) n'est pas un raccourci.
@@ -1600,7 +1601,7 @@ function globalShortcut(e) {
   if (k === 'g') { window.csmFeatures.togglePanel('changes'); return true; }
   if (k === 'p') { window.csmFeatures.togglePanel('prompts'); return true; }
   if (k === 'k') { window.csmFeatures.openSkills(); return true; }
-  if (k === 'e' && active) { openIn(active, 'editor'); return true; }
+  if (k === 'e' && active) { openIn(active, 'editor').catch(() => { }); return true; }
   if (k === 'q' && active) { window.csmFeatures.openQueue(active); return true; }
   if (k === 'b') { window.csmFeatures.openBroadcast(); return true; }
   if (k === 'i') { window.csmFeatures.openAttention?.(); return true; }
@@ -1633,13 +1634,13 @@ document.addEventListener('keydown', e => {
 }, true);
 
 function askNotify() {
-  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  if ('Notification' in window && Notification.permission === 'default') Promise.resolve(Notification.requestPermission()).catch(() => { });
 }
 document.addEventListener('click', askNotify, { once: true });
 
 // Actions venant du menu de l'application (barre des tâches / de menus).
 window.csmNative?.onAction(a => {
-  if (a === 'new') openNew(); else if (a === 'history') openHistory(); else if (a === 'settings') window.csmFeatures.openSettings();
+  if (a === 'new') openNew(); else if (a === 'history') openHistory().catch(() => { }); else if (a === 'settings') window.csmFeatures.openSettings().catch(() => { });
   else if (a.startsWith('select:') && sessions.has(a.slice(7))) select(a.slice(7)); // depuis le menu de l'icône
 });
 
@@ -1647,10 +1648,10 @@ window.csmFeatures = {}; // rempli par panel.js, settings.js, palette.js
 // polices embarquées chargées avant de mesurer les terminaux (sinon largeur des caractères fausse)
 const fontsReady = (document.fonts?.load ? Promise.all(['400 13px "JetBrains Mono"', '500 13px "JetBrains Mono"', '400 14px "IBM Plex Sans"'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => { });
 // police arrivée après l'ouverture des terminaux : nouvelle mesure des caractères, puis ajustement
-fontsReady.then(() => { for (const tt of terms.values()) { tt.term.options.fontFamily = tt.term.options.fontFamily; } fitAll(true); });
+fontsReady.then(() => { for (const tt of terms.values()) { const { fontFamily } = tt.term.options; tt.term.options.fontFamily = fontFamily; } fitAll(true); }).catch(() => { });
 // fenêtre de nouveau visible (sortie de la zone de notification…) : terminaux réajustés et redessinés
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => fitAll(true), 50); });
-loadSettings().then(() => Promise.race([fontsReady, new Promise(r => setTimeout(r, 1500))])).finally(() => { connect(); setLayout(layout); window.dispatchEvent(new Event('csm:ready')); document.documentElement.dataset.ready = '1'; }); // réglages et langue définitifs (repère pour les tests)
+loadSettings().then(() => Promise.race([fontsReady, new Promise(r => setTimeout(r, 1500))])).finally(() => { connect(); setLayout(layout); window.dispatchEvent(new Event('csm:ready')); document.documentElement.dataset.ready = '1'; }).catch(() => { }); // réglages et langue définitifs (repère pour les tests)
 
 // ------------------------------------------------------------------ version du serveur
 // Le serveur survit aux mises à jour de l'app : s'il tourne un ancien code, les nouvelles routes manquent.

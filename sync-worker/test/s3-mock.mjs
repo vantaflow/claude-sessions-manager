@@ -16,6 +16,7 @@ export function startS3Mock(bucket) {
     if (parts[0] !== bucket) return send(404, '<Error><Code>NoSuchBucket</Code></Error>');
     const key = parts.slice(1).map(decodeURIComponent).join('/');
     if (req.method === 'POST' && u.searchParams.has('delete')) {
+      // MD5 imposé par le protocole S3 : l'en-tête Content-MD5 de la suppression groupée est un condensat MD5 (pas un usage de sécurité)
       const md5 = crypto.createHash('md5').update(body).digest('base64');
       if (req.headers['content-md5'] !== md5) return send(400, '<Error><Code>InvalidDigest</Code></Error>');
       for (const m of body.toString().matchAll(/<Key>([^<]*)<\/Key>/g)) objects.delete(m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
@@ -23,7 +24,7 @@ export function startS3Mock(bucket) {
     }
     if (req.method === 'GET' && !key && u.searchParams.get('list-type') === '2') {
       const prefix = u.searchParams.get('prefix') || '', max = Number(u.searchParams.get('max-keys')) || 1000;
-      const all = [...objects.keys()].filter(k => k.startsWith(prefix)).sort();
+      const all = [...objects.keys()].filter(k => k.startsWith(prefix)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
       const start = Number(u.searchParams.get('continuation-token') || 0), page = all.slice(start, start + max), more = start + max < all.length;
       return send(200, `<ListBucketResult>${page.map(k => `<Contents><Key>${k}</Key></Contents>`).join('')}<IsTruncated>${more}</IsTruncated>${more ? `<NextContinuationToken>${start + max}</NextContinuationToken>` : ''}</ListBucketResult>`);
     }

@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
 
   deploy:
@@ -49,17 +49,17 @@ jobs:
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::CLOUDFLARE_API_TOKEN absent : déploiement ignoré"; fi
       - if: steps.tok.outputs.ok == '1'
-        run: npm install --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       # migrations (déjà appliquées : « duplicate column » ignoré ; base neuve : « no such table » ignoré),
       # puis schéma (uniquement des CREATE ... IF NOT EXISTS)
       - if: steps.tok.outputs.ok == '1'
         run: |
           for f in migrations/*.sql; do
-            out=$(npx wrangler d1 execute csm-sync --remote --file "$f" 2>&1) && { echo "$f appliquée"; continue; }
+            out=$(./node_modules/.bin/wrangler d1 execute csm-sync --remote --file "$f" 2>&1) && { echo "$f appliquée"; continue; }
             echo "$out" | grep -qiE 'duplicate column|no such table' && { echo "$f déjà appliquée ou inutile"; continue; }
             echo "$out"; exit 1
           done
       - if: steps.tok.outputs.ok == '1'
-        run: npx wrangler d1 execute csm-sync --remote --file schema.sql
+        run: ./node_modules/.bin/wrangler d1 execute csm-sync --remote --file schema.sql
       - if: steps.tok.outputs.ok == '1'
-        run: npx wrangler deploy
+        run: ./node_modules/.bin/wrangler deploy

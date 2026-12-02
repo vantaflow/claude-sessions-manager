@@ -16,7 +16,7 @@ const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(b
 const DEV = /^[0-9a-f]{12}$/;
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-const unhex = h => new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16)));
+const unhex = h => new Uint8Array((h.match(/../g) || []).map(x => Number.parseInt(x, 16)));
 function same(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 
 export const devOf = req => { const d = req.headers.get('x-csm-dev') || ''; return DEV.test(d) ? d : ''; };
@@ -106,7 +106,7 @@ function base32(s) {
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', clean = String(s || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
   let bits = '', out = [];
   for (const c of clean) bits += A.indexOf(c).toString(2).padStart(5, '0');
-  for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2));
+  for (let i = 0; i + 8 <= bits.length; i += 8) out.push(Number.parseInt(bits.slice(i, i + 8), 2));
   return new Uint8Array(out);
 }
 async function totp(secret, step) {

@@ -58,7 +58,7 @@
       : `<p class="hint">${t('Personne pour l\'instant : quand un ami rejoint ton invitation, autorise-le ici.')}</p>`);
     $('#frPeople').querySelectorAll('[data-revoke]').forEach(b => { b.onclick = async () => {
       if (!confirm(t('Retirer cette personne ? Ses messages ne seront plus livrés à tes sessions.'))) return;
-      await api('DELETE', `/api/salons/contacts/${b.dataset.revoke}`).catch(e => alert(e.message)); render();
+      await api('DELETE', `/api/salons/contacts/${b.dataset.revoke}`).catch(e => alert(e.message)); render().catch(() => { });
     }; });
     $('#frList').innerHTML = d.list.length ? d.list.map(s => {
       const peer = s.peer?.joined
@@ -84,23 +84,23 @@
       sessPick(li.querySelector('.sessPick'), { key: id, selected: cur.sessionIds, onChange: ids => patch({ sessionIds: ids }) });
       if (foc?.key === id) { const q = li.querySelector('.spQ'); q.value = foc.value; q.focus(); q.dispatchEvent(new Event('input')); }
       li.querySelector('[data-a=pause]').onchange = e => patch({ paused: e.target.checked });
-      li.querySelector('[data-a=verify]')?.addEventListener('click', () => { if (confirm(t('As-tu comparé les empreintes avec ton ami (de vive voix) et sont-elles identiques ?'))) patch({ verified: true }); });
+      li.querySelector('[data-a=verify]')?.addEventListener('click', () => { if (confirm(t('As-tu comparé les empreintes avec ton ami (de vive voix) et sont-elles identiques ?'))) patch({ verified: true }).catch(() => { }); });
       li.querySelector('[data-a=ack]')?.addEventListener('click', () => patch({ alert: false }));
       li.querySelector('[data-a=view]').onclick = () => openSalon(id);
       const s = d.list.find(x => x.id === id);
       li.querySelector('[data-a=allow]')?.addEventListener('click', async () => {
         if (!confirm(`${t('Autoriser')} « ${s.peer.name} » (${s.peer.fp}) ${t('à écrire à tes sessions ? Ses messages mis de côté seront livrés. Compare d\'abord vos empreintes de vive voix.')}`)) return;
-        await api('POST', '/api/salons/contacts', { fp: s.peer.fp, name: s.peer.name }).catch(e => alert(e.message)); render();
+        await api('POST', '/api/salons/contacts', { fp: s.peer.fp, name: s.peer.name }).catch(e => alert(e.message)); render().catch(() => { });
       });
       li.querySelector('[data-a=refuse]')?.addEventListener('click', async () => {
         if (!confirm(t('Refuser cette personne ? Le salon est fermé et ses messages effacés.'))) return;
-        await api('DELETE', `/api/salons/${id}`).catch(e => alert(e.message)); render();
+        await api('DELETE', `/api/salons/${id}`).catch(e => alert(e.message)); render().catch(() => { });
       });
       li.querySelector('[data-a=copy]')?.addEventListener('click', () => navigator.clipboard.writeText(li.querySelector('.frCode').value));
       li.querySelector('[data-a=del]').onclick = async () => {
         if (!confirm(t('Quitter ce salon ? Ton ami est prévenu ; s\'il a été créé ici, il est fermé pour tous.'))) return;
         try { await api('DELETE', `/api/salons/${id}`); } catch (e) { alert(e.message); }
-        render();
+        render().catch(() => { });
       };
     });
   }
@@ -110,13 +110,13 @@
     e.preventDefault();
     const f = e.target;
     try { await api('POST', '/api/salons', { name: f.name.value, sessionIds: newPicks.get('#frInvite').get() }); f.name.value = ''; newPicks.get('#frInvite').reset(); } catch (err) { alert(err.message); }
-    render();
+    render().catch(() => { });
   };
   $('#frJoin').onsubmit = async e => {
     e.preventDefault();
     const f = e.target;
     try { await api('POST', '/api/salons/join', { code: f.code.value, sessionIds: newPicks.get('#frJoin').get() }); f.code.value = ''; newPicks.get('#frJoin').reset(); } catch (err) { alert(err.message); }
-    render();
+    render().catch(() => { });
   };
   dlg.querySelector('.setNav [data-st=friends]').addEventListener('click', render);
 
@@ -146,7 +146,7 @@
   function openSalon(id) {
     svId = id;
     if (!sv.open) sv.showModal();
-    renderSalon();
+    renderSalon().catch(() => { });
     clearInterval(svTimer); svTimer = setInterval(renderSalon, 3000); // statuts des sessions
   }
   $('#svClose').onclick = () => sv.close();
@@ -171,7 +171,7 @@
 
   window.addEventListener('csm:ws', e => {
     if (e.detail?.t !== 'salons') return;
-    if (opened()) render();
-    renderSalon();
+    if (opened()) render().catch(() => { });
+    renderSalon().catch(() => { });
   });
 })();
