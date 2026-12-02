@@ -220,6 +220,8 @@ test('sécurité : effacement à distance d’une seule machine, espace bloqué,
   const as = (dev, method, p, body) => fetch(U + p, { method, headers: { ...s.H, 'content-type': 'application/json', 'x-csm-dev': dev, 'x-csm-machine': encodeURIComponent(dev === A ? 'PC bureau' : 'Portable volé') }, body: body && JSON.stringify(body) });
   assert.equal((await as(A, 'GET', '/sessions')).status, 200);
   assert.equal((await as(B, 'GET', '/sessions')).status, 200);
+  // 3.93 : nom choisi dans CSM (x-csm-user), montré dans le backoffice
+  assert.equal((await fetch(U + '/sessions', { headers: { ...s.H, 'x-csm-dev': A, 'x-csm-user': encodeURIComponent('Khalil é') } })).status, 200);
   const seen = await (await as(A, 'GET', '/wipe')).json();
   assert.deepEqual(seen.devices.map(d => d.name).sort(), ['PC bureau', 'Portable volé']);
   assert.equal((await as(A, 'POST', '/wipe', { dev: A })).status, 400, 'pas soi-même par cette voie');
@@ -244,6 +246,7 @@ test('sécurité : effacement à distance d’une seule machine, espace bloqué,
   const adm = (p, body) => fetch(U + '/admin/api/' + p, { method: body ? 'POST' : 'GET', headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const sp = (await (await adm('spaces')).json()).spaces.find(x => x.space === sha(s.key));
   assert.ok(sp, 'espace listé');
+  assert.equal(sp.user, 'Khalil é', 'nom choisi dans CSM');
   assert.ok(sp.devices.some(d => d.dev === A));
   assert.ok(sp.wipes.find(x => x.dev === B)?.done, 'effacement du portable confirmé');
   assert.equal((await adm('block', { space: sp.space, blocked: true, reason: 'ordinateur volé' })).status, 200);

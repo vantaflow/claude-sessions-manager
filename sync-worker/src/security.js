@@ -40,6 +40,14 @@ export async function gate(req, env, space, ctx) {
       .bind(space, dev, name, Date.now()).run().catch(() => { });
     if (ctx?.waitUntil) ctx.waitUntil(p);
   }
+  const user = (() => { try { return decodeURIComponent(req.headers.get('x-csm-user') || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60); } catch { return ''; } })();
+  if (user) {
+    // nom choisi dans CSM : écrit seulement s'il change, ou au plus toutes les 10 min (date de dernière vue)
+    const p = env.DB.prepare(`INSERT INTO csm_space_names (space, name, seen) VALUES (?1, ?2, ?3)
+      ON CONFLICT(space) DO UPDATE SET name = ?2, seen = ?3 WHERE name <> ?2 OR seen < ?3 - 600000`)
+      .bind(space, user, Date.now()).run().catch(() => { });
+    if (ctx?.waitUntil) ctx.waitUntil(p);
+  }
   return null;
 }
 
@@ -157,7 +165,8 @@ export async function adminRoutes(req, env, url, { deleteSpace } = {}) {
         (SELECT COUNT(*) FROM csm_sessions x WHERE x.space = s.space AND x.deleted = 0) AS sessions,
         (SELECT MAX(seen) FROM csm_devices d WHERE d.space = s.space) AS seen,
         (SELECT reason FROM csm_blocked b WHERE b.space = s.space) AS blocked,
-        (SELECT label FROM csm_admin_labels l WHERE l.space = s.space) AS label
+        (SELECT label FROM csm_admin_labels l WHERE l.space = s.space) AS label,
+        (SELECT name FROM csm_space_names n WHERE n.space = s.space) AS user
       FROM csm_spaces s ORDER BY seen DESC NULLS LAST, s.createdAt DESC LIMIT 500`).all();
     const { results: devices } = await env.DB.prepare('SELECT space, dev, name, seen FROM csm_devices ORDER BY seen DESC LIMIT 2000').all();
     const { results: wipes } = await env.DB.prepare('SELECT space, dev, at, origin, done FROM csm_wipes ORDER BY at DESC LIMIT 2000').all();

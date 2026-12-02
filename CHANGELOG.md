@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.93.0] — 2026-12-02
+### Ajouté
+- **Choix de ton nom** au premier lancement (utilisateurs de la synchronisation ; « Plus tard » le redemande au lancement suivant) : montré à tes amis dans les salons, et envoyé au serveur de synchro (en-tête `x-csm-user`) pour le backoffice, qui l'affiche au lieu d'« Espace sans libellé » (sinon les noms des machines).
+- **Mode d'emploi** des sessions entre amis, pas à pas, dans Réglages › Amis et dans le README.
+### Modifié
+- **Choix des sessions par recherche** (Inviter, Rejoindre, sessions partagées d'un salon) : nom, dossier ou groupe, plusieurs sessions dès l'invitation, ✕ pour retirer ; fini la liste de toutes les sessions.
+
 ## [3.92.1] — 2026-12-02
 ### Modifié
 - **Backoffice d’administration repensé**, de la connexion au tableau de bord : carte de connexion (mot de passe affichable, code en 6 cases avec avance automatique et collage, erreurs expliquées : code incorrect, trop d’essais, non configuré) ; tableau de bord avec chiffres clés servant de filtres (espaces, actifs 24 h, bloqués, effacements en attente), recherche, espaces en cartes (machines en ligne ou hors ligne, dates relatives, état de blocage et d’effacement), fenêtres de confirmation (EFFACER à taper, raison du blocage) au lieu des boîtes du navigateur, notifications, temps de session restant, thème clair ou sombre, mobile, clavier.

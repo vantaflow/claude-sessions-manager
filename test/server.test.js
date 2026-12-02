@@ -951,7 +951,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const relays = new Map(); // pilotage à distance : espace + machine → { host, pilots }
   const relayMute = { on: false }; // relais muet (connexion morte en silence : plus de « pong », socket jamais fermée)
   const salons = new Map(); // salons entre utilisateurs : id → { auth, msgs, socks, seq }
-  const devices = new Map(), wipes = new Set(), wipesDone = new Set(); // machines vues, ordres d'effacement
+  const devices = new Map(), users = new Map(), wipes = new Set(), wipesDone = new Set(); // machines vues, ordres d'effacement
   const srv = http.createServer((q, r) => {
     const key = (q.headers.authorization || '').replace(/^Bearer /, '');
     if (key) bearers.add(key);
@@ -997,6 +997,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
       const dev = q.headers['x-csm-dev'];
       if (dev && spaceOf(key)) {
         devices.set(dev, decodeURIComponent(q.headers['x-csm-machine'] || ''));
+        if (q.headers['x-csm-user']) users.set(dev, decodeURIComponent(q.headers['x-csm-user']));
         if (q.url === '/wipe/done') { wipesDone.add(dev); wipes.delete(dev); return send(200, { ok: true }); }
         if (wipes.has(dev)) return send(410, { error: 'effacement demandé', wipe: true });
       }
@@ -1088,7 +1089,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const { openJson } = require('../lib/sync');
   const rowsOf = k => spaces.get(idOf(k)) || new Map();
   return new Promise(res => srv.listen(0, '127.0.0.1', () => res({
-    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons, devices, wipes, wipesDone,
+    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons, devices, users, wipes, wipesDone,
     // contenu en clair d'une ligne (déchiffré avec le code, comme sur une autre machine)
     plain: (k, uid) => { const x = rowsOf(k).get(uid); return x && (x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data); },
     find: (k, fn) => [...rowsOf(k).values()].find(x => !x.deleted && fn(x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data)),
@@ -4136,12 +4137,16 @@ test('salons entre utilisateurs : invitation, empreintes, message livré dans la
     assert.match((await req('POST', '/api/salons', { name: 'x', sessionId: S.id })).text, /synchronisation/);
     await B.call('PUT', '/api/settings', { friendMessages: true });
     await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-khalil' });
-    await api('PUT', '/api/salons/identity', { name: 'Khalil' });
+    // 3.93 : nom pas encore choisi (redemandé au démarrage), puis choisi : envoyé au serveur de synchro (x-csm-user)
+    assert.equal((await api('GET', '/api/salons')).identity.chosen, false);
+    assert.equal((await api('PUT', '/api/salons/identity', { name: 'Khalil' })).chosen, true);
     const me = await api('GET', '/api/salons');
+    assert.equal(me.identity.chosen, true);
     assert.match(me.identity.fp, /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/);
     const S2 = await api('POST', '/api/sessions', { cwd: WORK, name: 'autre-projet' }); // non partagée
     const inv = await api('POST', '/api/salons', { name: 'Projet', sessionIds: [S.id] });
     assert.match(inv.code, /^csm-ami:/);
+    await waitFor(async () => [...fake.users.values()].includes('Khalil'), 15000, 'nom envoyé au serveur de synchro');
     assert.equal(decodeInvite(inv.code).fp, me.identity.fp, 'le code porte l’empreinte de celui qui invite');
     // l'ami rejoint : il reconnaît d'office celui qui l'invite (empreinte du code)
     await B.call('PUT', '/api/salons/identity', { name: 'Karim' });

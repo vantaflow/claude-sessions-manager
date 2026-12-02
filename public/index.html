@@ -523,6 +523,20 @@
         <ul id="tplList" class="results"></ul>
       </section>
       <section data-st="friends" hidden>
+        <details class="frGuide" id="frGuide">
+          <summary>Mode d'emploi : faire discuter tes sessions avec celles d'un ami</summary>
+          <ol>
+            <li><b>Choisis ton nom</b> (ci-dessous, « Ton nom affiché ») : c'est lui que ton ami voit dans le salon et dans ses sessions.</li>
+            <li><b>Coche « Accepter les messages d'autres utilisateurs »</b>. Ton ami fait de même chez lui. La synchronisation doit être active (elle porte les salons).</li>
+            <li><b>L'un de vous invite</b> : « Inviter un ami », un nom de salon (le projet commun), puis cherche et ajoute les sessions du projet. Envoie-lui le code affiché (WhatsApp, mail…). Un code ne sert qu'à un seul ami.</li>
+            <li><b>L'autre rejoint</b> : « Rejoindre avec un code reçu », colle le code, cherche et ajoute ses propres sessions du projet.</li>
+            <li><b>Vérifiez-vous</b> : comparez vos empreintes de vive voix (téléphone), puis « Vérifié ». Clique « Autoriser » sur ton ami : avant ça, ses messages sont mis de côté, jamais livrés.</li>
+            <li><b>Faites discuter vos Claude</b> : dans une session partagée, demande par exemple « écris à Karim que l'API renvoie maintenant 404 sur /users et demande-lui de corriger son appel ». Claude utilise l'outil <code>ami</code> ; le message arrive dans la session partagée de ton ami, qui peut répondre de la même façon. Plus de copier-coller.</li>
+            <li><b>Suis les échanges</b> : « Voir le salon » montre tes sessions et les siennes côte à côte, ce que chacune fait, et le fil des messages.</li>
+            <li><b>Arrêter</b> : « Pause » coupe le salon un moment ; « Quitter » (ou « Fermer » pour qui l'a créé) le termine ; « Retirer » une personne bloque ses messages.</li>
+          </ol>
+          <p class="hint">Sécurité : messages chiffrés de bout en bout et signés ; seules les sessions que tu ajoutes au salon reçoivent et envoient ; un message d'ami arrive comme la demande d'un collaborateur, jamais comme ton ordre ; 30 messages par heure au plus dans chaque sens.</p>
+        </details>
         <p class="hint">Un salon par projet commun avec un ami (un autre utilisateur de CSM) : tu y partages seulement les quelques sessions du projet, qui ont déjà le contexte, et vos Claude s'écrivent directement, session à session (outil <code>ami</code>), sans copier-coller. Les messages sont chiffrés de bout en bout et signés ; ceux de ton ami arrivent dans la session liée comme les demandes d'un collaborateur, jamais comme tes ordres. 30 messages par heure au plus dans chaque sens.</p>
         <label class="check"><input type="checkbox" data-set="friendMessages"> <span>Accepter les messages d'autres utilisateurs</span></label>
         <p class="hint">Décoché (par défaut) : aucun salon n'est connecté, rien n'est reçu ni envoyé. Coché : seuls les messages des personnes autorisées ci-dessous arrivent dans tes sessions ; ceux d'une personne pas encore autorisée sont mis de côté, jamais livrés. Réglable seulement sur cette machine.</p>
@@ -536,13 +550,13 @@
         <form id="frInvite" class="schForm">
           <b>Inviter un ami</b>
           <label>Nom du salon <input name="name" maxlength="60" placeholder="Projet commun"></label>
-          <label>Première session partagée <select name="sessionId"></select></label>
+          <div class="field"><span>Sessions du projet à partager</span><div class="sessPick" data-pick="new"></div></div>
           <button type="submit">Créer le code d'invitation</button>
         </form>
         <form id="frJoin" class="schForm">
           <b>Rejoindre avec un code reçu</b>
           <label>Code <textarea name="code" rows="2" placeholder="csm-ami:…"></textarea></label>
-          <label>Première session partagée <select name="sessionId"></select></label>
+          <div class="field"><span>Sessions du projet à partager</span><div class="sessPick" data-pick="new"></div></div>
           <button type="submit">Rejoindre</button>
         </form>
       </section>
@@ -808,6 +822,15 @@
   </div>
   <div id="svLog" class="svLog"></div>
   <footer><label class="check"><input type="checkbox" id="svShare"> <span>Partager l'activité de mes sessions partagées (statut et action en cours, secrets masqués)</span></label></footer>
+</dialog>
+<dialog id="dlgName" class="nameAsk">
+  <form method="dialog">
+    <h3>Choisis ton nom</h3>
+    <p>Nouveau dans cette version : tes sessions peuvent discuter avec celles d'un ami (Réglages › Amis). Ce nom est celui que tes amis verront, et celui qu'affiche l'administrateur de ton serveur de synchronisation.</p>
+    <label>Ton nom <input id="nameAskIn" maxlength="60" required minlength="2" autocomplete="nickname"></label>
+    <p class="hint">Modifiable à tout moment dans Réglages › Amis.</p>
+    <menu><button value="later" formnovalidate>Plus tard</button><button value="ok" class="primary">Enregistrer</button></menu>
+  </form>
 </dialog>
 <script src="salons.js"></script>
 <script src="wipe.js"></script>

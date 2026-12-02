@@ -189,12 +189,15 @@ function render() {
     return '<button class="stat' + (filter === k ? ' on' : '') + '" data-f="' + k + '" aria-pressed="' + (filter === k) + '"><b>' + n + '</b><span>' + FILTERS[k].label + '</span></button>';
   }).join('');
   var q = $('#q').value.trim().toLowerCase();
-  var list = data.filter(FILTERS[filter].test).filter(function (s) { return !q || [s.label, s.space].concat(s.devices.map(function (d) { return d.name + ' ' + d.dev; })).join(' ').toLowerCase().indexOf(q) >= 0; });
+  var list = data.filter(FILTERS[filter].test).filter(function (s) { return !q || [s.label, s.user, s.space].concat(s.devices.map(function (d) { return d.name + ' ' + d.dev; })).join(' ').toLowerCase().indexOf(q) >= 0; });
   $('#count').textContent = list.length + ' sur ' + data.length;
   if (!list.length) { $('#list').innerHTML = '<div class="empty">' + (data.length ? 'Aucun espace ne correspond.' : 'Aucun espace pour l’instant.') + '</div>'; return; }
   $('#list').innerHTML = list.map(function (s) {
     var i = data.indexOf(s), on = s.devices.filter(online).length, wait = pending(s);
-    var head = '<div class="sp-h"><div class="grow"><h3>' + esc(s.label || 'Espace sans libellé') + '</h3><span class="code" title="' + esc(s.space) + '">' + esc(s.space.slice(0, 20)) + '…</span></div>'
+    // titre : ton libellé, sinon le nom choisi dans CSM (3.93), sinon les noms des machines
+    var title = s.label || s.user || s.devices.map(function (d) { return d.name; }).filter(Boolean).slice(0, 3).join(', ') || 'Espace sans libellé';
+    var who = s.user && s.label && s.user !== s.label ? '<span class="muted small">Nom choisi : ' + esc(s.user) + '</span> ' : s.user && !s.label ? '<span class="muted small">Nom choisi dans CSM</span> ' : '';
+    var head = '<div class="sp-h"><div class="grow"><h3>' + esc(title) + '</h3>' + who + '<span class="code" title="' + esc(s.space) + '">' + esc(s.space.slice(0, 20)) + '…</span></div>'
       + (s.blocked !== null ? '<span class="tag bad">Bloqué</span>' : on ? '<span class="tag ok">' + on + ' en ligne</span>' : '')
       + (wait.length ? '<span class="tag warn">' + wait.length + ' effacement' + (wait.length > 1 ? 's' : '') + ' en attente</span>' : '') + '</div>';
     var meta = '<div class="meta"><span>Créé le ' + day(s.createdAt) + '</span><span>Vu ' + ago(s.seen) + '</span><span>' + s.sessions + ' éléments</span><span>' + size(s.bytes) + '</span>'
@@ -232,10 +235,10 @@ function ask(o) {
 }
 $('#list').onclick = async function (e) {
   var b = e.target.closest('button[data-a]'); if (!b) return;
-  var s = data[+b.dataset.i], a = b.dataset.a, name = s.label || 'cet espace';
+  var s = data[+b.dataset.i], a = b.dataset.a, name = s.label || s.user || 'cet espace';
   try {
     if (a === 'label') {
-      var r = await ask({ title: 'Renommer l’espace', text: 'Un libellé pour le reconnaître (visible seulement ici).', input: { label: 'Libellé', value: s.label || '', placeholder: 'ex. Khalil, poste du bureau' }, ok: 'Enregistrer' });
+      var r = await ask({ title: 'Renommer l’espace', text: 'Un libellé pour le reconnaître (visible seulement ici).', input: { label: 'Libellé', value: s.label || s.user || '', placeholder: 'ex. Khalil, poste du bureau' }, ok: 'Enregistrer' });
       if (!r) return; await api('label', { space: s.space, label: r.value }); toast('Libellé enregistré');
     }
     if (a === 'block') {
