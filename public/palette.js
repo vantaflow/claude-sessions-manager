@@ -224,8 +224,8 @@
     $('#palInput').value = ''; sel = 0;
     d.showModal(); $('#palInput').focus();
     loadTemplates().catch(() => { }); loadPrompts().catch(() => { });
-    F.skillsFor?.(active).then(l => { skills = l || []; if (d.open) renderPalette(); }).catch(() => { }); if (!historyCache.length) loadHistory().then(renderPalette).catch(() => { });
-    api('GET', '/api/sync').then(st => { F.syncMachine = st.machine; const was = syncOn; syncOn = !!(st.enabled && !st.invalid); if (syncOn !== was && d.open) renderPalette(); }).catch(() => { });
+    F.skillsFor?.(active).then(l => { skills = l || []; if (d.open) renderPalette().catch(() => { }); }).catch(() => { }); if (!historyCache.length) loadHistory().then(renderPalette).catch(() => { });
+    api('GET', '/api/sync').then(st => { F.syncMachine = st.machine; const was = syncOn; syncOn = !!(st.enabled && !st.invalid); if (syncOn !== was && d.open) renderPalette().catch(() => { }); }).catch(() => { });
     renderPalette().catch(() => { });
   };
   $('#palInput').oninput = () => { sel = 0; renderPalette().catch(() => { }); };
