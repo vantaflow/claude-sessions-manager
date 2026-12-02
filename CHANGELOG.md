@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.91.1] — 2026-12-02
+### Corrigé
+- **RTK : toujours la dernière version.** Une vieille copie de `rtk` installée ailleurs (ex. `C:\rtk.exe`) passait devant celle que CSM tient à jour : l'outil Bash de Claude Code recharge le profil du shell avant chaque commande et refait le PATH. Symptômes : « No hook installed — run rtk init -g » sur chaque commande, commandes réécrites par un ancien RTK. CSM passe maintenant à chaque session un script `CLAUDE_ENV_FILE` (lu avant chaque commande Bash) qui remet son RTK en tête du PATH, puis lit le script `CLAUDE_ENV_FILE` de l'utilisateur s'il en avait un. Vaut aussi avec le hook `rtk hook claude` branché par l'utilisateur.
+
 ## [3.91.0] — 2026-12-02
 ### Ajouté
 - **Sessions partagées par salon.** Un salon (projet commun avec un ami) relie plusieurs sessions de chaque côté, choisies une à une (aucune par défaut) ; les autres sessions ne voient rien du salon. Chacun reçoit la liste signée des sessions partagées par l'autre (nom, identifiant).

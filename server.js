@@ -715,7 +715,21 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   const env = { ...process.env, CSM_ID: s.id, CSM_PORT: String(PORT), CSM_TOKEN: HOOK_TOKEN, COLORTERM: 'truecolor' };
   // RTK (lib/rtk.js) : les commandes réécrites par son hook appellent « rtk » (dossier du programme en tête du PATH)
   const rtkDir = ctx.rtkDir?.();
-  if (rtkDir) { const k = Object.keys(env).find(x => /^path$/i.test(x)) || 'PATH'; env[k] = rtkDir + path.delimiter + (env[k] || ''); }
+  if (rtkDir) {
+    const k = Object.keys(env).find(x => /^path$/i.test(x)) || 'PATH'; env[k] = rtkDir + path.delimiter + (env[k] || '');
+    // l'outil Bash de Claude Code recharge le profil de l'utilisateur avant chaque commande (Git Bash : PATH refait, C:\
+    // ou un vieux rtk passaient devant) : le script CLAUDE_ENV_FILE, lu avant chaque commande, remet le RTK tenu à jour
+    // par CSM en tête ; un script CLAUDE_ENV_FILE de l'utilisateur est lu ensuite
+    try {
+      const posix = IS_WIN ? rtkDir.replace(/^([A-Za-z]):/, (_m, d) => '/' + d.toLowerCase()).replace(/\\/g, '/') : rtkDir;
+      const envFile = path.join(DATA, 'rtk-env.sh');
+      const body = `# Claude Sessions Manager : RTK tenu à jour par CSM en tête du PATH (lib/rtk.js)\nexport PATH="${posix.replace(/"/g, '')}:$PATH"\n`
+        + '[ -n "$CSM_USER_ENV_FILE" ] && [ -f "$CSM_USER_ENV_FILE" ] && . "$CSM_USER_ENV_FILE"\n';
+      if (!fs.existsSync(envFile) || fs.readFileSync(envFile, 'utf8') !== body) fs.writeFileSync(envFile, body);
+      if (env.CLAUDE_ENV_FILE && path.resolve(env.CLAUDE_ENV_FILE) !== path.resolve(envFile)) env.CSM_USER_ENV_FILE = env.CLAUDE_ENV_FILE;
+      env.CLAUDE_ENV_FILE = envFile;
+    } catch (e) { console.error('[rtk] script d’environnement :', e.message); }
+  }
   // Si le serveur a été lancé depuis une session Claude, ne pas propager son identité (sinon session "enfant" non persistée).
   for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_PID$|CLAUDE_EFFORT$|AI_AGENT$|ELECTRON_RUN_AS_NODE$)/i.test(k)) delete env[k];
   if (ctx.getSettings?.().classicTerminal !== false) env.CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN = '1'; // affichage classique (voir sessionSettings)

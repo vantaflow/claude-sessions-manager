@@ -195,6 +195,8 @@ async function prompt(text) {
   if (argv.includes('--chrome')) out('CHROME:oui\r\n');
   const rtkHook = (settings.hooks?.PreToolUse || []).flatMap(g => g.hooks || []).find(h => /hook claude/.test(h.command || ''));
   if (rtkHook) out(`RTKHOOK:${rtkHook.command}\r\nPATHHEAD:${(process.env.PATH || process.env.Path || '').split(path.delimiter)[0]}\r\n`);
+  // script lu par l'outil Bash avant chaque commande (RTK de CSM en tête du PATH)
+  if (process.env.CLAUDE_ENV_FILE) { try { out(`RTKENV:${require('fs').readFileSync(process.env.CLAUDE_ENV_FILE, 'utf8').split('\n').find(l => l.startsWith('export PATH=')) || ''}|USER:${process.env.CSM_USER_ENV_FILE || ''}\r\n`); } catch { } }
   if (argv.includes('--remote-control')) out(`REMOTE:${opt('--remote-control')}\r\n`);
   if (settings.language) out(`LANGUE:${settings.language}\r\n`);
   if (settings.crossSessionInbound) out(`MESSAGES:${settings.crossSessionInbound}\r\n`);
