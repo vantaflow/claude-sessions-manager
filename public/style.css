@@ -812,3 +812,27 @@ body.compact .palRow .palHint { width: 100%; }
 #side footer { gap: 4px; }
 #side footer button.icon { padding: 6px; min-width: 0; width: 32px; }
 #side footer #btnHistory { padding: 6px 10px; }
+/* Réglages › Amis (public/salons.js) */
+.friendId { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 6px 0; }
+.frShare { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 6px; }
+.frCode { width: 100%; font-family: var(--mono, monospace); font-size: 12px; }
+#frList .warn, #frPeople .warn { color: var(--warn, #e0a040); }
+#frList .ok { color: var(--ok, #4caf7a); }
+/* Vue d'un salon : deux côtés, activité, fil des échanges (public/salons.js) */
+.salonView { width: min(980px, 96vw); max-height: 90vh; padding: 0; display: none; }
+.salonView[open] { display: flex; flex-direction: column; }
+.salonView > header, .salonView > footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border, #333); }
+.salonView > footer { border-top: 1px solid var(--border, #333); border-bottom: 0; }
+.svCols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 14px; }
+.svCols h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.svSess { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--border, #333); border-radius: 8px; margin-bottom: 6px; }
+.svSess[data-open] { cursor: pointer; }
+.svSess small { display: block; opacity: .75; overflow-wrap: anywhere; }
+.svDot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: none; background: #777; }
+.svDot.work { background: #e0a040; } .svDot.att { background: #e05050; } .svDot.idle { background: #4caf7a; }
+.svLog { flex: 1; min-height: 160px; overflow: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border, #333); }
+.svMsg { max-width: 78%; padding: 6px 10px; border-radius: 10px; background: var(--bg2, rgba(255,255,255,.05)); }
+.svMsg.out { align-self: flex-end; background: rgba(90,140,255,.15); }
+.svMsg small { opacity: .7; }
+.svText { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+@media (max-width: 700px) { .svCols { grid-template-columns: 1fr; } .svMsg { max-width: 95%; } }

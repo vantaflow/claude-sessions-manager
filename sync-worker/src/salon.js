@@ -7,6 +7,8 @@
 // GET  /salon/live?id=&m=&after= (WebSocket, Bearer clé du salon) -> { t: 'msg', seq, at, m, d } : messages après
 //      `after` (rattrapage de ce qui est arrivé hors connexion), puis en temps réel
 // POST /salon/send?id=&m= { d }  (Bearer clé du salon) -> { seq }
+// POST /salon/send?id=&m=&e=1 { d } -> { ok }  trame éphémère (activité) : relayée aux autres connectés, jamais stockée
+//      ({ t: 'eph', at, m, d }), 4 Ko au plus, 1500 par heure (compteur en mémoire de l'objet)
 // DELETE /salon?id=  (Bearer clé du salon) -> { ok }  ferme le salon pour tous (messages effacés)
 // Limites : 500 messages gardés (30 jours), 48 Ko par message, 300 messages par heure et par salon, 8 connexions.
 
@@ -15,6 +17,7 @@ export const SALON_ID = /^[0-9a-f]{32}$/;
 export const MEMBER = /^[0-9a-f]{16}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const KEEP = 500, KEEP_MS = 30 * 86400e3, MSG_MAX = 48 * 1024, PER_HOUR = 300, SOCKETS = 8;
+const EPH_MAX = 4096, EPH_PER_HOUR = 1500; // activité des sessions : petites trames non stockées
 
 function sameString(a, b) {
   if (a.length !== b.length) return false;
@@ -74,6 +77,16 @@ export class Salon {
     const { d } = await req.json().catch(() => ({}));
     if (typeof d !== 'string' || !d || d.length > MSG_MAX) return json({ error: 'message invalide ou trop long' }, 400);
     const now = Date.now();
+    // trame éphémère (activité des sessions) : relayée aux connectés, jamais stockée, limite à part
+    if (new URL(req.url).searchParams.get('e') === '1') {
+      if (d.length > EPH_MAX) return json({ error: 'trame trop longue' }, 400);
+      this.eph = (this.eph || []).filter(t => now - t < 3600e3);
+      if (this.eph.length >= EPH_PER_HOUR) return json({ error: 'trop de mises à jour' }, 429);
+      this.eph.push(now);
+      const frame = JSON.stringify({ t: 'eph', at: now, m, d });
+      for (const ws of this.state.getWebSockets()) if (!this.state.getTags(ws).includes('m:' + m)) try { ws.send(frame); } catch { }
+      return json({ ok: true });
+    }
     const recent = this.sql.exec('SELECT COUNT(*) AS n FROM msgs WHERE at > ?', now - 3600e3).toArray()[0].n;
     if (recent >= PER_HOUR) return json({ error: `limite de ${PER_HOUR} messages par heure atteinte` }, 429);
     const seq = this.sql.exec('INSERT INTO msgs (at, m, d) VALUES (?, ?, ?) RETURNING seq', now, m, d).toArray()[0].seq;
@@ -104,7 +117,7 @@ export async function salonRoutes(req, env, url, spaceOf, sha256) {
   if (!SALON_ID.test(id)) return json({ error: 'salon invalide' }, 400);
   const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (key.length < 32 || key.length > 128) return json({ error: 'unauthorized' }, 401);
-  const q = new URLSearchParams({ h: await sha256(key), m: url.searchParams.get('m') || '', after: url.searchParams.get('after') || '0' });
+  const q = new URLSearchParams({ h: await sha256(key), m: url.searchParams.get('m') || '', after: url.searchParams.get('after') || '0', e: url.searchParams.get('e') === '1' ? '1' : '0' });
   const stub = env.SALON.get(env.SALON.idFromName(id));
   if (url.pathname === '/salon' && req.method === 'DELETE') return stub.fetch('https://salon/close?' + q);
   if (url.pathname === '/salon/live') return stub.fetch(new Request('https://salon/live?' + q, req));

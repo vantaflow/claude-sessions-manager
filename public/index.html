@@ -516,7 +516,7 @@
         <ul id="tplList" class="results"></ul>
       </section>
       <section data-st="friends" hidden>
-        <p class="hint">Relie une de tes sessions à la session d'un ami (un autre utilisateur de CSM) : vos deux Claude s'écrivent directement (outil <code>ami</code>), sans copier-coller. Les messages sont chiffrés de bout en bout et signés ; ceux de ton ami arrivent dans la session liée comme les demandes d'un collaborateur, jamais comme tes ordres. 30 messages par heure au plus dans chaque sens.</p>
+        <p class="hint">Un salon par projet commun avec un ami (un autre utilisateur de CSM) : tu y partages seulement les quelques sessions du projet, qui ont déjà le contexte, et vos Claude s'écrivent directement, session à session (outil <code>ami</code>), sans copier-coller. Les messages sont chiffrés de bout en bout et signés ; ceux de ton ami arrivent dans la session liée comme les demandes d'un collaborateur, jamais comme tes ordres. 30 messages par heure au plus dans chaque sens.</p>
         <label class="check"><input type="checkbox" data-set="friendMessages"> <span>Accepter les messages d'autres utilisateurs</span></label>
         <p class="hint">Décoché (par défaut) : aucun salon n'est connecté, rien n'est reçu ni envoyé. Coché : seuls les messages des personnes autorisées ci-dessous arrivent dans tes sessions ; ceux d'une personne pas encore autorisée sont mis de côté, jamais livrés. Réglable seulement sur cette machine.</p>
         <div id="frPeople"></div>
@@ -529,13 +529,13 @@
         <form id="frInvite" class="schForm">
           <b>Inviter un ami</b>
           <label>Nom du salon <input name="name" maxlength="60" placeholder="Projet commun"></label>
-          <label>Ma session <select name="sessionId"></select></label>
+          <label>Première session partagée <select name="sessionId"></select></label>
           <button type="submit">Créer le code d'invitation</button>
         </form>
         <form id="frJoin" class="schForm">
           <b>Rejoindre avec un code reçu</b>
           <label>Code <textarea name="code" rows="2" placeholder="csm-ami:…"></textarea></label>
-          <label>Ma session <select name="sessionId"></select></label>
+          <label>Première session partagée <select name="sessionId"></select></label>
           <button type="submit">Rejoindre</button>
         </form>
       </section>
@@ -793,6 +793,15 @@
 <script src="dashboard.js"></script>
 <script src="transfer.js"></script>
 <script src="vault.js"></script>
+<dialog id="dlgSalon" class="salonView">
+  <header><div><b id="svTitle"></b> <small id="svPeer"></small></div><button id="svClose" aria-label="Fermer">✕</button></header>
+  <div class="svCols">
+    <section><h4>Mes sessions partagées</h4><div id="svMine"></div></section>
+    <section><h4 id="svTheirsTitle"></h4><div id="svTheirs"></div><small id="svSeen" class="hint"></small></section>
+  </div>
+  <div id="svLog" class="svLog"></div>
+  <footer><label class="check"><input type="checkbox" id="svShare"> <span>Partager l'activité de mes sessions partagées (statut et action en cours, secrets masqués)</span></label></footer>
+</dialog>
 <script src="salons.js"></script>
 <script src="remote.js"></script>
 <script src="quotastop.js"></script>
