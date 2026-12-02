@@ -2165,6 +2165,9 @@ test('RTK fourni avec CSM : hook et PATH dans toutes les sessions (anciennes com
     await waitFor(() => /RTKHOOK:.*hook claude/.test(c.out[S.id] || ''), 15000, 'hook RTK dans la nouvelle session');
     assert.ok((c.out[S.id] || '').includes('RTKHOOK:"' + bin.replace(/\\/g, '/') + '" hook claude'));
     assert.ok((c.out[S.id] || '').includes('PATHHEAD:' + dir), 'dossier de rtk en tête du PATH');
+    // et avant chaque commande de l'outil Bash (le profil refait le PATH) : script CLAUDE_ENV_FILE
+    const posix = process.platform === 'win32' ? dir.replace(/^([A-Za-z]):/, (_m, d) => '/' + d.toLowerCase()).replace(/\\/g, '/') : dir;
+    assert.ok((c.out[S.id] || '').includes(`RTKENV:export PATH="${posix}:$PATH"`), 'RTK de CSM en tête avant chaque commande');
     // session créée avant (réglage coupé alors) : relancée, elle a RTK
     await api('POST', `/api/sessions/${old.id}/restart`);
     await waitFor(() => /RTKHOOK:.*hook claude/.test(c.out[old.id] || ''), 15000, 'hook RTK à la relance d’une ancienne session');
@@ -2175,6 +2178,8 @@ test('RTK fourni avec CSM : hook et PATH dans toutes les sessions (anciennes com
     const U = await api('POST', '/api/sessions', { cwd: WORK, name: 'rtk-utilisateur' }); ids.push(U.id);
     await idle(U.id);
     assert.doesNotMatch(c.out[U.id] || '', /RTKHOOK:/, 'hook de l’utilisateur : pas de doublon');
+    // son hook appelle « rtk » : la version tenue à jour par CSM passe quand même en tête
+    await waitFor(() => /RTKENV:export PATH=/.test(c.out[U.id] || ''), 15000, 'RTK de CSM en tête aussi avec le hook de l’utilisateur');
   } finally {
     c.ws.close();
     for (const id of ids) await api('DELETE', `/api/sessions/${id}`).catch(() => { });
@@ -4160,7 +4165,7 @@ test('salons entre utilisateurs : invitation, empreintes, message livré dans la
     assert.doesNotMatch(c.out[S.id] || '', /corrige-le-test-du-panier/, 'jamais livré sans autorisation');
     // l'utilisateur autorise Karim → le message mis de côté est livré dans la session liée
     await api('POST', '/api/salons/contacts', { fp: karimFp });
-    await waitFor(() => (c.out[S.id] || '').includes('corrige-le-test-du-panier'), 20000, 'message livré dans la session liée');
+    await waitFor(() => (c.out[S.id] || '').includes('corrige-le-test-du-panier'), 60000, 'message livré dans la session liée');
     assert.match(c.out[S.id], /autre utilisateur, empreinte [0-9A-F-]+, NON vérifiée/);
     assert.match(c.out[S.id], /depuis sa session « chez-karim »/);
     // vue du salon : les deux côtés, l'activité de Karim (trames éphémères signées), le fil des échanges
@@ -4187,7 +4192,9 @@ test('salons entre utilisateurs : invitation, empreintes, message livré dans la
       const q = (await session(S.id)).queue?.find(x => x.text.includes('merci-c-est-bon'))?.text;
       const out = c.out[S.id] || '', i = out.lastIndexOf('merci-c-est-bon');
       return q || (i >= 0 ? out.slice(Math.max(0, i - 400), i) : '');
-    }, 20000, 'second message');
+    }, 60000, 'second message').catch(async e => { // diagnostic (runner macOS lent)
+      const sx = await session(S.id); console.log('DIAG salons', JSON.stringify({ status: sx.status, alive: sx.alive, queue: sx.queue?.length, salon: (await api('GET', '/api/salons')).list[0], tail: (c.out[S.id] || '').slice(-300) })); throw e;
+    });
     assert.match(got, /empreinte [0-9A-F-]+, vérifiée/);
     // une session non liée ne peut rien envoyer
     assert.equal((await B.call('POST', '/api/salons/send', { message: 'x' }, { 'X-CSM-From': 'inconnue' })).status, 404);
