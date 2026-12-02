@@ -44,7 +44,7 @@
     banner.innerHTML = `<span>${t('Pilotée à distance depuis')} ${pilots.map(p => esc(p.name)).join(', ')}</span><button type="button">${t('Couper')}</button>`;
     banner.querySelector('button').onclick = async () => { try { await api('POST', '/api/remote/cut'); } catch (e) { toast(e.message, true); } };
   }
-  window.addEventListener('csm:ws', e => { if (e.detail?.t === 'remote') { showPilots(e.detail.pilots); renderState(); } });
+  window.addEventListener('csm:ws', e => { if (e.detail?.t === 'remote') { showPilots(e.detail.pilots); renderState().catch(() => { }); } });
 
   // ---------------------------------------------------------------- qui a tapé en dernier
   window.addEventListener('csm:active', e => {
@@ -75,14 +75,14 @@
     if (pw.length < 12) return toast(t('Mot de passe trop court (12 caractères au moins).'), true);
     const b = $('#remotePwSet'); b.disabled = true;
     try { await api('POST', '/api/remote/web', { password: pw }); $('#remotePw').value = ''; toast(t('Accès web enregistré')); } catch (e) { toast(t(e.message), true); }
-    b.disabled = false; renderState();
+    b.disabled = false; renderState().catch(() => { });
   });
   $('#remotePwOff')?.addEventListener('click', async () => {
     if (!confirm(t('Couper l’accès web ? Le lien ne marchera plus.'))) return;
     try { await api('DELETE', '/api/remote/web'); } catch (e) { toast(t(e.message), true); }
-    renderState();
+    renderState().catch(() => { });
   });
-  $('#remoteLinkCopy')?.addEventListener('click', () => { clip.copy($('#remoteLink').value); toast(t('Lien copié')); });
+  $('#remoteLinkCopy')?.addEventListener('click', () => { clip.copy($('#remoteLink').value).catch(() => { }); toast(t('Lien copié')); });
   F.renderRemote = renderState;
-  window.addEventListener('csm:ready', () => { refreshMachines(); renderState(); setInterval(refreshMachines, 60e3); });
+  window.addEventListener('csm:ready', () => { refreshMachines().catch(() => { }); renderState().catch(() => { }); setInterval(refreshMachines, 60e3); });
 })();

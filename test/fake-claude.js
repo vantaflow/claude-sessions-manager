@@ -136,8 +136,8 @@ async function prompt(text) {
   if (/demande/.test(text)) { pending = 'ask'; await hook('Notification', { message: 'Claude needs your permission' }); out('\r\nDo you want to proceed? ❯ 1. Yes'); return; }
   // commande laissée en arrière-plan (outil Bash) : la session ne doit pas être mise en veille tant qu'elle tourne
   if (/arriere-plan/.test(text)) require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 9000)', 'CSM_FAKE_BG'], { stdio: 'ignore' });
-  const images = (text.match(/\S+\.(png|jpe?g|gif|webp)/gi) || []).length;
-  const reply = `echo: ${text.replace(/\S+\.(png|jpe?g|gif|webp)/gi, m => `[Image #${images}]`)}`;
+  const images = (text.match(/(?<!\S)\S+\.(png|jpe?g|gif|webp)/gi) || []).length;
+  const reply = `echo: ${text.replace(/(?<!\S)\S+\.(png|jpe?g|gif|webp)/gi, m => `[Image #${images}]`)}`;
   log({ type: 'assistant', message: { id: `msg_${turn}_${sessionId.slice(0, 6)}`, model: 'claude-haiku-4-5', role: 'assistant',
     content: [{ type: 'text', text: reply }, { type: 'tool_use', name: 'Read', input: { file_path: path.join(cwd, 'README.md') } }],
     usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 } } });
@@ -190,7 +190,7 @@ async function prompt(text) {
   out('\r\n❯ ');
 }
 
-(async () => {
+void (async () => {
   await hook('SessionStart', { source: resume ? 'resume' : 'startup' });
   if (argv.includes('--chrome')) out('CHROME:oui\r\n');
   const rtkHook = (settings.hooks?.PreToolUse || []).flatMap(g => g.hooks || []).find(h => /hook claude/.test(h.command || ''));
@@ -216,10 +216,12 @@ async function prompt(text) {
   out(`SIGNATURE:${settings.attribution ? JSON.stringify(settings.attribution) + '|' + settings.includeCoAuthoredBy : 'claude'}\r\n`);
   out(`FAUX CLAUDE prêt${resume ? '(reprise ' + resume.slice(0, 8) + ')' : ''} — session ${sessionId}\r\n❯ `);
   let buf = '';
+  const ESC = String.fromCharCode(27); // Échap, sans caractère de contrôle dans les expressions régulières
+  const bracketedPaste = new RegExp(`${ESC}\\[20[01]~`, 'g'), askKey = new RegExp(`[\\r\\n12${ESC}]`), askChoice = new RegExp(`[12${ESC}]`);
   process.stdin.setRawMode?.(true);
   process.stdin.on('data', d => {
     buf += d.toString('utf8');
-    buf = buf.replace(/\x1b\[20[01]~/g, '');
+    buf = buf.replace(bracketedPaste, '');
     if (pending === 'long' && buf.includes('\x03')) {
       buf = ''; pending = null;
       log({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }] }, uuid: crypto.randomUUID() });
@@ -227,20 +229,20 @@ async function prompt(text) {
       return;
     }
     // comme Claude Code : 1 / 2 / Échap répondent directement à une demande d'autorisation (Entrée = choix courant)
-    if (pending === 'ask' && /[\r\n12\x1b]/.test(buf)) {
-      const r = (buf.match(/[12\x1b]/) || ['1'])[0];
+    if (pending === 'ask' && askKey.test(buf)) {
+      const r = (buf.match(askChoice) || ['1'])[0];
       buf = ''; pending = null;
       out(`\r\nAUTORISATION:${r === '\x1b' ? 'non' : r === '2' ? 'toujours' : 'oui'}`);
-      hook('Stop').then(() => out('\r\n❯ '));
+      void hook('Stop').then(() => out('\r\n❯ '));
       return;
     }
     let i;
     while ((i = buf.search(/[\r\n]/)) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (line === '/exit') { hook('SessionEnd').then(() => process.exit(0)); return; }
+      if (line === '/exit') { void hook('SessionEnd').then(() => process.exit(0)); return; }
       if (line.startsWith('/rename ')) { log({ type: 'agent-name', agentName: line.slice(8) }); out(`\r\nRENOMMÉE:${line.slice(8)}\r\n❯ `); continue; }
       if (line && pending === 'busy') queued.push(line);
-      else if (line) prompt(line);
+      else if (line) void prompt(line);
     }
   });
 })();

@@ -81,7 +81,7 @@
     <button id="btnChanges" title="Fichiers modifiés par la session (Ctrl+Alt+G)"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v14M5 10h14"/><path d="M5 21h14"/></svg> <span id="changesCount">Modifications</span></button>
     <button id="btnOpen" title="Ouvrir le dossier dans…"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M10 14 20 4"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg> Ouvrir</button>
     <button id="btnAttach" class="icon" title="Joindre une image ou un fichier (ou glisser-déposer / coller dans le terminal)" aria-label="Joindre un fichier"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 12-8.6 8.6a5 5 0 0 1-7-7L14 5a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.3-2.3L16 8"/></svg></button>
-    <input type="file" id="fileInput" multiple hidden>
+    <input type="file" id="fileInput" aria-label="Fichiers à joindre" multiple hidden>
     <button id="btnRestart" title="Relancer / reprendre la conversation"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="lbl">Reprendre</span></button>
     <button id="btnMore" class="icon" title="Plus d'actions" aria-label="Plus d'actions"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
     <button id="btnPause" title="Mettre en pause : la session s'arrête mais reste dans la liste, ici et sur tes autres machines ; « Reprendre » continue la conversation"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span class="lbl">Pause</span></button>
@@ -177,9 +177,9 @@
     <div id="tplRow" hidden>
       <div class="secTitle">Partir d'un modèle</div>
       <div id="tplCards" class="tplCards" role="radiogroup" aria-label="Modèle de session"></div>
-      <select name="template" class="srOnly" tabindex="-1" aria-hidden="true"><option value="">— aucun —</option></select>
+      <select name="template" aria-label="Modèle" class="srOnly" tabindex="-1" aria-hidden="true"><option value="">— aucun —</option></select>
     </div>
-    <label id="nsInputRow" class="nsInput" hidden><span id="nsInputLbl"></span> <input name="input" autocomplete="off" spellcheck="false"></label>
+    <label id="nsInputRow" class="nsInput" hidden><span id="nsInputLbl">Valeur</span> <input name="input" autocomplete="off" spellcheck="false"></label>
     <label>Dossier de travail
       <span class="pick">
         <input name="cwd" list="dirs" required autocomplete="off" spellcheck="false" placeholder="C:\chemin\du\projet">
@@ -255,7 +255,7 @@
     <h2>Connexion à Claude</h2>
     <p id="authStep"></p>
     <p><a id="authLink" href="#" hidden>Ouvrir la page de connexion</a></p>
-    <div id="authCodeRow" class="row" hidden><input id="authCode" class="mono" placeholder="Code affiché par la page" autocomplete="off" spellcheck="false"><button type="button" id="authCodeSend" class="primary">Valider</button></div>
+    <div id="authCodeRow" class="row" hidden><input id="authCode" aria-label="Code affiché par la page" class="mono" placeholder="Code affiché par la page" autocomplete="off" spellcheck="false"><button type="button" id="authCodeSend" class="primary">Valider</button></div>
     <p class="hint">Même connexion que <code>/login</code> dans Claude Code : rien n'est enregistré par l'app. Les sessions ouvertes utilisent la nouvelle connexion dès leur prochain échange (sinon « Relancer »).</p>
     <menu>
       <button value="cancel" formnovalidate>Fermer</button>
@@ -266,7 +266,7 @@
 <dialog id="dlgRename">
   <form method="dialog">
     <h2 id="renTitle">Renommer</h2>
-    <input id="renInput" maxlength="80" autocomplete="off" spellcheck="false">
+    <input id="renInput" aria-label="Nouveau nom" maxlength="80" autocomplete="off" spellcheck="false">
     <p class="hint" id="renHint">Le nom est aussi enregistré dans la conversation Claude (historique, <code>claude --resume</code>).</p>
     <menu>
       <button value="cancel" formnovalidate>Annuler</button>
@@ -284,7 +284,7 @@
     <div class="qsRow"><label class="check"><input type="checkbox" name="sevenOn"> <span>Quota 7 jours</span></label> <label>à <select name="seven" aria-label="Seuil du quota 7 jours"><option value="50">50 %</option><option value="60">60 %</option><option value="70">70 %</option><option value="80">80 %</option><option value="85">85 %</option><option value="90">90 %</option><option value="95">95 %</option><option value="99">99 %</option></select></label></div>
     <label class="check"><input type="checkbox" name="resume"> <span>Reprendre automatiquement à la réinitialisation du quota atteint</span></label>
     <details class="qsText"><summary>Message envoyé à Claude</summary>
-      <textarea name="text" rows="6" spellcheck="false"></textarea>
+      <textarea name="text" aria-label="Message envoyé à Claude" rows="6" spellcheck="false"></textarea>
       <p class="hint"><code>{quota}</code> et <code>{pct}</code> sont remplacés par le quota atteint et sa valeur.</p>
     </details>
     <p class="hint" id="qsState"></p>
@@ -314,7 +314,7 @@
     <h2>File d'attente — <span id="qName"></span></h2>
     <p class="hint">Chaque prompt est envoyé automatiquement quand la session a fini le précédent.</p>
     <ol id="qList"></ol>
-    <textarea id="qNew" rows="3" placeholder="Nouveau prompt à mettre en file…" spellcheck="false"></textarea>
+    <textarea id="qNew" aria-label="Nouveau prompt à mettre en file" rows="3" placeholder="Nouveau prompt à mettre en file…" spellcheck="false"></textarea>
     <menu>
       <button type="button" id="qAdd" class="left">Ajouter</button>
       <button value="cancel">Fermer</button>
@@ -325,7 +325,7 @@
 <dialog id="dlgBroadcast">
   <form method="dialog">
     <h2>Envoyer à plusieurs sessions</h2>
-    <textarea id="bcText" rows="4" placeholder="Prompt à envoyer…" spellcheck="false" required></textarea>
+    <textarea id="bcText" aria-label="Prompt à envoyer" rows="4" placeholder="Prompt à envoyer…" spellcheck="false" required></textarea>
     <div id="bcList" class="checklist"></div>
     <label class="check"><input type="checkbox" id="bcQueue"> <span>Mettre en file d'attente si la session travaille (sinon envoi immédiat)</span></label>
     <menu>
@@ -338,14 +338,14 @@
 <dialog id="dlgSearch" class="wide">
   <div class="histHead">
     <h2>Rechercher dans les sessions</h2>
-    <input id="srchInput" placeholder="Texte à chercher dans tous les terminaux ouverts…" autocomplete="off">
+    <input id="srchInput" aria-label="Texte à chercher dans tous les terminaux ouverts" placeholder="Texte à chercher dans tous les terminaux ouverts…" autocomplete="off">
     <button id="srchClose" class="icon">✕</button>
   </div>
   <ul id="srchList" class="results"></ul>
 </dialog>
 
 <dialog id="dlgPalette" class="palette">
-  <input id="palInput" placeholder="Session, conversation, action…" autocomplete="off" spellcheck="false">
+  <input id="palInput" aria-label="Session, conversation, action" placeholder="Session, conversation, action…" autocomplete="off" spellcheck="false">
   <ul id="palList"></ul>
   <div id="palFoot" class="palFoot"></div>
 </dialog>
@@ -353,7 +353,7 @@
 <dialog id="dlgPrompts" class="wide">
   <div class="histHead">
     <h2>Bibliothèque de prompts</h2>
-    <input id="prSearch" placeholder="Filtrer…" autocomplete="off">
+    <input id="prSearch" aria-label="Filtrer les prompts" placeholder="Filtrer…" autocomplete="off">
     <button id="prNew">+ Nouveau</button>
     <button id="prClose" class="icon">✕</button>
   </div>
@@ -363,7 +363,7 @@
 <dialog id="dlgSkills">
   <div class="histHead">
     <h2>Skills disponibles</h2>
-    <input id="skillQ" type="search" placeholder="Chercher un skill…" autocomplete="off" spellcheck="false">
+    <input id="skillQ" aria-label="Chercher un skill" type="search" placeholder="Chercher un skill…" autocomplete="off" spellcheck="false">
     <small id="skillCount" class="hint"></small>
     <button id="skillClose" class="icon" title="Fermer">✕</button>
   </div>
@@ -405,7 +405,7 @@
     <fieldset class="syncWhat vaultForm">
       <legend>PAT d'un dossier</legend>
       <p class="hint">Pour un dossier sans dépôt Azure DevOps reconnaissable : le PAT à lui donner.</p>
-      <div class="row"><input id="vaultFolder" placeholder="Dossier" spellcheck="false"><button type="button" id="vaultFolderBrowse">Parcourir…</button><select id="vaultFolderId"></select><button type="button" id="vaultFolderSet">Associer</button></div>
+      <div class="row"><input id="vaultFolder" aria-label="Dossier" placeholder="Dossier" spellcheck="false"><button type="button" id="vaultFolderBrowse">Parcourir…</button><select id="vaultFolderId" aria-label="Identifiant du PAT"></select><button type="button" id="vaultFolderSet">Associer</button></div>
     </fieldset>
   </form>
 </dialog>
@@ -508,7 +508,7 @@
         <h4>Tout effacer sur cette machine</h4>
         <p class="hint">Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que CSM a rangés dans le trousseau ou les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de <code>~/.claude</code> ne sont pas touchés. Irréversible.</p>
         <label class="check"><input type="checkbox" id="wipeOnline"> <span>Effacer aussi mes données en ligne (toutes mes machines perdent alors la synchronisation de ces données)</span></label>
-        <div class="row"><input id="wipeConfirm" placeholder="Tape EFFACER" autocomplete="off"> <button id="wipeGo" class="danger" disabled>Tout effacer sur cette machine</button></div>
+        <div class="row"><input id="wipeConfirm" aria-label="Confirmation : tape EFFACER" placeholder="Tape EFFACER" autocomplete="off"> <button id="wipeGo" class="danger" disabled>Tout effacer sur cette machine</button></div>
       </section>
       <section data-st="alerts" hidden>
         <label class="check"><input type="checkbox" data-set="notifications"> <span>Notifications système</span></label>
@@ -579,10 +579,10 @@
         <div class="memTop"><!-- explication et filtres épinglés en haut : un seul défilement, celui de la page -->
         <p class="hint">Ce que Claude retient d'une session à l'autre. Corrige une fiche fausse, ajoute une note « À retenir » (donnée à Claude en premier dans ce dossier), ou oublie une fiche : les changements suivent la synchro.</p>
         <div class="memBar">
-          <select id="memSrc"><option value="ai">Mémoire IA</option><option value="cards">Mémoire intégrée (ancienne)</option><option value="notes">Notes de Claude Code</option><option value="cm">claude-mem</option></select>
-          <input id="memQ" type="search" placeholder="Chercher…" spellcheck="false">
-          <select id="memProject"><option value="">Tous les dossiers</option></select>
-          <select id="memMachine"><option value="">Toutes les machines</option></select>
+          <select id="memSrc" aria-label="Source de la mémoire"><option value="ai">Mémoire IA</option><option value="cards">Mémoire intégrée (ancienne)</option><option value="notes">Notes de Claude Code</option><option value="cm">claude-mem</option></select>
+          <input id="memQ" aria-label="Chercher dans la mémoire" type="search" placeholder="Chercher…" spellcheck="false">
+          <select id="memProject" aria-label="Dossier"><option value="">Tous les dossiers</option></select>
+          <select id="memMachine" aria-label="Machine"><option value="">Toutes les machines</option></select>
         </div>
         </div>
         <ul id="memList" class="results"></ul>
@@ -594,7 +594,7 @@
       </section>
       <section data-st="extensions" hidden>
         <p class="hint">Une extension est un fichier <code>.csm.json</code> qui ajoute des modèles de session, des prompts et des types de session (un affichage dédié et des actions), sans rien exécuter dans l'app. Partage-le en privé ; un plugin Claude Code peut aussi en fournir. Glisse un fichier ici ou :</p>
-        <div class="row"><button type="button" id="extImport" class="primary">Importer un fichier…</button><input type="file" id="extFile" accept=".json,application/json" multiple hidden></div>
+        <div class="row"><button type="button" id="extImport" class="primary">Importer un fichier…</button><input type="file" id="extFile" aria-label="Fichier d’extension à importer" accept=".json,application/json" multiple hidden></div>
         <div class="row extUrlRow"><input type="url" id="extUrl" placeholder="ou un lien : https://github.com/compte/depot (fichier, dossier, dépôt ou gist)" spellcheck="false" autocomplete="off" aria-label="Lien de l'extension"><button type="button" id="extUrlGo">Importer le lien</button></div>
         <p class="hint">Dépôt GitHub : les fichiers <code>.csm.json</code> à la racine ou dans <code>csm/</code> ou <code>extensions/</code>. Dépôt privé : connecte la CLI GitHub (<code>gh auth login</code>).</p>
         <ul id="extsList" class="results extList"></ul>
@@ -610,7 +610,7 @@
         <div class="row"><button type="button" id="trExport" class="primary">Exporter les sessions…</button></div>
         <p class="hint" id="trExportMsg" aria-live="polite"></p>
         <h4>Importer</h4>
-        <div class="row"><button type="button" id="trImport">Choisir un fichier .csmx…</button><input type="file" id="trFile" accept=".csmx" hidden></div>
+        <div class="row"><button type="button" id="trImport">Choisir un fichier .csmx…</button><input type="file" id="trFile" aria-label="Fichier .csmx à importer" accept=".csmx" hidden></div>
         <div id="trPreview" hidden>
           <div class="trPw" id="trPwRow" hidden><label>Mot de passe du fichier <input type="password" id="trInPw" autocomplete="off"></label><button type="button" id="trOpen">Ouvrir</button></div>
           <p id="trSummary"></p>
@@ -682,8 +682,8 @@
           <p class="hint" id="remoteState"></p>
           <div id="remoteWeb">
             <p class="hint">Depuis un navigateur sans CSM : choisis un mot de passe (12 caractères au moins), puis garde le lien dans tes favoris.</p>
-            <div class="row"><input id="remotePw" type="password" autocomplete="new-password" placeholder="Mot de passe d'accès web" spellcheck="false"><button type="button" id="remotePwSet">Enregistrer</button><button type="button" id="remotePwOff" class="danger">Couper l'accès web</button></div>
-            <div class="row" id="remoteLinkRow" hidden><input id="remoteLink" readonly><button type="button" id="remoteLinkCopy">Copier le lien</button></div>
+            <div class="row"><input id="remotePw" aria-label="Mot de passe d’accès web" type="password" autocomplete="new-password" placeholder="Mot de passe d'accès web" spellcheck="false"><button type="button" id="remotePwSet">Enregistrer</button><button type="button" id="remotePwOff" class="danger">Couper l'accès web</button></div>
+            <div class="row" id="remoteLinkRow" hidden><input id="remoteLink" aria-label="Lien d’accès web" readonly><button type="button" id="remoteLinkCopy">Copier le lien</button></div>
           </div>
         </fieldset>
         <fieldset class="syncWhat" id="machinesBox">
@@ -712,7 +712,7 @@
         <button type="button" id="diagRefresh">Actualiser</button>
       </section>
       <section data-st="logs" hidden>
-        <div class="row"><input id="logFilter" placeholder="Filtrer les journaux…"><button type="button" id="logRefresh">Actualiser</button></div>
+        <div class="row"><input id="logFilter" aria-label="Filtrer les journaux" placeholder="Filtrer les journaux…"><button type="button" id="logRefresh">Actualiser</button></div>
         <pre id="logOut" class="mono logs"></pre>
       </section>
       <section data-st="about" hidden>
@@ -787,7 +787,7 @@
 <dialog id="dlgHistory" class="wide">
   <div class="histHead">
     <h2>Historique</h2>
-    <input id="histSearch" placeholder="Filtrer (titre, dossier, prompt)…" autocomplete="off">
+    <input id="histSearch" aria-label="Filtrer l’historique" placeholder="Filtrer (titre, dossier, prompt)…" autocomplete="off">
     <button id="histClose" class="icon">✕</button>
   </div>
   <ul id="histList"></ul>
@@ -818,7 +818,7 @@
   <header><div><b id="svTitle"></b> <small id="svPeer"></small></div><button id="svClose" aria-label="Fermer">✕</button></header>
   <div class="svCols">
     <section><h4>Mes sessions partagées</h4><div id="svMine"></div></section>
-    <section><h4 id="svTheirsTitle"></h4><div id="svTheirs"></div><small id="svSeen" class="hint"></small></section>
+    <section><h4 id="svTheirsTitle" aria-label="Sessions partagées par l’autre machine"></h4><div id="svTheirs"></div><small id="svSeen" class="hint"></small></section>
   </div>
   <div id="svLog" class="svLog"></div>
   <footer><label class="check"><input type="checkbox" id="svShare"> <span>Partager l'activité de mes sessions partagées (statut et action en cours, secrets masqués)</span></label></footer>

@@ -57,7 +57,7 @@
         <span class="acts"><button data-a="key" class="${k ? 'on' : ''}" title="${k ? t('Retirer le raccourci') : t('Donner un raccourci Ctrl+Maj+1…9')}">${k ? `⌨ ${k}` : '⌨'}</button><button data-a="use" title="${t('Écrire la commande dans la saisie de la session active')}">${t('Lancer')}</button></span></div>
         <div class="ptext">${esc(x.description || t('(sans description)'))}</div></li>`;
     };
-    const fav = Object.keys(keys).sort().map(k => ({ k, cmd: keys[k] }));
+    const fav = Object.keys(keys).sort((a, b) => a.localeCompare(b)).map(k => ({ k, cmd: keys[k] }));
     const favHtml = fav.length && !words.length
       ? `<li class="skHead">${t('Raccourcis')}</li><li class="skFav">${fav.map(f => `<button data-f="${esc(f.cmd)}" title="Ctrl+Maj+${f.k}"><kbd>${f.k}</kbd> ${esc(f.cmd)}</button>`).join('')}</li>` : '';
     const body = [...groups].map(([g, l]) => `<li class="skHead">${esc(g)} <small>${l.length}</small></li>${l.map(item).join('')}`).join('');

@@ -53,7 +53,7 @@ function procSelf(pid) {
   return procTree(pid, true);
 }
 function procTree(pid, self) {
-  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,time='], { encoding: 'utf8' }).trim().split('\n').map(l => l.trim().split(/\s+/));
+  const rows = execFileSync(fs.existsSync('/bin/ps') ? '/bin/ps' : '/usr/bin/ps', ['-axo', 'pid=,ppid=,rss=,time='], { encoding: 'utf8' }).trim().split('\n').map(l => l.trim().split(/\s+/));
   const kids = new Map(); for (const [p, pp] of rows) (kids.get(pp) || kids.set(pp, []).get(pp)).push(p);
   const want = new Set([String(pid)]); if (!self) for (const p of want) for (const c of kids.get(p) || []) want.add(c);
   const sec = t => t.split(/[:-]/).map(Number).reduce((a, x) => a * 60 + x, 0);
@@ -68,7 +68,7 @@ const allIdle = async () => {
   catch (e) { throw new Error('sessions pas au repos : ' + JSON.stringify(await win.evaluate(() => [...sessions.values()].map(s => `${s.name}:${s.status}:${s.message}`)))); }
 };
 
-(async () => {
+void (async () => {
   const res = { sessions: N, historyLines: HIST, streamSeconds: SECS, platform: process.platform };
   try {
     // ---------------------------------------------------------------- préparation : N sessions avec historique

@@ -155,11 +155,11 @@
     $('#dbNote').textContent = usage?.note ? t(usage.note) : '';
   }
 
-  F.openUsage = () => { const d = $('#dlgUsage'); if (!d.open) d.showModal(); load(); };
+  F.openUsage = () => { const d = $('#dlgUsage'); if (!d.open) d.showModal(); load().catch(() => { }); };
   $('#dbSchedules').onclick = $('#dbSchAdd').onclick = () => { $('#dlgUsage').close(); F.openSettings('schedules'); };
-  $('#dbPeriod').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (!b) return; days = Number(b.dataset.d); store.set('csm.usageDays', String(days)); load(); });
-  $('#dbScope').onchange = e => { scope = e.target.value === 'all' ? 'all' : 'me'; store.set('csm.usageScope', scope); load(); };
+  $('#dbPeriod').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (!b) return; days = Number(b.dataset.d); store.set('csm.usageDays', String(days)); load().catch(() => { }); });
+  $('#dbScope').onchange = e => { scope = e.target.value === 'all' ? 'all' : 'me'; store.set('csm.usageScope', scope); load().catch(() => { }); };
   $('#sideStatus')?.addEventListener('click', e => { if (!e.target.closest('.syncLine')) F.openUsage(); });
-  window.addEventListener('csm:quota', () => { if ($('#dlgUsage').open) load(); });
-  setInterval(() => { if ($('#dlgUsage').open) load(); }, 30e3);
+  window.addEventListener('csm:quota', () => { if ($('#dlgUsage').open) load().catch(() => { }); });
+  setInterval(() => { if ($('#dlgUsage').open) load().catch(() => { }); }, 30e3);
 })();

@@ -21,7 +21,7 @@ const salt = crypto.randomBytes(16).toString('hex'), iter = 100000;
 const hash = `pbkdf2$${iter}$${salt}$${crypto.pbkdf2Sync(password, Buffer.from(salt, 'hex'), iter, 32, 'sha256').toString('hex')}`;
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', raw = crypto.randomBytes(20);
 let bits = ''; for (const b of raw) bits += b.toString(2).padStart(8, '0');
-const totp = bits.match(/.{1,5}/g).map(x => A[parseInt(x.padEnd(5, '0'), 2)]).join('');
+const totp = bits.match(/.{1,5}/g).map(x => A[Number.parseInt(x.padEnd(5, '0'), 2)]).join('');
 
 // secrets du Worker : valeur passée par l'entrée standard (jamais en argument ni à l'écran)
 for (const [name, value] of [['ADMIN_PASSWORD_HASH', hash], ['ADMIN_TOTP', totp]]) {

@@ -414,7 +414,7 @@ function webPage(body, type, url) {
 }
 // SHA-256 d'une preuve donnée en hexadécimal (octets, comme côté app : public/remote-crypto.js sha)
 async function sha256Hex(h) {
-  const bytes = new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+  const bytes = new Uint8Array(h.match(/../g).map(x => Number.parseInt(x, 16)));
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 

@@ -4,8 +4,14 @@
 // de ligne. Ici : espaces de fin retirés, lignes coupées par le retour automatique recollées (la ligne remplit presque
 // toute la largeur et le premier mot de la suivante n'y tenait pas), indentation commune retirée.
 (function (root) {
+  // retire espaces, tabulations et espaces insécables de fin de ligne (sans regex à retour arrière)
+  function trimEndSpaces(l) {
+    let e = l.length;
+    while (e > 0 && (l[e - 1] === ' ' || l[e - 1] === '\t' || l[e - 1] === '\u00a0')) e--;
+    return l.slice(0, e);
+  }
   function tidyCopy(text, cols) {
-    const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/[ \t ]+$/, ''));
+    const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').map(l => trimEndSpaces(l));
     if (lines.length < 2) return lines.join('\n');
     // indentation commune des lignes suivantes (la première commence souvent au milieu d'une ligne, sans retrait)
     const ind = l => l.match(/^ */)[0].length;

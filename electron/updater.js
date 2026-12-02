@@ -42,7 +42,7 @@ function newer(a, b) { // a > b ?
 module.exports = function setupUpdater({ enabled, canRestart = async () => false, beforeInstall, onState, log }) {
   const state = { status: 'idle', version: null, url: `https://github.com/${REPO}/releases/latest`, error: null };
   const BOOT = Date.now();
-  let atLaunch = () => { };
+  let atLaunch = async () => { };
   let readyVersion = null; // Windows : version téléchargée (update-downloaded)
   let hasReady = () => !!readyVersion;
   const set = patch => {
@@ -54,7 +54,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     if (patch.status && patch.status !== state.status && patch.status !== 'checking') log(`[maj] ${patch.status}${patch.version || state.version ? ' ' + (patch.version || state.version) : ''}${patch.error ? ' : ' + patch.error : ''}`);
     const nowReady = patch.status === 'ready' && state.status !== 'ready';
     Object.assign(state, patch); onState({ ...state });
-    if (nowReady && Date.now() - BOOT < 3 * 60e3) setTimeout(() => atLaunch(), 0);
+    if (nowReady && Date.now() - BOOT < 3 * 60e3) setTimeout(() => { atLaunch().catch(() => { }); }, 0);
   };
   if (!app.isPackaged) { set({ status: 'dev' }); return { state, check: async () => { }, install: () => { } }; }
   // Version Microsoft Store : c'est le Store qui installe les mises à jour.
@@ -304,7 +304,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     log(`[maj] installation de la version ${state.version} en quittant`);
     try { await install(false, false); return true; } catch (e) { installing = false; log(`[maj] installation en quittant : ${e.message}`); return false; }
   };
-  const onFocus = () => { if (Date.now() - last > 3600e3 && state.status !== 'ready' && state.status !== 'downloading') run(); };
+  const onFocus = () => { if (Date.now() - last > 3600e3 && state.status !== 'ready' && state.status !== 'downloading') run().catch(() => { }); };
   const postpone = () => { if (state.version) { log(`[maj] version ${state.version} reportée (Plus tard)`); set({ later: state.version }); } };
   return { state, check: run, install, onFocus, postpone, installOnQuit, readyOnQuit: silentOk };
 };

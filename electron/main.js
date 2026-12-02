@@ -61,7 +61,7 @@ function macNotificationsAllowed() {
   if (!IS_MAC) return (macNative = true);
   try {
     const bundle = path.resolve(process.execPath, '..', '..', '..');
-    const r = spawnSync('codesign', ['-dv', bundle], { encoding: 'utf8', timeout: 3000 });
+    const r = spawnSync('/usr/bin/codesign', ['-dv', bundle], { encoding: 'utf8', timeout: 3000 });
     const team = (/TeamIdentifier=(.+)/.exec(r.stderr || '') || [])[1];
     macNative = !!team && team.trim() !== 'not set';
   } catch { macNative = false; }
@@ -76,7 +76,7 @@ function notify(title, body, sessionId) {
   // instances de test (fenêtre cachée) : rien n'apparaît sur le bureau de l'utilisateur
   if (process.env.CSM_HIDE_WINDOW) return IS_MAC && !macNotificationsAllowed() ? 'applescript' : Notification.isSupported() ? 'native' : 'unsupported';
   if (IS_MAC && !macNotificationsAllowed()) {
-    execFile('osascript', ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run', title, body], () => { });
+    execFile('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run', title, body], () => { }); // NOSONAR titre et texte passés en argv, jamais dans le script
     return 'applescript';
   }
   if (!Notification.isSupported()) return 'unsupported';
@@ -204,7 +204,7 @@ function createWindow({ hidden = false } = {}) {
     saveState();
     if (quitting) return;
     if (prefs.closeToTray) { e.preventDefault(); toTray(); } // fermer = masquer (notifications, sessions continuent)
-    else if (updates?.readyOnQuit?.()) { e.preventDefault(); quitApp(); } // version prête : installée en quittant
+    else if (updates?.readyOnQuit?.()) { e.preventDefault(); quitApp().catch(() => { }); } // version prête : installée en quittant
     else { quitting = true; } // fermer = quitter l'app ; le serveur et les sessions continuent
   });
   // Réduire : dans la barre des tâches / le Dock, comme toute fenêtre ; la zone de notification se choisit dans
@@ -217,7 +217,7 @@ function createWindow({ hidden = false } = {}) {
   });
   win.on('show', () => updates?.onFocus?.());
   // fermeture de la session Windows ou extinction : synchro tout de suite (le serveur s'arrête avec)
-  win.on('query-session-end', () => { serverPost('/api/sync/now'); });
+  win.on('query-session-end', () => { serverPost('/api/sync/now').catch(() => { }); });
 
   // Affichage tué (mémoire saturée, plantage) ou figé : la fenêtre resterait noire, et Cmd+R n'y peut
   // rien puisqu'il n'y a plus de page pour l'exécuter. On recrée la fenêtre ; serveur et sessions intacts.
@@ -336,7 +336,7 @@ function hardenSession() {
 function trusted(e) { return sameOrigin(e.senderFrame?.url || ''); }
 // pilotage à distance : origine du mandataire local annoncée par la page de cette machine, et page affichée
 let pilotAllowed = '', pilotAt = '';
-const pickedText = new Set(); // chemins .md choisis dans la boîte native, en attente d'écriture
+const pickedText = new Map(); // chemins .md choisis dans la boîte native, en attente d'écriture
 const SAVE_TEXT_MAX = 50 * 1024 * 1024;
 function registerIpc() {
   ipcMain.handle('csm:pick-folder', async (e, initial) => {
@@ -362,15 +362,16 @@ function registerIpc() {
       : { title: 'Exporter les sessions', defaultPath: path.join(dir, base), filters: [{ name: 'Export Claude Sessions', extensions: ['csmx'] }] });
     let file = r.canceled ? null : r.filePath || null;
     if (file && md && !/\.md$/i.test(file)) file += '.md'; // extension retirée dans la boîte : remise
-    if (file && md) { pickedText.add(file); setTimeout(() => pickedText.delete(file), 10 * 60e3); }
+    if (file && md) { pickedText.set(file, file); setTimeout(() => pickedText.delete(file), 10 * 60e3); }
     return file;
   });
   // Écriture d'un texte (.md) : uniquement vers un chemin rendu par la boîte native ci-dessus, une seule fois, taille bornée.
   ipcMain.handle('csm:save-text', async (e, file, text) => {
     if (!trusted(e) || typeof file !== 'string' || typeof text !== 'string') return false;
     if (!pickedText.has(file) || !/\.md$/i.test(file) || Buffer.byteLength(text) > SAVE_TEXT_MAX) return false;
+    const target = pickedText.get(file); // chemin issu de la boîte native, jamais celui reçu par IPC
     pickedText.delete(file);
-    try { await fs.promises.writeFile(file, text, 'utf8'); return true; } catch { return false; }
+    try { await fs.promises.writeFile(target, text, 'utf8'); return true; } catch { return false; }
   });
   ipcMain.on('csm:attention', (e, n) => {
     if (!trusted(e)) return;
@@ -381,7 +382,7 @@ function registerIpc() {
     if (IS_MAC) { if (n > attention && win && !win.isFocused()) app.dock?.bounce?.('informational'); }
     else if (n && win && !win.isFocused()) win.flashFrame(true);
     attention = n;
-    refreshTrayIcon();
+    refreshTrayIcon().catch(() => { });
   });
   ipcMain.on('csm:prefs', (e, p) => {
     if (!trusted(e) || !p || typeof p !== 'object') return;
@@ -568,7 +569,7 @@ function buildTray() {
     tray.on('right-click', popup);
   }
   tray.on('double-click', showWindow);
-  refreshTrayIcon();
+  refreshTrayIcon().catch(() => { });
   setInterval(refreshTrayIcon, 15000);
 }
 
@@ -629,7 +630,7 @@ app.on('web-contents-created', (e, wc) => { wc.on('will-attach-webview', ev => e
 
 app.whenReady().then(async () => {
   // mise en veille (capot fermé) ou extinction : ce qui n'est pas encore parti est envoyé avant la coupure
-  for (const ev of ['suspend', 'shutdown', 'lock-screen']) powerMonitor.on(ev, () => { serverPost('/api/sync/now'); });
+  for (const ev of ['suspend', 'shutdown', 'lock-screen']) powerMonitor.on(ev, () => { serverPost('/api/sync/now').catch(() => { }); });
   keepAwakeForRemote();
   hardenSession();
   registerIpc();

@@ -61,7 +61,7 @@
     if (window.csmNative?.notify) return window.csmNative.notify(title, body, '');
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     const n = new Notification(title, { body, tag: 'csm-auth', icon: 'icon.svg', silent: true });
-    n.onclick = () => { window.csmNative ? window.csmNative.focus() : window.focus(); renew(); n.close(); };
+    n.onclick = () => { window.csmNative ? window.csmNative.focus() : window.focus(); renew().catch(() => { }); n.close(); };
   }
 
   let wasRenewing = false;
@@ -91,7 +91,7 @@
     }
     try { notify(); } catch { }
   }
-  window.addEventListener('csm:ready', () => { load().then(notify); });
-  setInterval(() => { if (!st?.renewing) load(); }, 5 * 60e3); // état relu régulièrement (changement fait ailleurs, ex. /login)
+  window.addEventListener('csm:ready', () => { load().then(notify).catch(() => { }); });
+  setInterval(() => { if (!st?.renewing) load().catch(() => { }); }, 5 * 60e3); // état relu régulièrement (changement fait ailleurs, ex. /login)
   window.csmFeatures = Object.assign(window.csmFeatures || {}, { renewLogin: renew, authState: () => st });
 })();
