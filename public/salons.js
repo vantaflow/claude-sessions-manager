@@ -1,0 +1,79 @@
+'use strict';
+// Réglages › Amis : identité (nom, empreinte), salons avec d'autres utilisateurs (lib/salons.js).
+(() => {
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const dlg = $('#dlgSettings');
+  const sec = dlg?.querySelector('section[data-st=friends]');
+  if (!sec) return;
+  const opened = () => dlg.open && !sec.hidden;
+  const sessOptions = cur => `<option value="">${t('— aucune —')}</option>` + [...sessions.values()].map(s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+
+  async function render() {
+    let d; try { d = await api('GET', '/api/salons'); } catch (e) { $('#frList').innerHTML = `<li class="empty"><small>${esc(e.message)}</small></li>`; return; }
+    const name = $('#frName');
+    if (document.activeElement !== name) name.value = d.identity.name;
+    $('#frFp').textContent = d.identity.fp;
+    for (const f of [$('#frInvite'), $('#frJoin')]) { f.sessionId.innerHTML = sessOptions(active); f.querySelector('button').disabled = !d.on; }
+    // personnes autorisées (seuls leurs messages sont livrés)
+    $('#frPeople').innerHTML = `<b>${t('Personnes autorisées')}</b>` + (d.contacts.length
+      ? `<ul class="results">${d.contacts.map(c => `<li><div><b>${esc(c.name)}</b><small><code>${esc(c.fp)}</code></small></div><span class="acts"><button data-revoke="${esc(c.fp)}" class="danger">${t('Retirer')}</button></span></li>`).join('')}</ul>`
+      : `<p class="hint">${t('Personne pour l\'instant : quand un ami rejoint ton invitation, autorise-le ici.')}</p>`);
+    $('#frPeople').querySelectorAll('[data-revoke]').forEach(b => { b.onclick = async () => {
+      if (!confirm(t('Retirer cette personne ? Ses messages ne seront plus livrés à tes sessions.'))) return;
+      await api('DELETE', `/api/salons/contacts/${b.dataset.revoke}`).catch(e => alert(e.message)); render();
+    }; });
+    $('#frList').innerHTML = d.list.length ? d.list.map(s => {
+      const peer = s.peer?.joined
+        ? `${esc(s.peer.name)} · <code>${esc(s.peer.fp)}</code> · ${s.peer.verified ? `<span class="ok">${t('vérifié')}</span>` : `<b class="warn">${t('non vérifié')}</b>`}${s.peer.allowed ? '' : ` · <b class="warn">${t('pas autorisé')}${s.held ? ` (${s.held} ${t('message(s) mis de côté')})` : ''}</b>`}${s.peer.left ? ' · ' + t('a quitté') : ''}`
+        : s.host ? t('en attente de ton ami') : `${esc(s.peer?.name || '')} · <code>${esc(s.peer?.fp || '')}</code>`;
+      const state = s.closed ? t('fermé') : s.paused ? t('en pause') : s.online ? t('connecté') : t('hors ligne');
+      return `<li data-id="${esc(s.id)}"><div><b>${esc(s.name)}</b><small>${peer} · ${state}${s.pending ? ` · ${s.pending} ${t('en attente')}` : ''}</small>
+          ${s.alert ? `<small class="warn">⚠ ${esc(s.alert)} <button data-a="ack">${t('OK')}</button></small>` : ''}
+          ${s.code ? `<small>${t('Code à donner à ton ami (un seul ami par code)')} :</small><textarea readonly rows="2" class="frCode">${esc(s.code)}</textarea><button data-a="copy">${t('Copier')}</button>` : ''}
+          <label>${t('Session liée')} <select data-a="session">${sessOptions(s.sessionId)}</select></label></div>
+        <span class="acts">
+          ${s.peer?.joined && !s.peer.allowed ? `<button data-a="allow">${t('Autoriser')}</button><button data-a="refuse" class="danger">${t('Refuser')}</button>` : ''}
+          ${s.peer?.joined && !s.peer.verified ? `<button data-a="verify" title="${t('Après avoir comparé vos empreintes de vive voix')}">${t('Vérifié')}</button>` : ''}
+          <label class="check"><input type="checkbox" data-a="pause" ${s.paused ? 'checked' : ''}> ${t('Pause')}</label>
+          <button data-a="del" class="danger">${s.host ? t('Fermer') : t('Quitter')}</button></span></li>`;
+    }).join('') : `<li class="empty"><small>${t('Aucun salon pour l\'instant.')}</small></li>`;
+    $('#frList').querySelectorAll('li[data-id]').forEach(li => {
+      const id = li.dataset.id, patch = b => api('PATCH', `/api/salons/${id}`, b).then(render).catch(e => alert(e.message));
+      li.querySelector('[data-a=session]').onchange = e => patch({ sessionId: e.target.value });
+      li.querySelector('[data-a=pause]').onchange = e => patch({ paused: e.target.checked });
+      li.querySelector('[data-a=verify]')?.addEventListener('click', () => { if (confirm(t('As-tu comparé les empreintes avec ton ami (de vive voix) et sont-elles identiques ?'))) patch({ verified: true }); });
+      li.querySelector('[data-a=ack]')?.addEventListener('click', () => patch({ alert: false }));
+      const s = d.list.find(x => x.id === id);
+      li.querySelector('[data-a=allow]')?.addEventListener('click', async () => {
+        if (!confirm(`${t('Autoriser')} « ${s.peer.name} » (${s.peer.fp}) ${t('à écrire à tes sessions ? Ses messages mis de côté seront livrés. Compare d\'abord vos empreintes de vive voix.')}`)) return;
+        await api('POST', '/api/salons/contacts', { fp: s.peer.fp, name: s.peer.name }).catch(e => alert(e.message)); render();
+      });
+      li.querySelector('[data-a=refuse]')?.addEventListener('click', async () => {
+        if (!confirm(t('Refuser cette personne ? Le salon est fermé et ses messages effacés.'))) return;
+        await api('DELETE', `/api/salons/${id}`).catch(e => alert(e.message)); render();
+      });
+      li.querySelector('[data-a=copy]')?.addEventListener('click', () => navigator.clipboard.writeText(li.querySelector('.frCode').value));
+      li.querySelector('[data-a=del]').onclick = async () => {
+        if (!confirm(t('Quitter ce salon ? Ton ami est prévenu ; s\'il a été créé ici, il est fermé pour tous.'))) return;
+        try { await api('DELETE', `/api/salons/${id}`); } catch (e) { alert(e.message); }
+        render();
+      };
+    });
+  }
+
+  $('#frName').addEventListener('change', e => api('PUT', '/api/salons/identity', { name: e.target.value }).then(render).catch(err => alert(err.message)));
+  $('#frInvite').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target;
+    try { await api('POST', '/api/salons', { name: f.name.value, sessionId: f.sessionId.value }); f.name.value = ''; } catch (err) { alert(err.message); }
+    render();
+  };
+  $('#frJoin').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target;
+    try { await api('POST', '/api/salons/join', { code: f.code.value, sessionId: f.sessionId.value }); f.code.value = ''; } catch (err) { alert(err.message); }
+    render();
+  };
+  dlg.querySelector('.setNav [data-st=friends]').addEventListener('click', render);
+  window.addEventListener('csm:ws', e => { if (e.detail?.t === 'salons' && opened()) render(); });
+})();

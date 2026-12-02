@@ -31,6 +31,15 @@ class_name = "Hub"
 tag = "v1"
 new_sqlite_classes = ["Hub"]
 
+# Salons entre utilisateurs (src/salon.js) : un Durable Object par salon, messages chiffrés par les apps.
+[[durable_objects.bindings]]
+name = "SALON"
+class_name = "Salon"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Salon"]
+
 # Ménage quotidien : morceaux envoyés mais jamais validés.
 [triggers]
 crons = ["17 3 * * *"]

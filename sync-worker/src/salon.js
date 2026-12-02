@@ -1,0 +1,113 @@
+// Salons entre utilisateurs (3.90) : deux personnes, chacune avec son CSM et son propre espace, relient une session
+// chacune ; leurs Claude s'écrivent sans copier-coller. Le salon est un Durable Object (un par salon) qui ne voit que
+// des messages chiffrés de bout en bout par les apps (AES-256-GCM, clé tirée du code d'invitation, qui ne vient
+// jamais ici) et l'empreinte de la clé d'accès du salon.
+//
+// POST /salons { auth }                  (Bearer clé d'un espace : seul un utilisateur de CSM en crée) -> { id }
+// GET  /salon/live?id=&m=&after= (WebSocket, Bearer clé du salon) -> { t: 'msg', seq, at, m, d } : messages après
+//      `after` (rattrapage de ce qui est arrivé hors connexion), puis en temps réel
+// POST /salon/send?id=&m= { d }  (Bearer clé du salon) -> { seq }
+// DELETE /salon?id=  (Bearer clé du salon) -> { ok }  ferme le salon pour tous (messages effacés)
+// Limites : 500 messages gardés (30 jours), 48 Ko par message, 300 messages par heure et par salon, 8 connexions.
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+export const SALON_ID = /^[0-9a-f]{32}$/;
+export const MEMBER = /^[0-9a-f]{16}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+const KEEP = 500, KEEP_MS = 30 * 86400e3, MSG_MAX = 48 * 1024, PER_HOUR = 300, SOCKETS = 8;
+
+function sameString(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export class Salon {
+  constructor(state) {
+    this.state = state;
+    this.sql = state.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS msgs (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, m TEXT NOT NULL, d TEXT NOT NULL)');
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  meta(k) { return this.sql.exec('SELECT v FROM meta WHERE k = ?', k).toArray()[0]?.v; }
+
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/create') {
+      const { auth } = await req.json().catch(() => ({}));
+      if (!HEX64.test(String(auth || ''))) return json({ error: 'auth invalide' }, 400);
+      if (this.meta('auth')) return json({ error: 'salon existant' }, 409);
+      this.sql.exec('INSERT INTO meta (k, v) VALUES (?, ?), (?, ?)', 'auth', auth, 'at', String(Date.now()));
+      return json({ ok: true });
+    }
+    // accès : empreinte de la clé du salon (calculée par le Worker, la clé ne reste pas)
+    const auth = this.meta('auth');
+    if (!auth || this.meta('closed')) return json({ error: 'salon inconnu ou fermé' }, 404);
+    if (!sameString(url.searchParams.get('h') || '', auth)) return json({ error: 'unauthorized' }, 401);
+    const m = url.searchParams.get('m') || '';
+    if (url.pathname === '/close') {
+      this.sql.exec('DELETE FROM msgs');
+      this.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', 'closed', String(Date.now()));
+      for (const ws of this.state.getWebSockets()) try { ws.close(4410, 'salon fermé'); } catch { }
+      return json({ ok: true });
+    }
+    if (!MEMBER.test(m)) return json({ error: 'membre invalide' }, 400);
+    if (url.pathname === '/send') return this.send(req, m);
+    if (url.pathname !== '/live') return json({ error: 'not found' }, 404);
+    if ((req.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return json({ error: 'websocket attendu' }, 426);
+    for (const old of this.state.getWebSockets('m:' + m)) try { old.close(4409, 'remplacé'); } catch { } // une connexion par membre
+    if (this.state.getWebSockets().length >= SOCKETS) return json({ error: 'trop de connexions' }, 429);
+    const [client, server] = Object.values(new WebSocketPair());
+    this.state.acceptWebSocket(server, ['m:' + m]);
+    const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
+    for (const r of this.sql.exec('SELECT seq, at, m, d FROM msgs WHERE seq > ? ORDER BY seq LIMIT ?', after, KEEP).toArray()) {
+      try { server.send(JSON.stringify({ t: 'msg', ...r })); } catch { }
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async send(req, m) {
+    if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+    const { d } = await req.json().catch(() => ({}));
+    if (typeof d !== 'string' || !d || d.length > MSG_MAX) return json({ error: 'message invalide ou trop long' }, 400);
+    const now = Date.now();
+    const recent = this.sql.exec('SELECT COUNT(*) AS n FROM msgs WHERE at > ?', now - 3600e3).toArray()[0].n;
+    if (recent >= PER_HOUR) return json({ error: `limite de ${PER_HOUR} messages par heure atteinte` }, 429);
+    const seq = this.sql.exec('INSERT INTO msgs (at, m, d) VALUES (?, ?, ?) RETURNING seq', now, m, d).toArray()[0].seq;
+    this.sql.exec('DELETE FROM msgs WHERE seq <= ? OR at < ?', seq - KEEP, now - KEEP_MS);
+    const frame = JSON.stringify({ t: 'msg', seq, at: now, m, d });
+    for (const ws of this.state.getWebSockets()) try { ws.send(frame); } catch { }
+    return json({ seq });
+  }
+
+  webSocketMessage() { } // seul « ping » est attendu (réponse automatique)
+  webSocketClose(ws) { try { ws.close(); } catch { } }
+  webSocketError(ws) { try { ws.close(); } catch { } }
+}
+
+// Routes du Worker (index.js) : création par un utilisateur authentifié, puis accès par la clé du salon.
+export async function salonRoutes(req, env, url, spaceOf, sha256) {
+  if (!env.SALON) return json({ error: 'salons indisponibles sur ce serveur' }, 501);
+  if (url.pathname === '/salons') {
+    if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+    if (!(await spaceOf(req, env))) return json({ error: 'unauthorized' }, 401);
+    const { auth } = await req.json().catch(() => ({}));
+    if (!HEX64.test(String(auth || ''))) return json({ error: 'auth invalide' }, 400);
+    const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const r = await env.SALON.get(env.SALON.idFromName(id)).fetch('https://salon/create', { method: 'POST', body: JSON.stringify({ auth }) });
+    return r.ok ? json({ id }) : r;
+  }
+  const id = url.searchParams.get('id') || '';
+  if (!SALON_ID.test(id)) return json({ error: 'salon invalide' }, 400);
+  const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (key.length < 32 || key.length > 128) return json({ error: 'unauthorized' }, 401);
+  const q = new URLSearchParams({ h: await sha256(key), m: url.searchParams.get('m') || '', after: url.searchParams.get('after') || '0' });
+  const stub = env.SALON.get(env.SALON.idFromName(id));
+  if (url.pathname === '/salon' && req.method === 'DELETE') return stub.fetch('https://salon/close?' + q);
+  if (url.pathname === '/salon/live') return stub.fetch(new Request('https://salon/live?' + q, req));
+  if (url.pathname === '/salon/send') return stub.fetch(new Request('https://salon/send?' + q, req));
+  return json({ error: 'not found' }, 404);
+}

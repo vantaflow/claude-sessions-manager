@@ -427,6 +427,7 @@
       <button data-st="schedules">Programmées</button>
       <button data-st="memory">Mémoire</button>
       <button data-st="sync">Synchronisation</button>
+      <button data-st="friends">Amis</button>
 <button data-st="transfer">Export / import</button>
       <button data-st="diag">Diagnostic</button>
       <button data-st="logs">Journaux</button>
@@ -513,6 +514,30 @@
       <section data-st="templates" hidden>
         <p class="hint">Un modèle mémorise dossier, nom, modèle, mode, worktree, groupe et premier prompt. Créer : « Enregistrer comme modèle » dans la fenêtre Nouvelle session.</p>
         <ul id="tplList" class="results"></ul>
+      </section>
+      <section data-st="friends" hidden>
+        <p class="hint">Relie une de tes sessions à la session d'un ami (un autre utilisateur de CSM) : vos deux Claude s'écrivent directement (outil <code>ami</code>), sans copier-coller. Les messages sont chiffrés de bout en bout et signés ; ceux de ton ami arrivent dans la session liée comme les demandes d'un collaborateur, jamais comme tes ordres. 30 messages par heure au plus dans chaque sens.</p>
+        <label class="check"><input type="checkbox" data-set="friendMessages"> <span>Accepter les messages d'autres utilisateurs</span></label>
+        <p class="hint">Décoché (par défaut) : aucun salon n'est connecté, rien n'est reçu ni envoyé. Coché : seuls les messages des personnes autorisées ci-dessous arrivent dans tes sessions ; ceux d'une personne pas encore autorisée sont mis de côté, jamais livrés. Réglable seulement sur cette machine.</p>
+        <div id="frPeople"></div>
+        <div class="friendId">
+          <label>Ton nom affiché <input id="frName" maxlength="60"></label>
+          <span>Ton empreinte : <code id="frFp"></code></span>
+        </div>
+        <p class="hint">Compare vos empreintes de vive voix (téléphone, WhatsApp) : c'est ce qui garantit que tu parles bien à ton ami.</p>
+        <ul id="frList" class="results"></ul>
+        <form id="frInvite" class="schForm">
+          <b>Inviter un ami</b>
+          <label>Nom du salon <input name="name" maxlength="60" placeholder="Projet commun"></label>
+          <label>Ma session <select name="sessionId"></select></label>
+          <button type="submit">Créer le code d'invitation</button>
+        </form>
+        <form id="frJoin" class="schForm">
+          <b>Rejoindre avec un code reçu</b>
+          <label>Code <textarea name="code" rows="2" placeholder="csm-ami:…"></textarea></label>
+          <label>Ma session <select name="sessionId"></select></label>
+          <button type="submit">Rejoindre</button>
+        </form>
       </section>
       <section data-st="schedules" hidden>
         <p class="hint">Envoyer un prompt à une session, ou lancer un modèle de session, à une heure donnée. Session occupée ou en pause de quota : le prompt attend dans sa file. L'app doit être ouverte (une échéance manquée depuis moins de 2 h est rattrapée au démarrage).</p>
@@ -768,6 +793,7 @@
 <script src="dashboard.js"></script>
 <script src="transfer.js"></script>
 <script src="vault.js"></script>
+<script src="salons.js"></script>
 <script src="remote.js"></script>
 <script src="quotastop.js"></script>
 <script src="mobile.js"></script>
