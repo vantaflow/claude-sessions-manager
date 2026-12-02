@@ -34,6 +34,7 @@ const procs = [];
   });
   await until(() => fs.existsSync(path.join(data, 'token')) && api('GET', '/api/version'), 20000, 'serveur CSM');
   await api('PUT', '/api/settings', { syncCode: encodeCode(U, key), syncMachine: 'pc-maison', remoteControl: !process.env.E2E_NO_REMOTE, onboarded: true, lang: 'fr' });
+  await api('PUT', '/api/salons/identity', { name: 'Testeur' }); // nom déjà choisi : pas de question au démarrage (3.93)
   if (!process.env.E2E_NO_REMOTE) await until(async () => (await api('GET', '/api/remote/status')).host.connected, 20000, 'hôte connecté au relais');
   const S = await api('POST', '/api/sessions', { cwd: work, name: 'session-web' });
   if (process.env.E2E_SYNC_ONLY) { await sleep(12000); console.log('sessions (synchro seule) :', JSON.stringify((await api('GET', '/api/sessions')).map(x => ({ name: x.name, syncId: x.syncId || '', msg: x.message })))); return; }

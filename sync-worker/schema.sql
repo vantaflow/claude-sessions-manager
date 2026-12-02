@@ -102,6 +102,12 @@ CREATE TABLE IF NOT EXISTS csm_devices (
   seen  INTEGER NOT NULL,
   PRIMARY KEY (space, dev)
 );
+-- nom choisi par l'utilisateur dans CSM (3.93, en-tête x-csm-user) : affiché dans le backoffice tant qu'aucun libellé n'est posé
+CREATE TABLE IF NOT EXISTS csm_space_names (
+  space TEXT PRIMARY KEY,
+  name  TEXT NOT NULL,
+  seen  INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS csm_admin_labels (
   space TEXT PRIMARY KEY,
   label TEXT NOT NULL
