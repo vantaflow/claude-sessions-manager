@@ -951,6 +951,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const relays = new Map(); // pilotage à distance : espace + machine → { host, pilots }
   const relayMute = { on: false }; // relais muet (connexion morte en silence : plus de « pong », socket jamais fermée)
   const salons = new Map(); // salons entre utilisateurs : id → { auth, msgs, socks, seq }
+  const devices = new Map(), wipes = new Set(), wipesDone = new Set(); // machines vues, ordres d'effacement
   const srv = http.createServer((q, r) => {
     const key = (q.headers.authorization || '').replace(/^Bearer /, '');
     if (key) bearers.add(key);
@@ -991,6 +992,13 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
         S.msgs.push(f);
         for (const w of S.socks) w.send(JSON.stringify(f));
         return send(200, { seq: f.seq });
+      }
+      // sécurité (sync-worker/src/security.js) : machines vues, ordre d'effacement (410), confirmation
+      const dev = q.headers['x-csm-dev'];
+      if (dev && spaceOf(key)) {
+        devices.set(dev, decodeURIComponent(q.headers['x-csm-machine'] || ''));
+        if (q.url === '/wipe/done') { wipesDone.add(dev); wipes.delete(dev); return send(200, { ok: true }); }
+        if (wipes.has(dev)) return send(410, { error: 'effacement demandé', wipe: true });
       }
       const sp = spaceOf(key);
       if (!sp) return send(401, { error: 'unauthorized' });
@@ -1080,7 +1088,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const { openJson } = require('../lib/sync');
   const rowsOf = k => spaces.get(idOf(k)) || new Map();
   return new Promise(res => srv.listen(0, '127.0.0.1', () => res({
-    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons,
+    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons, devices, wipes, wipesDone,
     // contenu en clair d'une ligne (déchiffré avec le code, comme sur une autre machine)
     plain: (k, uid) => { const x = rowsOf(k).get(uid); return x && (x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data); },
     find: (k, fn) => [...rowsOf(k).values()].find(x => !x.deleted && fn(x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data)),
@@ -4425,5 +4433,53 @@ test('fenêtre à la demande (lazy) : texte des seuls terminaux demandés, relec
   } finally {
     ws.close();
     for (const s of [A, B]) await api('DELETE', `/api/sessions/${s.id}`).catch(() => { });
+  }
+});
+
+// En dernier : l'effacement vide le dossier de données du serveur de test (relancé vierge ensuite).
+test('autodestruction : ordre à distance (serveur de synchro, cette machine seule), puis « Tout effacer » ici ; dossiers de code intacts', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'w'.repeat(32), fake = await fakeSyncServer([KEY]);
+  let c = await wsClient();
+  const convOf = id => { try { for (const d of fs.readdirSync(path.join(HOME, '.claude', 'projects'))) { const f = path.join(HOME, '.claude', 'projects', d, `${id}.jsonl`); if (fs.existsSync(f)) return f; } } catch { } return null; };
+  const left = () => fs.readdirSync(DATA).filter(x => x !== 'bin');
+  const down = () => waitFor(async () => { try { await req('GET', '/'); return false; } catch { return true; } }, 30000, 'serveur arrêté après l’effacement');
+  try {
+    const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'projet-secret' });
+    await idle(S.id);
+    c.input(S.id, 'garde-moi\r');
+    await waitFor(() => (c.out[S.id] || '').includes('echo: garde-moi'), 15000, 'conversation');
+    const conv = (await session(S.id)).claudeSessionId;
+    await waitFor(() => convOf(conv), 10000, 'conversation écrite');
+    fs.writeFileSync(path.join(WORK, 'code-a-garder.txt'), 'x');
+    assert.equal((await req('POST', '/api/wipe', { confirm: 'oui' })).status, 400, 'confirmation exigée');
+    // ordre posé sur le serveur de synchro pour CETTE machine : exécuté à la prochaine requête
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'portable-vole' });
+    await waitFor(() => fake.devices.size > 0, 15000, 'machine vue par le serveur');
+    const dev = [...fake.devices.keys()][0];
+    assert.equal(fake.devices.get(dev), 'portable-vole');
+    server = null; // arrêt attendu (pas un plantage)
+    fake.wipes.add(dev);
+    await down();
+    assert.ok(fake.wipesDone.has(dev), 'effacement confirmé au serveur de synchro');
+    assert.deepEqual(left(), [], 'données de CSM effacées');
+    assert.equal(convOf(conv), null, 'conversation de la session effacée');
+    assert.ok(fs.existsSync(path.join(WORK, 'code-a-garder.txt')), 'dossiers de code intacts');
+    // relancé : vierge (plus de code de synchro, plus de session)
+    await startServer(); c.ws.close(); c = await wsClient();
+    assert.deepEqual(await api('GET', '/api/sessions'), []);
+    assert.equal((await api('GET', '/api/settings')).syncCode || '', '');
+    // « Tout effacer » sur cette machine
+    const S2 = await api('POST', '/api/sessions', { cwd: WORK, name: 'autre' });
+    await idle(S2.id);
+    server = null;
+    assert.equal((await req('POST', '/api/wipe', { confirm: 'EFFACER' })).status, 200);
+    await down();
+    assert.deepEqual(left(), []);
+    assert.ok(fs.existsSync(path.join(WORK, 'code-a-garder.txt')));
+  } finally {
+    try { c.ws.close(); } catch { }
+    fake.srv.close();
+    if (!server) await startServer();
   }
 });

@@ -6,6 +6,10 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ![Claude Sessions : sessions par groupe avec leur état, terminal de la session active, quotas en bas de la barre latérale](docs/img/app-dark.png)
 
+### Nouveautés (3.92.0)
+
+- **Ordinateur perdu ou volé** : « Tout effacer » sur une machine (elle seule), effacement à distance d'une machine depuis une autre (Réglages › Sécurité), et backoffice d'administration du serveur de synchro (mot de passe + code TOTP) pour bloquer un utilisateur ou effacer ses machines. Détails : section 13 bis.
+
 ### Nouveautés (3.91.0)
 
 - **Sessions entre amis** (Réglages › Amis) : un salon par projet commun avec un autre utilisateur de CSM ; seules les sessions que tu y partages discutent avec les siennes, si tu as accepté les messages et autorisé cette personne. Vue du salon avec les deux côtés, ce que fait chaque session et le fil des échanges. Chiffré de bout en bout, signé, identité par empreinte. Détails : section Sessions entre elles.
@@ -307,6 +311,15 @@ Pour masquer une session sensible (écran partagé, poste laissé ouvert) : ⋯ 
 - ⋯ › **Changer le mot de passe…** / **Retirer le mot de passe…**
 - Mot de passe haché (scrypt), essais limités. **Il ne peut pas être récupéré** : si tu l'oublies, ferme la session (la conversation reste dans les fichiers de Claude Code).
 - Limite : le verrou protège ce qu'affiche l'application ; les conversations enregistrées par Claude Code (`~/.claude/projects`) restent des fichiers non chiffrés sur ton disque.
+
+### 13 bis. Ordinateur perdu ou volé : effacement et blocage (3.92.0)
+
+Pour qu'une personne qui prend ton ordinateur n'ait pas accès à tes données de CSM.
+
+- **Tout effacer sur cette machine** (Réglages › **Sécurité**) : efface **uniquement la machine où tu cliques** — sessions, conversations Claude Code de ces sessions, coffre (et les secrets que CSM a rangés dans le trousseau macOS ou les variables d'environnement), mémoire, salons, identité, code de synchro, journaux, terminaux. Tes dossiers de code, ta connexion à Claude et le reste de `~/.claude` ne sont pas touchés ; tes autres machines non plus. Confirmation : taper **EFFACER**. Case à part, décochée par défaut : **effacer aussi mes données en ligne** (tout l'espace sur le serveur de synchro : toutes tes machines en perdent alors la synchro). Réservé à la machine elle-même : jamais depuis le pilotage à distance.
+- **Effacer à distance une autre machine** (Réglages › **Sécurité** › Ordinateur perdu ou volé, synchronisation requise) : la liste des machines vues par le serveur de synchro ; **Effacer à distance** pose un ordre pour **cette machine seule**. Elle s'efface à sa prochaine connexion, avant toute autre chose (toutes ses requêtes reçoivent l'ordre, ses connexions temps réel sont prévenues tout de suite), le confirme, puis repart vierge. **Annuler** tant qu'elle ne s'est pas reconnectée. Les autres machines ne sont jamais touchées.
+- **Backoffice d'administration** du serveur de synchro (`https://<ton-worker>/admin`) : connexion par **mot de passe + code à 6 chiffres** (application d'authentification, TOTP), session de 30 min, 5 essais par 15 min. On y voit les espaces des utilisateurs (empreinte, libellé, machines vues, dernière activité, place) — jamais leurs données, chiffrées par les apps. Actions : **Bloquer** un espace (tout accès refusé, salons compris), **Effacer** une machine ou **toutes ses machines** (avec, au choix, ses données en ligne), libellé. Mise en place : `node scripts/admin-setup.mjs` dans `sync-worker/` (mot de passe et secret TOTP posés comme secrets du Worker, sans affichage ; page locale avec le QR code à scanner, à supprimer ensuite).
+- **Limite** : une machine coupée d'Internet n'apprend pas l'ordre tant qu'elle reste hors ligne (elle l'exécute dès qu'elle se reconnecte, et un espace bloqué ne lui donne plus rien en ligne). Pour les données déjà sur son disque, garde aussi le verrouillage des sessions et le chiffrement du disque (BitLocker, FileVault).
 
 ## 14. Notifications, zone de notification, arrière-plan
 

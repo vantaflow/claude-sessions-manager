@@ -473,6 +473,7 @@ const extra = s => Object.fromEntries(EXTRA_FIELDS.filter(k => s[k] !== undefine
 // Appelés après chaque écriture de sessions.json (lib/sync : repère les changements à envoyer).
 const persistHooks = [];
 function persist() {
+  if (ctx.isWiping?.()) return; // autodestruction en cours (lib/wipe.js) : plus rien n'est écrit
   const list = [...sessions.values()].map(s => ({
     id: s.id, name: s.name, cwd: s.cwd, args: s.args, claudeSessionId: s.claudeSessionId,
     createdAt: s.createdAt, order: s.order, wantRun: s.wantRun !== false, named: !!s.named, titleFor: s.titleFor || null,
@@ -1122,7 +1123,7 @@ const SECURITY_HEADERS = {
 function remoteForbidden(method, rawPath, kind) {
   let p; try { p = decodeURIComponent(rawPath).toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, ''); } catch { return 'path'; }
   if (p === '/api/pick-folder') return 'folder';
-  if (p === '/api/shutdown' || p === '/api/sync/rotate' || p === '/api/sync/code' || p.startsWith('/api/sync/machines')) return 'local';
+  if (p === '/api/shutdown' || p.startsWith('/api/wipe') || p === '/api/sync/rotate' || p === '/api/sync/code' || p.startsWith('/api/sync/machines')) return 'local';
   if (p.startsWith('/api/remote') && !(method === 'GET' && p === '/api/remote/status')) return 'local';
   if (method !== 'GET' && (p.startsWith('/api/transfer') || p.startsWith('/api/extensions') || p.startsWith('/api/auth/') || p.startsWith('/api/secrets')
     || p === '/api/claude-sync/decide' || p === '/api/claude-sync/restore' || p === '/api/sync/plugins/decide' || /^\/api\/sessions\/\w+\/(open|lock)$/.test(p))) return 'local';
@@ -1574,7 +1575,7 @@ const ctx = {
 ctx.appendNote = (s, text) => appendOut(s, `\r\n\x1b[90m${text}\x1b[0m\r\n`);
 ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle = true; };
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
-for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons']) {
+for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe']) {
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
 }
 
@@ -1592,6 +1593,7 @@ const SHUTDOWN_SYNC_MS = Number(process.env.CSM_SHUTDOWN_SYNC_MS) || 12000;
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
+  if (ctx.isWiping?.()) process.exit(0); // autodestruction : ni sauvegarde ni dernière synchro
   persist(); // avant de tuer : les sessions ouvertes seront restaurées au prochain démarrage
   for (const s of sessions.values()) killSession(s);
   // fin des processus : la conversation est entièrement écrite avant l'envoi (≤ 3 s)
