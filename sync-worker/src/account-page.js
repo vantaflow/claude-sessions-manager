@@ -53,6 +53,7 @@ main{max-width:920px;margin:0 auto;padding:20px;display:grid;gap:16px}
 .parts{display:grid;gap:4px;margin-top:10px;font-size:12px;color:var(--mut)}.parts div{display:flex;justify-content:space-between;gap:8px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}.row:first-child{border-top:0}.row .grow{flex:1;min-width:200px}
 .danger{border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+a.btn{text-decoration:none}
 .linkbtn{border:0;background:transparent;color:var(--mut);cursor:pointer;font-size:12px;text-decoration:underline;padding:0 4px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--fg);padding:0;width:min(480px,94vw);box-shadow:var(--sh)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -88,7 +89,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div id="banner"></div>
     <div class="stats" id="stats"></div>
     <section class="box"><h2><span class="grow">Mes machines</span></h2><div id="devs"></div></section>
-    <section class="box" id="webBox" hidden><h2><span class="grow">Accès web au pilotage à distance</span></h2><div id="web"></div></section>
+    <section class="box"><h2><span class="grow">Piloter une machine depuis ce navigateur</span></h2><div id="web"></div><p class="pad muted small" style="margin:0">« Ouvrir » affiche le CSM de cette machine ici (sessions, terminaux), chiffré de bout en bout ; son mot de passe d’accès web est demandé. Pour une machine sans lien : dans son CSM, Réglages › Synchronisation › Pilotage à distance, coche « Autoriser le contrôle à distance » et choisis un mot de passe. La machine doit être allumée et CSM ouvert.</p></section>
     <section class="box"><h2><span class="grow">Mes salons</span><button class="btn sm" id="salonsLoad">Afficher</button></h2><div id="salons"><div class="empty" id="salonsNote"></div></div></section>
     <section class="box"><h2><span class="grow">Mon espace</span></h2><div class="pad stack">
       <p class="muted" style="margin:0">Une machine volée ou perdue ? <b>Coupe son accès</b> (réversible), puis <b>efface-la</b> : elle supprime les données de CSM à sa prochaine connexion. Tout perdu ? Bloque tout ton espace, le temps de reprendre la main.</p>
@@ -182,11 +183,11 @@ function render() {
       + ' <button class="linkbtn" data-a="rename" data-dev="' + esc(x.dev) + '">Renommer</button>' + (online ? '' : '<button class="linkbtn" data-a="forget" data-dev="' + esc(x.dev) + '">Retirer de la liste</button>') + '</div></div>' + acts + '</div>';
   }).join('') : '<div class="empty">Aucune machine vue récemment.</div>';
   var names = {}; d.devices.forEach(function (x) { names[x.dev] = label(x); });
-  $('#webBox').hidden = !d.web.length;
   $('#web').innerHTML = d.web.map(function (l) {
     return '<div class="row"><div class="grow"><b>Lien vers « ' + esc(names[l.dev] || l.dev) + ' »</b> <span class="code">' + esc(l.w.slice(0, 8)) + '…</span><div class="muted small">Mot de passe posé ' + ago(l.updatedAt) + (l.failsRecent ? ' · <b>' + l.failsRecent + ' mauvais mot(s) de passe dans l’heure</b>' : '') + '</div></div>'
+      + '<a class="btn pri sm" href="/web#' + esc(l.w) + '" target="_blank" rel="noopener" title="Piloter cette machine depuis ce navigateur (mot de passe d’accès web demandé)">Ouvrir</a>'
       + '<button class="btn bad sm" data-a="revoke" data-w="' + esc(l.w) + '">Révoquer</button></div>';
-  }).join('');
+  }).join('') || '<div class="empty">Aucune machine pilotable depuis un navigateur pour l’instant.</div>';
   $('#salonsNote').textContent = d.salons ? d.salons + ' salon(s) créé(s) depuis cet espace (depuis la 3.94). Le serveur ne lit pas les messages.' : 'Aucun salon créé depuis cet espace (depuis la 3.94).';
   $('#salonsLoad').hidden = !d.salons;
   $('#spaceActs').innerHTML = d.blocked ? (d.blocked.by === 'admin' ? '<span class="tag bad">Bloqué par l’administrateur</span>' : '<button class="btn pri" data-a="unblock">Débloquer mon espace</button>') : '<button class="btn bad" data-a="block">Bloquer tout mon espace</button>';
