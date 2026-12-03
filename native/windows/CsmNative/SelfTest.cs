@@ -71,7 +71,9 @@ static class SelfTest
                 var back = (await server.Api(HttpMethod.Get, "/api/sessions"))?.AsArray();
                 Say($"ok : serveur relancé après arrêt forcé ({back?.Count ?? 0} session(s))");
                 var err = Path.Combine(server.DataDir, "server-stderr.log");
-                if (!File.Exists(err) || !File.ReadAllText(err).Contains("lancement du serveur par l'app native")) throw new Exception("server-stderr.log absent");
+                // le serveur relancé l'a ouvert en écriture : lecture partagée
+                string ReadShared(string f) { using var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); using var r = new StreamReader(fs); return r.ReadToEnd(); }
+                if (!File.Exists(err) || !ReadShared(err).Contains("lancement du serveur par l'app native")) throw new Exception("server-stderr.log absent");
                 Say("ok : sortie d'erreur du serveur gardée");
             }
             Say("AUTOTEST RÉUSSI");
