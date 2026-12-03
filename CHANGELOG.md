@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.95.1] — 2026-12-03
+### Modifié
+- Le menu « Amis » s'appelle désormais **Collaboration** (Réglages › Collaboration), en français comme en anglais.
+- Page Mon compte : section « Piloter une machine depuis ce navigateur », avec un bouton **Ouvrir** pour chaque machine pilotable (son mot de passe d'accès web est demandé) et la marche à suivre pour en ajouter une.
+
+### Corrigé
+- Menu Collaboration entièrement traduit en anglais (mode d'emploi, réglages, invitations, vue d'un salon, demande du nom) : il restait en français.
+
 ## [3.95.0] — 2026-12-03
 ### Ajouté
 - Page Mon compte : détail de la place par catégorie ; renommer une machine (nom repris dans CSM et le backoffice) ou la retirer de la liste ; « À mettre à jour » à côté de la version ; liens d'accès web au pilotage à distance listés (sans aucun secret) et révocables ; mes salons (liste chargée à la demande, fermer) ; export de l'activité en CSV ; suppression de tout l'espace (données en ligne et code), confirmée par SUPPRIMER.

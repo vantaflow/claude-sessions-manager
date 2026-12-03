@@ -1,5 +1,5 @@
 'use strict';
-// Réglages › Amis : identité (nom, empreinte), salons avec d'autres utilisateurs (lib/salons.js).
+// Réglages › Collaboration (ex-« Amis ») : identité (nom, empreinte), salons avec d'autres utilisateurs (lib/salons.js).
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const dlg = $('#dlgSettings');
@@ -132,7 +132,7 @@
     const peer = d.peer?.name || t('ton ami');
     $('#svTitle').textContent = d.name;
     $('#svPeer').innerHTML = d.peer?.joined ? `${t('avec')} ${esc(peer)} · <code>${esc(d.peer.fp)}</code> · ${d.peer.verified ? t('vérifié') : `<b class="warn">${t('non vérifié')}</b>`}${d.peer.allowed ? '' : ` · <b class="warn">${t('pas autorisé')}</b>`}` : t('en attente de ton ami');
-    $('#svMine').innerHTML = d.mine.length ? d.mine.map(x => card(x, true)).join('') : `<small class="hint">${t('Aucune session partagée : ajoute-les dans Réglages › Amis.')}</small>`;
+    $('#svMine').innerHTML = d.mine.length ? d.mine.map(x => card(x, true)).join('') : `<small class="hint">${t('Aucune session partagée : ajoute-les dans Réglages › Collaboration.')}</small>`;
     $('#svTheirsTitle').textContent = `${t('Sessions de')} ${peer}`;
     $('#svTheirs').innerHTML = d.theirs.length ? d.theirs.map(x => card(x, false)).join('') : `<small class="hint">${t('Aucune session partagée par ton ami.')}</small>`;
     $('#svSeen').textContent = d.activityAt ? `${t('activité reçue à')} ${hm(d.activityAt)}` : t('pas d\'activité reçue (partage désactivé chez ton ami, ou hors ligne)');
