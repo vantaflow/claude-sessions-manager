@@ -495,8 +495,12 @@ body.compact .sideStatus { display: none; }
 #bar .name { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
 #bar .msg { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--panel2); color: var(--ok); flex: 0 1 auto; }
 #bar .msg.working { color: var(--work); } #bar .msg.attention { color: var(--warn); } #bar .msg.exited, #bar .msg.starting { color: var(--dim); }
+/* pastille Sonar : même taille que celle du statut (même police, même hauteur : 1 px de bordure compensé) */
+
 #bar .cwd { font-size: 12px; }
 #bar button { height: 34px; }
+/* pastille Sonar : même taille que celle du statut (même police, même hauteur : 1 px de bordure compensé) */
+#bar button.sonarBadge { height: auto; font-size: 12px; line-height: inherit; padding: 1px 9px; border-radius: 999px; }
 .layouts { border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; gap: 0; }
 .layouts button { border: 0; border-radius: 0; height: 32px; padding: 0 9px; background: none; color: var(--dim); }
 .layouts button.on { background: var(--line); color: var(--fg); }

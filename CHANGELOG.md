@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.96.2] — 2026-12-03
+### Modifié
+- La pastille Sonar a la même taille que celle du statut de la session (même hauteur, même police, même arrondi).
+
 ## [3.96.1] — 2026-12-03
 ### Modifié
 - La pastille Sonar reste à droite du statut de la session, sur la même ligne (placée dessous en 3.96.0, elle agrandissait l'en-tête de la session).
