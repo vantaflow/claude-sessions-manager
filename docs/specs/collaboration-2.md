@@ -1,4 +1,4 @@
-# Collaboration 2 (3.96 – 3.97)
+# Collaboration 2 (3.96 – 3.98)
 
 Faire travailler une session de CSM avec la session d'un autre utilisateur, simplement et sans risque.
 Remplace l'usage actuel (Réglages › Collaboration : salons, codes `csm-ami:…`, autorisation séparée), jugé difficile.
@@ -59,6 +59,16 @@ Règles données aux deux sessions :
 - doute ou désaccord : demander aux humains ;
 - fin annoncée (ce qui a changé), vérification par l'autre (tests ou appel réel).
 
+### 5. Groupes (3.98)
+
+- Réglages › Collaboration › **Nouveau groupe** : nom, membres choisis parmi mes contacts mutuels (8 au plus).
+- Chaque invité voit **tous les membres** avant d'accepter ; accepter = accepter d'échanger avec eux.
+- Chaque membre choisit **sa** session pour ce groupe ; le groupe ne voit que ces sessions.
+- Message à tout le groupe (« demande au groupe… ») ou à une session (« session Front de Karim ») ; fil commun.
+- Proposition de changement : envoyée à tous ceux qu'elle concerne, appliquée seulement avec l'accord de chacun d'eux.
+- Le créateur ajoute ou retire des membres ; chacun peut quitter ; membre retiré → nouvelle clé du groupe.
+- Garde-fous : ceux de chaque membre, inchangés.
+
 ## Garde-fous (session partagée)
 
 1. **Message reçu analysé** avant transmission : demande d'effacer, pousser, déployer, commande système, secrets,
@@ -76,6 +86,7 @@ Règles données aux deux sessions :
   l'aide… », adressage « session X de [personne] », garde-fous 1 à 4, migration des salons existants.
 - **3.97** : panneau Collaboration dans la session (fil, état de l'autre, écriture à la main), sujet commun et
   négociation, réglage de sensibilité par contact.
+- **3.98** : groupes de collaboration (plusieurs personnes, chacune sa session).
 
 ## Technique (à préciser à l'implémentation)
 
