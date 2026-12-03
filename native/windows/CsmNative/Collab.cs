@@ -162,6 +162,24 @@ public static class Collab
                 }
                 root.Children.Add(Card(box));
             }
+            // fichiers reçus (3.97) : rien n'est enregistré sans accord
+            foreach (var s in List.ToList())
+                foreach (var x in (s["incoming"] as JsonArray ?? []).OfType<JsonObject>().ToList())
+                {
+                    var sid = (string?)s["id"] ?? ""; var f = (string?)x["f"] ?? ""; var nm = (string?)x["name"] ?? "";
+                    var size = (double?)x["size"] ?? 0;
+                    async Task Decide(bool ok, string? dir) { await main.Try(async () => { var r = await main.server.Api(HttpMethod.Post, $"/api/salons/{sid}/files/{f}", new { ok, dir }); if (ok) main.Toast($"Enregistré : {(string?)r?["path"]}"); }); await Render(); }
+                    var row = new DockPanel();
+                    var acts = Ui.Row(Ui.Btn("Enregistrer", async (_, _) => await Decide(true, null), "Primary"),
+                        Ui.Btn("Ailleurs…", async (_, _) => { var d = new Microsoft.Win32.OpenFolderDialog { Title = "Enregistrer dans" }; if (d.ShowDialog(owner) == true) await Decide(true, d.FolderName); }),
+                        Ui.Btn("Refuser", async (_, _) => await Decide(false, null), "Danger"));
+                    DockPanel.SetDock(acts, Dock.Right); row.Children.Add(acts);
+                    var who = new StackPanel();
+                    who.Children.Add(new TextBlock { Text = $"📎 {nm}", FontWeight = FontWeights.SemiBold });
+                    who.Children.Add(Ui.Hint($"{(size < 1048576 ? $"{Math.Max(1, Math.Round(size / 1024))} Ko" : $"{size / 1048576:0.0} Mo")} · de {PeerName(s)}{((string?)x["note"] is { Length: > 0 } n ? " — " + n : "")} · enregistré dans {((string?)x["toCwd"] is { Length: > 0 } c ? c : "Téléchargements")}"));
+                    row.Children.Add(who);
+                    root.Children.Add(Card(row));
+                }
             // demandes de contact
             foreach (var s in Requests.ToList())
             {
@@ -254,7 +272,24 @@ public static class Collab
             m.IsOpen = true;
         });
         var feed = Ui.Btn("Échanges", async (_, _) => await ShowFeed(main, sid, nm));
-        var acts = Ui.Row(feed, more);
+        async Task SendFiles(IEnumerable<string> paths)
+        {
+            foreach (var p in paths)
+            {
+                if (new System.IO.FileInfo(p).Length > 100L * 1024 * 1024) { MessageBox.Show(owner, $"{System.IO.Path.GetFileName(p)} : fichier trop gros (100 Mo au plus)", "Collaboration"); continue; }
+                main.Toast($"Envoi de {System.IO.Path.GetFileName(p)}…");
+                await main.Try(async () =>
+                {
+                    await using var fs = System.IO.File.OpenRead(p);
+                    await main.server.Upload($"/api/salons/{sid}/file?name={Uri.EscapeDataString(System.IO.Path.GetFileName(p))}", new StreamContent(fs));
+                    main.Toast($"📎 {System.IO.Path.GetFileName(p)} envoyé à {nm}");
+                });
+            }
+            await render();
+        }
+        var sendFile = Ui.Btn("📎 Envoyer un fichier…", async (_, _) => { var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = $"Envoyer à {nm}" }; if (d.ShowDialog(owner) == true) await SendFiles(d.FileNames); });
+        sendFile.ToolTip = "Envoyer un fichier (100 Mo au plus) ; tu peux aussi le glisser sur cette fiche";
+        var acts = Ui.Row(sendFile, feed, more);
         DockPanel.SetDock(acts, Dock.Right); top.Children.Add(acts);
         var dot = new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, online ? "Ok" : "Dim2");
@@ -283,7 +318,10 @@ public static class Collab
         if (theirs.Children.Count == 0) theirs.Children.Add(Ui.Hint("aucune pour l'instant"));
         body.Children.Add(Ui.Label("Tu partages", 2)); body.Children.Add(mine);
         body.Children.Add(Ui.Label("Partagé avec toi", 2)); body.Children.Add(theirs);
-        return Card(body);
+        var card = Card(body);
+        card.AllowDrop = true; // glisser-déposer un fichier sur la fiche : envoyé à ce contact
+        card.Drop += async (_, e) => { if (e.Data.GetData(DataFormats.FileDrop) is string[] files) await SendFiles(files.Where(System.IO.File.Exists)); };
+        return card;
     }
 
     // fil des échanges avec un contact (lecture)

@@ -56,6 +56,7 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Ramener dans csm (session lancée hors de l'app) | app.js | ✅ | ⬜ |
 | Panneau de session : Chronologie, Consommation, Prompts, Mémoire | panel.js | ✅ | ⬜ |
 | Collaboration (3.96) : profil (nom, empreinte, Mon compte), contacts mutuels par code court, demandes, « À valider », Partager avec…, Demander de l'aide…, 🤝, échanges | salons.js | ✅ | ⬜ |
+| Fichiers entre contacts (3.97) : 📎 Envoyer un fichier…, glisser-déposer sur la fiche, Fichiers reçus (Enregistrer, Ailleurs…, Refuser), notification | salons.js | ✅ | ⬜ |
 | Sécurité (3.92 à 3.95) : effacement à distance d'une autre machine, Tout effacer ici, lien Mon compte, notification « nouvelle machine » | wipe.js | ✅ | ⬜ |
 | Serveur surveillé (3.94.1) : bandeau « serveur injoignable », reconnexion, relance si plus rien sur le port, sortie d'erreur gardée (`server-stderr.log`) | electron/main.js, app.js | ✅ | ⬜ |
 | Nom demandé au premier lancement (3.93) ; réglages contexte CSM, autres machines, Sonar | salons.js, settings.js | ✅ | ⬜ |
