@@ -69,7 +69,8 @@ public sealed class SessionItem : INotifyPropertyChanged
     }
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetShortPathName(string l, System.Text.StringBuilder s, int n);
     static string ShortPath(string p) { var b = new System.Text.StringBuilder(512); return GetShortPathName(p, b, 512) > 0 ? b.ToString() : ""; }
-    public string Badges => string.Join(" ", new[] { QueueCount > 0 ? $"⏳ {QueueCount}" : "", Remote ? "📱" : "", Locked ? "🔒" : "", Muted ? "🔕" : "", Origin.Length > 0 && !Alive ? "⇄" : "" }.Where(x => x.Length > 0));
+    public static Func<string, bool>? Shared; // partagée avec un contact (Collab.cs) : 🤝
+    public string Badges => string.Join(" ", new[] { Shared?.Invoke(Id) == true ? "🤝" : "", QueueCount > 0 ? $"⏳ {QueueCount}" : "", Remote ? "📱" : "", Locked ? "🔒" : "", Muted ? "🔕" : "", Origin.Length > 0 && !Alive ? "⇄" : "" }.Where(x => x.Length > 0));
     public Brush Dot => Locked ? OffB : Status switch { "working" => WorkB, "attention" => WarnB, "idle" => OkB, _ => OffB };
     public Brush StateBrush => Status switch { "working" => WorkB, "attention" => WarnB, "idle" => OkB, _ => MutedB };
     public Brush NameBrush => Alive || Status == "starting" ? FgB : DimB;
