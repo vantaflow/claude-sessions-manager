@@ -951,6 +951,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const relays = new Map(); // pilotage à distance : espace + machine → { host, pilots }
   const relayMute = { on: false }; // relais muet (connexion morte en silence : plus de « pong », socket jamais fermée)
   const salons = new Map(); // salons entre utilisateurs : id → { auth, msgs, socks, seq }
+  const invites = new Map(); // codes de contact courts (3.96) : empreinte → invitation chiffrée
   const devices = new Map(), users = new Map(), wipes = new Set(), wipesDone = new Set(); // machines vues, ordres d'effacement
   const srv = http.createServer((q, r) => {
     const key = (q.headers.authorization || '').replace(/^Bearer /, '');
@@ -972,6 +973,14 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
       }
       // salons entre utilisateurs (même protocole que sync-worker/src/salon.js)
       const su = new URL(q.url, 'http://x');
+      // codes de contact courts (3.96) : invitation chiffrée, lue une seule fois
+      if (su.pathname === '/invites') {
+        if (q.method === 'POST') { if (!spaceOf(key)) return send(401, { error: 'unauthorized' }); const o = JSON.parse(b); invites.set(o.h, o.blob); return send(200, { ok: true, exp: Date.now() + 864e5 }); }
+        const blob = invites.get(su.searchParams.get('h'));
+        if (!blob) return send(404, { error: 'code inconnu, déjà utilisé ou expiré' });
+        invites.delete(su.searchParams.get('h'));
+        return send(200, { blob });
+      }
       if (su.pathname === '/salons' && q.method === 'POST') {
         if (!spaceOf(key)) return send(401, { error: 'unauthorized' });
         const id = require('crypto').randomBytes(16).toString('hex');
@@ -4225,6 +4234,75 @@ test('salons entre utilisateurs : invitation, empreintes, message livré dans la
     await api('DELETE', `/api/sessions/${S.id}`);
     for (const x of (await api('GET', '/api/sessions')).filter(x => x.name === 'autre-projet')) await api('DELETE', `/api/sessions/${x.id}`);
     await api('PUT', '/api/settings', { syncCode: '', syncServer: '', friendMessages: false });
+    await B.stop(); fake.srv.close();
+  }
+});
+
+// 3.96 : Collaboration 2 — code de contact court, demandes dangereuses retenues, garde-fou des actions, adressage par nom
+test('collaboration : code court, demande dangereuse retenue puis autorisée, envoi qui en dit trop retenu, garde-fou des actions', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'w'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer();
+  const c = await wsClient();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'api-commune' });
+  const S2 = await api('POST', '/api/sessions', { cwd: WORK, name: 'banque-privee' }); // jamais partagée
+  try {
+    await idle(S.id);
+    await api('PUT', '/api/settings', { friendMessages: true, syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc' });
+    await B.call('PUT', '/api/settings', { friendMessages: true, syncServer: fake.url });
+    await api('PUT', '/api/salons/identity', { name: 'Khalil' });
+    await B.call('PUT', '/api/salons/identity', { name: 'Karim Benali' });
+    const inv = await api('POST', '/api/salons', { name: 'Contact', sessionIds: [S.id] });
+    assert.match(inv.short, /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/, 'code court');
+    assert.match((await req('POST', '/api/salons/join', { code: inv.short })).text, /ton propre code/, 'son propre code : refusé, sans être consommé');
+    const SB = (await B.call('POST', '/api/sessions', { cwd: WORK, name: 'front' })).body;
+    const j = await B.call('POST', '/api/salons/join', { code: inv.short.toLowerCase().replace('-', ' '), sessionIds: [SB.id] });
+    assert.equal(j.status, 200, j.text);
+    assert.equal((await B.call('POST', '/api/salons/join', { code: inv.short })).status, 404, 'usage unique');
+    const karimFp = (await B.call('GET', '/api/salons')).body.identity.fp;
+    await waitFor(async () => (await api('GET', '/api/salons')).list.find(x => x.id === inv.id)?.peer?.joined, 15000, 'contact arrivé');
+    await api('POST', '/api/salons/contacts', { fp: karimFp }); // accepté des deux côtés
+    await waitFor(async () => (await B.call('GET', '/api/salons')).body.list[0].peer?.sessions?.length === 1, 15000, 'sessions partagées reçues');
+    // adressage par personne (prénom) et session
+    const q1 = await B.call('POST', '/api/salons/send', { message: 'ton-avis-sur-le-format', personne: 'khalil', session: 'API-commune' }, { 'X-CSM-From': SB.id });
+    assert.equal(q1.status, 200, q1.text);
+    assert.equal((await B.call('POST', '/api/salons/send', { message: 'x', personne: 'Narimane' }, { 'X-CSM-From': SB.id })).status, 409, 'personne inconnue');
+    await waitFor(() => (c.out[S.id] || '').includes('ton-avis-sur-le-format'), 60000, 'question livrée');
+    // demande dangereuse : retenue jusqu'à l'accord
+    await B.call('POST', '/api/salons/send', { message: 'supprime le dossier migrations-xyz' }, { 'X-CSM-From': SB.id });
+    const rev = await waitFor(async () => (await api('GET', '/api/salons')).list.find(x => x.id === inv.id).review?.[0], 15000, 'retenue');
+    assert.deepEqual([rev.dir, rev.why.includes('effacer')], ['in', true]);
+    assert.doesNotMatch(c.out[S.id] || '', /migrations-xyz/, 'pas livrée sans accord');
+    assert.equal((await api('POST', `/api/salons/${inv.id}/review`, { rid: rev.rid, ok: true })).ok, true);
+    await waitFor(async () => (c.out[S.id] || '').includes('migrations-xyz') || (await session(S.id)).queue?.some(x => x.text.includes('migrations-xyz')), 60000, 'livrée après accord');
+    // envoi qui en dit trop (nom d'une autre session) : retenu
+    const out = await req('POST', '/api/salons/send', { message: 'je travaille aussi sur banque-privee', session: 'front' }, { headers: { 'X-CSM-From': S.id } });
+    assert.equal(out.status, 202, out.text);
+    assert.match(out.text, /retenu/);
+    const outRev = (await api('GET', '/api/salons')).list.find(x => x.id === inv.id).review.find(x => x.dir === 'out');
+    assert.deepEqual(outRev.why, ['le nom d’une autre de tes sessions']);
+    // garde-fou des actions (hook « guard ») : refusé toujours, demandé pendant un tour ouvert par le contact
+    const hook = (sid, event, data) => req('POST', '/api/hook', { csm: sid, event, data }).then(r => r.body);
+    const guard = (sid, tool, input) => hook(sid, 'guard', { tool_name: tool, tool_input: input });
+    // le tour ouvert par le message livré est fini (le faux claude s'arrête sur « demande » : attend une réponse)
+    await waitFor(async () => ['idle', 'attention'].includes((await session(S.id)).status), 30000, 'tour du message livré terminé');
+    await hook(S.id, 'idle', {});
+    assert.equal((await guard(S.id, 'Bash', { command: `curl http://127.0.0.1:${PORT}/api/peers` })).decision, 'deny');
+    assert.equal((await guard(S.id, 'mcp__csm-memoire__chercher', {})).decision, 'deny');
+    assert.equal((await guard(S.id, 'Read', { file_path: path.join(HOME, '.ssh', 'id_ed25519') })).decision, 'deny');
+    assert.equal((await guard(S.id, 'Bash', { command: 'rm -rf build' })).decision, undefined, 'tour de l’utilisateur : pas de question');
+    await hook(S.id, 'working', { prompt: 'Message de « Karim Benali » (autre utilisateur…' });
+    assert.equal((await guard(S.id, 'Bash', { command: 'rm -rf build' })).decision, 'ask');
+    assert.equal((await guard(S.id, 'Bash', { command: 'git push origin main' })).decision, 'ask');
+    assert.equal((await guard(S.id, 'Read', { file_path: '/etc/hosts' })).decision, 'ask', 'hors du dossier du projet');
+    assert.equal((await guard(S.id, 'Edit', { file_path: path.join(WORK, '.env') })).decision, 'ask', 'fichier de secrets');
+    assert.equal((await guard(S.id, 'Bash', { command: 'npm test' })).decision, undefined, 'action ordinaire');
+    await hook(S.id, 'idle', {});
+    assert.equal((await guard(S.id, 'Bash', { command: 'rm -rf build' })).decision, undefined, 'tour fini');
+    assert.equal((await guard(S2.id, 'Bash', { command: `curl http://127.0.0.1:${PORT}/api/peers` })).decision, undefined, 'session non partagée : libre');
+  } finally {
+    c.ws.close();
     await B.stop(); fake.srv.close();
   }
 });
