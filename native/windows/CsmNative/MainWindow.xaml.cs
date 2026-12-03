@@ -122,6 +122,8 @@ public partial class MainWindow : Window
         {
             await server.EnsureRunningAsync();
             await server.ConnectAsync();
+            SessionItem.Shared = id => Collab.CollabOf(id).Count > 0;
+            _ = Collab.Refresh(this);
             VersionText.Text = server.Version;
             StatusText.Text = "";
             await LoadQuota();
@@ -192,6 +194,15 @@ public partial class MainWindow : Window
                 var id = (string?)m["id"] ?? "";
                 if ((bool?)m["ok"] == true) { unlocked.Add(id); terms.Remove(id); RenderPanes(); }
                 else foreach (var h in paneHosts) if (h.Content is LockView lv && lv.Id == id) lv.Error((string?)m["error"] ?? "mot de passe incorrect");
+                break;
+            case "salons": // collaboration : contacts, partages, messages à valider
+                _ = Collab.Refresh(this);
+                break;
+            case "collabAsk": // message retenu (dangereux) : Réglages › Collaboration pour décider
+                tray.Toast($"{((string?)m["dir"] == "in" ? "Message de" : "Message pour")} {(string?)m["who"]} à valider", string.Join(", ", (m["why"] as JsonArray ?? []).Select(x => (string?)x)) + " — Réglages › Collaboration", () => new SettingsWindow(this, "Collaboration").ShowDialog());
+                break;
+            case "newdev": // une nouvelle machine a rejoint l'espace de synchro (3.95)
+                tray.Toast("Nouvelle machine dans ta synchronisation", $"« {(string?)m["name"] ?? (string?)m["dev"]} » vient de rejoindre ton espace. Si ce n'est pas toi : Réglages › Sécurité, ou la page Mon compte.");
                 break;
             case "view":
                 foreach (var h in paneHosts) if (h.Content is ExtensionView ev && ev.Id == (string?)m["id"]) _ = ev.Load();
@@ -544,6 +555,10 @@ public partial class MainWindow : Window
     {
         try { await f(); } catch (Exception e) { StatusText.Text = e.Message; }
     }
+    // collaboration (Collab.cs) : notification, nom d'une session, 🤝 redessiné quand les partages changent
+    internal void Toast(string text) => tray.Toast("Claude Sessions", text);
+    internal string SessionName(string id) => items.FirstOrDefault(i => i.Id == id)?.Name ?? id;
+    internal void RefreshBadges() { foreach (var i in items) i.Update(i.Data); }
     Task Post(string id, string action, object? body = null) => Try(() => server.Api(HttpMethod.Post, $"/api/sessions/{id}/{action}", body));
     Task Meta(string id, object body) => Post(id, "meta", body);
 
@@ -655,6 +670,8 @@ public partial class MainWindow : Window
         menu.Items.Add(open);
         menu.Items.Add(Item("Copier le chemin", () => { Clipboard.SetText(it.Cwd); return Task.CompletedTask; }));
         if ((string?)it.Data["claudeSessionId"] is { Length: > 0 } cid) menu.Items.Add(Item("Copier l’identifiant de session", () => { Clipboard.SetText(cid); return Task.CompletedTask; }));
+        menu.Items.Add(new Separator());
+        foreach (var c in Collab.MenuItems(this, it)) menu.Items.Add(c); // collaboration (Collab.cs)
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("File d'attente…", () => { Dialogs.Queue(this, it); return Task.CompletedTask; }, kbd: "Ctrl+Alt+Q"));
         menu.Items.Add(Item("Enregistrer comme modèle…", () => Dialogs.SaveTemplate(this, it)));

@@ -71,7 +71,7 @@ public sealed class SettingsWindow : Screen
         ("Synchronisation", "syncRoots", "Racines de dossiers (une par ligne, alias=chemin)", "lines", "", "Le dossier personnel est reconnu tout seul ({home}). Déclare le même alias sur chaque machine pour les dossiers rangés ailleurs (ex. code=D:\\dev sur le PC, code=~/dev sur le Mac)."),
         ("Synchronisation", "syncServer", "Serveur de synchro", "text", "", "Vide = serveur par défaut. Pour héberger le tien, voir sync-worker/ dans le dépôt."),
     ];
-    static readonly string[] Tabs = ["Général", "Terminal", "Alertes", "Sécurité", "Modèles", "Prompts", "Extensions", "Tâches programmées", "Mémoire", "Synchronisation", "Transfert", "Diagnostic", "Journaux", "À propos"];
+    static readonly string[] Tabs = ["Général", "Terminal", "Alertes", "Sécurité", "Modèles", "Prompts", "Extensions", "Tâches programmées", "Mémoire", "Synchronisation", "Collaboration", "Transfert", "Diagnostic", "Journaux", "À propos"];
 
     JsonObject st = new();
     readonly StackPanel nav = new() { Margin = new Thickness(0) };
@@ -125,6 +125,8 @@ public sealed class SettingsWindow : Screen
 
     void Show(string tab)
     {
+        // Collaboration (3.96) : contacts, partages, messages à valider (Collab.cs)
+        if (tab == "Collaboration") { pane.Content = Collab.Panel(main, this, Set); return; }
         var blocks = new List<UIElement>();
         if (tab == "Général")
         {
