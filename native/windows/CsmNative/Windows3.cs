@@ -259,13 +259,26 @@ public sealed class SearchWindow : Screen
     public SearchWindow(MainWindow owner) : base(owner, "Rechercher dans les sessions", 760, 640)
     {
         var q = Ui.Box(); var list = new StackPanel();
-        void Run()
+        var gen = 0;
+        async void Run()
         {
             list.Children.Clear();
             var t = q.Text.Trim(); if (t.Length < 2) return;
+            var my = ++gen;
+            // terminaux à la demande (3.84) : le texte des sessions jamais ouvertes ici est cherché par le serveur
+            var known = main.tails.Keys.ToHashSet();
+            var remote = new Dictionary<string, List<string>>();
+            try
+            {
+                var r = await main.server.Api(HttpMethod.Get, $"/api/search?q={Uri.EscapeDataString(t)}&skip={Uri.EscapeDataString(string.Join(",", known))}");
+                foreach (var h in (r as JsonArray ?? []).OfType<JsonObject>()) { var id = (string?)h["id"] ?? ""; if (!remote.TryGetValue(id, out var l)) remote[id] = l = []; l.Add((string?)h["line"] ?? ""); }
+            }
+            catch { }
+            if (my != gen) return; // une frappe plus récente a relancé la recherche
+            list.Children.Clear();
             foreach (var s in main.items)
             {
-                var lines = main.tails.GetValueOrDefault(s.Id, "").Split('\n').Where(l => l.Contains(t, StringComparison.OrdinalIgnoreCase)).ToList();
+                var lines = known.Contains(s.Id) ? main.tails.GetValueOrDefault(s.Id, "").Split('\n').Where(l => l.Contains(t, StringComparison.OrdinalIgnoreCase)).ToList() : remote.GetValueOrDefault(s.Id) ?? [];
                 if (lines.Count == 0) continue;
                 var p = new StackPanel();
                 p.Children.Add(Ui.Row(new TextBlock { Text = s.Name, FontWeight = FontWeights.SemiBold }, new TextBlock { Text = $"  {lines.Count} résultat{(lines.Count > 1 ? "s" : "")}", Foreground = Ui.R("Muted"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center }));

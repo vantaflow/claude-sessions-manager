@@ -141,7 +141,9 @@ public partial class MainWindow : Window
         try
         {
             await server.EnsureRunningAsync();
+            server.Lazy = true;
             await server.ConnectAsync();
+            Subscribe(true);
             SessionItem.Shared = id => Collab.CollabOf(id).Count > 0;
             await Collab.Refresh(this);
             VersionText.Text = server.Version;
@@ -268,6 +270,21 @@ public partial class MainWindow : Window
         RenderPanes(); Count();
     }
     static SessionItem Make(JsonObject o) { var it = new SessionItem { Id = (string?)o["id"] ?? "" }; it.Update(o); return it; }
+    // Terminaux à la demande (3.84) : abonnement aux terminaux ouverts, affichés, de la session courante et des sessions
+    // qui attendent une réponse (« À traiter ») ; les autres ne font transiter aucune sortie.
+    string subSig = "";
+    internal void Subscribe(bool force = false)
+    {
+        var ids = new HashSet<string>(terms.Keys);
+        foreach (var p in panes) if (p is { } x) ids.Add(x);
+        if (Current is { } c) ids.Add(c.Id);
+        foreach (var i in items) if (i.Status == "attention") ids.Add(i.Id);
+        var sig = string.Join(",", ids.OrderBy(x => x, StringComparer.Ordinal));
+        if (!force && sig == subSig) return;
+        subSig = sig;
+        _ = server.SendAsync(new { t = "sub", ids = ids.ToArray() });
+    }
+
     void Upsert(JsonObject s)
     {
         var id = (string?)s["id"] ?? "";
@@ -275,6 +292,7 @@ public partial class MainWindow : Window
         if (it == null) { items.Add(Make(s)); Count(); return; }
         var before = it.Status;
         it.Update(s);
+        if (before != it.Status && it.Status == "attention") Subscribe();
         Notify(it, before);
         if (panes.Contains(id)) { RenderPaneHeaders(); ShowHeader(); }
         Count();
@@ -369,7 +387,9 @@ public partial class MainWindow : Window
     {
         Tail(id, d, replay);
         if (d.Contains("claude.ai/")) WatchDesign(id, d, replay);
-        if (terms.TryGetValue(id, out var t)) { if (!replay) t.Conn.Feed(d); return; }
+        // terminal déjà ouvert : sortie en direct ajoutée ; relecture complète (abonnement, reconnexion) : terminal remis
+        // à zéro puis rejoué, jamais en double
+        if (terms.TryGetValue(id, out var t)) { if (replay) t.Conn.Feed("\x1bc"); t.Conn.Feed(d); return; }
         if (!early.TryGetValue(id, out var l)) early[id] = l = [];
         if (replay) l.Clear();
         l.Add(d);
@@ -451,6 +471,7 @@ public partial class MainWindow : Window
 
     void RenderPanes()
     {
+        Dispatcher.BeginInvoke(() => Subscribe()); // terminaux affichés : abonnés
         for (var i = 0; i < 4; i++)
         {
             var on = i < layout;
@@ -603,6 +624,7 @@ public partial class MainWindow : Window
                     // serveur relancé : terminaux refaits à partir de son rejeu (sinon l'ancien contenu resterait figé)
                     if (restarted) { terms.Clear(); early.Clear(); restarted = false; }
                     await server.ConnectAsync();
+                    Subscribe(true); // nouvelle connexion : abonnements à refaire
                     connected = true; dead = 0; ServerDown.Visibility = Visibility.Collapsed; StatusText.Text = "";
                     RenderPanes();
                     _ = Collab.Refresh(this); await LoadQuota();

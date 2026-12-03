@@ -14,10 +14,10 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Thème Système / Clair / Sombre, police et taille du terminal, barre latérale compacte | app.js, style.css | ✅ | ⬜ |
 | Mises à jour automatiques et redémarrage tout seul | electron/updates.js | ✅ | ⬜ |
 | Serveur fourni sans l'app Electron (embarqué dans l'exécutable) | electron/main.js | ✅ | ⬜ |
-| Analyse Sonar en fin de tour (3.85.0) : réglage, choix par session, pastille Sonar (l'analyse elle-même est dans le serveur) | app.js, settings.js | ⬜ | ⬜ |
+| Analyse Sonar en fin de tour (3.85.0) : réglage, choix par session, pastille Sonar à droite du statut, même taille (3.96.2) | app.js, settings.js | ✅ | ⬜ |
 | Recherche dans la liste (Ctrl+K) | app.js | ✅ | ⬜ |
 | Terminal d'une session (sortie, saisie, redimensionnement, contenu d'avant) | app.js | ✅ | ⬜ |
-| Terminaux à la demande (3.84) : seuls les terminaux utiles gardés entiers, copie compacte des autres, `/ws?lazy=1` + messages `sub` (avec `from`), `act`, positions `p` | app.js | ⬜ (reçoit toute la sortie, comme avant) | ⬜ |
+| Terminaux à la demande (3.84) : seuls les terminaux utiles gardés entiers, copie compacte des autres, `/ws?lazy=1` + messages `sub` (avec `from`), `act`, positions `p` | app.js | 🟡 abonnement aux terminaux ouverts, affichés et « À traiter » ; recherche des autres par `/api/search` (sans `from` ni copie compacte) | ⬜ |
 | Session affichée signalée (`shown` : veille, réveil) | app.js | ✅ | ⬜ |
 | Nouvelle session (dossier, nom, groupe, modèle, mode, premier prompt) | newsession | ✅ | ⬜ |
 | Nouvelle session : worktree, modèle de session, arguments | newsession | ✅ | ⬜ |
@@ -55,4 +55,8 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Bienvenue (premier lancement) | app.js | ✅ | ⬜ |
 | Ramener dans csm (session lancée hors de l'app) | app.js | ✅ | ⬜ |
 | Panneau de session : Chronologie, Consommation, Prompts, Mémoire | panel.js | ✅ | ⬜ |
+| Collaboration (3.96) : profil (nom, empreinte, Mon compte), contacts mutuels par code court, demandes, « À valider », Partager avec…, Demander de l'aide…, 🤝, échanges | salons.js | ✅ | ⬜ |
+| Sécurité (3.92 à 3.95) : effacement à distance d'une autre machine, Tout effacer ici, lien Mon compte, notification « nouvelle machine » | wipe.js | ✅ | ⬜ |
+| Serveur surveillé (3.94.1) : bandeau « serveur injoignable », reconnexion, relance si plus rien sur le port, sortie d'erreur gardée (`server-stderr.log`) | electron/main.js, app.js | ✅ | ⬜ |
+| Nom demandé au premier lancement (3.93) ; réglages contexte CSM, autres machines, Sonar | salons.js, settings.js | ✅ | ⬜ |
 | Version téléphone | mobile.js | 🌐 | 🌐 |
