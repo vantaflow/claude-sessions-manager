@@ -8,6 +8,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ### Nouveautés (3.95.0)
 
+- **3.95.2** : Windows, une mise à jour qui ne s'installe pas ne fait plus refermer CSM en boucle au démarrage (échec noté dans update.log, nouvel essai limité) ; l'installeur attend la fin réelle du serveur local.
 - **3.95.1** : le menu « Amis » devient **Collaboration**, entièrement traduit en anglais ; la page Mon compte ouvre le CSM d'une machine pilotable directement dans le navigateur (bouton **Ouvrir**).
 - **Page Mon compte complétée** : détail de la place (conversations, configuration, mémoire, coffre), machines **renommées** ou **retirées de la liste**, étiquette « À mettre à jour », **liens d'accès web au pilotage** listés et **révocables**, **mes salons** (fermer), **export de l'activité** (CSV), **supprimer mon espace** (tout en ligne, code désactivé).
 - **Nouvelle machine signalée** : quand une machine rejoint ton espace de synchro, tes autres machines t'affichent une notification (même en « ne pas déranger »).

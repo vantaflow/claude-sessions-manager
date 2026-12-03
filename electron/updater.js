@@ -39,9 +39,31 @@ function newer(a, b) { // a > b ?
   return false;
 }
 
+// Installation qui n'a pas pris (3.95.2) : au 03/12 sous Windows, l'installeur silencieux n'a pas remplacé les fichiers
+// (anciens processus encore là) ; relancée dans l'ancienne version, l'app réinstallait aussitôt au lancement et se
+// refermait, trois fois de suite. Chaque installation est notée (version visée, version d'origine, essais) ; au
+// lancement suivant, si l'app est toujours dans l'ancienne version, l'échec est journalisé et la même version n'est
+// plus installée au lancement : l'installation automatique (fenêtre cachée, aucune session au travail) la retente
+// une fois au plus, puis seul le bouton l'installe.
+const ATTEMPT_MAX = 2;
+function attemptFile() { try { return path.join(app.getPath('userData'), 'update-attempt.json'); } catch { return null; } }
+function readAttempt() { try { return JSON.parse(fs.readFileSync(attemptFile(), 'utf8')); } catch { return null; } }
+function writeAttempt(a) { try { fs.writeFileSync(attemptFile(), JSON.stringify(a)); } catch { } }
+
 module.exports = function setupUpdater({ enabled, canRestart = async () => false, beforeInstall, onState, log }) {
   const state = { status: 'idle', version: null, url: `https://github.com/${REPO}/releases/latest`, error: null };
   const BOOT = Date.now();
+  // installation précédente : réussie (version atteinte) ou pas (toujours dans la version d'origine)
+  let failed = null; // { version, tries } d'une installation qui n'a pas pris
+  {
+    const a = readAttempt(), cur = app.getVersion();
+    if (a?.version && a.version === cur) { log(`[maj] installation de la version ${cur} réussie`); try { fs.rmSync(attemptFile(), { force: true }); } catch { } }
+    else if (a?.version && a.from === cur && Date.now() - (a.at || 0) < 24 * 3600e3) {
+      failed = { version: a.version, tries: a.tries || 1 };
+      log(`[maj] l'installation de la version ${a.version} n'a pas pris (toujours en ${cur}, essai ${failed.tries}) : pas de nouvelle installation au lancement${failed.tries >= ATTEMPT_MAX ? ' ; seul le bouton « Redémarrer pour mettre à jour » la relancera' : ''}`);
+    } else if (a) { try { fs.rmSync(attemptFile(), { force: true }); } catch { } }
+  }
+  const failedHere = () => failed && failed.version === state.version;
   let atLaunch = async () => { };
   let readyVersion = null; // Windows : version téléchargée (update-downloaded)
   let hasReady = () => !!readyVersion;
@@ -261,6 +283,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     if (process.platform === 'darwin' && state.status === 'ready' && staged && bundle()) { await installMac(auto, relaunch); return true; }
     if (updater && state.status === 'ready') {
       await beforeInstall({ auto }); // arrêt propre du serveur : il redémarre avec le nouveau code, sessions restaurées
+      writeAttempt({ version: state.version, from: app.getVersion(), at: Date.now(), tries: failedHere() ? failed.tries + 1 : 1 });
       updater.quitAndInstall(true, relaunch);
       return true;
     }
@@ -278,6 +301,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
   let installing = false;
   setInterval(async () => {
     if (installing || state.status !== 'ready' || state.later === state.version) return;
+    if (failedHere() && failed.tries >= ATTEMPT_MAX) return; // déjà ratée deux fois : seulement à la main
     if (process.platform === 'darwin' && !(staged && bundle() && macMode(bundle()) !== 'admin')) return; // (3.24 → 3.46 : macWritable inexistant, l'installation automatique ne partait jamais)
     try {
       if (!(await enabled()) || !(await canRestart())) return;
@@ -289,7 +313,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
   // installable sans personne pour taper un mot de passe (macOS : app modifiable par l'utilisateur)
   const silentOk = () => state.status === 'ready' && (process.platform !== 'darwin' || !!(staged && bundle() && macMode(bundle()) !== 'admin'));
   atLaunch = async () => {
-    if (installing || !silentOk()) return;
+    if (installing || !silentOk() || failedHere()) return; // ratée juste avant : jamais en boucle au lancement
     try {
       if (!(await enabled())) return;
       installing = true;
@@ -299,7 +323,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
   };
   // Quitter : la version prête s'installe, l'app ne se relance pas (les sessions reprendront au prochain lancement).
   const installOnQuit = async () => {
-    if (installing || !silentOk() || !(await enabled().catch(() => false))) return false;
+    if (installing || !silentOk() || (failedHere() && failed.tries >= ATTEMPT_MAX) || !(await enabled().catch(() => false))) return false;
     installing = true;
     log(`[maj] installation de la version ${state.version} en quittant`);
     try { await install(false, false); return true; } catch (e) { installing = false; log(`[maj] installation en quittant : ${e.message}`); return false; }

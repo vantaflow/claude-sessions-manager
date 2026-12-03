@@ -725,7 +725,19 @@ function setupUpdates() {
     beforeInstall: async ({ auto } = {}) => {
       // installée en arrière-plan : l'app revient cachée, sans passer devant ce que tu fais
       if (auto && windowAway()) { try { fs.writeFileSync(HIDDEN_ONCE, '1'); } catch { } }
-      await stopServer(); },
+      let pid = 0; try { pid = Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8')); } catch { }
+      await stopServer();
+      // 3.95.2 : port libéré ne veut pas dire processus fini ; sous Windows, un serveur encore en train de sortir (ses
+      // terminaux, ses modules natifs) garde des fichiers de l'app ouverts et l'installeur silencieux échoue sans rien
+      // dire. On attend sa fin réelle (20 s au plus).
+      if (IS_WIN && pid) {
+        const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+        const t0 = Date.now();
+        while (alive() && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 250));
+        updLog(alive() ? `[maj] serveur (pid ${pid}) toujours là après 20 s : installation quand même` : `[maj] serveur arrêté en ${Math.round((Date.now() - t0) / 100) / 10} s, installation`);
+        await new Promise(r => setTimeout(r, 1500)); // ses processus fils (terminaux) se ferment juste après lui
+      }
+    },
     onState: st => { refreshTray(); if (win && !win.isDestroyed()) win.webContents.send('csm:update-state', st); },
     log: updLog,
   });
