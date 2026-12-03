@@ -41,6 +41,18 @@ public sealed class CsmServer : IAsyncDisposable
         http.Timeout = TimeSpan.FromSeconds(60);
     }
 
+    public bool IsConnected => ws?.State == WebSocketState.Open;
+    // serveur lancé par cet exécutable (embarqué) et non par un autre programme : seul cas où l'autotest l'arrête
+    public bool LaunchedHere => Environment.GetEnvironmentVariable("CSM_SERVER_JS") is null or "" && File.Exists(Path.Combine(DataDir, "server-stderr.log"));
+    public Task<bool> IsUp() => Alive();
+    // quelqu'un écoute-t-il encore sur le port ? (serveur figé mais vivant : on ne relance pas)
+    public async Task<bool> PortTaken()
+    {
+        try { using var c = new System.Net.Sockets.TcpClient(); var t = c.ConnectAsync("127.0.0.1", Port); return await Task.WhenAny(t, Task.Delay(1500)) == t ? c.Connected : true; }
+        catch (System.Net.Sockets.SocketException e) { return e.SocketErrorCode != System.Net.Sockets.SocketError.ConnectionRefused; }
+    }
+    public void Log(string m) { try { File.AppendAllText(Path.Combine(DataDir, "update.log"), $"{DateTime.UtcNow:O} {m}\n"); } catch { } }
+
     async Task<bool> Alive()
     {
         try { using var r = await http.GetAsync("/", cts.Token); return r.IsSuccessStatusCode; } catch { return false; }
@@ -98,6 +110,20 @@ public sealed class CsmServer : IAsyncDisposable
         psi.Environment["CSM_SYS_LANG"] = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
         psi.ArgumentList.Add(serverJs);
         psi.ArgumentList.Add($"--port={Port}");
+        // sortie d'erreur du serveur gardée (3.94.1) : un plantage natif n'écrit rien dans server.log. Lancé par cmd
+        // pour rediriger vers un fichier (le serveur reste détaché et survit à la fenêtre, sans tube vers elle).
+        var errLog = Path.Combine(DataDir, "server-stderr.log");
+        try
+        {
+            Directory.CreateDirectory(DataDir);
+            if (File.Exists(errLog) && new FileInfo(errLog).Length > 2_000_000) File.Move(errLog, errLog + ".1", true);
+            File.AppendAllText(errLog, $"--- {DateTime.UtcNow:O} lancement du serveur par l'app native ---\n");
+            var line = string.Join(" ", new[] { psi.FileName }.Concat(psi.ArgumentList).Select(a => "\"" + a + "\""));
+            psi.FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+            psi.ArgumentList.Clear();
+            psi.Arguments = $"/d /s /c \"{line} 2>> \"{errLog}\"\"";
+        }
+        catch { }
         Process.Start(psi);
     }
 

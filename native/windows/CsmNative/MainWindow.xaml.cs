@@ -117,7 +117,7 @@ public partial class MainWindow : Window
         server.Clear += id => Dispatcher.Invoke(() => Feed(id, "\x1b[2J\x1b[3J\x1b[H", false));
         server.Quota += () => Dispatcher.Invoke(async () => await LoadQuota());
         server.Raw += m => Dispatcher.Invoke(() => OnRaw(m));
-        server.Disconnected += why => Dispatcher.Invoke(() => StatusText.Text = $"Déconnecté du serveur : {why}");
+        server.Disconnected += why => Dispatcher.Invoke(() => { StatusText.Text = $"Déconnecté du serveur : {why}"; connected = false; });
         try
         {
             await server.EnsureRunningAsync();
@@ -132,6 +132,8 @@ public partial class MainWindow : Window
             ApplySettings(st);
             _ = ExternalLoop();
             _ = Updater.Loop(this);
+            connected = true;
+            _ = WatchServer();
             // premier lancement (aucune session, jamais accueilli) : fenêtre Bienvenue
             if ((bool?)st?["onboarded"] != true && items.Count == 0) new WelcomeWindow(this).ShowDialog();
         }
@@ -551,6 +553,41 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- actions
+    // Surveillance du serveur (3.94.1, comme l'app Electron) : toutes les 5 s. Connexion perdue : bandeau ; serveur qui
+    // répond : reconnexion (sessions et terminaux reviennent) ; plus rien sur son port deux fois de suite : relancé
+    // (sortie d'erreur gardée dans server-stderr.log) ; port tenu sans réponse (serveur figé) : on attend, sans tuer.
+    bool connected, restarted;
+    async Task WatchServer()
+    {
+        var dead = 0;
+        while (!quitting)
+        {
+            await Task.Delay(5000);
+            if (connected && server.IsConnected) { dead = 0; ServerDown.Visibility = Visibility.Collapsed; continue; }
+            ServerDown.Visibility = Visibility.Visible;
+            try
+            {
+                if (await server.IsUp())
+                {
+                    // serveur relancé : terminaux refaits à partir de son rejeu (sinon l'ancien contenu resterait figé)
+                    if (restarted) { terms.Clear(); early.Clear(); restarted = false; }
+                    await server.ConnectAsync();
+                    connected = true; dead = 0; ServerDown.Visibility = Visibility.Collapsed; StatusText.Text = "";
+                    RenderPanes();
+                    _ = Collab.Refresh(this); await LoadQuota();
+                    continue;
+                }
+                if (await server.PortTaken()) { dead = 0; continue; } // figé : on attend
+                if (++dead < 2) continue;
+                dead = 0;
+                server.Log("[serveur] arrêté sans prévenir (plus rien sur le port) : relance automatique");
+                await server.EnsureRunningAsync();
+                restarted = true;
+            }
+            catch (Exception e) { StatusText.Text = "Serveur : " + e.Message; }
+        }
+    }
+
     internal async Task Try(Func<Task> f)
     {
         try { await f(); } catch (Exception e) { StatusText.Text = e.Message; }

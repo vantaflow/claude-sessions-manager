@@ -15,6 +15,9 @@ static class SelfTest
         var output = Environment.GetEnvironmentVariable("CSM_SELFTEST_LOG");
         try
         {
+            // serveur lancé depuis un environnement sans couleurs (comme depuis l'outil Bash de Claude Code) : les
+            // terminaux doivent rester en couleur (3.94.1, lib/config.js ptyColors)
+            Environment.SetEnvironmentVariable("NO_COLOR", "1");
             await using var server = new CsmServer();
             await server.EnsureRunningAsync();
             Say($"serveur {server.Version} sur le port {server.Port}");
@@ -41,6 +44,12 @@ static class SelfTest
             await server.Resize(id, 100, 30);
             await server.Input(id, "bonjour-natif\r");
             await Wait(() => Out().Contains("echo: bonjour-natif"), "saisie envoyée et réponse reçue");
+            await server.Input(id, "montre-couleurs\r");
+            await Wait(() => Out().Contains("COULEURS:NO_COLOR=-|TERM=xterm-256color|COLORTERM=truecolor"), "terminal en couleur malgré NO_COLOR hérité");
+            // collaboration (3.96) : état lisible, désactivée par défaut
+            var co = await server.Api(HttpMethod.Get, "/api/salons");
+            if ((bool?)co?["on"] != false || co?["identity"]?["fp"] is null) throw new Exception("collaboration : état inattendu");
+            Say("ok : collaboration (désactivée par défaut, identité présente)");
             await server.Shown([id]);
             await server.Api(HttpMethod.Post, $"/api/sessions/{id}/rename", new { name = "natif-renommée" });
             var renamed = (await server.Api(HttpMethod.Get, "/api/sessions"))?.AsArray().FirstOrDefault(x => (string?)x?["id"] == id);
@@ -50,6 +59,21 @@ static class SelfTest
             var after = (await server.Api(HttpMethod.Get, "/api/sessions"))?.AsArray().Any(x => (string?)x?["id"] == id);
             if (after == true) throw new Exception("session encore là après Fermer");
             Say("ok : fermeture");
+            // serveur tué pendant que l'app tourne (3.94.1) : plus rien sur le port, relancé, sortie d'erreur gardée
+            if (server.LaunchedHere)
+            {
+                var pid = int.Parse(File.ReadAllText(Path.Combine(server.DataDir, "server.pid")).Trim());
+                System.Diagnostics.Process.GetProcessById(pid).Kill();
+                for (var i = 0; i < 50 && await server.IsUp(); i++) await Task.Delay(100);
+                if (await server.IsUp() || await server.PortTaken()) throw new Exception("serveur toujours là après arrêt forcé");
+                await server.EnsureRunningAsync();
+                await server.ConnectAsync();
+                var back = (await server.Api(HttpMethod.Get, "/api/sessions"))?.AsArray();
+                Say($"ok : serveur relancé après arrêt forcé ({back?.Count ?? 0} session(s))");
+                var err = Path.Combine(server.DataDir, "server-stderr.log");
+                if (!File.Exists(err) || !File.ReadAllText(err).Contains("lancement du serveur par l'app native")) throw new Exception("server-stderr.log absent");
+                Say("ok : sortie d'erreur du serveur gardée");
+            }
             Say("AUTOTEST RÉUSSI");
             return 0;
         }
