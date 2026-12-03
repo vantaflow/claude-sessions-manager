@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.97.0] — 2026-12-03
+### Ajouté
+- Envoyer un fichier à un contact (Réglages › Collaboration : 📎 sur sa fiche, ou glisser-déposer) : chiffré par morceaux de bout en bout, déposé sur le serveur de synchro 24 h au plus (100 Mo par fichier, 300 Mo en attente par contact), proposé au destinataire (Enregistrer, Ailleurs…, Refuser), empreinte vérifiée, nom nettoyé, jamais d'écrasement, accusé de réception.
+- Outil `ami` : paramètre `fichier` (fichier du projet à joindre) ; hors du dossier de la session ou fichier de secrets → attend l'accord de l'utilisateur.
+- Serveur de synchro : stockage temporaire des fichiers chiffrés dans le salon (`/salon/file`).
+
 ## [3.96.3] — 2026-12-03
 ### Corrigé
 - Windows : la surveillance du serveur local pouvait ne jamais relancer un serveur arrêté. Sous Windows, une connexion refusée met jusqu'à 2 s à échouer, ce qui était pris pour un serveur figé encore présent ; seul un serveur qui accepte la connexion est désormais considéré comme présent.
