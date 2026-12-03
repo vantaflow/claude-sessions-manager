@@ -674,6 +674,18 @@ const EN = {
   "Collaborer avec quelqu'un…": "Collaborate with someone…",
   "Réglages › Collaboration": "Settings › Collaboration",
   "Non vérifié": "Not verified",
+  // fichiers (3.97)
+  "de": "from",
+  "Enregistré dans": "Saved to",
+  "Téléchargements": "Downloads",
+  "Ailleurs…": "Elsewhere…",
+  "Enregistré :": "Saved:",
+  "Envoyer un fichier (100 Mo au plus) ; tu peux aussi le glisser sur cette fiche": "Send a file (100 MB max); you can also drop it on this card",
+  "Envoyer un fichier…": "Send a file…",
+  "fichier trop gros (100 Mo au plus)": "file too large (100 MB max)",
+  "envoyé à": "sent to",
+  "t’envoie un fichier": "is sending you a file",
+  "Réglages › Collaboration pour l’enregistrer": "Settings › Collaboration to save it",
 };
 
 let LANG = 'fr';

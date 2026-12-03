@@ -987,6 +987,19 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
         salons.set(id, { auth: JSON.parse(b).auth, msgs: [], socks: new Set(), seq: 0 });
         return send(200, { id });
       }
+      // fichiers chiffrés (3.97) : morceaux gardés tels quels, clé du salon exigée
+      if (su.pathname === '/salon/file') {
+        const S = salons.get(su.searchParams.get('id'));
+        if (!S || S.closed) return send(404, { error: 'salon inconnu' });
+        if (sha(key) !== S.auth) return send(401, { error: 'unauthorized' });
+        S.files ||= new Map();
+        const f = su.searchParams.get('f'), n = su.searchParams.get('n');
+        if (q.method === 'DELETE') { for (const k of [...S.files.keys()]) if (k.startsWith(f + '/')) S.files.delete(k); return send(200, { ok: true }); }
+        if (q.method === 'PUT') { S.files.set(`${f}/${n}`, raw); return send(200, { ok: true }); }
+        const c = S.files.get(`${f}/${n}`);
+        if (!c) return send(404, { error: 'fichier inconnu' });
+        r.writeHead(200, { 'content-type': 'application/octet-stream' }); return r.end(c);
+      }
       if (su.pathname === '/salon' || su.pathname === '/salon/send') {
         const S = salons.get(su.searchParams.get('id'));
         if (!S || S.closed) return send(404, { error: 'salon inconnu' });
@@ -4301,6 +4314,27 @@ test('collaboration : code court, demande dangereuse retenue puis autorisée, en
     await hook(S.id, 'idle', {});
     assert.equal((await guard(S.id, 'Bash', { command: 'rm -rf build' })).decision, undefined, 'tour fini');
     assert.equal((await guard(S2.id, 'Bash', { command: `curl http://127.0.0.1:${PORT}/api/peers` })).decision, undefined, 'session non partagée : libre');
+    // 3.97 : fichier envoyé à Karim (chiffré, déposé), proposé chez lui, enregistré seulement après accord, intact
+    const content = require('crypto').randomBytes(2.5 * 1048576); // 3 morceaux
+    const sent = await req('POST', `/api/salons/${inv.id}/file?name=${encodeURIComponent('plan/../de travail.bin')}`, content, { raw: true, headers: { 'Content-Type': 'application/octet-stream' } });
+    assert.equal(sent.status, 200, sent.text);
+    const salonB = (await B.call('GET', '/api/salons')).body.list[0].id;
+    const offer = await waitFor(async () => (await B.call('GET', '/api/salons')).body.list[0].incoming?.[0], 20000, 'fichier proposé à Karim');
+    assert.equal(offer.name, 'plan_.._de travail.bin', 'nom nettoyé (pas de chemin)');
+    assert.equal(offer.size, content.length);
+    const dir = path.join(TMP, 'recu-karim'); fs.mkdirSync(dir, { recursive: true });
+    const got = await B.call('POST', `/api/salons/${salonB}/files/${offer.f}`, { ok: true, dir });
+    assert.equal(got.status, 200, got.text);
+    assert.ok(fs.readFileSync(got.body.path).equals(content), 'fichier reçu intact');
+    assert.equal((await B.call('GET', '/api/salons')).body.list[0].incoming.length, 0);
+    await waitFor(async () => (await api('GET', '/api/salons')).list.find(x => x.id === inv.id).outgoing?.some(o => o.state === 'reçu'), 15000, 'accusé de réception');
+    // Claude joint un fichier de secrets : retenu ; un fichier du projet : part
+    fs.writeFileSync(path.join(WORK, '.env'), 'SECRET=1');
+    fs.writeFileSync(path.join(WORK, 'schema.sql'), 'create table t (id int);');
+    assert.equal((await req('POST', '/api/salons/send', { message: 'le schéma', session: 'front', fichier: '.env' }, { headers: { 'X-CSM-From': S.id } })).status, 202, 'fichier de secrets retenu');
+    const ok2 = await req('POST', '/api/salons/send', { message: 'le schéma', session: 'front', fichier: 'schema.sql' }, { headers: { 'X-CSM-From': S.id } });
+    assert.equal(ok2.status, 200, ok2.text);
+    await waitFor(async () => (await B.call('GET', '/api/salons')).body.list[0].incoming?.some(x => x.name === 'schema.sql'), 20000, 'schéma proposé');
   } finally {
     c.ws.close();
     await B.stop(); fake.srv.close();

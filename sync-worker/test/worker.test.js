@@ -580,3 +580,23 @@ test('codes de contact courts : dépôt par un espace, lecture une seule fois, e
   for (let i = 0; i < 30; i++) await get(sha('x' + i), '10.8.8.9');
   assert.equal((await get(sha('y'), '10.8.8.9')).status, 429);
 });
+
+// ---- 3.97 : fichiers entre contacts (morceaux chiffrés par les apps, gardés 24 h)
+test('salons : fichiers chiffrés déposés, lus par l’autre membre, protégés, effacés', async () => {
+  const s = await space();
+  const token = crypto.randomBytes(32).toString('hex');
+  const id = (await s.j('POST', '/salons', { auth: sha(token) })).body.id;
+  const A = '0123456789abcdef', B = 'fedcba9876543210', f = crypto.randomBytes(16).toString('hex');
+  const auth = { authorization: 'Bearer ' + token };
+  const url = (m, n, ff = f) => `${U}/salon/file?id=${id}&m=${m}&f=${ff}&n=${n}`;
+  const c0 = crypto.randomBytes(1024 * 1024), c1 = crypto.randomBytes(5000);
+  assert.equal((await fetch(url(A, 0), { method: 'PUT', headers: auth, body: c0 })).status, 200);
+  assert.equal((await fetch(url(A, 1), { method: 'PUT', headers: auth, body: c1 })).status, 200);
+  assert.equal((await fetch(url(B, 2), { method: 'PUT', headers: auth, body: c1 })).status, 403, 'fichier d’un autre membre');
+  assert.equal((await fetch(url(A, 3), { method: 'PUT', headers: auth, body: crypto.randomBytes(1024 * 1024 + 100) })).status, 413, 'morceau trop gros');
+  assert.equal((await fetch(url(B, 0), { headers: { authorization: 'Bearer ' + 'f'.repeat(64) } })).status, 401, 'clé du salon exigée');
+  const got = Buffer.from(await (await fetch(url(B, 0), { headers: auth })).arrayBuffer());
+  assert.ok(got.equals(c0), 'morceau relu tel quel');
+  assert.equal((await fetch(`${U}/salon/file?id=${id}&m=${B}&f=${f}`, { method: 'DELETE', headers: auth })).status, 200);
+  assert.equal((await fetch(url(B, 1), { headers: auth })).status, 404, 'effacé');
+});
