@@ -180,7 +180,17 @@
                   <TextBlock x:Name="StateText" FontSize="11"/>
                 </Border>
                 <!-- pastille Sonar, à droite du statut -->
-                <Button x:Name="BtnSonar" Style="{StaticResource Ghost}" Visibility="Collapsed" Click="OnSonar" FontSize="11" Padding="7,1" Margin="6,0,0,0" VerticalAlignment="Center" BorderBrush="{DynamicResource Line}" BorderThickness="1"/>
+                <!-- même taille que la pastille du statut : même police, même hauteur (celle de StateBadge) -->
+                <Button x:Name="BtnSonar" Visibility="Collapsed" Click="OnSonar" FontSize="11" Padding="7,0" Margin="6,0,0,0" VerticalAlignment="Center" MinHeight="0" MinWidth="0"
+                        Height="{Binding ActualHeight, ElementName=StateBadge}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="Transparent" Cursor="Hand">
+                  <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                      <Border CornerRadius="4" Padding="{TemplateBinding Padding}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                      </Border>
+                    </ControlTemplate>
+                  </Button.Template>
+                </Button>
               </StackPanel>
               <TextBlock x:Name="Subtitle" Foreground="{DynamicResource Muted}" FontSize="12" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
