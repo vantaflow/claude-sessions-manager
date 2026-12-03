@@ -2,6 +2,18 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.96.3] — 2026-12-03
+### Corrigé
+- Windows : la surveillance du serveur local pouvait ne jamais relancer un serveur arrêté. Sous Windows, une connexion refusée met jusqu'à 2 s à échouer, ce qui était pris pour un serveur figé encore présent ; seul un serveur qui accepte la connexion est désormais considéré comme présent.
+
+## [3.96.2] — 2026-12-03
+### Modifié
+- La pastille Sonar a la même taille que celle du statut de la session (même hauteur, même police, même arrondi).
+
+## [3.96.1] — 2026-12-03
+### Modifié
+- La pastille Sonar reste à droite du statut de la session, sur la même ligne (placée dessous en 3.96.0, elle agrandissait l'en-tête de la session).
+
 ## [3.96.0] — 2026-12-03
 ### Ajouté
 - Collaboration repensée (Réglages › Collaboration) : profil (nom, empreinte, lien **Mon compte**), contacts mutuels ajoutés par un code court (`K7QM-4XPA`, usage unique, 24 h, invitation chiffrée sur le serveur de synchro) et acceptés des deux côtés, fiches de contact (ce que tu partages, ce qu'il partage, en ligne, vérifié), messages à valider, demandes de contact.

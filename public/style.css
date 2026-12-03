@@ -140,10 +140,6 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: r
 .sonarBadge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
 .sonarBadge.issues, .sonarBadge.error { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
 .sonarBadge.running { color: var(--work); }
-/* pastille Sonar sous le statut de la session (3.96) : la barre garde sa largeur */
-#bar .msgStack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; flex: 0 1 auto; }
-#bar .msgStack .sonarBadge { font-size: 11px; line-height: 16px; padding: 0 7px; }
-#bar .msgStack .msg { max-width: 100%; }
 #bar .branch, .branch { font-family: Consolas, Menlo, monospace; font-size: 12px; color: var(--accent2, var(--accent)); background: var(--panel2); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 .qbadge { font-size: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; cursor: pointer; }
 .stale.ok { background: rgba(79,191,122,.12); border-bottom-color: rgba(79,191,122,.4); }
@@ -499,8 +495,12 @@ body.compact .sideStatus { display: none; }
 #bar .name { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
 #bar .msg { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--panel2); color: var(--ok); flex: 0 1 auto; }
 #bar .msg.working { color: var(--work); } #bar .msg.attention { color: var(--warn); } #bar .msg.exited, #bar .msg.starting { color: var(--dim); }
+/* pastille Sonar : même taille que celle du statut (même police, même hauteur : 1 px de bordure compensé) */
+
 #bar .cwd { font-size: 12px; }
 #bar button { height: 34px; }
+/* pastille Sonar : même taille que celle du statut (même police, même hauteur : 1 px de bordure compensé) */
+#bar button.sonarBadge { height: auto; font-size: 12px; line-height: inherit; padding: 1px 9px; border-radius: 999px; }
 .layouts { border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; gap: 0; }
 .layouts button { border: 0; border-radius: 0; height: 32px; padding: 0 9px; background: none; color: var(--dim); }
 .layouts button.on { background: var(--line); color: var(--fg); }
