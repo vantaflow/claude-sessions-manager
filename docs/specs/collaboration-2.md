@@ -31,6 +31,12 @@ Un code saisi qui est le sien est refusé avec un message clair (« c'est ton pr
 
 - Clic droit sur une session › **Partager avec…** › choisir un ou plusieurs contacts.
 - Retirer le partage à tout moment, au même endroit. Icône 🤝 sur les sessions partagées.
+- **Partage par contact, cloisonné** : UTV partagée avec Karim, PITV avec Narimane → Karim ne voit qu'UTV, Narimane
+  que PITV ; aucun ne sait que l'autre existe. Une session partagée avec plusieurs contacts reste une conversation
+  séparée avec chacun (un contact n'échange jamais avec un autre contact).
+- Aussi depuis la fiche d'un contact (Réglages › Collaboration) : la liste des sessions qui lui sont partagées.
+- Réciproque et indépendant : chacun choisit ce qu'il montre ; « Demander de l'aide… » n'affiche que les sessions que
+  chaque contact a partagées avec moi.
 
 ### 3. Demander de l'aide (menu)
 
