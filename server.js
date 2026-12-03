@@ -127,6 +127,9 @@ function nodeRunner(script) {
 const HOOK_RUNNER = nodeRunner('hook.js');
 // fin de tour (idle) : jusqu'à 10 min, le temps d'une analyse Sonar (lib/sonar.js) ; réponse immédiate sinon
 const hookCmd = (ev) => [{ hooks: [{ type: 'command', command: `${HOOK_RUNNER} ${ev}`, timeout: ev === 'idle' ? 600 : 15 }] }];
+// garde-fou des sessions partagées avec un contact (3.96, lib/salons.js collabGuard) : chaque outil est soumis à CSM,
+// qui autorise, demande à l'utilisateur ou refuse ; le délai couvre la réponse du serveur, jamais l'attente d'un humain
+const GUARD_HOOK = { hooks: [{ type: 'command', command: `${HOOK_RUNNER} guard`, timeout: 20 }] };
 const HOOKS = {
   SessionStart: hookCmd('start'),
   UserPromptSubmit: hookCmd('working'),
@@ -422,18 +425,21 @@ const DARIJA_VERBS = [
   "Dreb l hdid ma hdou skhoun",
   "Li darha bidih yfekha b snih",
 ];
-function sessionSettings(withStatusLine) {
+function sessionSettings(withStatusLine, collab = false) {
   const st = ctx.getSettings?.() || {};
   const engine = st.memoryEngine || 'native';
   // RTK (lib/rtk.js) : hook « rtk hook claude » sur les commandes Bash, en plus de ceux de CSM
   const rtk = ctx.rtkHooks?.() || [];
   const o = { hooks: rtk.length ? { ...HOOKS, PreToolUse: [...HOOKS.PreToolUse, ...rtk] } : HOOKS };
+  if (collab) o.hooks = { ...o.hooks, PreToolUse: [GUARD_HOOK, ...o.hooks.PreToolUse] };
   if (withStatusLine) o.statusLine = withStatusLine === 'relay' ? STATUS_RELAY : STATUS_LINE;
   // claude-mem : coupé pour les sessions de l'app quand la mémoire IA est active (lib/memai)
   o.enabledPlugins = { 'claude-mem@thedotmack': engine === 'claude-mem' && st.memoryAI === false };
   // outils de recherche de la mémoire IA (MCP csm-memoire, lecture seule) : sans demande d'autorisation à chaque appel
   // et outils des sessions entre elles (voir et réveiller une autre session, lib/peers.js)
-  const allow = [...(st.memoryAI !== false ? ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] : []), ...(st.peerMessages !== false ? ['mcp__csm-memoire__sessions', 'mcp__csm-memoire__reveiller', 'mcp__csm-memoire__ami', 'mcp__csm-memoire__amis'] : [])];
+  // session partagée avec un contact (3.96) : seulement les outils de collaboration (ni mémoire, ni autres sessions)
+  const allow = collab ? ['mcp__csm-memoire__ami', 'mcp__csm-memoire__amis']
+    : [...(st.memoryAI !== false ? ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] : []), ...(st.peerMessages !== false ? ['mcp__csm-memoire__sessions', 'mcp__csm-memoire__reveiller', 'mcp__csm-memoire__ami', 'mcp__csm-memoire__amis'] : [])];
   if (allow.length) o.permissions = { allow };
   // Langue des réponses de Claude (réglage « language » de Claude Code) : par défaut celle de l'app
   const lang = replyLanguage(st);
@@ -465,7 +471,8 @@ function userHasStatusLine(cwd) {
   if (cwd) files.push(path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json'));
   return files.some(f => { try { return !!JSON.parse(fs.readFileSync(f, 'utf8')).statusLine; } catch { return false; } });
 }
-const settingsFor = s => sessionSettings(userHasStatusLine(s.cwd) ? 'relay' : ctx.getSettings?.().statusLine !== false);
+const collabOf = s => !!ctx.salonsOf?.(s.id)?.length; // session partagée avec un contact : garde-fous (lib/salons.js)
+const settingsFor = s => sessionSettings(userHasStatusLine(s.cwd) ? 'relay' : ctx.getSettings?.().statusLine !== false, collabOf(s));
 
 // ---------------------------------------------------------------- sessions gérées
 const STORE = path.join(DATA, 'sessions.json');
@@ -741,8 +748,11 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_PID$|CLAUDE_EFFORT$|AI_AGENT$|ELECTRON_RUN_AS_NODE$)/i.test(k)) delete env[k];
   ptyColors(env);
   if (ctx.getSettings?.().classicTerminal !== false) env.CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN = '1'; // affichage classique (voir sessionSettings)
-  Object.assign(env, ctx.memEnv?.() || {}); // mémoire claude-mem synchronisée, séparée de celle du terminal
-  Object.assign(env, ctx.vaultEnv?.(s) || {}); // PAT Azure DevOps de l'organisation du dossier (lib/vault)
+  // session partagée avec un contact (3.96) : ni coffre, ni mémoire des autres projets — même avec l'accord de l'utilisateur
+  if (!collabOf(s)) {
+    Object.assign(env, ctx.memEnv?.() || {}); // mémoire claude-mem synchronisée, séparée de celle du terminal
+    Object.assign(env, ctx.vaultEnv?.(s) || {}); // PAT Azure DevOps de l'organisation du dossier (lib/vault)
+  }
   Object.assign(env, ctx.typeEnv?.(s) || {}); // type de session : fichier de la vue (CSM_VIEW_FILE)
   // un claude déjà lancé (double « Relancer », reprise automatique + clic…) : arrêté, jamais laissé orphelin
   if (s.pty) { const old = s.pty; s.pty = null; killPty(old); }
@@ -1283,6 +1293,11 @@ const server = http.createServer(async (req, res) => {
       const s = sessions.get(csm);
       if (!s) return json(res, 404, {});
       if (data && data.session_id && s.claudeSessionId !== data.session_id) { s.claudeSessionId = data.session_id; persist(); }
+      // garde-fou d'une session partagée (3.96) : décision pour l'outil demandé, sans toucher à l'état de la session
+      if (event === 'guard') return json(res, 200, ctx.collabGuard?.(s, data?.tool_name, data?.tool_input) || {});
+      // tour ouvert par le message d'un contact (lib/salons.js) : les garde-fous « demander » s'appliquent jusqu'à sa fin
+      if (event === 'working' && typeof data?.prompt === 'string') s.collabTurn = data.prompt.startsWith('Message de « ');
+      if (event === 'idle' || event === 'end') s.collabTurn = false;
       // hooks d'un claude déjà arrêté (arrivés après sa fin) : l'état de la session n'en dépend plus
       if (!s.pty && (event === 'working' || event === 'idle' || event === 'attention')) return json(res, 200, {});
       if (event === 'start') {
