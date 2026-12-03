@@ -2,6 +2,204 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.96.0] — 2026-12-03
+### Ajouté
+- Collaboration repensée (Réglages › Collaboration) : profil (nom, empreinte, lien **Mon compte**), contacts mutuels ajoutés par un code court (`K7QM-4XPA`, usage unique, 24 h, invitation chiffrée sur le serveur de synchro) et acceptés des deux côtés, fiches de contact (ce que tu partages, ce qu'il partage, en ligne, vérifié), messages à valider, demandes de contact.
+- Menu d'une session : **Partager avec…** (partage par contact, cloisonné : tes contacts ne se voient pas entre eux) et **Demander de l'aide…** (choisir la session d'un contact, la réponse revient dans ta session) ; 🤝 sur les sessions partagées.
+- Outil `ami` : destinataire désigné par personne et session (« la session Front de Karim »), consignes de travail à deux (chacun sa partie, proposer avant de toucher ce qui concerne l'autre, ne jamais casser l'autre en premier).
+- Garde-fous : message reçu dangereux retenu jusqu'à ton accord (ou chaque message, au choix par contact) ; message envoyé contenant un secret, un chemin hors du projet ou le nom d'une autre session retenu ; actions de la session pendant une demande d'un contact contrôlées (Claude Code te demande pour effacer, pousser, déployer, commande système, fichier hors du projet ou de secrets) ; une session partagée ne reçoit jamais le coffre ni la mémoire de CSM, ne voit pas tes autres sessions et ne peut pas appeler CSM.
+- Serveur de synchro : codes de contact courts (`/invites`, usage unique, essais limités).
+
+### Modifié
+- Pastille Sonar affichée sous le statut de la session.
+
+### Corrigé
+- Tests : le faux Claude lisait mal un message collé arrivé en plusieurs morceaux (test des salons instable, vu sur la CI Windows).
+
+## [3.95.2] — 2026-12-03
+### Corrigé
+- Windows : CSM se refermait tout seul au démarrage, plusieurs fois de suite, quand l'installation silencieuse d'une mise à jour n'avait pas pris (relancée dans l'ancienne version, l'app réinstallait aussitôt au lancement). Chaque installation est désormais notée : si l'app redémarre encore dans l'ancienne version, l'échec est écrit dans update.log et la même version n'est plus installée au lancement ; l'installation automatique (fenêtre cachée, aucune session au travail) la retente une fois au plus, puis seul le bouton « Redémarrer pour mettre à jour » l'installe. Une installation réussie est notée elle aussi.
+- Windows : avant de lancer l'installeur, l'app attend la fin réelle du serveur local (jusqu'à 20 s) et de ses terminaux, et plus seulement que son port soit libéré : un serveur encore en train de sortir gardait des fichiers de l'app ouverts et faisait échouer l'installation.
+
+## [3.95.1] — 2026-12-03
+### Modifié
+- Le menu « Amis » s'appelle désormais **Collaboration** (Réglages › Collaboration), en français comme en anglais.
+- Page Mon compte : section « Piloter une machine depuis ce navigateur », avec un bouton **Ouvrir** pour chaque machine pilotable (son mot de passe d'accès web est demandé) et la marche à suivre pour en ajouter une.
+
+### Corrigé
+- Menu Collaboration entièrement traduit en anglais (mode d'emploi, réglages, invitations, vue d'un salon, demande du nom) : il restait en français.
+
+## [3.95.0] — 2026-12-03
+### Ajouté
+- Page Mon compte : détail de la place par catégorie ; renommer une machine (nom repris dans CSM et le backoffice) ou la retirer de la liste ; « À mettre à jour » à côté de la version ; liens d'accès web au pilotage à distance listés (sans aucun secret) et révocables ; mes salons (liste chargée à la demande, fermer) ; export de l'activité en CSV ; suppression de tout l'espace (données en ligne et code), confirmée par SUPPRIMER.
+- Nouvelle machine dans l'espace de synchro : notification sur les autres machines connectées, même en « ne pas déranger ».
+
+### Modifié
+- Page Mon compte : pas d'actualisation automatique pendant qu'une fenêtre de confirmation est ouverte.
+
+## [3.94.1] — 2026-12-03
+### Corrigé
+- Serveur local arrêté sans prévenir (vu juste après une mise à jour automatique sous Windows) : la fenêtre restait affichée, liste figée sur des statuts périmés et terminaux blancs. L'app surveille désormais le serveur (toutes les 5 s) : plus rien sur son port, il est relancé seul et la page se reconnecte (sessions et terminaux reviennent) ; figé mais vivant, on attend sans jamais le tuer. Pendant la coupure, un bandeau « Serveur local injoignable » s'affiche et la liste est grisée.
+- Fin du serveur toujours tracée : ligne « arrêt du serveur » dans server.log, et sa sortie d'erreur gardée dans server-stderr.log (plantage natif). Un arrêt sans aucune trace signale désormais un arrêt forcé.
+- Terminaux en noir et blanc quand le serveur avait été relancé depuis une session Claude Code (son outil Bash exporte NO_COLOR=1, transmis à toutes les sessions) : le serveur fixe lui-même TERM et COLORTERM et retire NO_COLOR pour chaque terminal.
+- Collage d'un long texte dans un terminal : le texte est maintenant écrit dans la session par petits morceaux, dans l'ordre, sans jamais couper une séquence de contrôle. Écrit d'un coup, il pouvait être tronqué ou mélangé sous Windows et le terminal se figeait.
+- RTK : extraction refusée sous Windows quand le tar de Git Bash passait devant celui de Windows (« Cannot connect to C: resolve failed ») ; le tar de Windows est appelé directement.
+
+## [3.94.0] — 2026-12-03
+### Ajouté
+- Page **Mon compte** sur le serveur de synchro (`/compte`, lien dans Réglages › Sécurité) : avec son seul code de synchro (qui ne quitte pas le navigateur), chaque utilisateur voit ses machines (version de CSM, dernière connexion), coupe ou rétablit l'accès d'une machine, l'efface ou annule l'effacement, bloque puis débloque son espace, et voit l'activité récente. Un blocage de l'administrateur ne se lève pas d'ici.
+- Backoffice : couper l'accès d'une seule machine ; version de CSM de chaque machine (« À mettre à jour », filtre) ; place maximale propre à un espace ; onglets Journal (actions et connexions, 90 jours), Salons (liste, fermer) et Nettoyage (espaces inactifs) ; alertes vers un webhook Discord ou Slack (secret `ALERT_WEBHOOK`).
+- L'app envoie sa version au serveur de synchro et indique quand l'accès de la machine a été coupé.
+
+### Corrigé
+- Backoffice : une machine active pouvait apparaître hors ligne (elle ne se signale qu'une fois toutes les 10 minutes).
+
+## [3.93.4] — 2026-12-03
+### Ajouté
+- Serveur de synchro : connexion au backoffice avec le seul code TOTP. Sans le secret `ADMIN_PASSWORD_HASH`, la page ne demande plus de mot de passe ; `node scripts/admin-setup.mjs --totp-seul` le retire en gardant le secret TOTP (l'application d'authentification continue de marcher). Les limites d'essais sont inchangées.
+
+## [3.93.3] — 2026-12-02
+### Corrigé
+- Derniers points de fiabilité relevés par SonarCloud : traductions anglaises en double retirées (mêmes textes affichés), rafraîchissements de la palette de commandes dont l'échec n'était pas géré, titre de la vue d'un salon lisible par les lecteurs d'écran avant le chargement.
+
+## [3.93.2] — 2026-12-02
+### Corrigé
+- Serveur de synchro, salons : un message refusé par le salon (clé incorrecte, salon fermé) laissait la requête à moitié lue, ce qui pouvait faire échouer la requête suivante (erreur 500). Le message est maintenant lu en entier (taille bornée) avant d'être transmis au salon.
+
+## [3.93.1] — 2026-12-02
+### Corrigé
+- **Problèmes de fiabilité et de sécurité relevés par SonarCloud** (porte qualité du nouveau code repassée en A) : promesses dont l'échec n'était pas géré, tris sans fonction de comparaison, expressions régulières au temps d'exécution potentiellement quadratique (réécrites, résultats identiques), caractères de contrôle dans les regex, programmes système appelés par leur chemin complet, droits des exécutables posés limités à l'utilisateur, écriture d'un fichier .md limitée au chemin choisi dans la boîte native, accessibilité de quelques champs. Aucun changement de comportement.
+- Worker : déploiement en CI sans scripts d'installation des paquets (`npm ci --ignore-scripts`).
+
+## [3.93.0] — 2026-12-02
+### Ajouté
+- **Choix de ton nom** au premier lancement (utilisateurs de la synchronisation ; « Plus tard » le redemande au lancement suivant) : montré à tes amis dans les salons, et envoyé au serveur de synchro (en-tête `x-csm-user`) pour le backoffice, qui l'affiche au lieu d'« Espace sans libellé » (sinon les noms des machines).
+- **Mode d'emploi** des sessions entre amis, pas à pas, dans Réglages › Amis et dans le README.
+### Modifié
+- **Choix des sessions par recherche** (Inviter, Rejoindre, sessions partagées d'un salon) : nom, dossier ou groupe, plusieurs sessions dès l'invitation, ✕ pour retirer ; fini la liste de toutes les sessions.
+
+## [3.92.1] — 2026-12-02
+### Modifié
+- **Backoffice d’administration repensé**, de la connexion au tableau de bord : carte de connexion (mot de passe affichable, code en 6 cases avec avance automatique et collage, erreurs expliquées : code incorrect, trop d’essais, non configuré) ; tableau de bord avec chiffres clés servant de filtres (espaces, actifs 24 h, bloqués, effacements en attente), recherche, espaces en cartes (machines en ligne ou hors ligne, dates relatives, état de blocage et d’effacement), fenêtres de confirmation (EFFACER à taper, raison du blocage) au lieu des boîtes du navigateur, notifications, temps de session restant, thème clair ou sombre, mobile, clavier.
+### Corrigé
+- Backoffice : la carte de connexion restait affichée une fois connecté ; « Session expirée » s’affichait à la première visite.
+
+## [3.92.0] — 2026-12-02
+### Ajouté
+- **Tout effacer sur cette machine** (Réglages › Sécurité) : données de CSM et conversations Claude Code de ses sessions, secrets que CSM a posés hors de l'app ; cette machine seule ; données en ligne en option. Confirmation EFFACER ; jamais depuis le pilotage à distance.
+- **Effacement à distance d'une machine** depuis une autre machine de l'espace : ordre posé sur le serveur de synchro, exécuté à la prochaine connexion de la machine visée (410), confirmé ; annulable ; les autres machines jamais touchées.
+- **Backoffice d'administration** du serveur de synchro (`/admin`) : mot de passe (PBKDF2) + code TOTP, session de 30 min, limite d'essais ; espaces, machines vues, activité, place ; bloquer un espace, effacer une machine ou toutes, libellés. Mise en place : `sync-worker/scripts/admin-setup.mjs`.
+### Sécurité
+- Le serveur de synchro connaît maintenant l'identifiant et le nom de chaque machine (en-têtes envoyés par l'app), pour l'effacement ciblé et le backoffice ; les données restent chiffrées et illisibles pour lui.
+
+## [3.91.1] — 2026-12-02
+### Corrigé
+- **RTK : toujours la dernière version.** Une vieille copie de `rtk` installée ailleurs (ex. `C:\rtk.exe`) passait devant celle que CSM tient à jour : l'outil Bash de Claude Code recharge le profil du shell avant chaque commande et refait le PATH. Symptômes : « No hook installed — run rtk init -g » sur chaque commande, commandes réécrites par un ancien RTK. CSM passe maintenant à chaque session un script `CLAUDE_ENV_FILE` (lu avant chaque commande Bash) qui remet son RTK en tête du PATH, puis lit le script `CLAUDE_ENV_FILE` de l'utilisateur s'il en avait un. Vaut aussi avec le hook `rtk hook claude` branché par l'utilisateur.
+
+## [3.91.0] — 2026-12-02
+### Ajouté
+- **Sessions partagées par salon.** Un salon (projet commun avec un ami) relie plusieurs sessions de chaque côté, choisies une à une (aucune par défaut) ; les autres sessions ne voient rien du salon. Chacun reçoit la liste signée des sessions partagées par l'autre (nom, identifiant).
+- **Envoi adressé.** L'outil `ami` prend la session destinataire (nom ou identifiant ; d'office s'il n'y en a qu'une) ; nouvel outil `amis` (salons de la session, sessions partagées par l'ami). Le message reçu dit de quelle session il vient. Message vers une session non partagée : refusé.
+- **Vue du salon** (Réglages › Amis › Voir le salon) : les sessions des deux côtés, ce que fait chacune (statut et action en cours), et le fil des échanges entre elles.
+- **Activité partagée** en trames éphémères (jamais stockées par le serveur), chiffrées et signées : sessions partagées seulement, 120 caractères, jetons, clés et mots de passe masqués, rien pour une session verrouillée, jamais vers un ami pas autorisé ; désactivable par salon.
+### Sécurité
+- Anti-rejeu : un message déjà reçu (même signature) n'est jamais relivré ; une activité de plus de 2 minutes est refusée. Le serveur de synchro relaie les trames éphémères sans les garder (4 Ko, 1500 par heure et par salon).
+
+## [3.90.0] — 2026-12-02
+### Ajouté
+- **Salons avec d'autres utilisateurs (Réglages › Amis).** Une de tes sessions et celle d'un ami s'écrivent directement (outil `ami` du serveur MCP csm-memoire), sans copier-coller. Désactivé par défaut (« Accepter les messages d'autres utilisateurs », jamais changé à distance). Seules les personnes autorisées (liste par empreinte) voient leurs messages livrés ; celle qui rejoint une invitation attend ton accord (messages mis de côté), celle dont tu colles le code est autorisée d'office. Identité par CSM (nom et clé Ed25519, empreinte à comparer de vive voix, bouton « Vérifié »), messages signés (clé inconnue refusée et signalée), chiffrés de bout en bout ; code d'invitation à usage unique portant l'empreinte de celui qui invite. Le serveur de synchro gagne un Durable Object « Salon » (messages chiffrés seulement, 500 gardés, 300 par heure). Garde-fous : 30 messages envoyés par heure et par salon, pause, départ, fermeture par le créateur. Les deux CSM doivent être en 3.90.0 ou plus.
+
+## [3.89.0] — 2026-12-01
+### Modifié
+- **Un message vers une autre machine va à l'équivalent de la session qui écrit.** Une session demandait du travail sur une autre machine et le message tombait chez une autre session (par exemple « CSM ») : la copie de la même session y était arrêtée, donc masquée de `sessions` et refusée par `reveiller`. Maintenant, `reveiller` avec `machine` et sans `session` écrit à l'équivalent (même session synchronisée) ; arrêté, il est relancé dans sa conversation (en pause ou verrouillé : réservé à l'utilisateur). `sessions` le montre (« ton équivalent »). Le message reçu dit comment répondre (session et machine d'origine), et le contexte des sessions l'explique. Les deux machines doivent être en 3.89.0 ou plus.
+
+## [3.88.0] — 2026-12-01
+### Ajouté
+- **Les sessions se parlent d'une machine à l'autre.** Avec la synchronisation, l'outil `sessions` liste aussi les sessions des autres machines, et `reveiller` (nouveau paramètre `machine`, facultatif) leur écrit ou les réveille : utile pour demander à une session d'une autre machine ce qu'elle seule peut faire (clé, accès, réseau). Passage par le relais chiffré du pilotage à distance, en accès limité aux routes des sessions entre elles : la machine appelée n'est pas pilotable et n'affiche pas de pilote ; une requête venue d'une autre machine n'est jamais relayée plus loin. Réglage « Aussi avec les sessions de mes autres machines » (coché par défaut, jamais changé à distance). Les deux machines doivent être en 3.88.0 ou plus.
+
+## [3.87.2] — 2026-12-01
+### Corrigé
+- **macOS : l'app ne démarrait plus après une mise à jour interrompue** (« Library not loaded: Electron Framework »). La mise à jour s'installe quand l'app se ferme ; l'ancienne version était vidée puis la nouvelle recopiée (~400 Mo). Un Mac éteint ou redémarré pendant cette copie laissait une app incomplète. La nouvelle version est maintenant copiée à côté, puis échangée en deux renommages : une coupure garde l'ancienne version intacte.
+
+## [3.87.1] — 2026-12-01
+### Corrigé
+- Test de la liste des outils du serveur MCP csm-memoire mis à jour (la 3.87.0 n'est pas sortie).
+
+## [3.87.0] — 2026-12-01
+### Ajouté
+- **Une session peut réveiller une autre session en veille.** Les messages de Claude Code (SendMessage) n'atteignent pas une session en veille : son Claude est arrêté. Chaque session reçoit deux outils de CSM (serveur MCP csm-memoire) : `sessions` liste les autres sessions et leur état, `reveiller` réveille une session dans sa conversation avec un message, reçu dès qu'elle est prête et signé de la session d'origine. Sur une session éveillée, le message part tout de suite si elle est prête, à la fin de son tour si elle travaille. Une session en pause, arrêtée ou verrouillée reste réservée à l'utilisateur. Le contexte donné à chaque session l'explique. Suit le réglage « Accepter les messages entre sessions ».
+
+## [3.86.0] — 2026-12-01
+### Ajouté
+- **Chaque session sait qu'elle tourne dans CSM.** Au démarrage, à la reprise, après `/clear` et après un compactage, Claude reçoit le contexte de la session (nom, groupe, dossier, worktree) et les règles de CSM qui s'appliquent : sessions voisines et messages entre elles, ne jamais arrêter CSM ni les autres `claude`, veille, pause et reprise sur une autre machine, messages automatiques (file d'attente, demandes programmées, plafond de quota), mémoire IA, secrets du coffre, commits sans signature, analyse Sonar, Remote Control. Une règle n'apparaît que si elle s'applique. Réglages › Général (activé par défaut).
+
+## [3.85.2] — 2026-12-01
+(La 3.85.1 n'a pas été publiée : un test n'était pas à jour.)
+
+### Corrigé
+- **« Réduire dans la zone de notification » manquait au clic droit sur une session** : le menu reprenait celui du bouton ⋯ en retirant son dernier élément, qui était devenu cette entrée (et le doublon « Arrêter » restait). L'entrée est de retour en fin de menu, « Arrêter » n'y figure plus qu'une fois. Si l'icône de la zone de notification n'a pas pu être créée, la fenêtre est réduite dans la barre des tâches au lieu de ne rien faire.
+### Modifié
+- **Skills disponibles** liste aussi les commandes (`~/.claude/commands`, celles du dossier et des plugins), marquées « commande », avec *Lancer* et les raccourcis. Elles étaient déjà synchronisées entre machines (Agents et commandes) mais n'apparaissaient pas dans la fenêtre.
+
+## [3.85.0] — 2026-11-30
+### Ajouté
+- **Qualité du code : analyse Sonar** (Réglages › Général, ou par session). À la fin de chaque tour, les lignes que Claude vient d'écrire sont analysées avec les règles Sonar ; s'il y a des problèmes, Claude les corrige avant de rendre la main (3 fois au plus par tour, réglable), puis la session attend l'utilisateur avec la liste. Tout se passe sur la machine, sans compte ni serveur : règles Sonar pour Roslyn pour le C# (projet non modifié), via `dotnet build` ou, pour les projets .NET Framework, MSBuild de Visual Studio ; moteur de SonarQube for IDE pour JavaScript, TypeScript, Python, Java, Go, PHP, HTML et XML. Un seul moteur, lancé au besoin, en priorité basse, arrêté après 5 minutes sans analyse. Pastille Sonar dans la barre de la session.
+### Corrigé
+- Serveur de synchro : beaucoup de sessions supprimées d’un coup (500) pouvaient échouer (erreur 500), le serveur faisait deux requêtes par session. Une seule requête pour toutes maintenant. Déjà déployé sur le serveur public.
+
+## [3.84.3] — 2026-11-30
+### Corrigé
+- **« Synchro : erreur » (HTTP 500)** : le serveur de synchro public gardait les conversations chiffrées dans Cloudflare R2, désactivé sur le compte. Elles sont maintenant dans la base du Durable Object de chaque espace, incluse dans l'offre Workers gratuite, sans moyen de paiement : au-delà des limites, l'envoi échoue, rien n'est facturé. Place par espace : 900 Mo.
+### Ajouté
+- Serveur de synchro : stockage interchangeable (`STORE`). Durable Objects par défaut, stockage compatible S3 en secours (Backblaze B2 : 10 Go gratuits), R2 toujours possible. Procédure de bascule dans le README.
+- Quand le serveur de synchro repart de zéro (nouvelle « époque » de stockage), l'app renvoie tout ce qu'elle a : conversations, règles, skills, agents, notes de Claude, mémoires et coffre. Avant, seules les conversations étaient renvoyées.
+
+## [3.84.2] — 2026-11-29
+3.84.1 n'a pas été publiée (un test de la compilation Windows supposait un comportement propre à macOS et Linux) ; tout ce qui suit est dans cette version.
+
+### Corrigé
+- **Historique identique après réouverture d'une session.** En 3.84.0, une session dont le terminal avait été libéré était relue depuis la sortie gardée par le serveur (2 Mo). Pour une session qui redessine beaucoup (indicateur de Claude Code), cela pouvait montrer moins loin en arrière qu'avant. La fenêtre garde maintenant une copie compacte du terminal avant de le libérer (texte, couleurs, ses 10 000 lignes et la position de défilement) ; à la réouverture, elle la réaffiche et le serveur n'envoie que la suite écrite entre-temps. Si une session cachée écrit plus que ce que garde le serveur, un repère le signale à l'endroit du saut.
+- Terminaux gardés entiers : les sessions affichées, celles qui attendent une réponse et les **3** dernières ouvertes (6 en 3.84.0). Les autres sont gardées en copie compacte (moins de 1 Mo pour 10 000 lignes). Mesure avec 20 sessions ouvertes l'une après l'autre (`npm run bench`) : page à 235 Mo, contre 591 Mo en 3.83.
+
+## [3.84.0] — 2026-11-28
+### Amélioré
+- **Fenêtre plus légère avec beaucoup de sessions.** Seuls les terminaux utiles restent en mémoire : les sessions affichées, les 6 dernières ouvertes et celles qui attendent une réponse. Les autres sessions continuent de tourner ; le serveur garde leur sortie et n'envoie à la fenêtre qu'un signal d'activité (pastille « non lu »). Ouvrir une de ces sessions recrée son terminal avec tout son historique. Mesure avec 20 sessions actives (`npm run bench`) :
+  - mémoire de la page : 591 → 175 Mo (application entière : 976 → 556 Mo) ;
+  - processeur de la page quand toutes les sessions écrivent : 8,9 → 3,6 s pour 15 s ;
+  - ouverture de l'app jusqu'à la fin de la relecture des historiques : 2,3 → 0,6 s ;
+  - en contrepartie, la première ouverture d'une session qui n'était plus en mémoire prend environ 0,1 s de plus (relecture de son historique).
+- **Rechercher dans les sessions** cherche aussi dans les sessions sans terminal en mémoire (recherche faite par le serveur).
+- Le client natif, le pilotage à distance et les versions précédentes reçoivent toujours toute la sortie, comme avant.
+
+## [3.83.3] — 2026-11-27
+### Corrigé
+- **« Reprendre » sous Windows** : le correctif de la 3.83.2 couvre maintenant aussi Claude Code installé par npm (le cas courant sous Windows), lancé par node.exe et cli.js. Pendant sa mise à jour, cli.js disparaît ou change alors que node.exe reste : la session partait quand même et s’arrêtait aussitôt. Elle attend maintenant la fin de la mise à jour, comme sous macOS.
+- Un Claude Code présent mais pas encore lançable (fichier verrouillé pendant son remplacement, surtout sous Windows) ne donne plus « Échec du lancement » : nouvel essai toutes les 3 s, 2 min au plus.
+
+## [3.83.2] — 2026-11-27
+### Corrigé
+- **« Reprendre » ne demande plus plusieurs clics.**
+  - Pendant une mise à jour de Claude Code, son programme disparaît un instant et CSM prenait un autre Claude Code de la machine, souvent bien plus ancien (Homebrew, nvm). Celui-ci ne connaît pas les options d'aujourd'hui (Remote Control) : la session s'arrêtait aussitôt. Elle attend maintenant la fin de la mise à jour (« mise à jour de Claude Code… », 2 min au plus) et démarre seule.
+  - Une session synchronisée récupère d'abord la dernière version de sa conversation sur l'autre machine. Cette étape n'avait pas de limite et rien ne s'affichait pendant ce temps : la session semblait ne pas réagir. Elle est maintenant limitée à 20 s et affichée (« récupération de la conversation… »).
+
+## [3.83.1] — 2026-11-27
+### Modifié
+- Filtre **En veille** : il compte maintenant toutes les sessions qui ne tournent pas (arrêtées, en pause ou endormies), et plus seulement celles endormies par la veille automatique. En cours et En veille font donc le total des sessions.
+
+## [3.83.0] — 2026-11-26
+### Ajouté
+- Filtre **En veille** dans la barre latérale : seulement les sessions endormies.
+### Modifié
+- Les filtres tiennent sur deux lignes, tous de la même largeur : En cours et En veille, puis Travaillent et Attendent. « Toutes » est retiré : un clic sur le filtre actif le retire et réaffiche toutes les sessions.
+
+## [3.82.2] — 2026-11-26
+### Corrigé
+- Publication des versions 3.80.0 à 3.82.1 : elles n'avaient pas été publiées, car un test du filtre par état échouait sur macOS (machine de compilation plus lente). Le test attend maintenant que la session soit au repos. Cette version contient toutes leurs nouveautés : filtres Travaillent, Attendent et En cours, proverbes marocains, Alt/Cmd+Entrée pour aller à la ligne, liens du terminal cliquables.
+
+## [3.82.1] — 2026-11-26
+### Corrigé
+- **Les liens du terminal s'ouvrent de nouveau au clic.** Les versions récentes de Claude Code affichent leurs adresses comme des liens de terminal (OSC 8). Pour ces liens, le terminal demandait une confirmation puis ouvrait une fenêtre vide, que l'app bloquait : rien ne s'ouvrait. Ils s'ouvrent maintenant dans le navigateur comme les adresses écrites en clair (http et https seulement).
+
 ## [3.82.0] — 2026-11-26
 ### Ajouté
 - Filtre **En cours** dans la barre latérale : seulement les sessions lancées, quel que soit leur état ; les sessions arrêtées, en pause ou en veille sont masquées. Il rejoint Toutes, Travaillent et Attendent, avec son nombre.
@@ -805,7 +1003,7 @@ Regroupe les 3.45.0 et 3.45.1, jamais publiées (test du premier lancement écri
   - claude-mem est **installé automatiquement** quand il est choisi et absent. L'état de l'installation s'affiche dans Réglages.
   - Il est activé ou coupé pour les sessions de l'app seulement, via `enabledPlugins` dans leur fichier `--settings`. Le terminal n'est pas touché.
 - **Compactage automatique** (Réglages › Général). Par défaut, les sessions de l'app compactent à **la fenêtre complète du modèle**. Autres choix : vers 400 000 tokens, vers 200 000 tokens, ou le réglage de Claude Code.
-- À propos : « Créé par Khalil », avec un lien vers son profil LinkedIn.
+- À propos : « Créé par Vanta Flow », avec un lien vers son profil GitHub.
 ### Corrigé
 - **Compactage en boucle** : `CLAUDE_CODE_AUTO_COMPACT_WINDOW` réglé bas dans `~/.claude/settings.json` (128000 par exemple) faisait compacter vers 95 000 tokens, toutes les quelques minutes, même avec Opus 1M. Il est maintenant remplacé pour les sessions de l'app.
 - Après un compactage, la mémoire des sessions n'est plus réinjectée : le résumé la contient déjà.

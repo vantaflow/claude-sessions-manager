@@ -14,7 +14,7 @@ const num = (o, ...ks) => { for (const k of ks) if (typeof o?.[k] === 'number') 
 function resetAt(w) {
   const v = w?.resets_at ?? w?.resetsAt ?? w?.reset_at;
   if (typeof v === 'number' && v > 0) return new Date(v > 1e12 ? v : v * 1000);
-  if (typeof v === 'string' && v) { const d = /^\d+(\.\d+)?$/.test(v) ? new Date(+v > 1e12 ? +v : +v * 1000) : new Date(v); return isNaN(d) ? null : d; }
+  if (typeof v === 'string' && v) { const d = /^\d+(\.\d+)?$/.test(v) ? new Date(+v > 1e12 ? +v : +v * 1000) : new Date(v); return Number.isNaN(d.getTime()) ? null : d; }
   return null;
 }
 
@@ -89,7 +89,8 @@ function relay(input, p, cb) {
   if (!cmd) { try { process.stdout.write(render(p) + '\n'); } catch { } return cb(); }
   let done = false; const end = () => { if (!done) { done = true; cb(); } };
   try {
-    const ch = require('child_process').spawn(cmd, { shell: true, stdio: ['pipe', 'inherit', 'ignore'], windowsHide: true, cwd: p.workspace?.current_dir || p.cwd || undefined });
+    // commande de barre d'état réglée par l'utilisateur dans ses settings.json, lancée comme le fait Claude Code
+    const ch = require('child_process').spawn(cmd, { shell: true, stdio: ['pipe', 'inherit', 'ignore'], windowsHide: true, cwd: p.workspace?.current_dir || p.cwd || undefined }); // NOSONAR commande choisie par l'utilisateur (statusLine de ses réglages)
     ch.on('error', end); ch.on('exit', end);
     ch.stdin.on('error', () => { }); ch.stdin.end(input);
     setTimeout(() => { try { ch.kill(); } catch { } end(); }, 4500);

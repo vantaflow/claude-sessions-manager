@@ -39,10 +39,32 @@ function newer(a, b) { // a > b ?
   return false;
 }
 
+// Installation qui n'a pas pris (3.95.2) : au 03/12 sous Windows, l'installeur silencieux n'a pas remplacé les fichiers
+// (anciens processus encore là) ; relancée dans l'ancienne version, l'app réinstallait aussitôt au lancement et se
+// refermait, trois fois de suite. Chaque installation est notée (version visée, version d'origine, essais) ; au
+// lancement suivant, si l'app est toujours dans l'ancienne version, l'échec est journalisé et la même version n'est
+// plus installée au lancement : l'installation automatique (fenêtre cachée, aucune session au travail) la retente
+// une fois au plus, puis seul le bouton l'installe.
+const ATTEMPT_MAX = 2;
+function attemptFile() { try { return path.join(app.getPath('userData'), 'update-attempt.json'); } catch { return null; } }
+function readAttempt() { try { return JSON.parse(fs.readFileSync(attemptFile(), 'utf8')); } catch { return null; } }
+function writeAttempt(a) { try { fs.writeFileSync(attemptFile(), JSON.stringify(a)); } catch { } }
+
 module.exports = function setupUpdater({ enabled, canRestart = async () => false, beforeInstall, onState, log }) {
   const state = { status: 'idle', version: null, url: `https://github.com/${REPO}/releases/latest`, error: null };
   const BOOT = Date.now();
-  let atLaunch = () => { };
+  // installation précédente : réussie (version atteinte) ou pas (toujours dans la version d'origine)
+  let failed = null; // { version, tries } d'une installation qui n'a pas pris
+  {
+    const a = readAttempt(), cur = app.getVersion();
+    if (a?.version && a.version === cur) { log(`[maj] installation de la version ${cur} réussie`); try { fs.rmSync(attemptFile(), { force: true }); } catch { } }
+    else if (a?.version && a.from === cur && Date.now() - (a.at || 0) < 24 * 3600e3) {
+      failed = { version: a.version, tries: a.tries || 1 };
+      log(`[maj] l'installation de la version ${a.version} n'a pas pris (toujours en ${cur}, essai ${failed.tries}) : pas de nouvelle installation au lancement${failed.tries >= ATTEMPT_MAX ? ' ; seul le bouton « Redémarrer pour mettre à jour » la relancera' : ''}`);
+    } else if (a) { try { fs.rmSync(attemptFile(), { force: true }); } catch { } }
+  }
+  const failedHere = () => failed && failed.version === state.version;
+  let atLaunch = async () => { };
   let readyVersion = null; // Windows : version téléchargée (update-downloaded)
   let hasReady = () => !!readyVersion;
   const set = patch => {
@@ -54,7 +76,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     if (patch.status && patch.status !== state.status && patch.status !== 'checking') log(`[maj] ${patch.status}${patch.version || state.version ? ' ' + (patch.version || state.version) : ''}${patch.error ? ' : ' + patch.error : ''}`);
     const nowReady = patch.status === 'ready' && state.status !== 'ready';
     Object.assign(state, patch); onState({ ...state });
-    if (nowReady && Date.now() - BOOT < 3 * 60e3) setTimeout(() => atLaunch(), 0);
+    if (nowReady && Date.now() - BOOT < 3 * 60e3) setTimeout(() => { atLaunch().catch(() => { }); }, 0);
   };
   if (!app.isPackaged) { set({ status: 'dev' }); return { state, check: async () => { }, install: () => { } }; }
   // Version Microsoft Store : c'est le Store qui installe les mises à jour.
@@ -212,10 +234,14 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     await beforeInstall({ auto });
     const mode = macMode(dest), who = os.userInfo().username.replace(/[^\w.-]/g, '');
     log(`[maj] installation macOS : ${mode}`);
+    // La copie (longue : ~400 Mo) se fait d'abord à côté (.new), l'ancienne app restant intacte ; l'échange
+    // ne prend ensuite que deux renommages. Avant la 3.87.2, l'app était vidée puis recopiée : un Mac éteint ou
+    // redémarré pendant la copie (installation en quittant) laissait une app sans Electron Framework, qui
+    // plantait au lancement (« Library not loaded »).
     const steps = {
-      replace: 'rm -rf "$CSM_DEST.old"; mv "$CSM_DEST" "$CSM_DEST.old" && if ditto "$CSM_SRC" "$CSM_DEST"; then rm -rf "$CSM_DEST.old"; else rm -rf "$CSM_DEST"; mv "$CSM_DEST.old" "$CSM_DEST"; fi',
-      inplace: 'rm -rf "$CSM_DEST/Contents.old"; mv "$CSM_DEST/Contents" "$CSM_DEST/Contents.old" && if ditto "$CSM_SRC/Contents" "$CSM_DEST/Contents"; then rm -rf "$CSM_DEST/Contents.old"; else rm -rf "$CSM_DEST/Contents"; mv "$CSM_DEST/Contents.old" "$CSM_DEST/Contents"; fi',
-      admin: `osascript -e "do shell script \"rm -rf '$CSM_DEST' && ditto '$CSM_SRC' '$CSM_DEST' && chown -R ${who}:staff '$CSM_DEST' && xattr -cr '$CSM_DEST'\" with prompt \"Claude Sessions installe la version ${staged.version}. Mot de passe demandé une seule fois : les prochaines mises à jour s'installeront sans.\" with administrator privileges"`,
+      replace: 'rm -rf "$CSM_DEST.new" "$CSM_DEST.old"; ditto "$CSM_SRC" "$CSM_DEST.new" && mv "$CSM_DEST" "$CSM_DEST.old" && { mv "$CSM_DEST.new" "$CSM_DEST" || mv "$CSM_DEST.old" "$CSM_DEST"; }; rm -rf "$CSM_DEST.new" "$CSM_DEST.old"',
+      inplace: 'rm -rf "$CSM_DEST/Contents.new" "$CSM_DEST/Contents.old"; ditto "$CSM_SRC/Contents" "$CSM_DEST/Contents.new" && mv "$CSM_DEST/Contents" "$CSM_DEST/Contents.old" && { mv "$CSM_DEST/Contents.new" "$CSM_DEST/Contents" || mv "$CSM_DEST/Contents.old" "$CSM_DEST/Contents"; }; rm -rf "$CSM_DEST/Contents.new" "$CSM_DEST/Contents.old"',
+      admin: `osascript -e "do shell script \"rm -rf '$CSM_DEST.new' && ditto '$CSM_SRC' '$CSM_DEST.new' && rm -rf '$CSM_DEST' && mv '$CSM_DEST.new' '$CSM_DEST' && chown -R ${who}:staff '$CSM_DEST' && xattr -cr '$CSM_DEST'\" with prompt \"Claude Sessions installe la version ${staged.version}. Mot de passe demandé une seule fois : les prochaines mises à jour s'installeront sans.\" with administrator privileges"`,
     };
     const script = [
       // un seul script par app à remplacer : un second (installation demandée deux fois) s'arrête ici
@@ -257,6 +283,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     if (process.platform === 'darwin' && state.status === 'ready' && staged && bundle()) { await installMac(auto, relaunch); return true; }
     if (updater && state.status === 'ready') {
       await beforeInstall({ auto }); // arrêt propre du serveur : il redémarre avec le nouveau code, sessions restaurées
+      writeAttempt({ version: state.version, from: app.getVersion(), at: Date.now(), tries: failedHere() ? failed.tries + 1 : 1 });
       updater.quitAndInstall(true, relaunch);
       return true;
     }
@@ -274,6 +301,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
   let installing = false;
   setInterval(async () => {
     if (installing || state.status !== 'ready' || state.later === state.version) return;
+    if (failedHere() && failed.tries >= ATTEMPT_MAX) return; // déjà ratée deux fois : seulement à la main
     if (process.platform === 'darwin' && !(staged && bundle() && macMode(bundle()) !== 'admin')) return; // (3.24 → 3.46 : macWritable inexistant, l'installation automatique ne partait jamais)
     try {
       if (!(await enabled()) || !(await canRestart())) return;
@@ -285,7 +313,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
   // installable sans personne pour taper un mot de passe (macOS : app modifiable par l'utilisateur)
   const silentOk = () => state.status === 'ready' && (process.platform !== 'darwin' || !!(staged && bundle() && macMode(bundle()) !== 'admin'));
   atLaunch = async () => {
-    if (installing || !silentOk()) return;
+    if (installing || !silentOk() || failedHere()) return; // ratée juste avant : jamais en boucle au lancement
     try {
       if (!(await enabled())) return;
       installing = true;
@@ -295,12 +323,12 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
   };
   // Quitter : la version prête s'installe, l'app ne se relance pas (les sessions reprendront au prochain lancement).
   const installOnQuit = async () => {
-    if (installing || !silentOk() || !(await enabled().catch(() => false))) return false;
+    if (installing || !silentOk() || (failedHere() && failed.tries >= ATTEMPT_MAX) || !(await enabled().catch(() => false))) return false;
     installing = true;
     log(`[maj] installation de la version ${state.version} en quittant`);
     try { await install(false, false); return true; } catch (e) { installing = false; log(`[maj] installation en quittant : ${e.message}`); return false; }
   };
-  const onFocus = () => { if (Date.now() - last > 3600e3 && state.status !== 'ready' && state.status !== 'downloading') run(); };
+  const onFocus = () => { if (Date.now() - last > 3600e3 && state.status !== 'ready' && state.status !== 'downloading') run().catch(() => { }); };
   const postpone = () => { if (state.version) { log(`[maj] version ${state.version} reportée (Plus tard)`); set({ later: state.version }); } };
   return { state, check: run, install, onFocus, postpone, installOnQuit, readyOnQuit: silentOk };
 };

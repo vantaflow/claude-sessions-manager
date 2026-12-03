@@ -7,14 +7,14 @@
   const $ = s => document.querySelector(s);
   const F = window.csmFeatures;
   const RISK = /\b(git\s+push|push\s+--force|rm\s+-rf?|rmdir|del\s+\/|drop\s+(table|database)|delete\s+from|truncate|deploy|publish|npm\s+publish|wrangler\s+deploy|kubectl|terraform\s+apply|format\s+[a-z]:|shutdown|curl[^|]*\|\s*(ba)?sh)\b/i;
-  const READ_ONLY = /^\s*(Read|Glob|Grep|LS|WebFetch|WebSearch|NotebookRead)\b|\b(Read|Glob|Grep|LS)\(/;
+  const READ_ONLY = /(?:^\s*(?:Read|Glob|Grep|LS|WebFetch|WebSearch|NotebookRead)\b)|(?:\b(?:Read|Glob|Grep|LS)\()/;
 
   // dernières lignes utiles du terminal d'une session (contexte de la demande)
   function context(id, n = 12) {
     const tt = terms.get(id); if (!tt) return '';
     const b = tt.term.buffer.active, out = [];
     for (let y = b.length - 1; y >= 0 && out.length < n; y--) {
-      const l = b.getLine(y)?.translateToString().replace(/\s+$/, '');
+      const l = b.getLine(y)?.translateToString().trimEnd();
       if (l && l.trim() && !/^[─━═╭╰│\s]+$/.test(l)) out.unshift(l);
     }
     return out.join('\n');
@@ -23,7 +23,7 @@
   // Mise en page de Claude Code : « Bash command » (ou « Edit file »…), la commande indentée, puis « Do you want to proceed? ».
   const NL = '\n';
   const ASK = /Do you want|proceed|permission|autoris|approv/i;
-  const TOOL = /^\s*(?:(?:Bash|Read|Edit|Write|Update|MultiEdit|NotebookEdit|Glob|Grep|WebFetch|WebSearch|Task)\(.*|[A-Z][\w ]*(?:command|file))\s*$/;
+  const TOOL = /^\s*(?:(?:Bash|Read|Edit|Write|Update|MultiEdit|NotebookEdit|Glob|Grep|WebFetch|WebSearch|Task)\(.*(?:[\r\n\u2028\u2029]\s*)?|[A-Z][\w ]*(?:command|file)\s*)$/;
   function splitPerm(ctx) {
     const L = ctx.split(NL);
     let q = -1; for (let i = L.length - 1; i >= 0; i--) if (ASK.test(L[i])) { q = i; break; }

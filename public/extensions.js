@@ -39,7 +39,7 @@
         x.url ? el('button', { type: 'button', text: t('Mettre à jour'), title: x.url, onclick: () => importUrl(x.url) }) : null,
         x.removable ? el('button', { type: 'button', class: 'danger', text: t('Supprimer'), onclick: async () => {
           if (!confirm(`${t('Supprimer l’extension')} « ${x.name} » ?`)) return;
-          try { await api('DELETE', `/api/extensions/${encodeURIComponent(x.id)}`); renderList(); } catch (e) { toast(e.message, true); }
+          try { await api('DELETE', `/api/extensions/${encodeURIComponent(x.id)}`); renderList().catch(() => { }); } catch (e) { toast(e.message, true); }
         } }) : null);
     }));
   }
@@ -50,7 +50,7 @@
         toast(`${r.replaced ? t('Extension mise à jour') : t('Extension ajoutée')} : ${r.name}`);
       } catch (e) { toast(`${f.name} : ${e.message}`, true); }
     }
-    renderList();
+    renderList().catch(() => { });
   }
   // lien GitHub (fichier, dossier, dépôt), gist ou adresse https : récupéré par le serveur (lib/extfetch.js)
   async function importUrl(url) {
@@ -63,22 +63,22 @@
       $('#extUrl').value = '';
     } catch (e) { toast(e.message, true); }
     btn.disabled = false;
-    renderList();
+    renderList().catch(() => { });
   }
   $('#extUrlGo').onclick = () => importUrl($('#extUrl').value);
-  $('#extUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); importUrl($('#extUrl').value); } });
+  $('#extUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); importUrl($('#extUrl').value).catch(() => { }); } });
   $('#extImport').onclick = () => $('#extFile').click();
-  $('#extFile').onchange = () => { importFiles([...$('#extFile').files]); $('#extFile').value = ''; };
+  $('#extFile').onchange = () => { importFiles([...$('#extFile').files]).catch(() => { }); $('#extFile').value = ''; };
   const zone = $('section[data-st=extensions]');
   zone.addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); zone.classList.add('dropping'); } });
   zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('dropping'); });
-  zone.addEventListener('drop', e => { zone.classList.remove('dropping'); const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) { e.preventDefault(); e.stopPropagation(); importFiles(fs); } });
+  zone.addEventListener('drop', e => { zone.classList.remove('dropping'); const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) { e.preventDefault(); e.stopPropagation(); importFiles(fs).catch(() => { }); } });
   document.querySelector('.setNav [data-st=extensions]')?.addEventListener('click', renderList);
   // ouverture directe sur la page Extensions (palette, lien) : la liste se charge aussi
   const open0 = F.openSettings;
-  if (open0) F.openSettings = async (which, ...rest) => { const r = await open0(which, ...rest); if (which === 'extensions') renderList(); return r; };
+  if (open0) F.openSettings = async (which, ...rest) => { const r = await open0(which, ...rest); if (which === 'extensions') renderList().catch(() => { }); return r; };
   F.renderExtensions = renderList;
-  window.addEventListener('csm:extensions', () => { if (!zone.hidden) renderList(); });
+  window.addEventListener('csm:extensions', () => { if (!zone.hidden) renderList().catch(() => { }); });
 
   // ---------------------------------------------------------------- secrets demandés par les extensions
   // Au démarrage (et quand les extensions changent) : ceux qui manquent, avec le lien pour les obtenir.
@@ -301,7 +301,7 @@
     badge.textContent = ti.badge || ti.name;
     badge.style.setProperty('--tc', ti.color || 'var(--accent)');
     btn.querySelector('.lbl').textContent = modeOf(s.id) === 'view' ? t('Terminal') : t('Affichage');
-    if (!views.has(s.id)) loadView(s.id); else renderView(s.id);
+    if (!views.has(s.id)) loadView(s.id).catch(() => { }); else renderView(s.id);
   };
   $('#btnView').onclick = () => {
     if (!active) return;
@@ -309,5 +309,5 @@
     F.renderTypeBar(sessions.get(active));
     if (modeOf(active) === 'term') terms.get(active)?.term.focus();
   };
-  window.addEventListener('csm:view', e => { const id = e.detail; if (sessions.get(id)?.typeInfo) loadView(id); });
+  window.addEventListener('csm:view', e => { const id = e.detail; if (sessions.get(id)?.typeInfo) loadView(id).catch(() => { }); });
 })();

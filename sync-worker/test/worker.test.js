@@ -1,4 +1,5 @@
-// Tests du Worker de synchro sur un vrai runtime local (wrangler dev : D1 et R2 locaux, dossier temporaire).
+// Tests du Worker de synchro sur un vrai runtime local (wrangler dev : D1 et Durable Objects locaux, dossier temporaire).
+// CSM_TEST_STORE=s3 : mêmes tests avec le stockage de secours S3, contre un faux serveur S3 (test/s3-mock.mjs).
 // npm test (dans sync-worker/) ; aussi lancé par GitHub Actions avant chaque déploiement.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startS3Mock } from './s3-mock.mjs';
 
 const DIR = path.dirname(fileURLToPath(new URL('.', import.meta.url)));
 // wrangler lancé par node directement : même commande sous Linux, macOS et Windows
@@ -15,7 +17,7 @@ const WRANGLER = process.execPath, W = path.join(DIR, 'node_modules', 'wrangler'
 const PORT = 8800 + Math.floor(Math.random() * 500);
 const U = `http://127.0.0.1:${PORT}`;
 const STATE = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-worker-'));
-let dev;
+let dev, s3;
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 async function space() {
@@ -34,17 +36,36 @@ async function space() {
 const sql = cmd => JSON.parse(execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--json', '--command', cmd], { cwd: DIR, encoding: 'utf8' }))[0].results;
 const usage = key => sql(`SELECT bytes FROM csm_usage WHERE space = '${sha(key)}'`)[0]?.bytes || 0;
 const V = c => c.repeat(32);
+// backoffice (src/security.js) : mot de passe et secret TOTP de test
+const ADMIN_PASS = 'mot-de-passe-admin-test', ADMIN_TOTP = 'JBSWY3DPEHPK3PXP', ADMIN_SALT = 'a1b2c3d4e5f6a7b8';
+const ADMIN_HASH = `pbkdf2$1000$${ADMIN_SALT}$${crypto.pbkdf2Sync(ADMIN_PASS, Buffer.from(ADMIN_SALT, 'hex'), 1000, 32, 'sha256').toString('hex')}`;
+const TOTP_ONLY = process.env.CSM_TEST_STORE === 's3';
+function totpNow(secret = ADMIN_TOTP, t = Date.now()) {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
+  for (const ch of secret) bits += A.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map(b => parseInt(b, 2)));
+  const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(Math.floor(t / 30000)));
+  const h = crypto.createHmac('sha1', key).update(msg).digest(), o = h[19] & 0xf;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
 
 before(async () => {
   execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--file', 'schema.sql'], { cwd: DIR, stdio: 'ignore' });
-  dev = spawn(WRANGLER, [W, 'dev', '--local', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', STATE, '--test-scheduled', '--var', 'RELAY_STALE_MS:1500', '--show-interactive-dev-session=false'], { cwd: DIR, stdio: 'ignore' });
+  // passage S3 : backoffice au code TOTP seul (sans ADMIN_PASSWORD_HASH)
+  const vars = ['RELAY_STALE_MS:1500', 'STORE_EPOCH:test-epoch', `ADMIN_TOTP:${ADMIN_TOTP}`];
+  if (!TOTP_ONLY) vars.push(`ADMIN_PASSWORD_HASH:${ADMIN_HASH}`);
+  if (process.env.CSM_TEST_STORE === 's3') {
+    s3 = await startS3Mock('csm-test');
+    vars.push('STORE:s3', `S3_ENDPOINT:http://127.0.0.1:${s3.port}`, 'S3_BUCKET:csm-test', 'S3_REGION:test', 'S3_KEY_ID:id', 'S3_SECRET:secret');
+  }
+  dev = spawn(WRANGLER, [W, 'dev', '--local', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', STATE, '--test-scheduled', ...vars.flatMap(v => ['--var', v]), '--show-interactive-dev-session=false'], { cwd: DIR, stdio: process.env.CSM_TEST_LOG ? ['ignore', fs.openSync(process.env.CSM_TEST_LOG, 'w'), fs.openSync(process.env.CSM_TEST_LOG + '.err', 'w')] : 'ignore' });
   for (let i = 0; i < 120; i++) {
     try { if ((await fetch(U + '/health')).ok) return; } catch { }
     await new Promise(r => setTimeout(r, 500));
   }
   throw new Error('wrangler dev ne répond pas');
 });
-after(() => { dev?.kill(); try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { } }); // Windows : fichiers encore verrouillés
+after(() => { dev?.kill(); s3?.close(); try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { } }); // Windows : fichiers encore verrouillés
 
 test('conversation : envoi, relecture, nouvelle version, suppression de la session', async () => {
   const s = await space(), uid = 'sess-aaaaaa', blob = crypto.randomBytes(300000);
@@ -52,14 +73,15 @@ test('conversation : envoi, relecture, nouvelle version, suppression de la sessi
   assert.equal((await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('a'), chunks: 3, updatedAt: 1 })).status, 409, 'morceau manquant');
   const ok = await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('a'), chunks: 2, size: 1, updatedAt: 1 });
   assert.equal(ok.body.applied, true);
-  const list = (await s.j('GET', '/transcripts')).body.items;
+  const listed = (await s.j('GET', '/transcripts')).body, list = listed.items;
+  assert.equal(listed.epoch, 'test-epoch', 'époque du stockage annoncée (les apps renvoient tout quand elle change)');
   assert.equal(list[0].size, 600000, 'taille comptée par le serveur, pas celle annoncée');
   assert.ok(Buffer.from(await (await s.getPart(uid, V('a'), 1)).arrayBuffer()).equals(blob), 'morceau relu identique');
   assert.equal(usage(s.key), 600000);
 
   await s.putPart(uid, V('b'), 0, blob);
   assert.equal((await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('b'), chunks: 1, updatedAt: 2 })).body.applied, true);
-  assert.equal((await s.getPart(uid, V('a'), 0)).status, 404, 'ancienne version effacée de R2');
+  assert.equal((await s.getPart(uid, V('a'), 0)).status, 404, 'ancienne version effacée du stockage');
   assert.equal(usage(s.key), 300000, 'place libérée');
 
   // version plus ancienne refusée : ses morceaux sont retirés
@@ -124,7 +146,8 @@ test('espace : place occupée, puis effacement complet (changement de code)', as
   await s.j('POST', '/sessions', { items: [{ uid: 'sess-dddddd', data: {}, updatedAt: 1 }] });
   const u = (await s.j('GET', '/usage')).body;
   assert.deepEqual([u.bytes, u.sessions, u.transcripts], [5000, 1, 1]);
-  assert.equal(u.max, 1024 * 1024 * 1024, 'limite : 1 Gio par espace');
+  assert.equal(u.max, (process.env.CSM_TEST_STORE === 's3' ? 1024 : 900) * 1024 * 1024, 'limite par espace, sous l’offre gratuite du stockage');
+  assert.equal(u.store, process.env.CSM_TEST_STORE || 'do');
   assert.deepEqual(u.parts, { conversations: { n: 1, bytes: 5000 } }, 'détail par catégorie');
   const other = await space();
   await other.putPart('sess-eeeeee', V('a'), 0, blob);
@@ -156,6 +179,92 @@ test('temps réel : les autres machines de l’espace sont prévenues, pas l’a
   assert.equal(b.got, 1);
   await assert.rejects(live({ H: { authorization: 'Bearer ' + 'x'.repeat(32) } }, cB), /refusée/, 'code inconnu refusé');
   for (const w of [a, b, o]) w.close();
+});
+
+test('salons entre utilisateurs : création réservée à un espace, messages en direct et rattrapage, clé exigée, fermeture', async () => {
+  const s = await space();
+  const token = crypto.randomBytes(32).toString('hex');
+  assert.equal((await fetch(U + '/salons', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ auth: sha(token) }) })).status, 401, 'sans espace : refusé');
+  const c = await s.j('POST', '/salons', { auth: sha(token) });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  const id = c.body.id;
+  const A = '0123456789abcdef', B = 'fedcba9876543210';
+  const H = { authorization: 'Bearer ' + token, 'content-type': 'application/json' };
+  const live = (m, after = 0, key = token) => new Promise((res, rej) => {
+    const ws = new WebSocket(`${U.replace('http', 'ws')}/salon/live?id=${id}&m=${m}&after=${after}`, { headers: { authorization: 'Bearer ' + key } });
+    ws.got = []; ws.onmessage = e => ws.got.push(JSON.parse(e.data));
+    ws.onopen = () => res(ws); ws.onerror = () => rej(new Error('connexion refusée'));
+  });
+  const a = await live(A);
+  const sent = await fetch(`${U}/salon/send?id=${id}&m=${B}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'chiffre-1' }) });
+  assert.equal(sent.status, 200);
+  for (let i = 0; i < 50 && !a.got.length; i++) await new Promise(r => setTimeout(r, 100));
+  assert.deepEqual(a.got.map(x => [x.m, x.d]), [[B, 'chiffre-1']], 'reçu en direct');
+  const seq = a.got[0].seq;
+  // trame éphémère (activité) : relayée en direct, jamais gardée pour le rattrapage
+  assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${B}&e=1`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'activite' }) })).status, 200);
+  for (let i = 0; i < 50 && a.got.length < 2; i++) await new Promise(r => setTimeout(r, 100));
+  assert.deepEqual(a.got.slice(1).map(x => [x.t, x.d]), [['eph', 'activite']]);
+  a.got.length = 1;
+  await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'chiffre-2' }) });
+  const late = await live(B, seq); // arrivé hors connexion : rattrapé après « after »
+  for (let i = 0; i < 50 && !late.got.length; i++) await new Promise(r => setTimeout(r, 100));
+  assert.deepEqual(late.got.map(x => x.d), ['chiffre-2']);
+  await assert.rejects(live(A, 0, 'f'.repeat(64)), /refusée/, 'mauvaise clé');
+  assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'x'.repeat(60000) }) })).status, 400, 'trop long');
+  assert.equal((await fetch(`${U}/salon?id=${id}`, { method: 'DELETE', headers: H })).status, 200);
+  assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'apres' }) })).status, 404, 'fermé');
+  for (const w of [a, late]) w.close();
+});
+
+test('sécurité : effacement à distance d’une seule machine, espace bloqué, backoffice (mot de passe + TOTP, limite d’essais)', async () => {
+  const s = await space();
+  const A = 'aaaaaaaaaaaa', B = 'bbbbbbbbbbbb';
+  const as = (dev, method, p, body) => fetch(U + p, { method, headers: { ...s.H, 'content-type': 'application/json', 'x-csm-dev': dev, 'x-csm-machine': encodeURIComponent(dev === A ? 'PC bureau' : 'Portable volé') }, body: body && JSON.stringify(body) });
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200);
+  // 3.93 : nom choisi dans CSM (x-csm-user), montré dans le backoffice
+  assert.equal((await fetch(U + '/sessions', { headers: { ...s.H, 'x-csm-dev': A, 'x-csm-user': encodeURIComponent('Khalil é') } })).status, 200);
+  const seen = await (await as(A, 'GET', '/wipe')).json();
+  assert.deepEqual(seen.devices.map(d => d.name).sort(), ['PC bureau', 'Portable volé']);
+  assert.equal((await as(A, 'POST', '/wipe', { dev: A })).status, 400, 'pas soi-même par cette voie');
+  // depuis le PC : effacer le portable volé, et lui seul
+  assert.equal((await as(A, 'POST', '/wipe', { dev: B })).status, 200);
+  const w = await as(B, 'GET', '/sessions');
+  assert.equal(w.status, 410);
+  assert.equal((await w.json()).wipe, true);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200, 'les autres machines ne sont pas touchées');
+  assert.equal((await as(B, 'POST', '/wipe/done')).status, 200, 'confirmation d’effacement');
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200, 'ordre exécuté : plus de 410');
+  // backoffice
+  assert.equal((await fetch(U + '/admin')).status, 200);
+  assert.equal((await fetch(U + '/admin/api/spaces')).status, 401, 'connexion requise');
+  const login = (password, code, ip = '10.0.0.1') => fetch(U + '/admin/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ password, code }) });
+  assert.equal((await login(ADMIN_PASS, '000000')).status, 401, 'mauvais code TOTP');
+  if (TOTP_ONLY) assert.ok(!(await (await fetch(U + '/admin')).text()).includes('id="pwField">'), 'champ mot de passe caché');
+  else assert.equal((await login('faux', totpNow())).status, 401, 'mauvais mot de passe');
+  const ok = await login(TOTP_ONLY ? undefined : ADMIN_PASS, totpNow());
+  assert.equal(ok.status, 200);
+  const cookie = ok.headers.get('set-cookie').split(';')[0];
+  assert.match(ok.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
+  const adm = (p, body) => fetch(U + '/admin/api/' + p, { method: body ? 'POST' : 'GET', headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const sp = (await (await adm('spaces')).json()).spaces.find(x => x.space === sha(s.key));
+  assert.ok(sp, 'espace listé');
+  assert.equal(sp.user, 'Khalil é', 'nom choisi dans CSM');
+  assert.ok(sp.devices.some(d => d.dev === A));
+  assert.ok(sp.wipes.find(x => x.dev === B)?.done, 'effacement du portable confirmé');
+  assert.equal((await adm('block', { space: sp.space, blocked: true, reason: 'ordinateur volé' })).status, 200);
+  const blocked = await as(A, 'GET', '/sessions');
+  assert.equal(blocked.status, 403);
+  assert.equal((await blocked.json()).blocked, true);
+  assert.equal((await adm('wipe', { space: sp.space, dev: A })).status, 200, 'effacement depuis le backoffice');
+  assert.equal((await as(A, 'GET', '/sessions')).status, 410, 'l’ordre passe avant le blocage');
+  await as(A, 'POST', '/wipe/done');
+  assert.equal((await adm('block', { space: sp.space, blocked: false })).status, 200);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200, 'débloqué');
+  // trop d'essais : bloqué même avec le bon mot de passe
+  for (let i = 0; i < 5; i++) await login('faux', '000000', '10.9.9.9');
+  assert.equal((await login(ADMIN_PASS, totpNow(), '10.9.9.9')).status, 429);
 });
 
 // ---- audit synchro
@@ -304,4 +413,170 @@ test('web : chargeur servi avec sa politique de sécurité, chiffrement identiqu
   assert.match(await r.text(), /csmRemoteCrypto/);
   const js = await (await fetch(`${U}/web/remote-crypto.js`)).text();
   assert.equal(js, fs.readFileSync(path.join(DIR, '..', 'public', 'remote-crypto.js'), 'utf8'), 'web/remote-crypto.txt = public/remote-crypto.js (copier après un changement)');
+});
+
+// ---- 3.94 : page Mon compte, machine coupée, journal, place propre, salons et nettoyage dans le backoffice
+test('Mon compte et backoffice étendu : machine coupée, blocage par l’utilisateur, journal, place, salons, nettoyage', async () => {
+  const s = await space();
+  const A = 'cccccccccccc', B = 'dddddddddddd';
+  const as = (dev, method, p, body, ver = '3.94.0') => fetch(U + p, { method, headers: { ...s.H, 'content-type': 'application/json', 'x-csm-dev': dev, 'x-csm-version': ver, 'x-csm-machine': encodeURIComponent(dev === A ? 'Bureau' : 'Portable') }, body: body && JSON.stringify(body) });
+  const acc = (p, body) => s.j(body ? 'POST' : 'GET', '/account' + p, body); // page Mon compte : clé seule, sans machine
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions', undefined, '3.93.4')).status, 200);
+  await new Promise(r => setTimeout(r, 300)); // machines notées après la réponse
+  // page servie, autonome
+  const page = await fetch(U + '/compte');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-security-policy'), /default-src 'none'/);
+  assert.doesNotMatch(await page.text(), /<script src=|https:\/\/cdn/, 'aucune ressource externe');
+  let me = (await acc('')).body;
+  assert.deepEqual(me.devices.map(d => d.ver).sort(), ['3.93.4', '3.94.0'], 'version de chaque machine');
+  assert.ok(me.max > 0 && me.blocked === null);
+  assert.ok(me.log.some(l => l.action === 'nouvelle machine'), 'machines nouvelles journalisées');
+  // couper l'accès d'une seule machine
+  assert.equal((await acc('/device', { dev: B, blocked: true })).status, 200);
+  const cut = await as(B, 'GET', '/sessions');
+  assert.equal(cut.status, 403);
+  assert.deepEqual([(await cut.json()).device, (await as(A, 'GET', '/sessions')).status], [true, 200], 'l’autre machine continue');
+  assert.equal((await acc('/device', { dev: B, blocked: false })).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200, 'accès rétabli');
+  // effacement demandé puis annulé depuis la page
+  assert.equal((await acc('/wipe', { dev: B })).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 410);
+  assert.equal((await acc('/wipe', { dev: B, cancel: true })).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200);
+  // l'utilisateur bloque tout son espace : la page reste accessible, il débloque lui-même
+  assert.equal((await acc('/block', { blocked: true })).status, 200);
+  const blocked = await as(A, 'GET', '/sessions');
+  assert.equal(blocked.status, 403);
+  assert.equal((await blocked.json()).by, 'compte');
+  me = (await acc('')).body;
+  assert.equal(me.blocked.by, 'compte', 'page accessible malgré le blocage');
+  assert.equal((await acc('/block', { blocked: false })).status, 200);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+
+  // backoffice
+  const ip = '10.7.7.' + (TOTP_ONLY ? 2 : 1);
+  const ok = await fetch(U + '/admin/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ password: TOTP_ONLY ? undefined : ADMIN_PASS, code: totpNow() }) });
+  assert.equal(ok.status, 200);
+  const cookie = ok.headers.get('set-cookie').split(';')[0];
+  const adm = async (p, body) => { const r = await fetch(U + '/admin/api/' + p, { method: body ? 'POST' : 'GET', headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => null) }; };
+  const sp = sha(s.key);
+  // blocage de l'administrateur : l'utilisateur ne peut pas le lever
+  assert.equal((await adm('block', { space: sp, blocked: true, reason: 'test' })).status, 200);
+  assert.equal((await acc('/block', { blocked: false })).status, 403, 'blocage de l’administrateur : pas levé depuis la page');
+  assert.equal((await acc('')).body.blocked.by, 'admin');
+  assert.equal((await adm('block', { space: sp, blocked: false })).status, 200);
+  // machine coupée par l'administrateur : l'utilisateur ne la rétablit pas
+  assert.equal((await adm('device', { space: sp, dev: B, blocked: true })).status, 200);
+  assert.equal((await acc('/device', { dev: B, blocked: false })).status, 403);
+  assert.equal((await adm('device', { space: sp, dev: B, blocked: false })).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200);
+  // place propre à l'espace
+  assert.equal((await adm('quota', { space: sp, mb: 1 })).status, 200);
+  assert.equal((await s.j('GET', '/usage')).body.max, 1048576);
+  assert.equal((await s.putPart('sess-quota', V('e'), 0, crypto.randomBytes(1048576 + 1))).status, 413, 'au-delà de la place propre');
+  assert.equal((await adm('quota', { space: sp, mb: null })).status, 200);
+  assert.ok((await s.j('GET', '/usage')).body.max > 1048576, 'place par défaut rétablie');
+  // liste : version, plus récente connue, place par défaut
+  const list = (await adm('spaces')).body;
+  const mine = list.spaces.find(x => x.space === sp);
+  assert.equal(list.latest, '3.94.0');
+  assert.ok(list.defaultMax > 0);
+  assert.equal(mine.devices.find(d => d.dev === B).ver, '3.94.0', 'version mise à jour (B est repassée en 3.94.0)');
+  // journal
+  const log = (await adm('audit')).body.items;
+  for (const a of ['connexion', 'machine coupée', 'espace bloqué', 'place maximale', 'effacement annulé']) assert.ok(log.some(l => l.action === a), 'journal : ' + a);
+  assert.ok(log.find(l => l.action === 'connexion').ip, 'adresse notée');
+  // salons : listés, fermés par l'administrateur
+  const c = await s.j('POST', '/salons', { auth: sha('jeton-salon-' + crypto.randomBytes(8).toString('hex')) });
+  assert.equal(c.status, 200);
+  const salons = (await adm('salons')).body;
+  const sal = salons.salons.find(x => x.id === c.body.id);
+  assert.ok(sal && sal.space === sp && sal.closed === false, 'salon listé avec son créateur');
+  assert.equal((await adm('salon-close', { id: c.body.id })).status, 200);
+  assert.equal((await adm('salons')).body.salons.find(x => x.id === c.body.id).closed, true);
+  // nettoyage : un espace actif n'est jamais effacé, même demandé
+  const inact = (await adm('inactive?days=30')).body;
+  assert.ok(!inact.spaces.some(x => x.space === sp), 'espace actif absent des inactifs');
+  assert.equal((await adm('purge', { spaces: [sp], days: 30 })).body.deleted, 0);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+});
+
+// ---- 3.95 : page Mon compte complétée
+test('Mon compte (3.95) : place par catégorie, machines renommées et retirées, liens web révoqués, salons, export, suppression de l’espace', async () => {
+  const s = await space();
+  const A = 'eeeeeeeeeeee', B = 'ffffffffffff';
+  const as = (dev, method, p, body, ver = '3.95.0') => fetch(U + p, { method, headers: { ...s.H, 'content-type': 'application/json', 'x-csm-dev': dev, 'x-csm-version': ver, 'x-csm-machine': encodeURIComponent(dev === A ? 'Fixe' : 'Vieux portable') }, body: body && JSON.stringify(body) });
+  const acc = (p, body) => s.j(body ? 'POST' : 'GET', '/account' + p, body);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions', undefined, '3.90.0')).status, 200);
+  await new Promise(r => setTimeout(r, 300));
+  // place par catégorie (mêmes chiffres que /usage des apps)
+  const blob = crypto.randomBytes(2000);
+  await s.putPart('cf-reglages', V('a'), 0, blob);
+  assert.equal((await s.j('PUT', '/transcripts/cf-reglages', { cid: 'c', ver: V('a'), chunks: 1, size: 1, updatedAt: 1 })).body.applied, true);
+  let me = (await acc('')).body;
+  assert.equal(me.parts.config.bytes, 2000);
+  assert.deepEqual(me.parts, (await s.j('GET', '/usage')).body.parts, '/usage inchangé');
+  assert.ok(!newerThan(me.latest, '3.95.0') && me.latest, 'version la plus récente connue');
+  // renommer : affiché partout (page, app, journal), vide = nom d'origine
+  assert.equal((await acc('/device-name', { dev: B, name: 'Portable de Sara' })).status, 200);
+  me = (await acc('')).body;
+  assert.equal(me.devices.find(d => d.dev === B).label, 'Portable de Sara');
+  assert.equal((await (await as(A, 'GET', '/wipe')).json()).devices.find(d => d.dev === B).name, 'Portable de Sara', 'nom vu par l’app');
+  await as(B, 'GET', '/sessions'); // l'app renvoie son nom d'origine : le libellé reste
+  assert.equal((await acc('')).body.devices.find(d => d.dev === B).label, 'Portable de Sara');
+  // retirer de la liste ; un accès coupé reste coupé
+  assert.equal((await acc('/device', { dev: B, blocked: true })).status, 200);
+  assert.equal((await acc('/forget', { dev: B })).status, 200);
+  me = (await acc('')).body;
+  assert.ok(!me.devices.some(d => d.dev === B), 'retirée');
+  assert.equal((await as(B, 'GET', '/sessions')).status, 403, 'toujours coupée');
+  assert.equal((await acc('/device', { dev: B, blocked: false })).status, 200);
+  // lien d'accès web : listé (sans secret), révoqué depuis la page
+  const w = crypto.randomBytes(16).toString('hex');
+  assert.equal((await s.j('PUT', '/web-access', { w, dev: A, salt: 'c2Vs', iter: 600000, verifier: sha('v'), envelope: 'ZW52' })).status, 200);
+  me = (await acc('')).body;
+  assert.deepEqual(Object.keys(me.web[0]).sort(), ['dev', 'failsRecent', 'updatedAt', 'w'], 'ni vérificateur ni enveloppe');
+  assert.equal((await fetch(`${U}/web/info?w=${w}`)).status, 200);
+  assert.equal((await acc('/web', { w })).status, 200);
+  assert.equal((await fetch(`${U}/web/info?w=${w}`)).status, 404, 'lien mort');
+  assert.equal((await acc('/web', { w })).status, 404);
+  // mes salons : listés, fermés ; pas ceux d'un autre espace
+  const c = await s.j('POST', '/salons', { auth: sha('salon-' + crypto.randomBytes(6).toString('hex')) });
+  const other = await (await space()).j('POST', '/salons', { auth: sha('autre-' + crypto.randomBytes(6).toString('hex')) });
+  assert.equal((await acc('')).body.salons, 1);
+  const mine = (await acc('/salons')).body.salons;
+  assert.deepEqual(mine.map(x => [x.id, x.closed]), [[c.body.id, false]]);
+  assert.equal((await acc('/salon-close', { id: other.body.id })).status, 404, 'salon d’un autre espace');
+  assert.equal((await acc('/salon-close', { id: c.body.id })).status, 200);
+  assert.equal((await acc('/salons')).body.salons[0].closed, true);
+  // export de l'activité
+  const log = (await acc('/log')).body.items;
+  for (const a of ['machine renommée', 'machine retirée de la liste', 'accès web révoqué', 'salon fermé']) assert.ok(log.some(l => l.action === a), 'activité : ' + a);
+  // suppression de l'espace : confirmation exigée, puis tout disparaît, code refusé
+  assert.equal((await acc('/delete-space', { confirm: 'oui' })).status, 400);
+  assert.equal((await acc('/delete-space', { confirm: 'SUPPRIMER' })).status, 200);
+  assert.equal((await acc('')).status, 401, 'code refusé');
+  assert.equal((await as(A, 'GET', '/sessions')).status, 401);
+  assert.equal(sql(`SELECT COUNT(*) AS n FROM csm_transcripts WHERE space = '${sha(s.key)}'`)[0].n, 0, 'données en ligne effacées');
+});
+function newerThan(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; }
+
+// ---- 3.96 : codes de contact courts (Collaboration)
+test('codes de contact courts : dépôt par un espace, lecture une seule fois, essais limités', async () => {
+  const s = await space();
+  const h = sha('code-' + crypto.randomBytes(8).toString('hex')), blob = crypto.randomBytes(120).toString('base64url');
+  assert.equal((await fetch(U + '/invites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ h, blob }) })).status, 401, 'dépôt réservé à un espace');
+  assert.equal((await s.j('POST', '/invites', { h: 'pas-hex', blob })).status, 400);
+  assert.equal((await s.j('POST', '/invites', { h, blob })).status, 200);
+  const get = (hh, ip = '10.8.8.8') => fetch(`${U}/invites?h=${hh}`, { headers: { 'cf-connecting-ip': ip } });
+  const r = await get(h);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).blob, blob, 'invitation rendue telle quelle (chiffrée par l’app)');
+  assert.equal((await get(h)).status, 404, 'usage unique');
+  // essais manqués limités par adresse
+  for (let i = 0; i < 30; i++) await get(sha('x' + i), '10.8.8.9');
+  assert.equal((await get(sha('y'), '10.8.8.9')).status, 429);
 });

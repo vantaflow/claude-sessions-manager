@@ -1,5 +1,5 @@
 'use strict';
-// Skills disponibles dans CSM (fenêtre « Skills », Ctrl+Alt+K) : tous les skills que Claude Code peut lancer —
+// Skills disponibles dans CSM (fenêtre « Skills », Ctrl+Alt+K) : tous les skills et commandes que Claude Code peut lancer —
 // personnels, plugins activés, et ceux du dossier de la session active — avec ce que fait chacun. « Lancer » écrit
 // /nom dans la saisie de la session active (on ajoute sa demande puis Entrée) ; ⌨ range un skill sur Ctrl+Maj+1…9.
 (() => {
@@ -53,11 +53,11 @@
     for (const x of shown.filter(x => x.source === 'project')) add(`${t('Dossier de la session active')}${s ? ' · ' + s.name : ''}`, x);
     const item = x => {
       const k = slotOf(x.command);
-      return `<li data-c="${esc(x.command)}"><div class="pmeta"><span class="skName">${esc(x.command)}${x.args ? ` <small>${esc(x.args)}</small>` : ''}</span>
+      return `<li data-c="${esc(x.command)}"><div class="pmeta"><span class="skName">${esc(x.command)}${x.kind === 'command' ? ` <span class="skKind">${t('commande')}</span>` : ''}${x.args ? ` <small>${esc(x.args)}</small>` : ''}</span>
         <span class="acts"><button data-a="key" class="${k ? 'on' : ''}" title="${k ? t('Retirer le raccourci') : t('Donner un raccourci Ctrl+Maj+1…9')}">${k ? `⌨ ${k}` : '⌨'}</button><button data-a="use" title="${t('Écrire la commande dans la saisie de la session active')}">${t('Lancer')}</button></span></div>
         <div class="ptext">${esc(x.description || t('(sans description)'))}</div></li>`;
     };
-    const fav = Object.keys(keys).sort().map(k => ({ k, cmd: keys[k] }));
+    const fav = Object.keys(keys).sort((a, b) => a.localeCompare(b)).map(k => ({ k, cmd: keys[k] }));
     const favHtml = fav.length && !words.length
       ? `<li class="skHead">${t('Raccourcis')}</li><li class="skFav">${fav.map(f => `<button data-f="${esc(f.cmd)}" title="Ctrl+Maj+${f.k}"><kbd>${f.k}</kbd> ${esc(f.cmd)}</button>`).join('')}</li>` : '';
     const body = [...groups].map(([g, l]) => `<li class="skHead">${esc(g)} <small>${l.length}</small></li>${l.map(item).join('')}`).join('');
@@ -70,7 +70,8 @@
       li.querySelector('[data-a=key]').onclick = () => { setSlot(c); render(); };
     });
     ul.querySelectorAll('[data-f]').forEach(b => { b.onclick = () => useSkill(b.dataset.f); });
-    $('#skillCount').textContent = `${list.length} ${t('skill(s)')}`;
+    const nCmd = list.filter(x => x.kind === 'command').length;
+    $('#skillCount').textContent = `${list.length - nCmd} ${t('skill(s)')}${nCmd ? ` · ${nCmd} ${t('commande(s)')}` : ''}`;
   }
 
   F.openSkills = async () => {

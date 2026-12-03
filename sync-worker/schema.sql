@@ -78,3 +78,100 @@ CREATE TABLE IF NOT EXISTS csm_web (
   updatedAt INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS csm_web_space ON csm_web(space);
+
+-- 3.92 : sécurité. Espaces bloqués par l'administrateur (tout accès refusé), ordres d'effacement à distance d'une
+-- machine (exécutés à sa prochaine requête : 410 « wipe »), machines vues (identifiant et nom envoyés par l'app,
+-- pour le backoffice et l'effacement ciblé), libellés de l'administrateur, tentatives de connexion au backoffice.
+CREATE TABLE IF NOT EXISTS csm_blocked (
+  space  TEXT PRIMARY KEY,
+  at     INTEGER NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  origin TEXT NOT NULL DEFAULT 'admin' -- 3.94 : « admin » ou « compte » (l'utilisateur, page Mon compte)
+);
+CREATE TABLE IF NOT EXISTS csm_wipes (
+  space  TEXT NOT NULL,
+  dev    TEXT NOT NULL,
+  at     INTEGER NOT NULL,
+  origin TEXT NOT NULL,              -- « machine » (une autre machine de l'espace) ou « admin »
+  done   INTEGER,                    -- effacement confirmé par la machine
+  PRIMARY KEY (space, dev)
+);
+CREATE TABLE IF NOT EXISTS csm_devices (
+  space TEXT NOT NULL,
+  dev   TEXT NOT NULL,
+  name  TEXT NOT NULL DEFAULT '',
+  seen  INTEGER NOT NULL,
+  ver   TEXT NOT NULL DEFAULT '',     -- 3.94 : version de CSM (en-tête x-csm-version)
+  PRIMARY KEY (space, dev)
+);
+-- nom choisi par l'utilisateur dans CSM (3.93, en-tête x-csm-user) : affiché dans le backoffice tant qu'aucun libellé n'est posé
+CREATE TABLE IF NOT EXISTS csm_space_names (
+  space TEXT PRIMARY KEY,
+  name  TEXT NOT NULL,
+  seen  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS csm_admin_labels (
+  space TEXT PRIMARY KEY,
+  label TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS csm_admin_tries (
+  ip TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS csm_admin_tries_at ON csm_admin_tries(at);
+
+-- 3.94 : page Mon compte (chaque utilisateur gère son espace) et backoffice étendu.
+-- Machines coupées une à une (par l'utilisateur ou l'administrateur) : 403 { blocked, device } à chaque requête.
+CREATE TABLE IF NOT EXISTS csm_device_blocks (
+  space  TEXT NOT NULL,
+  dev    TEXT NOT NULL,
+  at     INTEGER NOT NULL,
+  origin TEXT NOT NULL,              -- « admin » ou « compte »
+  reason TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (space, dev)
+);
+-- Journal des actions (connexions au backoffice, blocages, effacements, place, salons fermés) : 90 jours.
+CREATE TABLE IF NOT EXISTS csm_audit (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  at     INTEGER NOT NULL,
+  actor  TEXT NOT NULL,              -- « admin », « compte », « machine », « serveur »
+  ip     TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  space  TEXT NOT NULL DEFAULT '',
+  dev    TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS csm_audit_at ON csm_audit(at);
+-- Place maximale propre à un espace (octets), à la place de la limite par défaut du stockage.
+CREATE TABLE IF NOT EXISTS csm_quota (
+  space TEXT PRIMARY KEY,
+  bytes INTEGER NOT NULL
+);
+-- Salons créés (depuis la 3.94) : espace créateur et date, pour la liste du backoffice.
+CREATE TABLE IF NOT EXISTS csm_salons (
+  id    TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  at    INTEGER NOT NULL
+);
+-- 3.95 : nom donné à une machine depuis la page Mon compte (prioritaire sur le nom envoyé par l'app).
+CREATE TABLE IF NOT EXISTS csm_device_labels (
+  space TEXT NOT NULL,
+  dev   TEXT NOT NULL,
+  label TEXT NOT NULL,
+  PRIMARY KEY (space, dev)
+);
+CREATE INDEX IF NOT EXISTS csm_salons_space ON csm_salons(space);
+-- 3.96 : codes de contact courts (Collaboration). Le serveur ne garde que l'empreinte du code et l'invitation chiffrée
+-- avec une clé tirée du code (il ne peut pas la lire) ; usage unique, 24 h au plus ; essais limités par adresse.
+CREATE TABLE IF NOT EXISTS csm_invites (
+  h     TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  blob  TEXT NOT NULL,
+  exp   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS csm_invites_space ON csm_invites(space);
+CREATE TABLE IF NOT EXISTS csm_invite_tries (
+  ip TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS csm_invite_tries_at ON csm_invite_tries(at);

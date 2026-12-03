@@ -61,7 +61,7 @@ function macNotificationsAllowed() {
   if (!IS_MAC) return (macNative = true);
   try {
     const bundle = path.resolve(process.execPath, '..', '..', '..');
-    const r = spawnSync('codesign', ['-dv', bundle], { encoding: 'utf8', timeout: 3000 });
+    const r = spawnSync('/usr/bin/codesign', ['-dv', bundle], { encoding: 'utf8', timeout: 3000 });
     const team = (/TeamIdentifier=(.+)/.exec(r.stderr || '') || [])[1];
     macNative = !!team && team.trim() !== 'not set';
   } catch { macNative = false; }
@@ -76,7 +76,7 @@ function notify(title, body, sessionId) {
   // instances de test (fenêtre cachée) : rien n'apparaît sur le bureau de l'utilisateur
   if (process.env.CSM_HIDE_WINDOW) return IS_MAC && !macNotificationsAllowed() ? 'applescript' : Notification.isSupported() ? 'native' : 'unsupported';
   if (IS_MAC && !macNotificationsAllowed()) {
-    execFile('osascript', ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run', title, body], () => { });
+    execFile('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run', title, body], () => { }); // NOSONAR titre et texte passés en argv, jamais dans le script
     return 'applescript';
   }
   if (!Notification.isSupported()) return 'unsupported';
@@ -118,7 +118,13 @@ function loginShellPath() {
   } catch { return process.env.PATH; }
 }
 
-async function ensureServer() {
+// Un seul lancement à la fois (premier démarrage, page en échec de chargement, surveillance) : jamais deux serveurs.
+let starting = null;
+function ensureServer() {
+  if (!starting) starting = startServer().finally(() => { starting = null; });
+  return starting;
+}
+async function startServer() {
   if (await isUp()) return true;
   fs.mkdirSync(DATA, { recursive: true });
   // Electron lui-même en mode Node : aucune installation de Node.js requise. Détaché = survit à l'app.
@@ -126,9 +132,56 @@ async function ensureServer() {
   let sysLang = '';
   try { sysLang = (app.getPreferredSystemLanguages?.()[0] || app.getLocale() || '').slice(0, 2).toLowerCase(); } catch { }
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', PATH: loginShellPath(), CSM_SYS_LANG: sysLang };
-  spawn(process.execPath, [SERVER, `--port=${PORT}`], { cwd: ROOT, env, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  // sortie d'erreur gardée (3.94.1) : un plantage natif (module natif, mémoire) n'écrit rien dans server.log
+  const errLog = path.join(DATA, 'server-stderr.log');
+  let err = 'ignore';
+  try {
+    try { if (fs.statSync(errLog).size > 2e6) fs.renameSync(errLog, errLog + '.1'); } catch { }
+    fs.appendFileSync(errLog, `--- ${new Date().toISOString()} lancement du serveur par l'app ---\n`);
+    err = fs.openSync(errLog, 'a');
+  } catch { }
+  spawn(process.execPath, [SERVER, `--port=${PORT}`], { cwd: ROOT, env, detached: true, stdio: ['ignore', 'ignore', err], windowsHide: true }).unref();
+  if (typeof err === 'number') try { fs.closeSync(err); } catch { }
   for (let i = 0; i < 150; i++) { if (await isUp()) return true; await new Promise(r => setTimeout(r, 200)); }
   return false;
+}
+
+// Surveillance (3.94.1) : le serveur est détaché ; s'il meurt, personne ne le voyait et la fenêtre restait figée
+// sur des statuts périmés. Toutes les 5 s : s'il ne répond pas, on regarde si quelqu'un écoute encore sur le port.
+// Personne (deux fois de suite) : mort, relancé ; la page se reconnecte seule et les sessions reviennent. Port
+// occupé mais sans réponse : serveur figé (il arrive qu'il le soit une minute) : on attend, sans jamais tuer.
+let serverPaused = 0; // arrêt ou relance volontaire en cours
+function portTaken() {
+  return new Promise(resolve => {
+    const sock = require('net').connect({ port: PORT, host: '127.0.0.1' });
+    const done = v => { sock.destroy(); resolve(v); };
+    sock.setTimeout(1500, () => done(true)); // connexion en attente : quelqu'un est là
+    sock.once('connect', () => done(true));
+    sock.once('error', e => done(e.code !== 'ECONNREFUSED'));
+  });
+}
+function watchServer() {
+  let dead = 0, frozenSince = 0, busy = false;
+  setInterval(async () => {
+    if (busy || serverPaused || starting || quitting) return;
+    busy = true;
+    try {
+      if (await isUp()) {
+        if (frozenSince) updLog(`[serveur] répond de nouveau après ${Math.round((Date.now() - frozenSince) / 1000)} s sans réponse`);
+        dead = 0; frozenSince = 0; return;
+      }
+      if (await portTaken()) {
+        dead = 0;
+        if (!frozenSince) { frozenSince = Date.now(); updLog('[serveur] ne répond plus mais tient toujours son port (figé) : on attend'); }
+        return;
+      }
+      if (++dead < 2 || serverPaused) return;
+      updLog('[serveur] arrêté sans prévenir (plus rien sur le port) : relance automatique ; détails dans server.log et server-stderr.log');
+      dead = 0; frozenSince = 0;
+      const ok = await ensureServer();
+      updLog(ok ? '[serveur] relancé : la page se reconnecte' : '[serveur] relance impossible');
+    } catch (e) { updLog(`[serveur] surveillance : ${e.message}`); } finally { busy = false; }
+  }, Number(process.env.CSM_WATCH_MS) || 5000).unref();
 }
 
 const windowAway = () => !win || win.isDestroyed() || !win.isVisible() || win.isMinimized();
@@ -145,6 +198,10 @@ function serverPost(p) {
   });
 }
 async function stopServer() {
+  serverPaused++;
+  try { await stopServerNow(); } finally { setTimeout(() => { serverPaused--; }, 15000); } // le temps de la relance qui suit
+}
+async function stopServerNow() {
   let pid = 0; try { pid = Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8')); } catch { }
   if (await serverPost('/api/shutdown')) for (let i = 0; i < 100 && (await isUp()); i++) await new Promise(r => setTimeout(r, 200));
   if (!(await isUp())) return;
@@ -204,7 +261,7 @@ function createWindow({ hidden = false } = {}) {
     saveState();
     if (quitting) return;
     if (prefs.closeToTray) { e.preventDefault(); toTray(); } // fermer = masquer (notifications, sessions continuent)
-    else if (updates?.readyOnQuit?.()) { e.preventDefault(); quitApp(); } // version prête : installée en quittant
+    else if (updates?.readyOnQuit?.()) { e.preventDefault(); quitApp().catch(() => { }); } // version prête : installée en quittant
     else { quitting = true; } // fermer = quitter l'app ; le serveur et les sessions continuent
   });
   // Réduire : dans la barre des tâches / le Dock, comme toute fenêtre ; la zone de notification se choisit dans
@@ -217,7 +274,7 @@ function createWindow({ hidden = false } = {}) {
   });
   win.on('show', () => updates?.onFocus?.());
   // fermeture de la session Windows ou extinction : synchro tout de suite (le serveur s'arrête avec)
-  win.on('query-session-end', () => { serverPost('/api/sync/now'); });
+  win.on('query-session-end', () => { serverPost('/api/sync/now').catch(() => { }); });
 
   // Affichage tué (mémoire saturée, plantage) ou figé : la fenêtre resterait noire, et Cmd+R n'y peut
   // rien puisqu'il n'y a plus de page pour l'exécuter. On recrée la fenêtre ; serveur et sessions intacts.
@@ -336,7 +393,7 @@ function hardenSession() {
 function trusted(e) { return sameOrigin(e.senderFrame?.url || ''); }
 // pilotage à distance : origine du mandataire local annoncée par la page de cette machine, et page affichée
 let pilotAllowed = '', pilotAt = '';
-const pickedText = new Set(); // chemins .md choisis dans la boîte native, en attente d'écriture
+const pickedText = new Map(); // chemins .md choisis dans la boîte native, en attente d'écriture
 const SAVE_TEXT_MAX = 50 * 1024 * 1024;
 function registerIpc() {
   ipcMain.handle('csm:pick-folder', async (e, initial) => {
@@ -362,15 +419,16 @@ function registerIpc() {
       : { title: 'Exporter les sessions', defaultPath: path.join(dir, base), filters: [{ name: 'Export Claude Sessions', extensions: ['csmx'] }] });
     let file = r.canceled ? null : r.filePath || null;
     if (file && md && !/\.md$/i.test(file)) file += '.md'; // extension retirée dans la boîte : remise
-    if (file && md) { pickedText.add(file); setTimeout(() => pickedText.delete(file), 10 * 60e3); }
+    if (file && md) { pickedText.set(file, file); setTimeout(() => pickedText.delete(file), 10 * 60e3); }
     return file;
   });
   // Écriture d'un texte (.md) : uniquement vers un chemin rendu par la boîte native ci-dessus, une seule fois, taille bornée.
   ipcMain.handle('csm:save-text', async (e, file, text) => {
     if (!trusted(e) || typeof file !== 'string' || typeof text !== 'string') return false;
     if (!pickedText.has(file) || !/\.md$/i.test(file) || Buffer.byteLength(text) > SAVE_TEXT_MAX) return false;
+    const target = pickedText.get(file); // chemin issu de la boîte native, jamais celui reçu par IPC
     pickedText.delete(file);
-    try { await fs.promises.writeFile(file, text, 'utf8'); return true; } catch { return false; }
+    try { await fs.promises.writeFile(target, text, 'utf8'); return true; } catch { return false; }
   });
   ipcMain.on('csm:attention', (e, n) => {
     if (!trusted(e)) return;
@@ -381,7 +439,7 @@ function registerIpc() {
     if (IS_MAC) { if (n > attention && win && !win.isFocused()) app.dock?.bounce?.('informational'); }
     else if (n && win && !win.isFocused()) win.flashFrame(true);
     attention = n;
-    refreshTrayIcon();
+    refreshTrayIcon().catch(() => { });
   });
   ipcMain.on('csm:prefs', (e, p) => {
     if (!trusted(e) || !p || typeof p !== 'object') return;
@@ -389,7 +447,8 @@ function registerIpc() {
   });
   ipcMain.on('csm:focus', e => { if (trusted(e)) showWindow(); });
   ipcMain.on('csm:pilot-origin', (e, origin) => { if (trusted(e) && typeof origin === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(origin)) pilotAllowed = origin; });
-  ipcMain.on('csm:to-tray', e => { if (trusted(e) && tray) toTray(true); });
+  // pas d'icône dans la zone de notification (création impossible) : réduite dans la barre des tâches plutôt que rien
+  ipcMain.on('csm:to-tray', e => { if (!trusted(e)) return; if (tray) toTray(true); else if (win && !win.isDestroyed()) win.minimize(); });
   ipcMain.on('csm:notify', (e, o) => { if (trusted(e) && o && typeof o === 'object') notify(o.title, o.body, typeof o.id === 'string' ? o.id : ''); });
   // Réglages › Notifications › Tester : montre une notification et dit par quel moyen elle passe
   ipcMain.handle('csm:notify-test', e => {
@@ -567,7 +626,7 @@ function buildTray() {
     tray.on('right-click', popup);
   }
   tray.on('double-click', showWindow);
-  refreshTrayIcon();
+  refreshTrayIcon().catch(() => { });
   setInterval(refreshTrayIcon, 15000);
 }
 
@@ -628,7 +687,7 @@ app.on('web-contents-created', (e, wc) => { wc.on('will-attach-webview', ev => e
 
 app.whenReady().then(async () => {
   // mise en veille (capot fermé) ou extinction : ce qui n'est pas encore parti est envoyé avant la coupure
-  for (const ev of ['suspend', 'shutdown', 'lock-screen']) powerMonitor.on(ev, () => { serverPost('/api/sync/now'); });
+  for (const ev of ['suspend', 'shutdown', 'lock-screen']) powerMonitor.on(ev, () => { serverPost('/api/sync/now').catch(() => { }); });
   keepAwakeForRemote();
   hardenSession();
   registerIpc();
@@ -641,6 +700,7 @@ app.whenReady().then(async () => {
     (process.env.CSM_HIDE_WINDOW ? (t, m) => console.error(m) : dialog.showErrorBox)('Claude Sessions', `Le serveur local ne démarre pas.\n\nJournal : ${path.join(DATA, 'server.log')}`);
   }
   createWindow();
+  watchServer();
   // module des mises à jour : s'il plante au lancement, l'erreur est écrite dans update.log (3.59.1 à 3.64.3, une
   // erreur silencieuse ici a bloqué toutes les mises à jour)
   try { updates = setupUpdates(); } catch (e) { updLog(`[maj] module des mises à jour indisponible : ${e.stack || e.message}`); }
@@ -665,7 +725,19 @@ function setupUpdates() {
     beforeInstall: async ({ auto } = {}) => {
       // installée en arrière-plan : l'app revient cachée, sans passer devant ce que tu fais
       if (auto && windowAway()) { try { fs.writeFileSync(HIDDEN_ONCE, '1'); } catch { } }
-      await stopServer(); },
+      let pid = 0; try { pid = Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8')); } catch { }
+      await stopServer();
+      // 3.95.2 : port libéré ne veut pas dire processus fini ; sous Windows, un serveur encore en train de sortir (ses
+      // terminaux, ses modules natifs) garde des fichiers de l'app ouverts et l'installeur silencieux échoue sans rien
+      // dire. On attend sa fin réelle (20 s au plus).
+      if (IS_WIN && pid) {
+        const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+        const t0 = Date.now();
+        while (alive() && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 250));
+        updLog(alive() ? `[maj] serveur (pid ${pid}) toujours là après 20 s : installation quand même` : `[maj] serveur arrêté en ${Math.round((Date.now() - t0) / 100) / 10} s, installation`);
+        await new Promise(r => setTimeout(r, 1500)); // ses processus fils (terminaux) se ferment juste après lui
+      }
+    },
     onState: st => { refreshTray(); if (win && !win.isDestroyed()) win.webContents.send('csm:update-state', st); },
     log: updLog,
   });

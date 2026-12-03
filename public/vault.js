@@ -43,10 +43,10 @@
   }
 
   function wire(box) {
-    box.querySelectorAll('[data-c] button').forEach(b => { b.onclick = async () => { try { await api('POST', `/api/vault/conflict/${b.closest('[data-c]').dataset.c}`, { keep: b.dataset.k }); } catch (e) { err(e); } load(); }; });
+    box.querySelectorAll('[data-c] button').forEach(b => { b.onclick = async () => { try { await api('POST', `/api/vault/conflict/${b.closest('[data-c]').dataset.c}`, { keep: b.dataset.k }); } catch (e) { err(e); } load().catch(() => { }); }; });
     box.querySelectorAll('[data-imp]').forEach(c => { c.onchange = () => { c.checked ? importSel.add(c.dataset.imp) : importSel.delete(c.dataset.imp); }; });
-    box.querySelector('[data-a=impOk]')?.addEventListener('click', async () => { try { const r = await api('POST', '/api/vault/import', { keys: [...importSel] }); toast(`${r.imported} ${t('importé(s)')}`); } catch (e) { err(e); } load(); });
-    box.querySelector('[data-a=impNo]')?.addEventListener('click', async () => { await api('POST', '/api/vault/import', { keys: [] }).catch(err); load(); });
+    box.querySelector('[data-a=impOk]')?.addEventListener('click', async () => { try { const r = await api('POST', '/api/vault/import', { keys: [...importSel] }); toast(`${r.imported} ${t('importé(s)')}`); } catch (e) { err(e); } load().catch(() => { }); });
+    box.querySelector('[data-a=impNo]')?.addEventListener('click', async () => { await api('POST', '/api/vault/import', { keys: [] }).catch(err); load().catch(() => { }); });
     box.querySelectorAll('[data-decl]').forEach(b => { b.onclick = () => { const x = D.declared[+b.dataset.decl]; fillForm({ name: x.name, kind: 'secret', keychain: x.targets.keychain, env: x.targets.env }); }; });
     box.querySelectorAll('.vaultList li[data-id]').forEach(li => li.querySelectorAll('button[data-a]').forEach(b => {
       const id = li.dataset.id, it = D.items.find(x => x.id === id);
@@ -54,7 +54,7 @@
         try {
           if (b.dataset.a === 'copy') {
             if (!confirm(`${t('Copier la valeur de')} « ${it.name} » ${t('dans le presse-papiers ?')}`)) return;
-            clip.copy((await api('POST', `/api/vault/${id}/reveal`)).value); toast(t('Copié'));
+            clip.copy((await api('POST', `/api/vault/${id}/reveal`)).value).catch(() => { }); toast(t('Copié'));
           } else if (b.dataset.a === 'check') {
             b.disabled = true; b.textContent = t('Vérification…');
             const r = await api('POST', `/api/vault/${id}/check`, {});
@@ -73,7 +73,7 @@
             await api('DELETE', `/api/vault/${id}`);
           }
         } catch (e) { err(e); }
-        load();
+        load().catch(() => { });
       };
     }));
   }
@@ -115,19 +115,19 @@
     const kind = $('#vaultKind').value === 'azure-pat' ? 'azure-pat' : 'secret'; // token de service = secret avec sa variable
     const body = { name: $('#vaultName').value, kind, value: $('#vaultValue').value, targets: { keychain: $('#vaultKeychain').value.trim(), env: $('#vaultEnv').value.trim() } };
     try { await withOverwrite(o => api('POST', '/api/vault', { ...body, ...o })); $('#vaultValue').value = ''; $('#vaultName').value = ''; toast(t('Ajouté au coffre')); } catch (e) { return err(e); }
-    load();
+    load().catch(() => { });
   };
   $('#vaultFolderSet').onclick = async () => {
     const cwd = $('#vaultFolder').value.trim();
     if (!cwd) return;
     try { const r = await api('PUT', '/api/vault/folder', { cwd, id: $('#vaultFolderId').value }); toast(r.org ? `${t('Dossier de l’organisation')} ${r.org} : ${t('le PAT qui marche y est choisi tout seul')}` : t('Enregistré')); } catch (e) { return err(e); }
-    load();
+    load().catch(() => { });
   };
   $('#vaultFolderBrowse').onclick = async () => {
     const p = window.csmNative ? await window.csmNative.pickFolder('') : (await api('POST', '/api/pick-folder', { initial: '' }).catch(() => ({}))).path;
     if (p) $('#vaultFolder').value = p;
   };
   const F = window.csmFeatures || (window.csmFeatures = {});
-  F.openVault = () => { if (!dlg.open) dlg.showModal(); load(); };
+  F.openVault = () => { if (!dlg.open) dlg.showModal(); load().catch(() => { }); };
   $('#btnVault')?.addEventListener('click', () => F.openVault());
 })();

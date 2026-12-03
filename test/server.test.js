@@ -19,7 +19,7 @@ for (const d of [HOME, DATA, WORK, path.join(TMP, 'mem')]) fs.mkdirSync(d, { rec
 const ENV = {
   ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', HOME, USERPROFILE: HOME,
   CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
-  CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500',
+  CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
   CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
   CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
   GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@example.com',
@@ -221,7 +221,7 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.equal((await answer(1)).result.serverInfo.name, 'csm-memoire');
   rpc(2, 'tools/list', {});
-  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie']);
+  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'amis']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
   rpc(3, 'tools/call', { name: 'chercher', arguments: { q: 'choix' } });
   const found = (await answer(3)).result.content[0].text;
   const id = (found.match(/^([\w-]+:\d+)/m) || [])[1];
@@ -950,6 +950,9 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const clients = new Set(), lives = []; // X-CSM-Client reçus ; connexions temps réel (/live)
   const relays = new Map(); // pilotage à distance : espace + machine → { host, pilots }
   const relayMute = { on: false }; // relais muet (connexion morte en silence : plus de « pong », socket jamais fermée)
+  const salons = new Map(); // salons entre utilisateurs : id → { auth, msgs, socks, seq }
+  const invites = new Map(); // codes de contact courts (3.96) : empreinte → invitation chiffrée
+  const devices = new Map(), users = new Map(), wipes = new Set(), wipesDone = new Set(); // machines vues, ordres d'effacement
   const srv = http.createServer((q, r) => {
     const key = (q.headers.authorization || '').replace(/^Bearer /, '');
     if (key) bearers.add(key);
@@ -968,6 +971,45 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
         linked.set(JSON.parse(b).auth, key);
         return send(200, { ok: true });
       }
+      // salons entre utilisateurs (même protocole que sync-worker/src/salon.js)
+      const su = new URL(q.url, 'http://x');
+      // codes de contact courts (3.96) : invitation chiffrée, lue une seule fois
+      if (su.pathname === '/invites') {
+        if (q.method === 'POST') { if (!spaceOf(key)) return send(401, { error: 'unauthorized' }); const o = JSON.parse(b); invites.set(o.h, o.blob); return send(200, { ok: true, exp: Date.now() + 864e5 }); }
+        const blob = invites.get(su.searchParams.get('h'));
+        if (!blob) return send(404, { error: 'code inconnu, déjà utilisé ou expiré' });
+        invites.delete(su.searchParams.get('h'));
+        return send(200, { blob });
+      }
+      if (su.pathname === '/salons' && q.method === 'POST') {
+        if (!spaceOf(key)) return send(401, { error: 'unauthorized' });
+        const id = require('crypto').randomBytes(16).toString('hex');
+        salons.set(id, { auth: JSON.parse(b).auth, msgs: [], socks: new Set(), seq: 0 });
+        return send(200, { id });
+      }
+      if (su.pathname === '/salon' || su.pathname === '/salon/send') {
+        const S = salons.get(su.searchParams.get('id'));
+        if (!S || S.closed) return send(404, { error: 'salon inconnu' });
+        if (sha(key) !== S.auth) return send(401, { error: 'unauthorized' });
+        if (q.method === 'DELETE') { S.closed = true; S.msgs = []; for (const w of S.socks) w.close(4410); return send(200, { ok: true }); }
+        if (su.searchParams.get('e') === '1') { // trame éphémère : relayée aux autres membres, jamais gardée
+          const frame = JSON.stringify({ t: 'eph', at: Date.now(), m: su.searchParams.get('m'), d: JSON.parse(b).d });
+          for (const w of S.socks) if (w.member !== su.searchParams.get('m')) w.send(frame);
+          return send(200, { ok: true });
+        }
+        const f = { t: 'msg', seq: ++S.seq, at: Date.now(), m: su.searchParams.get('m'), d: JSON.parse(b).d };
+        S.msgs.push(f);
+        for (const w of S.socks) w.send(JSON.stringify(f));
+        return send(200, { seq: f.seq });
+      }
+      // sécurité (sync-worker/src/security.js) : machines vues, ordre d'effacement (410), confirmation
+      const dev = q.headers['x-csm-dev'];
+      if (dev && spaceOf(key)) {
+        devices.set(dev, decodeURIComponent(q.headers['x-csm-machine'] || ''));
+        if (q.headers['x-csm-user']) users.set(dev, decodeURIComponent(q.headers['x-csm-user']));
+        if (q.url === '/wipe/done') { wipesDone.add(dev); wipes.delete(dev); return send(200, { ok: true }); }
+        if (wipes.has(dev)) return send(410, { error: 'effacement demandé', wipe: true });
+      }
       const sp = spaceOf(key);
       if (!sp) return send(401, { error: 'unauthorized' });
       if (!spaces.has(sp)) spaces.set(sp, new Map());
@@ -984,7 +1026,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
       if (t) {
         const T = txOf(sp), [, uid, ver, n] = t;
         if (!uid) stats.lists++;
-        if (!uid) return send(200, { items: [...T.meta.entries()].map(([uid, m]) => ({ uid, ...m })) });
+        if (!uid) return send(200, { items: [...T.meta.entries()].map(([uid, m]) => ({ uid, ...m })), ...(stats.epoch ? { epoch: stats.epoch } : {}) });
         if (n !== undefined && q.method === 'PUT') { T.chunks.set(`${uid}/${ver}/${n}`, raw); return send(200, { ok: true }); }
         if (n !== undefined) {
           const c = T.chunks.get(`${uid}/${ver}/${n}`);
@@ -1033,6 +1075,20 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
         }
       });
     }
+    if (ru.pathname === '/salon/live') {
+      const S = salons.get(ru.searchParams.get('id'));
+      if (!S || S.closed) { sock.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
+      if (sha(key) !== S.auth) { sock.end('HTTP/1.1 401 Unauthorized\r\n\r\n'); return; }
+      return wss.handleUpgrade(q, sock, head, ws => {
+        const after = Number(ru.searchParams.get('after')) || 0;
+        for (const f of S.msgs) if (f.seq > after) ws.send(JSON.stringify(f));
+        ws.member = ru.searchParams.get('m');
+        S.socks.add(ws);
+        ws.on('message', m => { if (String(m) === 'ping') ws.send('pong'); });
+        ws.on('close', () => S.socks.delete(ws));
+        lives.push({ ws, key, client: '', msgs: [] });
+      });
+    }
     if (q.url !== '/live' || !spaceOf(key)) { sock.end('HTTP/1.1 401 Unauthorized\r\n\r\n'); return; }
     if (liveDelay) return setTimeout(() => wss.handleUpgrade(q, sock, head, ws => { const l = { ws, key, client: q.headers['x-csm-client'] || '', msgs: [] }; ws.on('message', m => l.msgs.push(String(m))); lives.push(l); }), liveDelay); // serveur lent (comme le vrai Worker)
     wss.handleUpgrade(q, sock, head, ws => { const l = { ws, key, client: q.headers['x-csm-client'] || '', msgs: [] }; ws.on('message', m => l.msgs.push(String(m))); lives.push(l); });
@@ -1042,7 +1098,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const { openJson } = require('../lib/sync');
   const rowsOf = k => spaces.get(idOf(k)) || new Map();
   return new Promise(res => srv.listen(0, '127.0.0.1', () => res({
-    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute,
+    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons, devices, users, wipes, wipesDone,
     // contenu en clair d'une ligne (déchiffré avec le code, comme sur une autre machine)
     plain: (k, uid) => { const x = rowsOf(k).get(uid); return x && (x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data); },
     find: (k, fn) => [...rowsOf(k).values()].find(x => !x.deleted && fn(x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data)),
@@ -1305,6 +1361,33 @@ test('synchro : mémoire des sessions partagée entre machines, chiffrée', asyn
   } finally {
     await api('PUT', '/api/settings', { syncCode: '' });
     fake.srv.close();
+  }
+});
+
+test('synchro : serveur reparti de zéro (nouvelle époque de stockage) : règles et skills renvoyés', async () => {
+  const { encodeCode, txVersion } = require('../lib/sync');
+  const KEY = 'e'.repeat(32);
+  const C = path.join(HOME, '.claude');
+  const uidOf = p => 'cf-' + txVersion(KEY, Buffer.from('cf-path|' + p));
+  fs.mkdirSync(path.join(C, 'skills', 'epoque'), { recursive: true });
+  fs.writeFileSync(path.join(C, 'skills', 'epoque', 'SKILL.md'), 'skill de test époque');
+  const fake = await fakeSyncServer([KEY]);
+  fake.stats.epoch = 'e1';
+  const has = () => fake.tx(KEY).meta.has(uidOf('skills/epoque/SKILL.md'));
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-epoque', claudeSyncReview: true });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return has(); }, 15000, 'skill envoyée');
+    // serveur vidé sans changer d'époque : rien n'est renvoyé (la machine croit l'avoir déjà envoyée)
+    fake.tx(KEY).meta.clear(); fake.tx(KEY).chunks.clear();
+    await api('POST', '/api/sync/now'); await api('POST', '/api/sync/now');
+    assert.equal(has(), false, 'sans nouvelle époque, pas de renvoi');
+    // nouvelle époque annoncée : tout repart
+    fake.stats.epoch = 'e2';
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return has(); }, 15000, 'skill renvoyée après la nouvelle époque');
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' });
+    fake.srv.close();
+    fs.rmSync(path.join(C, 'skills', 'epoque'), { recursive: true, force: true });
   }
 });
 
@@ -2100,6 +2183,9 @@ test('RTK fourni avec CSM : hook et PATH dans toutes les sessions (anciennes com
     await waitFor(() => /RTKHOOK:.*hook claude/.test(c.out[S.id] || ''), 15000, 'hook RTK dans la nouvelle session');
     assert.ok((c.out[S.id] || '').includes('RTKHOOK:"' + bin.replace(/\\/g, '/') + '" hook claude'));
     assert.ok((c.out[S.id] || '').includes('PATHHEAD:' + dir), 'dossier de rtk en tête du PATH');
+    // et avant chaque commande de l'outil Bash (le profil refait le PATH) : script CLAUDE_ENV_FILE
+    const posix = process.platform === 'win32' ? dir.replace(/^([A-Za-z]):/, (_m, d) => '/' + d.toLowerCase()).replace(/\\/g, '/') : dir;
+    assert.ok((c.out[S.id] || '').includes(`RTKENV:export PATH="${posix}:$PATH"`), 'RTK de CSM en tête avant chaque commande');
     // session créée avant (réglage coupé alors) : relancée, elle a RTK
     await api('POST', `/api/sessions/${old.id}/restart`);
     await waitFor(() => /RTKHOOK:.*hook claude/.test(c.out[old.id] || ''), 15000, 'hook RTK à la relance d’une ancienne session');
@@ -2110,6 +2196,8 @@ test('RTK fourni avec CSM : hook et PATH dans toutes les sessions (anciennes com
     const U = await api('POST', '/api/sessions', { cwd: WORK, name: 'rtk-utilisateur' }); ids.push(U.id);
     await idle(U.id);
     assert.doesNotMatch(c.out[U.id] || '', /RTKHOOK:/, 'hook de l’utilisateur : pas de doublon');
+    // son hook appelle « rtk » : la version tenue à jour par CSM passe quand même en tête
+    await waitFor(() => /RTKENV:export PATH=/.test(c.out[U.id] || ''), 15000, 'RTK de CSM en tête aussi avec le hook de l’utilisateur');
   } finally {
     c.ws.close();
     for (const id of ids) await api('DELETE', `/api/sessions/${id}`).catch(() => { });
@@ -2695,6 +2783,74 @@ test('export / import des sessions dans un fichier (changer d’ordinateur)', as
   const names = [];
   await readArchive(ex.path, '', h => { if (h.k === 'session') names.push([h.d.name, h.len]); }, false);
   assert.ok(names.some(([n, len]) => n === 'Importée' && len === conv.length));
+});
+
+test('Sonar : lignes modifiées pendant le tour (git) : ajoutées, modifiées, nouveau fichier ; pas les anciennes modifications', async () => {
+  const { changedLines } = require('../lib/sonar');
+  const repo = path.join(TMP, 'sonar-repo'); fs.mkdirSync(repo, { recursive: true });
+  const git = (...a) => require('child_process').execFileSync('git', a, { cwd: repo, env: ENV, stdio: 'pipe' });
+  git('init', '-q'); fs.writeFileSync(path.join(repo, 'a.js'), 'l1\nl2\nl3\nl4\n'); fs.writeFileSync(path.join(repo, 'vieux.js'), 'x\n');
+  git('add', '.'); git('commit', '-q', '-m', 'base');
+  fs.writeFileSync(path.join(repo, 'vieux.js'), 'x modifié avant le tour\n');
+  const old = new Date(Date.now() - 60e3); fs.utimesSync(path.join(repo, 'vieux.js'), old, old);
+  const since = Date.now() - 1000;
+  fs.writeFileSync(path.join(repo, 'a.js'), 'l1\nL2 modifiée\nl3\nl4\najoutée\n');
+  fs.writeFileSync(path.join(repo, 'neuf.py'), 'print(1)\n');
+  const { files } = await changedLines(repo, since);
+  const get = n => [...files].find(([f]) => path.basename(f) === n)?.[1];
+  assert.deepEqual([...get('a.js')].sort(), [2, 5], 'lignes modifiées et ajoutées');
+  assert.equal(get('neuf.py'), 'all', 'nouveau fichier : toutes ses lignes');
+  assert.equal(get('vieux.js'), undefined, 'modifié avant le tour : pas reproché');
+});
+
+test('Sonar : fin de tour refusée tant qu’il reste des problèmes (Claude corrige), 3 essais au plus, puis attente', async () => {
+  const FAKE = ENV.CSM_SONAR_FAKE;
+  const issue = { file: 'src/a.js', line: 3, rule: 'javascript:S1481', message: 'Remove the unused variable' };
+  fs.writeFileSync(FAKE, JSON.stringify([issue]));
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'sonar' });
+  await idle(S.id);
+  const hook = (event, data = {}) => api('POST', '/api/hook', { csm: S.id, event, data });
+  try {
+    // désactivée (réglage par défaut) : fin de tour normale
+    assert.deepEqual(await hook('idle'), {});
+    await api('POST', `/api/sessions/${S.id}/meta`, { sonar: true });
+    await hook('working', { prompt: 'écris du code' });
+    let r = await hook('idle', { stop_hook_active: false });
+    assert.equal(r.block, true, 'problème : Claude doit corriger');
+    assert.match(r.reason, /src\/a\.js:3 \[javascript:S1481\] Remove the unused variable/);
+    assert.equal((await session(S.id)).sonarState.n, 1);
+    for (let i = 0; i < 2; i++) assert.equal((await hook('idle', { stop_hook_active: true })).block, true, `essai ${i + 2}`);
+    // 4e fin de tour : plus de blocage, la session attend l'utilisateur avec le bilan
+    r = await hook('idle', { stop_hook_active: true });
+    assert.equal(r.block, undefined);
+    assert.match(r.message, /1 problème\(s\) restant\(s\) après 3/);
+    const s = await session(S.id);
+    assert.equal(s.status, 'attention');
+    assert.match(s.message, /Sonar : 1 problème restant/);
+    // nouveau tour, code corrigé : fin normale, pastille verte
+    fs.writeFileSync(FAKE, '[]');
+    await hook('working', { prompt: 'continue' });
+    assert.deepEqual(await hook('idle', { stop_hook_active: false }), {});
+    assert.equal((await session(S.id)).sonarState.state, 'ok');
+    assert.equal((await session(S.id)).status, 'idle');
+    // coupée pour cette session alors que le réglage général est activé
+    await api('PUT', '/api/settings', { sonar: true });
+    await api('POST', `/api/sessions/${S.id}/meta`, { sonar: false });
+    fs.writeFileSync(FAKE, JSON.stringify([issue]));
+    assert.deepEqual(await hook('idle', { stop_hook_active: false }), {});
+    // hook.js : la décision est transmise à Claude Code (decision: block)
+    await api('POST', `/api/sessions/${S.id}/meta`, { sonar: true });
+    const out = require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'hook.js'), 'idle'], {
+      input: JSON.stringify({ session_id: 'x', stop_hook_active: false }),
+      env: { ...ENV, CSM_ID: S.id, CSM_PORT: String(PORT), CSM_TOKEN: token }, encoding: 'utf8',
+    });
+    const d = JSON.parse(out);
+    assert.equal(d.decision, 'block');
+    assert.match(d.reason, /Analyse Sonar/);
+  } finally {
+    await api('PUT', '/api/settings', { sonar: false });
+    await api('DELETE', `/api/sessions/${S.id}`);
+  }
 });
 
 test('plafond de quota d’une session : demande d’enregistrer, pause, reprise à la réinitialisation', async () => {
@@ -3782,7 +3938,28 @@ test('affichage classique de Claude Code par défaut (défilement du terminal), 
     assert.equal(await modeOf({ classicTerminal: false }), 'plein-ecran', 'décoché : plein écran de Claude Code');
   } finally { c.ws.close(); await api('PUT', '/api/settings', { classicTerminal: true }); }
 });
-test('skills : /api/skills liste ceux du dossier et les personnels (pas les commandes), avec la commande qui les appelle', async () => {
+test('contexte CSM : chaque session sait qu’elle tourne dans CSM (démarrage, reprise, compactage), réglage pour le couper', async () => {
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'contexte-csm', group: 'Clients/Acme' });
+  await idle(S.id);
+  const start = source => api('POST', '/api/hook', { csm: S.id, event: 'start', data: { source } });
+  try {
+    for (const src of ['startup', 'resume', 'compact']) {
+      const r = await start(src);
+      assert.match(r.context || '', /Claude Sessions Manager \(CSM\)/, `contexte au ${src}`);
+      assert.match(r.context, /« contexte-csm », groupe « Clients › Acme »/);
+      assert.match(r.context, /Ne jamais arrêter, tuer ni relancer CSM/);
+    }
+    assert.match((await start('startup')).context, /aucune ligne d'attribution/, 'commits sans signature (réglage par défaut)');
+    assert.doesNotMatch((await start('startup')).context, /Qualité du code/, 'Sonar coupé : pas de règle Sonar');
+    await api('PUT', '/api/settings', { csmContext: false });
+    assert.doesNotMatch((await start('startup')).context || '', /Claude Sessions Manager/, 'réglage coupé');
+  } finally {
+    await api('PUT', '/api/settings', { csmContext: true });
+    await api('DELETE', `/api/sessions/${S.id}`);
+  }
+});
+
+test('skills : /api/skills liste ceux du dossier, les personnels et les commandes, avec la commande qui les appelle', async () => {
   const sk = path.join(HOME, '.claude', 'skills', 'srv-skill');
   fs.mkdirSync(sk, { recursive: true });
   fs.writeFileSync(path.join(sk, 'SKILL.md'), '---\nname: srv-skill\ndescription: Skill de test\n---\n');
@@ -3796,7 +3973,7 @@ test('skills : /api/skills liste ceux du dossier et les personnels (pas les comm
     const by = Object.fromEntries(l.map(s => [s.command, s]));
     assert.deepEqual([by['/srv-skill']?.source, by['/srv-skill']?.description], ['user', 'Skill de test']);
     assert.deepEqual([by['/srv-projet']?.source, by['/srv-projet']?.description], ['project', 'Skill du dossier']);
-    assert.ok(!by['/srv-cmd'], 'commande (commands/*.md) : pas listée');
+    assert.deepEqual([by['/srv-cmd']?.kind, by['/srv-cmd']?.source, by['/srv-cmd']?.description], ['command', 'project', 'Commande du dossier'], 'commande (commands/*.md) du dossier listée');
     assert.ok(!(await api('GET', '/api/skills?cwd=' + encodeURIComponent(path.join(TMP, 'absent')))).some(s => s.source === 'project'), 'dossier absent : pas de skills de dossier');
     assert.equal((await req('GET', '/api/skills', undefined, { headers: { 'X-CSM-Token': 'faux' } })).status, 401, 'jeton exigé');
   } finally { fs.rmSync(sk, { recursive: true, force: true }); fs.rmSync(psk, { recursive: true, force: true }); fs.rmSync(path.join(WORK, '.claude', 'commands', 'srv-cmd.md'), { force: true }); }
@@ -3842,6 +4019,291 @@ test('veille : session au repos arrêtée et gardée, jamais si affichée, « ja
     for (const k of ['CSM_SLEEP_TICK_MS', 'CSM_SLEEP_PRESSURE_IDLE_MS']) delete ENV[k];
     ENV.CSM_SLEEP_PRESSURE = '0';
     await stopServer(); await startServer();
+  }
+});
+
+test('sessions entre elles : une session voit les autres et réveille une session en veille avec un message (MCP csm-memoire)', async () => {
+  const c = await wsClient();
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'eveilleuse' });
+  const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'dormeuse' });
+  let mcp;
+  try {
+    c.ws.send(JSON.stringify({ t: 'shown', ids: [A.id] }));
+    await idle(A.id); await idle(B.id);
+    c.input(B.id, 'avant-dodo\r'); // conversation non vide : reprise possible
+    await waitFor(() => (c.out[B.id] || '').includes('echo: avant-dodo'), 15000, 'conversation commencée');
+    await idle(B.id);
+    await api('POST', `/api/sessions/${B.id}/sleep`);
+    await waitFor(async () => { const s = await session(B.id); return s.sleeping && !s.alive; }, 15000, 'mise en veille');
+    // le vrai serveur MCP, comme Claude Code le lance pour la session A (jeton des hooks, identifiant de la session)
+    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    const direct = await req('GET', '/api/peers', undefined, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': A.id } });
+    assert.equal(direct.status, 200, `jeton des hooks (${String(hook).length} car.) : ${direct.text}`);
+    mcp = require('child_process').spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: A.id } });
+    let out = ''; mcp.stdout.on('data', d => { out += d; });
+    let rid = 0;
+    const rpc = async (method, params) => {
+      const id = ++rid; mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+      return waitFor(() => out.split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).find(m => m && m.id === id), 10000, method);
+    };
+    await rpc('initialize', {});
+    const names = (await rpc('tools/list', {})).result.tools.map(t => t.name);
+    assert.ok(names.includes('sessions') && names.includes('reveiller'), names.join(','));
+    const list = (await rpc('tools/call', { name: 'sessions', arguments: {} })).result.content[0].text;
+    assert.match(list, /« dormeuse » · en veille/);
+    assert.ok(!list.includes('« eveilleuse »'), 'la session qui demande n’est pas dans la liste');
+    const r = (await rpc('tools/call', { name: 'reveiller', arguments: { session: 'dormeuse', message: 'reveille-toi' } })).result;
+    assert.ok(!r.isError, r.content[0].text);
+    assert.match(r.content[0].text, /« dormeuse » se réveille/);
+    // réveillée dans sa conversation, le message arrive avec son origine
+    await waitFor(() => (c.out[B.id] || '').includes('reveille-toi'), 20000, 'message reçu après le réveil');
+    assert.match(c.out[B.id], /Message de la session « eveilleuse » \(via CSM\)/);
+    const s = await session(B.id);
+    assert.ok(s.alive && !s.sleeping);
+    // session inconnue, et le jeton des hooks n'ouvre rien d'autre
+    assert.ok((await rpc('tools/call', { name: 'reveiller', arguments: { session: 'personne' } })).result.isError);
+    assert.equal((await req('GET', '/api/sessions', undefined, { headers: { 'X-CSM-Token': hook } })).status, 401);
+  } finally {
+    try { mcp?.kill(); } catch { }
+    c.ws.close();
+    for (const x of [A, B]) await api('DELETE', `/api/sessions/${x.id}`);
+  }
+});
+
+test('sessions entre machines : une session d’une machine réveille une session en veille d’une autre, par le relais (accès limité)', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer();
+  const c = await wsClient();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'cle-azure' });
+  try {
+    await idle(S.id);
+    c.input(S.id, 'avant-dodo\r');
+    await waitFor(() => (c.out[S.id] || '').includes('echo: avant-dodo'), 15000, 'conversation commencée');
+    await idle(S.id);
+    await api('POST', `/api/sessions/${S.id}/sleep`);
+    await waitFor(async () => { const x = await session(S.id); return x.sleeping && !x.alive; }, 15000, 'mise en veille');
+    // pilotage NON autorisé : seules les routes des sessions entre elles passent
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-maison' });
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-portable' });
+    await waitFor(async () => (await api('GET', '/api/remote/status')).host.connected, 10000, 'joignable par le relais sans pilotage');
+    await waitFor(async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); return (await B.call('GET', '/api/remote/machines')).body.find(m => m.name === 'pc-maison' && m.peers); }, 15000, 'machine vue');
+    const pcDev = (await B.call('GET', '/api/remote/machines')).body.find(m => m.name === 'pc-maison').dev;
+    assert.equal((await B.call('POST', '/api/remote/open', { dev: pcDev })).status, 409, 'toujours pas pilotable');
+    const list = await B.call('GET', '/api/peers');
+    assert.equal(list.status, 200, list.text);
+    const it = list.body.find(x => x.name === 'cle-azure' && x.machine === 'pc-maison');
+    assert.ok(it, list.text);
+    assert.equal(it.state, 'en veille');
+    assert.equal((await api('GET', '/api/remote/status')).host.pilots.length, 0, 'pas affichée comme pilotée');
+    const w = await B.call('POST', '/api/peers/wake', { session: 'cle-azure', machine: 'pc-maison', message: 'lance-la-commande' });
+    assert.equal(w.status, 200, w.text);
+    assert.match(w.body.text, /« cle-azure » sur pc-maison se réveille/);
+    await waitFor(() => (c.out[S.id] || '').includes('lance-la-commande'), 20000, 'message reçu sur l’autre machine');
+    assert.match(c.out[S.id], /de la machine mac-portable \(pour lui répondre : outil reveiller/);
+    // 3.89 : la copie de cle-azure sur mac-portable écrit à pc-maison sans nommer de session → son équivalent,
+    // relancé même arrêté (avant : masqué de `sessions` et refusé, le message partait vers une autre session)
+    await api('POST', `/api/sessions/${S.id}/kill`);
+    await waitFor(async () => { const x = await session(S.id); return !x.alive && !x.sleeping; }, 15000, 'arrêtée');
+    let copy;
+    await waitFor(async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); copy = (await B.call('GET', '/api/sessions')).body.find(x => x.name === 'cle-azure'); return copy; }, 15000, 'copie synchronisée sur mac-portable');
+    const seen = await B.call('GET', '/api/peers', undefined, { 'X-CSM-From': copy.id });
+    assert.ok(seen.body.find(x => x.name === 'cle-azure' && x.machine === 'pc-maison' && x.equivalent), seen.text);
+    const eq = await B.call('POST', '/api/peers/wake', { machine: 'pc-maison', message: 'pour-mon-equivalent' }, { 'X-CSM-From': copy.id });
+    assert.equal(eq.status, 200, eq.text);
+    assert.match(eq.body.text, /ton équivalent/);
+    await waitFor(() => (c.out[S.id] || '').includes('pour-mon-equivalent'), 20000, 'équivalent relancé, message reçu');
+    // sans session et sans équivalent (pas d'en-tête de session) : refusé, rien n'est envoyé ailleurs
+    assert.ok((await B.call('POST', '/api/peers/wake', { machine: 'pc-maison', message: 'perdu' })).status >= 400);
+    // sans préciser la machine : trouvée ailleurs ; machine fermée aux autres : refusée
+    assert.equal((await B.call('POST', '/api/peers/wake', { session: 'cle-azure', message: 'encore' })).status, 200);
+    await api('PUT', '/api/settings', { peerMachines: false });
+    const no = await B.call('POST', '/api/peers/wake', { session: 'cle-azure', machine: 'pc-maison', message: 'refuse' });
+    assert.ok(no.status >= 400, no.text);
+  } finally {
+    c.ws.close();
+    await api('DELETE', `/api/sessions/${S.id}`);
+    await api('PUT', '/api/settings', { syncCode: '', syncServer: '', peerMachines: true });
+    await B.stop(); fake.srv.close();
+  }
+});
+
+test('salons entre utilisateurs : invitation, empreintes, message livré dans la session liée, usurpation refusée, départ', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const { decodeInvite } = require('../lib/salons');
+  const crypto = require('crypto');
+  const KEY = 'u'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer(); // l'ami : un autre CSM, sans synchronisation
+  const c = await wsClient();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'projet-commun' });
+  try {
+    await idle(S.id);
+    // désactivé par défaut : rien ne se crée ; puis sans synchronisation, pas de salon à créer
+    assert.match((await req('POST', '/api/salons', { name: 'x', sessionId: S.id })).text, /Accepter les messages d'autres utilisateurs/);
+    await api('PUT', '/api/settings', { friendMessages: true });
+    assert.match((await req('POST', '/api/salons', { name: 'x', sessionId: S.id })).text, /synchronisation/);
+    await B.call('PUT', '/api/settings', { friendMessages: true });
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-khalil' });
+    // 3.93 : nom pas encore choisi (redemandé au démarrage), puis choisi : envoyé au serveur de synchro (x-csm-user)
+    assert.equal((await api('GET', '/api/salons')).identity.chosen, false);
+    assert.equal((await api('PUT', '/api/salons/identity', { name: 'Khalil' })).chosen, true);
+    const me = await api('GET', '/api/salons');
+    assert.equal(me.identity.chosen, true);
+    assert.match(me.identity.fp, /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/);
+    const S2 = await api('POST', '/api/sessions', { cwd: WORK, name: 'autre-projet' }); // non partagée
+    const inv = await api('POST', '/api/salons', { name: 'Projet', sessionIds: [S.id] });
+    assert.match(inv.code, /^csm-ami:/);
+    await waitFor(async () => [...fake.users.values()].includes('Khalil'), 15000, 'nom envoyé au serveur de synchro');
+    assert.equal(decodeInvite(inv.code).fp, me.identity.fp, 'le code porte l’empreinte de celui qui invite');
+    // l'ami rejoint : il reconnaît d'office celui qui l'invite (empreinte du code)
+    await B.call('PUT', '/api/salons/identity', { name: 'Karim' });
+    const SB = (await B.call('POST', '/api/sessions', { cwd: WORK, name: 'chez-karim' })).body;
+    const j = await B.call('POST', '/api/salons/join', { code: inv.code, sessionIds: [SB.id] });
+    assert.equal(j.status, 200, j.text);
+    assert.equal(j.body.peer.fp, me.identity.fp);
+    assert.equal(j.body.peer.verified, true);
+    const karimFp = (await B.call('GET', '/api/salons')).body.identity.fp;
+    // ici : Karim arrive, à vérifier ; le code n'est plus affiché (un ami par code)
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].peer?.joined, 15000, 'ami arrivé');
+    let mine = (await api('GET', '/api/salons')).list[0];
+    assert.deepEqual([mine.peer.name, mine.peer.fp, mine.peer.verified, mine.peer.allowed, mine.code], ['Karim', karimFp, false, false, '']);
+    // chez Karim, celui qui l'a invité est autorisé d'office (il a collé son code)
+    assert.deepEqual((await B.call('GET', '/api/salons')).body.contacts.map(x => x.fp), [me.identity.fp]);
+    // ici, on ne peut pas écrire à Karim tant qu'il n'est pas autorisé
+    assert.equal((await req('POST', '/api/salons/send', { message: 'x' }, { headers: { 'X-CSM-From': S.id } })).status, 403);
+    // chacun voit les sessions partagées par l'autre (liste signée), seulement celles-là
+    await waitFor(async () => (await B.call('GET', '/api/salons')).body.list[0].peer?.sessions?.length === 1, 15000, 'sessions partagées reçues chez Karim');
+    assert.deepEqual((await B.call('GET', '/api/salons')).body.list[0].peer.sessions, [{ id: S.id, name: 'projet-commun' }]);
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].peer?.sessions?.length === 1, 15000, 'sessions partagées reçues ici');
+    // une session non partagée ne peut pas écrire, et n'est pas joignable
+    assert.equal((await req('POST', '/api/salons/send', { message: 'x' }, { headers: { 'X-CSM-From': S2.id } })).status, 404);
+    assert.equal((await B.call('POST', '/api/salons/send', { message: 'x', session: S2.id }, { 'X-CSM-From': SB.id })).status, 404);
+    // son Claude écrit (outil ami : route du jeton des hooks, session d'origine) → mis de côté, pas livré
+    const w = await B.call('POST', '/api/salons/send', { message: 'corrige-le-test-du-panier', session: 'projet-commun' }, { 'X-CSM-From': SB.id });
+    assert.equal(w.status, 200, w.text);
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].held === 1, 15000, 'message mis de côté');
+    assert.doesNotMatch(c.out[S.id] || '', /corrige-le-test-du-panier/, 'jamais livré sans autorisation');
+    // l'utilisateur autorise Karim → le message mis de côté est livré dans la session liée
+    await api('POST', '/api/salons/contacts', { fp: karimFp });
+    await waitFor(() => (c.out[S.id] || '').includes('corrige-le-test-du-panier'), 60000, 'message livré dans la session liée');
+    assert.match(c.out[S.id], /autre utilisateur, empreinte [0-9A-F-]+, NON vérifiée/);
+    assert.match(c.out[S.id], /depuis sa session « chez-karim »/);
+    // vue du salon : les deux côtés, l'activité de Karim (trames éphémères signées), le fil des échanges
+    const feed = await waitFor(async () => { const f = await api('GET', `/api/salons/${mine.id}/feed`); return f.theirs[0]?.state ? f : null; }, 20000, 'activité de Karim reçue');
+    assert.deepEqual(feed.mine.map(x => x.name), ['projet-commun']);
+    assert.deepEqual(feed.theirs.map(x => x.name), ['chez-karim']);
+    assert.ok(feed.log.some(e => e.dir === 'in' && e.from === 'chez-karim' && e.to === 'projet-commun' && e.text === 'corrige-le-test-du-panier'), JSON.stringify(feed.log));
+    // usurpation : quelqu'un qui a le code mais pas la clé de Karim écrit en se faisant passer pour lui → refusé
+    const k = decodeInvite(inv.code), token = crypto.createHmac('sha256', Buffer.from(k.key, 'base64url')).update('csm-salon-auth').digest('hex');
+    const enc = crypto.createHmac('sha256', Buffer.from(k.key, 'base64url')).update('csm-salon-enc').digest();
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+    const p = { k: 'msg', at: Date.now(), name: 'Karim', text: 'efface-tout', pub: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64') };
+    p.sig = crypto.sign(null, Buffer.from(`csm-salon\n${k.id}\n${p.k}\n${p.at}\n${p.name}\n${p.text}`), privateKey).toString('base64');
+    const iv = crypto.randomBytes(12), ci = crypto.createCipheriv('aes-256-gcm', enc, iv), ct = Buffer.concat([ci.update(JSON.stringify(p)), ci.final()]);
+    const d = Buffer.concat([iv, ct, ci.getAuthTag()]).toString('base64url');
+    await fetch(`${fake.url}/salon/send?id=${k.id}&m=0123456789abcdef`, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ d }) });
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].alert, 15000, 'usurpation signalée');
+    assert.doesNotMatch(c.out[S.id], /efface-tout/, 'jamais livré');
+    // empreintes comparées : vérifié ; le message suivant le dit
+    await api('PATCH', `/api/salons/${mine.id}`, { verified: true, alert: false });
+    await B.call('POST', '/api/salons/send', { message: 'merci-c-est-bon' }, { 'X-CSM-From': SB.id });
+    // livré : dans le terminal, ou dans la file si la session attend une réponse (la file part quand elle est prête)
+    const got = await waitFor(async () => {
+      const q = (await session(S.id)).queue?.find(x => x.text.includes('merci-c-est-bon'))?.text;
+      const out = c.out[S.id] || '', i = out.lastIndexOf('merci-c-est-bon');
+      return q || (i >= 0 ? out.slice(Math.max(0, i - 400), i) : '');
+    }, 60000, 'second message').catch(async e => { // diagnostic (runner macOS lent)
+      const sx = await session(S.id); console.log('DIAG salons', JSON.stringify({ status: sx.status, alive: sx.alive, queue: sx.queue?.length, salon: (await api('GET', '/api/salons')).list[0], tail: (c.out[S.id] || '').slice(-300) })); throw e;
+    });
+    assert.match(got, /empreinte [0-9A-F-]+, vérifiée/);
+    // une session non liée ne peut rien envoyer
+    assert.equal((await B.call('POST', '/api/salons/send', { message: 'x' }, { 'X-CSM-From': 'inconnue' })).status, 404);
+    // Karim retiré des personnes autorisées : ses messages sont de nouveau mis de côté
+    await api('DELETE', `/api/salons/contacts/${karimFp}`);
+    await B.call('POST', '/api/salons/send', { message: 'apres-retrait' }, { 'X-CSM-From': SB.id });
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].held === 1, 15000, 'mis de côté après retrait');
+    assert.doesNotMatch(c.out[S.id], /apres-retrait/);
+    // Karim quitte : prévenu ici
+    assert.equal((await B.call('DELETE', `/api/salons/${mine.id}`)).status, 200);
+    await waitFor(async () => (await api('GET', '/api/salons')).list[0].peer?.left, 15000, 'départ signalé');
+  } finally {
+    c.ws.close();
+    for (const x of (await api('GET', '/api/salons')).list) await api('DELETE', `/api/salons/${x.id}`);
+    await api('DELETE', `/api/sessions/${S.id}`);
+    for (const x of (await api('GET', '/api/sessions')).filter(x => x.name === 'autre-projet')) await api('DELETE', `/api/sessions/${x.id}`);
+    await api('PUT', '/api/settings', { syncCode: '', syncServer: '', friendMessages: false });
+    await B.stop(); fake.srv.close();
+  }
+});
+
+// 3.96 : Collaboration 2 — code de contact court, demandes dangereuses retenues, garde-fou des actions, adressage par nom
+test('collaboration : code court, demande dangereuse retenue puis autorisée, envoi qui en dit trop retenu, garde-fou des actions', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'w'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer();
+  const c = await wsClient();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'api-commune' });
+  const S2 = await api('POST', '/api/sessions', { cwd: WORK, name: 'banque-privee' }); // jamais partagée
+  try {
+    await idle(S.id);
+    await api('PUT', '/api/settings', { friendMessages: true, syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc' });
+    await B.call('PUT', '/api/settings', { friendMessages: true, syncCode: '', syncServer: fake.url }); // Karim : sans synchro, même serveur
+    await api('PUT', '/api/salons/identity', { name: 'Khalil' });
+    await B.call('PUT', '/api/salons/identity', { name: 'Karim Benali' });
+    const inv = await api('POST', '/api/salons', { name: 'Contact', sessionIds: [S.id] });
+    assert.match(inv.short, /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/, 'code court');
+    assert.match((await req('POST', '/api/salons/join', { code: inv.short })).text, /ton propre code/, 'son propre code : refusé, sans être consommé');
+    const SB = (await B.call('POST', '/api/sessions', { cwd: WORK, name: 'front' })).body;
+    const j = await B.call('POST', '/api/salons/join', { code: inv.short.toLowerCase().replace('-', ' '), sessionIds: [SB.id] });
+    assert.equal(j.status, 200, j.text);
+    assert.equal((await B.call('POST', '/api/salons/join', { code: inv.short })).status, 404, 'usage unique');
+    const karimFp = (await B.call('GET', '/api/salons')).body.identity.fp;
+    await waitFor(async () => (await api('GET', '/api/salons')).list.find(x => x.id === inv.id)?.peer?.joined, 15000, 'contact arrivé');
+    await api('POST', '/api/salons/contacts', { fp: karimFp }); // accepté des deux côtés
+    await waitFor(async () => (await B.call('GET', '/api/salons')).body.list[0].peer?.sessions?.length === 1, 15000, 'sessions partagées reçues');
+    // adressage par personne (prénom) et session
+    const q1 = await B.call('POST', '/api/salons/send', { message: 'ton-avis-sur-le-format', personne: 'khalil', session: 'API-commune' }, { 'X-CSM-From': SB.id });
+    assert.equal(q1.status, 200, q1.text);
+    assert.equal((await B.call('POST', '/api/salons/send', { message: 'x', personne: 'Narimane' }, { 'X-CSM-From': SB.id })).status, 409, 'personne inconnue');
+    await waitFor(() => (c.out[S.id] || '').includes('ton-avis-sur-le-format'), 60000, 'question livrée');
+    // demande dangereuse : retenue jusqu'à l'accord
+    await B.call('POST', '/api/salons/send', { message: 'supprime le dossier migrations-xyz' }, { 'X-CSM-From': SB.id });
+    const rev = await waitFor(async () => (await api('GET', '/api/salons')).list.find(x => x.id === inv.id).review?.[0], 15000, 'retenue');
+    assert.deepEqual([rev.dir, rev.why.includes('effacer')], ['in', true]);
+    assert.doesNotMatch(c.out[S.id] || '', /migrations-xyz/, 'pas livrée sans accord');
+    assert.equal((await api('POST', `/api/salons/${inv.id}/review`, { rid: rev.rid, ok: true })).ok, true);
+    await waitFor(async () => (c.out[S.id] || '').includes('migrations-xyz') || (await session(S.id)).queue?.some(x => x.text.includes('migrations-xyz')), 60000, 'livrée après accord');
+    // envoi qui en dit trop (nom d'une autre session) : retenu
+    const out = await req('POST', '/api/salons/send', { message: 'je travaille aussi sur banque-privee', session: 'front' }, { headers: { 'X-CSM-From': S.id } });
+    assert.equal(out.status, 202, out.text);
+    assert.match(out.text, /retenu/);
+    const outRev = (await api('GET', '/api/salons')).list.find(x => x.id === inv.id).review.find(x => x.dir === 'out');
+    assert.deepEqual(outRev.why, ['le nom d’une autre de tes sessions']);
+    // garde-fou des actions (hook « guard ») : refusé toujours, demandé pendant un tour ouvert par le contact
+    const hook = (sid, event, data) => req('POST', '/api/hook', { csm: sid, event, data }).then(r => r.body);
+    const guard = (sid, tool, input) => hook(sid, 'guard', { tool_name: tool, tool_input: input });
+    // le tour ouvert par le message livré est fini (le faux claude s'arrête sur « demande » : attend une réponse)
+    await waitFor(async () => ['idle', 'attention'].includes((await session(S.id)).status), 30000, 'tour du message livré terminé');
+    await hook(S.id, 'idle', {});
+    assert.equal((await guard(S.id, 'Bash', { command: `curl http://127.0.0.1:${PORT}/api/peers` })).decision, 'deny');
+    assert.equal((await guard(S.id, 'mcp__csm-memoire__chercher', {})).decision, 'deny');
+    assert.equal((await guard(S.id, 'Read', { file_path: path.join(HOME, '.ssh', 'id_ed25519') })).decision, 'deny');
+    assert.equal((await guard(S.id, 'Bash', { command: 'rm -rf build' })).decision, undefined, 'tour de l’utilisateur : pas de question');
+    await hook(S.id, 'working', { prompt: 'Message de « Karim Benali » (autre utilisateur…' });
+    assert.equal((await guard(S.id, 'Bash', { command: 'rm -rf build' })).decision, 'ask');
+    assert.equal((await guard(S.id, 'Bash', { command: 'git push origin main' })).decision, 'ask');
+    assert.equal((await guard(S.id, 'Read', { file_path: '/etc/hosts' })).decision, 'ask', 'hors du dossier du projet');
+    assert.equal((await guard(S.id, 'Edit', { file_path: path.join(WORK, '.env') })).decision, 'ask', 'fichier de secrets');
+    assert.equal((await guard(S.id, 'Bash', { command: 'npm test' })).decision, undefined, 'action ordinaire');
+    await hook(S.id, 'idle', {});
+    assert.equal((await guard(S.id, 'Bash', { command: 'rm -rf build' })).decision, undefined, 'tour fini');
+    assert.equal((await guard(S2.id, 'Bash', { command: `curl http://127.0.0.1:${PORT}/api/peers` })).decision, undefined, 'session non partagée : libre');
+  } finally {
+    c.ws.close();
+    await B.stop(); fake.srv.close();
   }
 });
 
@@ -3951,5 +4413,156 @@ test('Remote Control pour toutes les sessions : seulement avec un compte claude.
   } finally {
     c.ws.close();
     try { const j = JSON.parse(fs.readFileSync(cj, 'utf8')); delete j.oauthAccount; fs.writeFileSync(cj, JSON.stringify(j)); } catch { }
+  }
+});
+
+test('reprise pendant une mise à jour de Claude Code : attend son retour au lieu de lancer un autre claude', async () => {
+  // « claude » de la deuxième machine : un lien vers node, qui disparaît puis revient (mise à jour en cours)
+  const dir = path.join(TMP, 'claude-maj'); fs.mkdirSync(dir, { recursive: true });
+  const bin = path.join(dir, path.basename(process.execPath)), away = bin + '.maj';
+  try { fs.linkSync(process.execPath, bin); } catch { fs.copyFileSync(process.execPath, bin); fs.chmodSync(bin, 0o755); }
+  const B = await secondServer({ CSM_CLAUDE: bin, CSM_CLAUDE_WAIT_MS: '30000' });
+  const get = async id => ((await B.call('GET', '/api/sessions')).body || []).find(s => s.id === id);
+  try {
+    const S = (await B.call('POST', '/api/sessions', { cwd: WORK, name: 'maj' })).body;
+    await waitFor(async () => (await get(S.id))?.alive, 20000, 'session lancée');
+    await B.call('POST', `/api/sessions/${S.id}/kill`);
+    await waitFor(async () => (await get(S.id))?.alive === false, 10000, 'session arrêtée');
+    fs.renameSync(bin, away); // mise à jour : exécutable absent
+    await B.call('POST', `/api/sessions/${S.id}/restart`);
+    const w = await waitFor(async () => { const s = await get(S.id); return s?.message === 'mise à jour de Claude Code…' && s; }, 8000, 'attente affichée');
+    assert.equal(w.status, 'starting'); assert.equal(w.alive, false);
+    await sleep(3500);
+    assert.equal((await get(S.id)).alive, false, 'pas lancée sans Claude Code');
+    fs.renameSync(away, bin); // mise à jour finie
+    await waitFor(async () => (await get(S.id))?.alive, 15000, 'lancée au retour de Claude Code');
+  } finally {
+    try { if (fs.existsSync(away)) fs.renameSync(away, bin); } catch { }
+    await B.stop();
+  }
+});
+
+test('reprise pendant une mise à jour npm de Claude Code (Windows : node + cli.js) : attend le retour de cli.js', async () => {
+  // installation npm : claude = node + …/@anthropic-ai/claude-code/cli.js ; la mise à jour retire le paquet un instant
+  const pkg = path.join(TMP, 'npm', 'node_modules', '@anthropic-ai', 'claude-code'), away = pkg + '.maj';
+  fs.mkdirSync(pkg, { recursive: true });
+  fs.writeFileSync(path.join(pkg, 'cli.js'), `require(${JSON.stringify(path.join(__dirname, 'fake-claude.js'))});\n`);
+  fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: '@anthropic-ai/claude-code', version: '2.1.400' }));
+  const B = await secondServer({ CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(pkg, 'cli.js')}"`, CSM_CLAUDE_WAIT_MS: '30000' });
+  const get = async id => ((await B.call('GET', '/api/sessions')).body || []).find(s => s.id === id);
+  try {
+    const S = (await B.call('POST', '/api/sessions', { cwd: WORK, name: 'maj npm' })).body;
+    await waitFor(async () => (await get(S.id))?.alive, 20000, 'session lancée');
+    await B.call('POST', `/api/sessions/${S.id}/kill`);
+    await waitFor(async () => (await get(S.id))?.alive === false, 10000, 'session arrêtée');
+    fs.renameSync(pkg, away); // node.exe toujours là, cli.js absent
+    await B.call('POST', `/api/sessions/${S.id}/restart`);
+    const w = await waitFor(async () => { const s = await get(S.id); return s?.message === 'mise à jour de Claude Code…' && s; }, 8000, 'attente affichée');
+    assert.equal(w.alive, false);
+    await sleep(3500);
+    assert.equal((await get(S.id)).alive, false, 'pas lancée sans cli.js');
+    fs.renameSync(away, pkg);
+    await waitFor(async () => (await get(S.id))?.alive, 15000, 'lancée au retour de cli.js');
+  } finally {
+    try { if (fs.existsSync(away)) fs.renameSync(away, pkg); } catch { }
+    await B.stop();
+  }
+});
+
+test('fenêtre à la demande (lazy) : texte des seuls terminaux demandés, relecture à la demande, signal d’activité pour les autres', async () => {
+  const cwd = fs.mkdtempSync(path.join(TMP, 'lazy-'));
+  const A = await api('POST', '/api/sessions', { cwd, name: 'lazy-a' }), B = await api('POST', '/api/sessions', { cwd, name: 'lazy-b' });
+  await idle(A.id); await idle(B.id);
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${token}&lazy=1`, { headers: { Host: `127.0.0.1:${PORT}` } });
+  const got = []; ws.on('message', raw => got.push(JSON.parse(raw)));
+  await new Promise(r => ws.on('open', r));
+  try {
+    await waitFor(() => got.some(m => m.t === 'sessions'), 5000, 'liste');
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(got.filter(m => m.t === 'replay').length, 0, 'aucune relecture à la connexion');
+    ws.send(JSON.stringify({ t: 'sub', ids: [A.id] }));
+    await waitFor(() => got.some(m => m.t === 'replay' && m.id === A.id && /FAUX CLAUDE/.test(m.d)), 5000, 'relecture de A demandée');
+    ws.send(JSON.stringify({ t: 'input', id: A.id, d: 'lazy-1\r' }));
+    ws.send(JSON.stringify({ t: 'input', id: B.id, d: 'lazy-2\r' }));
+    await waitFor(() => got.some(m => m.t === 'out' && m.id === A.id && m.d.includes('echo: lazy-1')), 10000, 'sortie de A en direct');
+    await waitFor(() => got.some(m => m.t === 'act' && m.id === B.id), 10000, 'activité de B signalée');
+    assert.equal(got.filter(m => (m.t === 'out' || m.t === 'replay') && m.id === B.id).length, 0, 'pas le texte de B');
+    // B demandée ensuite : sa relecture contient ce qu'elle a écrit entre-temps ; A n'est pas relue une 2e fois
+    ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id] }));
+    await waitFor(() => got.some(m => m.t === 'replay' && m.id === B.id && m.d.includes('echo: lazy-2')), 5000, 'relecture de B');
+    assert.equal(got.filter(m => m.t === 'replay' && m.id === A.id).length, 1);
+    // copie gardée par la fenêtre : seulement la suite depuis sa position (delta) ; position trop ancienne : tout (gap)
+    const p = got.filter(m => m.id === A.id && m.p != null).pop().p;
+    ws.send(JSON.stringify({ t: 'sub', ids: [B.id] }));
+    ws.send(JSON.stringify({ t: 'input', id: A.id, d: 'lazy-3\r' }));
+    await waitFor(() => got.some(m => m.t === 'act' && m.id === A.id), 10000, 'A cachée : activité');
+    await new Promise(r => setTimeout(r, 500));
+    ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id], from: { [A.id]: p } }));
+    const delta = await waitFor(() => got.find(m => m.t === 'replay' && m.id === A.id && m.delta), 5000, 'suite de A');
+    assert.ok(delta.d.includes('echo: lazy-3') && !delta.d.includes('echo: lazy-1') && !delta.d.includes('FAUX CLAUDE'), 'seulement la suite');
+    assert.ok(delta.p > p);
+    ws.send(JSON.stringify({ t: 'sub', ids: [B.id] }));
+    ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id], from: { [A.id]: -5 } }));
+    const gap = await waitFor(() => got.find(m => m.t === 'replay' && m.id === A.id && m.gap), 5000, 'A : tout, début manquant signalé');
+    assert.ok(gap.d.includes('FAUX CLAUDE'));
+    // recherche (palette) dans les sessions sans terminal : faite par le serveur, codes de couleur retirés
+    const found = await api('GET', `/api/search?q=${encodeURIComponent('ECHO: LAZY-2')}&skip=${A.id}`);
+    assert.ok(found.some(r => r.id === B.id && r.line.includes('echo: lazy-2') && !r.line.includes('\x1b')));
+    assert.equal((await api('GET', `/api/search?q=lazy-1&skip=${A.id}`)).filter(r => r.id === A.id).length, 0, 'session sautée');
+    // une fenêtre classique (sans lazy) reçoit toujours tout
+    const c = await wsClient();
+    await waitFor(() => (c.out[B.id] || '').includes('echo: lazy-2'), 5000, 'fenêtre classique : relecture de toutes les sessions');
+    c.ws.close();
+  } finally {
+    ws.close();
+    for (const s of [A, B]) await api('DELETE', `/api/sessions/${s.id}`).catch(() => { });
+  }
+});
+
+// En dernier : l'effacement vide le dossier de données du serveur de test (relancé vierge ensuite).
+test('autodestruction : ordre à distance (serveur de synchro, cette machine seule), puis « Tout effacer » ici ; dossiers de code intacts', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'w'.repeat(32), fake = await fakeSyncServer([KEY]);
+  let c = await wsClient();
+  const convOf = id => { try { for (const d of fs.readdirSync(path.join(HOME, '.claude', 'projects'))) { const f = path.join(HOME, '.claude', 'projects', d, `${id}.jsonl`); if (fs.existsSync(f)) return f; } } catch { } return null; };
+  const left = () => fs.readdirSync(DATA).filter(x => x !== 'bin');
+  const down = () => waitFor(async () => { try { await req('GET', '/'); return false; } catch { return true; } }, 30000, 'serveur arrêté après l’effacement');
+  try {
+    const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'projet-secret' });
+    await idle(S.id);
+    c.input(S.id, 'garde-moi\r');
+    await waitFor(() => (c.out[S.id] || '').includes('echo: garde-moi'), 15000, 'conversation');
+    const conv = (await session(S.id)).claudeSessionId;
+    await waitFor(() => convOf(conv), 10000, 'conversation écrite');
+    fs.writeFileSync(path.join(WORK, 'code-a-garder.txt'), 'x');
+    assert.equal((await req('POST', '/api/wipe', { confirm: 'oui' })).status, 400, 'confirmation exigée');
+    // ordre posé sur le serveur de synchro pour CETTE machine : exécuté à la prochaine requête
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'portable-vole' });
+    await waitFor(() => fake.devices.size > 0, 15000, 'machine vue par le serveur');
+    const dev = [...fake.devices.keys()][0];
+    assert.equal(fake.devices.get(dev), 'portable-vole');
+    server = null; // arrêt attendu (pas un plantage)
+    fake.wipes.add(dev);
+    await down();
+    assert.ok(fake.wipesDone.has(dev), 'effacement confirmé au serveur de synchro');
+    assert.deepEqual(left(), [], 'données de CSM effacées');
+    assert.equal(convOf(conv), null, 'conversation de la session effacée');
+    assert.ok(fs.existsSync(path.join(WORK, 'code-a-garder.txt')), 'dossiers de code intacts');
+    // relancé : vierge (plus de code de synchro, plus de session)
+    await startServer(); c.ws.close(); c = await wsClient();
+    assert.deepEqual(await api('GET', '/api/sessions'), []);
+    assert.equal((await api('GET', '/api/settings')).syncCode || '', '');
+    // « Tout effacer » sur cette machine
+    const S2 = await api('POST', '/api/sessions', { cwd: WORK, name: 'autre' });
+    await idle(S2.id);
+    server = null;
+    assert.equal((await req('POST', '/api/wipe', { confirm: 'EFFACER' })).status, 200);
+    await down();
+    assert.deepEqual(left(), []);
+    assert.ok(fs.existsSync(path.join(WORK, 'code-a-garder.txt')));
+  } finally {
+    try { c.ws.close(); } catch { }
+    fake.srv.close();
+    if (!server) await startServer();
   }
 });

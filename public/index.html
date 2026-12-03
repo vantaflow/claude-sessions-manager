@@ -18,6 +18,7 @@
 <meta name="csm-version" content="__CSM_VERSION__">
 </head>
 <body>
+<div id="srvDown" class="srvDown" role="alert" hidden><b>Serveur local injoignable</b> <span>Relance en cours : les sessions et les terminaux reviennent dès qu’il répond.</span></div>
 <aside id="side">
   <header>
     <div class="brand"><img src="icon.svg" alt=""> <span class="lbl">Sessions</span></div>
@@ -29,7 +30,7 @@
     <button id="btnPalette" class="palHint" title="Palette de commandes"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> <span class="lbl">Rechercher, agir…</span> <kbd class="lbl" id="palKbd">Ctrl+K</kbd></button>
     <button id="btnSkills" class="icon" title="Skills disponibles : ce que fait chacun, les lancer, raccourcis (Ctrl+Alt+K)" aria-label="Skills"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H6v-4H4a2 2 0 1 1 0-4h2V6h4z"/></svg></button>
   </div>
-  <div id="stFilter" class="stFilter" role="group" aria-label="Filtrer par état"><button data-f="all">Toutes</button><button data-f="running">En cours</button><button data-f="working">Travaillent</button><button data-f="attention">Attendent</button></div>
+  <div id="stFilter" class="stFilter" role="group" aria-label="Filtrer par état"><button data-f="running">En cours</button><button data-f="sleeping" title="Sessions arrêtées, en pause ou endormies">En veille</button><button data-f="working">Travaillent</button><button data-f="attention">Attendent</button></div>
   <ul id="list"></ul>
   <section id="ext" hidden>
     <div class="extHead">
@@ -61,7 +62,7 @@
         <span id="curDot" class="dot"></span>
         <span id="curName" class="name" title="Double-clic pour renommer"></span>
         <button id="btnRename" class="ren show" title="Renommer (Ctrl+Alt+R)" aria-label="Renommer"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
-        <span id="curMsg" class="msg"></span>
+        <span class="msgStack"><span id="curMsg" class="msg"></span><button id="curSonar" type="button" class="sonarBadge" hidden></button></span>
         <span id="curBranch" class="branch" hidden></span>
       </div>
       <span id="curCwd" class="cwd"><bdi></bdi></span>
@@ -80,7 +81,7 @@
     <button id="btnChanges" title="Fichiers modifiés par la session (Ctrl+Alt+G)"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v14M5 10h14"/><path d="M5 21h14"/></svg> <span id="changesCount">Modifications</span></button>
     <button id="btnOpen" title="Ouvrir le dossier dans…"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M10 14 20 4"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg> Ouvrir</button>
     <button id="btnAttach" class="icon" title="Joindre une image ou un fichier (ou glisser-déposer / coller dans le terminal)" aria-label="Joindre un fichier"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 12-8.6 8.6a5 5 0 0 1-7-7L14 5a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.3-2.3L16 8"/></svg></button>
-    <input type="file" id="fileInput" multiple hidden>
+    <input type="file" id="fileInput" aria-label="Fichiers à joindre" multiple hidden>
     <button id="btnRestart" title="Relancer / reprendre la conversation"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="lbl">Reprendre</span></button>
     <button id="btnMore" class="icon" title="Plus d'actions" aria-label="Plus d'actions"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
     <button id="btnPause" title="Mettre en pause : la session s'arrête mais reste dans la liste, ici et sur tes autres machines ; « Reprendre » continue la conversation"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span class="lbl">Pause</span></button>
@@ -176,9 +177,9 @@
     <div id="tplRow" hidden>
       <div class="secTitle">Partir d'un modèle</div>
       <div id="tplCards" class="tplCards" role="radiogroup" aria-label="Modèle de session"></div>
-      <select name="template" class="srOnly" tabindex="-1" aria-hidden="true"><option value="">— aucun —</option></select>
+      <select name="template" aria-label="Modèle" class="srOnly" tabindex="-1" aria-hidden="true"><option value="">— aucun —</option></select>
     </div>
-    <label id="nsInputRow" class="nsInput" hidden><span id="nsInputLbl"></span> <input name="input" autocomplete="off" spellcheck="false"></label>
+    <label id="nsInputRow" class="nsInput" hidden><span id="nsInputLbl">Valeur</span> <input name="input" autocomplete="off" spellcheck="false"></label>
     <label>Dossier de travail
       <span class="pick">
         <input name="cwd" list="dirs" required autocomplete="off" spellcheck="false" placeholder="C:\chemin\du\projet">
@@ -254,7 +255,7 @@
     <h2>Connexion à Claude</h2>
     <p id="authStep"></p>
     <p><a id="authLink" href="#" hidden>Ouvrir la page de connexion</a></p>
-    <div id="authCodeRow" class="row" hidden><input id="authCode" class="mono" placeholder="Code affiché par la page" autocomplete="off" spellcheck="false"><button type="button" id="authCodeSend" class="primary">Valider</button></div>
+    <div id="authCodeRow" class="row" hidden><input id="authCode" aria-label="Code affiché par la page" class="mono" placeholder="Code affiché par la page" autocomplete="off" spellcheck="false"><button type="button" id="authCodeSend" class="primary">Valider</button></div>
     <p class="hint">Même connexion que <code>/login</code> dans Claude Code : rien n'est enregistré par l'app. Les sessions ouvertes utilisent la nouvelle connexion dès leur prochain échange (sinon « Relancer »).</p>
     <menu>
       <button value="cancel" formnovalidate>Fermer</button>
@@ -265,7 +266,7 @@
 <dialog id="dlgRename">
   <form method="dialog">
     <h2 id="renTitle">Renommer</h2>
-    <input id="renInput" maxlength="80" autocomplete="off" spellcheck="false">
+    <input id="renInput" aria-label="Nouveau nom" maxlength="80" autocomplete="off" spellcheck="false">
     <p class="hint" id="renHint">Le nom est aussi enregistré dans la conversation Claude (historique, <code>claude --resume</code>).</p>
     <menu>
       <button value="cancel" formnovalidate>Annuler</button>
@@ -283,7 +284,7 @@
     <div class="qsRow"><label class="check"><input type="checkbox" name="sevenOn"> <span>Quota 7 jours</span></label> <label>à <select name="seven" aria-label="Seuil du quota 7 jours"><option value="50">50 %</option><option value="60">60 %</option><option value="70">70 %</option><option value="80">80 %</option><option value="85">85 %</option><option value="90">90 %</option><option value="95">95 %</option><option value="99">99 %</option></select></label></div>
     <label class="check"><input type="checkbox" name="resume"> <span>Reprendre automatiquement à la réinitialisation du quota atteint</span></label>
     <details class="qsText"><summary>Message envoyé à Claude</summary>
-      <textarea name="text" rows="6" spellcheck="false"></textarea>
+      <textarea name="text" aria-label="Message envoyé à Claude" rows="6" spellcheck="false"></textarea>
       <p class="hint"><code>{quota}</code> et <code>{pct}</code> sont remplacés par le quota atteint et sa valeur.</p>
     </details>
     <p class="hint" id="qsState"></p>
@@ -313,7 +314,7 @@
     <h2>File d'attente — <span id="qName"></span></h2>
     <p class="hint">Chaque prompt est envoyé automatiquement quand la session a fini le précédent.</p>
     <ol id="qList"></ol>
-    <textarea id="qNew" rows="3" placeholder="Nouveau prompt à mettre en file…" spellcheck="false"></textarea>
+    <textarea id="qNew" aria-label="Nouveau prompt à mettre en file" rows="3" placeholder="Nouveau prompt à mettre en file…" spellcheck="false"></textarea>
     <menu>
       <button type="button" id="qAdd" class="left">Ajouter</button>
       <button value="cancel">Fermer</button>
@@ -324,7 +325,7 @@
 <dialog id="dlgBroadcast">
   <form method="dialog">
     <h2>Envoyer à plusieurs sessions</h2>
-    <textarea id="bcText" rows="4" placeholder="Prompt à envoyer…" spellcheck="false" required></textarea>
+    <textarea id="bcText" aria-label="Prompt à envoyer" rows="4" placeholder="Prompt à envoyer…" spellcheck="false" required></textarea>
     <div id="bcList" class="checklist"></div>
     <label class="check"><input type="checkbox" id="bcQueue"> <span>Mettre en file d'attente si la session travaille (sinon envoi immédiat)</span></label>
     <menu>
@@ -337,14 +338,14 @@
 <dialog id="dlgSearch" class="wide">
   <div class="histHead">
     <h2>Rechercher dans les sessions</h2>
-    <input id="srchInput" placeholder="Texte à chercher dans tous les terminaux ouverts…" autocomplete="off">
+    <input id="srchInput" aria-label="Texte à chercher dans tous les terminaux ouverts" placeholder="Texte à chercher dans tous les terminaux ouverts…" autocomplete="off">
     <button id="srchClose" class="icon">✕</button>
   </div>
   <ul id="srchList" class="results"></ul>
 </dialog>
 
 <dialog id="dlgPalette" class="palette">
-  <input id="palInput" placeholder="Session, conversation, action…" autocomplete="off" spellcheck="false">
+  <input id="palInput" aria-label="Session, conversation, action" placeholder="Session, conversation, action…" autocomplete="off" spellcheck="false">
   <ul id="palList"></ul>
   <div id="palFoot" class="palFoot"></div>
 </dialog>
@@ -352,7 +353,7 @@
 <dialog id="dlgPrompts" class="wide">
   <div class="histHead">
     <h2>Bibliothèque de prompts</h2>
-    <input id="prSearch" placeholder="Filtrer…" autocomplete="off">
+    <input id="prSearch" aria-label="Filtrer les prompts" placeholder="Filtrer…" autocomplete="off">
     <button id="prNew">+ Nouveau</button>
     <button id="prClose" class="icon">✕</button>
   </div>
@@ -362,7 +363,7 @@
 <dialog id="dlgSkills">
   <div class="histHead">
     <h2>Skills disponibles</h2>
-    <input id="skillQ" type="search" placeholder="Chercher un skill…" autocomplete="off" spellcheck="false">
+    <input id="skillQ" aria-label="Chercher un skill" type="search" placeholder="Chercher un skill…" autocomplete="off" spellcheck="false">
     <small id="skillCount" class="hint"></small>
     <button id="skillClose" class="icon" title="Fermer">✕</button>
   </div>
@@ -404,7 +405,7 @@
     <fieldset class="syncWhat vaultForm">
       <legend>PAT d'un dossier</legend>
       <p class="hint">Pour un dossier sans dépôt Azure DevOps reconnaissable : le PAT à lui donner.</p>
-      <div class="row"><input id="vaultFolder" placeholder="Dossier" spellcheck="false"><button type="button" id="vaultFolderBrowse">Parcourir…</button><select id="vaultFolderId"></select><button type="button" id="vaultFolderSet">Associer</button></div>
+      <div class="row"><input id="vaultFolder" aria-label="Dossier" placeholder="Dossier" spellcheck="false"><button type="button" id="vaultFolderBrowse">Parcourir…</button><select id="vaultFolderId" aria-label="Identifiant du PAT"></select><button type="button" id="vaultFolderSet">Associer</button></div>
     </fieldset>
   </form>
 </dialog>
@@ -426,6 +427,7 @@
       <button data-st="schedules">Programmées</button>
       <button data-st="memory">Mémoire</button>
       <button data-st="sync">Synchronisation</button>
+      <button data-st="friends">Collaboration</button>
 <button data-st="transfer">Export / import</button>
       <button data-st="diag">Diagnostic</button>
       <button data-st="logs">Journaux</button>
@@ -445,6 +447,14 @@
         <label>Prévenir combien de jours avant <input type="number" min="1" max="30" data-set="authWarnDays"></label>
         <label class="check"><input type="checkbox" data-set="commitSignature"> <span><span>Signer les commits et les PR faits par Claude</span> (<code>Co-Authored-By: Claude…</code>, <span>« Generated with Claude Code », lien de la session</span>). <span>Décoché : aucune signature.</span></span></label>
         <label class="check"><input type="checkbox" data-set="statusLine"> <span>Afficher les quotas et l'heure de leur réinitialisation sous chaque session (si tu n'as pas ta propre barre d'état Claude Code)</span></label>
+        <label class="check"><input type="checkbox" data-set="csmContext"> <span><b>Dire à chaque session qu'elle tourne dans CSM</b>, avec ses règles : autres sessions en parallèle, ne jamais arrêter CSM, veille et reprise, mémoire, coffre, commits sans signature, analyse Sonar… Donné à Claude au démarrage, à la reprise et après un compactage.</span></label>
+        <fieldset class="syncWhat">
+          <legend>Qualité du code (Sonar)</legend>
+          <label class="check"><input type="checkbox" data-set="sonar"> <span><b>Analyser le code écrit par Claude</b> à la fin de chaque tour, avec les règles Sonar, sur cette machine. S'il y a des problèmes dans les lignes qu'il vient d'écrire, Claude les corrige avant de rendre la main. Rien n'est envoyé : ni compte, ni serveur. Se règle aussi pour une seule session (clic droit sur la session).</span></label>
+          <label>Corrections demandées à Claude au plus, par tour <input type="number" min="1" max="10" data-set="sonarMaxTries"></label>
+          <label>Règles ignorées <input data-set="sonarIgnore" placeholder="S1220,S3903" spellcheck="false"></label>
+          <p class="hint" id="sonarState"></p>
+        </fieldset>
         <fieldset class="syncWhat memChoice">
           <legend>Mémoire des sessions</legend>
           <label class="check"><input type="checkbox" data-set="memoryAI"> <span><b>Mémoire IA</b> (recommandé) : à la fin de chaque session, Haiku écrit un résumé fiable (sujet, état réel, prochaine étape) et retient les décisions, corrections et choses à faire. La session suivante du dossier le reçoit, et Claude peut chercher dans toute la mémoire. Coût : une petite part de ton quota, une fois par session.</span></label>
@@ -467,6 +477,8 @@
         <p class="hint">Pendant que Claude travaille, « Polishing… » ou « Thinking… » deviennent « Kan-khemem a sahbi… », « Sber m3aya chwia… », « Kan7fer f had lcode… ». Décoché : les messages de Claude Code.</p>
         <label class="check"><input type="checkbox" data-set="peerMessages"> <span>Accepter les messages entre sessions</span></label>
         <p class="hint">Une session reçoit les messages de tes autres sessions même si leurs modes d'autorisation diffèrent (par exemple bypass et auto) ; sinon Claude Code les retient. Ce qu'un message demande reste soumis aux autorisations habituelles.</p>
+        <label class="check"><input type="checkbox" data-set="peerMachines"> <span>Aussi avec les sessions de mes autres machines</span></label>
+        <p class="hint">Avec la synchronisation, une session peut écrire à une session d'une autre machine, ou la réveiller, pour lui demander ce que seule cette machine peut faire (une clé, un accès, son réseau). Les messages passent par le relais chiffré du pilotage à distance, limité à ces messages : la machine n'est pas pilotable pour autant. Réglable seulement sur la machine elle-même.</p>
         <label class="check"><input type="checkbox" data-set="chromeAll"> <span>Claude in Chrome dans toutes les sessions</span></label>
         <p class="hint">Lance chaque session avec <code>--chrome</code> : Claude peut piloter Chrome (extension Claude in Chrome requise). Vaut aussi pour les sessions déjà créées, à leur prochain lancement ou reprise. <code>--no-chrome</code> dans les arguments d'une session l'exclut.</p>
         <label class="check"><input type="checkbox" data-set="rtk"> <span>RTK : moins de tokens sur les commandes de Claude</span></label>
@@ -490,6 +502,14 @@
         <p class="hint"><span>Verrouiller une session : menu ⋯ ou clic droit › « Verrouiller par mot de passe… »</span> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>).</p>
         <label class="check"><input type="checkbox" data-set="lockOnHide"> <span>Reverrouiller les sessions quand la fenêtre est réduite ou masquée</span></label>
         <label>Reverrouiller après une inactivité de (minutes, 0 = jamais) <input type="number" min="0" max="600" data-set="autoLockMinutes"></label>
+        <h4>Ordinateur perdu ou volé</h4>
+        <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de CSM et conversations de ses sessions), les autres ne sont pas touchées. Nécessite la synchronisation.</p>
+        <ul id="wipeMachines" class="results"></ul>
+        <p class="hint" id="accountHint" hidden><span>Plus aucune machine sous la main ? Depuis n'importe quel navigateur, avec ton code de synchro : coupe l'accès d'une machine, efface-la, bloque tout ton espace.</span> <a id="accountLink" target="_blank" rel="noopener">Ouvrir la page Mon compte</a></p>
+        <h4>Tout effacer sur cette machine</h4>
+        <p class="hint">Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que CSM a rangés dans le trousseau ou les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de <code>~/.claude</code> ne sont pas touchés. Irréversible.</p>
+        <label class="check"><input type="checkbox" id="wipeOnline"> <span>Effacer aussi mes données en ligne (toutes mes machines perdent alors la synchronisation de ces données)</span></label>
+        <div class="row"><input id="wipeConfirm" aria-label="Confirmation : tape EFFACER" placeholder="Tape EFFACER" autocomplete="off"> <button id="wipeGo" class="danger" disabled>Tout effacer sur cette machine</button></div>
       </section>
       <section data-st="alerts" hidden>
         <label class="check"><input type="checkbox" data-set="notifications"> <span>Notifications système</span></label>
@@ -502,6 +522,44 @@
       <section data-st="templates" hidden>
         <p class="hint">Un modèle mémorise dossier, nom, modèle, mode, worktree, groupe et premier prompt. Créer : « Enregistrer comme modèle » dans la fenêtre Nouvelle session.</p>
         <ul id="tplList" class="results"></ul>
+      </section>
+      <section data-st="friends" hidden>
+        <div class="coProfile">
+          <div class="coMe">
+            <label>Ton nom <input id="frName" maxlength="60" autocomplete="nickname"></label>
+            <small>Empreinte : <code id="frFp"></code></small>
+          </div>
+          <a id="coAccount" class="coAccount" target="_blank" rel="noopener" hidden>Mon compte ↗</a>
+        </div>
+        <label class="check"><input type="checkbox" data-set="friendMessages"> <span>Collaborer avec d'autres utilisateurs de CSM</span></label>
+        <p class="hint" id="coOffHint">Coché, tu peux ajouter des contacts et partager des sessions avec eux. Personne ne peut t'écrire sans que vous vous soyez acceptés tous les deux.</p>
+        <div id="coReview"></div>
+        <div id="coRequests"></div>
+        <div class="coHead"><b>Mes contacts</b><button type="button" id="coAdd" class="primary">+ Ajouter un contact</button></div>
+        <div id="coAddBox" class="coAddBox" hidden>
+          <div class="coAddCol">
+            <b>Je donne mon code</b>
+            <p class="hint">Crée un code et envoie-le (WhatsApp, mail…). Il sert une fois, pendant 24 h.</p>
+            <button type="button" id="coMakeCode">Créer mon code</button>
+            <div id="coMyCode" hidden><span class="coCode"></span><button type="button" id="coCopyCode">Copier</button><small class="hint">Ton contact le saisit dans « J'ai reçu un code ». Tu acceptes ensuite sa demande ici.</small></div>
+          </div>
+          <form class="coAddCol" id="coJoin">
+            <b>J'ai reçu un code</b>
+            <p class="hint">Saisis le code reçu de ton contact (ex. K7QM-4XPA).</p>
+            <input name="code" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false">
+            <button type="submit">Ajouter</button>
+          </form>
+        </div>
+        <ul id="coList" class="coList"></ul>
+        <details class="frGuide">
+          <summary>Comment ça marche</summary>
+          <ol>
+            <li><b>Ajoutez-vous</b> : l'un donne son code, l'autre le saisit, puis le premier accepte la demande. Personne ne peut écrire à quelqu'un qu'il n'a pas accepté.</li>
+            <li><b>Partagez une session</b> avec un contact : clic droit sur la session › <i>Partager avec…</i>. Il ne voit que les sessions que tu lui partages, et tes contacts ne se voient pas entre eux.</li>
+            <li><b>Demandez de l'aide</b> : clic droit › <i>Demander de l'aide…</i>, ou dans la session : « demande à la session Front de Karim son avis sur… ». Les sessions discutent seules.</li>
+            <li><b>Tu restes maître de ta machine</b> : ce qui est dangereux (effacer, pousser, déployer, secrets, tes autres projets) attend ton accord ; le coffre, la mémoire de CSM et tes autres sessions restent inaccessibles à une session partagée.</li>
+          </ol>
+        </details>
       </section>
       <section data-st="schedules" hidden>
         <p class="hint">Envoyer un prompt à une session, ou lancer un modèle de session, à une heure donnée. Session occupée ou en pause de quota : le prompt attend dans sa file. L'app doit être ouverte (une échéance manquée depuis moins de 2 h est rattrapée au démarrage).</p>
@@ -522,10 +580,10 @@
         <div class="memTop"><!-- explication et filtres épinglés en haut : un seul défilement, celui de la page -->
         <p class="hint">Ce que Claude retient d'une session à l'autre. Corrige une fiche fausse, ajoute une note « À retenir » (donnée à Claude en premier dans ce dossier), ou oublie une fiche : les changements suivent la synchro.</p>
         <div class="memBar">
-          <select id="memSrc"><option value="ai">Mémoire IA</option><option value="cards">Mémoire intégrée (ancienne)</option><option value="notes">Notes de Claude Code</option><option value="cm">claude-mem</option></select>
-          <input id="memQ" type="search" placeholder="Chercher…" spellcheck="false">
-          <select id="memProject"><option value="">Tous les dossiers</option></select>
-          <select id="memMachine"><option value="">Toutes les machines</option></select>
+          <select id="memSrc" aria-label="Source de la mémoire"><option value="ai">Mémoire IA</option><option value="cards">Mémoire intégrée (ancienne)</option><option value="notes">Notes de Claude Code</option><option value="cm">claude-mem</option></select>
+          <input id="memQ" aria-label="Chercher dans la mémoire" type="search" placeholder="Chercher…" spellcheck="false">
+          <select id="memProject" aria-label="Dossier"><option value="">Tous les dossiers</option></select>
+          <select id="memMachine" aria-label="Machine"><option value="">Toutes les machines</option></select>
         </div>
         </div>
         <ul id="memList" class="results"></ul>
@@ -537,7 +595,7 @@
       </section>
       <section data-st="extensions" hidden>
         <p class="hint">Une extension est un fichier <code>.csm.json</code> qui ajoute des modèles de session, des prompts et des types de session (un affichage dédié et des actions), sans rien exécuter dans l'app. Partage-le en privé ; un plugin Claude Code peut aussi en fournir. Glisse un fichier ici ou :</p>
-        <div class="row"><button type="button" id="extImport" class="primary">Importer un fichier…</button><input type="file" id="extFile" accept=".json,application/json" multiple hidden></div>
+        <div class="row"><button type="button" id="extImport" class="primary">Importer un fichier…</button><input type="file" id="extFile" aria-label="Fichier d’extension à importer" accept=".json,application/json" multiple hidden></div>
         <div class="row extUrlRow"><input type="url" id="extUrl" placeholder="ou un lien : https://github.com/compte/depot (fichier, dossier, dépôt ou gist)" spellcheck="false" autocomplete="off" aria-label="Lien de l'extension"><button type="button" id="extUrlGo">Importer le lien</button></div>
         <p class="hint">Dépôt GitHub : les fichiers <code>.csm.json</code> à la racine ou dans <code>csm/</code> ou <code>extensions/</code>. Dépôt privé : connecte la CLI GitHub (<code>gh auth login</code>).</p>
         <ul id="extsList" class="results extList"></ul>
@@ -553,7 +611,7 @@
         <div class="row"><button type="button" id="trExport" class="primary">Exporter les sessions…</button></div>
         <p class="hint" id="trExportMsg" aria-live="polite"></p>
         <h4>Importer</h4>
-        <div class="row"><button type="button" id="trImport">Choisir un fichier .csmx…</button><input type="file" id="trFile" accept=".csmx" hidden></div>
+        <div class="row"><button type="button" id="trImport">Choisir un fichier .csmx…</button><input type="file" id="trFile" aria-label="Fichier .csmx à importer" accept=".csmx" hidden></div>
         <div id="trPreview" hidden>
           <div class="trPw" id="trPwRow" hidden><label>Mot de passe du fichier <input type="password" id="trInPw" autocomplete="off"></label><button type="button" id="trOpen">Ouvrir</button></div>
           <p id="trSummary"></p>
@@ -625,8 +683,8 @@
           <p class="hint" id="remoteState"></p>
           <div id="remoteWeb">
             <p class="hint">Depuis un navigateur sans CSM : choisis un mot de passe (12 caractères au moins), puis garde le lien dans tes favoris.</p>
-            <div class="row"><input id="remotePw" type="password" autocomplete="new-password" placeholder="Mot de passe d'accès web" spellcheck="false"><button type="button" id="remotePwSet">Enregistrer</button><button type="button" id="remotePwOff" class="danger">Couper l'accès web</button></div>
-            <div class="row" id="remoteLinkRow" hidden><input id="remoteLink" readonly><button type="button" id="remoteLinkCopy">Copier le lien</button></div>
+            <div class="row"><input id="remotePw" aria-label="Mot de passe d’accès web" type="password" autocomplete="new-password" placeholder="Mot de passe d'accès web" spellcheck="false"><button type="button" id="remotePwSet">Enregistrer</button><button type="button" id="remotePwOff" class="danger">Couper l'accès web</button></div>
+            <div class="row" id="remoteLinkRow" hidden><input id="remoteLink" aria-label="Lien d’accès web" readonly><button type="button" id="remoteLinkCopy">Copier le lien</button></div>
           </div>
         </fieldset>
         <fieldset class="syncWhat" id="machinesBox">
@@ -655,12 +713,12 @@
         <button type="button" id="diagRefresh">Actualiser</button>
       </section>
       <section data-st="logs" hidden>
-        <div class="row"><input id="logFilter" placeholder="Filtrer les journaux…"><button type="button" id="logRefresh">Actualiser</button></div>
+        <div class="row"><input id="logFilter" aria-label="Filtrer les journaux" placeholder="Filtrer les journaux…"><button type="button" id="logRefresh">Actualiser</button></div>
         <pre id="logOut" class="mono logs"></pre>
       </section>
       <section data-st="about" hidden>
         <p><b>Claude Sessions</b> <span id="aboutVersion"></span> — logiciel libre (MIT).</p>
-        <p>Créé par <a href="https://www.github.com/vantaflow/" target="_blank" rel="noopener">Khalil</a></p>
+        <p>Créé par <a href="https://github.com/vantaflow" target="_blank" rel="noopener">Vanta Flow</a></p>
         <p><a href="https://github.com/vantaflow/claude-sessions-manager" target="_blank" rel="noopener">github.com/vantaflow/claude-sessions-manager</a></p>
         <p id="updateStatus" class="hint"></p>
         <button type="button" id="updateRestart" class="primary" hidden>Redémarrer pour mettre à jour</button>
@@ -730,7 +788,7 @@
 <dialog id="dlgHistory" class="wide">
   <div class="histHead">
     <h2>Historique</h2>
-    <input id="histSearch" placeholder="Filtrer (titre, dossier, prompt)…" autocomplete="off">
+    <input id="histSearch" aria-label="Filtrer l’historique" placeholder="Filtrer (titre, dossier, prompt)…" autocomplete="off">
     <button id="histClose" class="icon">✕</button>
   </div>
   <ul id="histList"></ul>
@@ -741,6 +799,7 @@
 <script src="addon-fit.js"></script>
 <script src="addon-web-links.js"></script>
 <script src="addon-webgl.js"></script>
+<script src="addon-serialize.js"></script>
 <script src="copytext.js"></script>
 <script src="app.js"></script>
 <script src="panel.js"></script>
@@ -756,6 +815,44 @@
 <script src="dashboard.js"></script>
 <script src="transfer.js"></script>
 <script src="vault.js"></script>
+<dialog id="dlgSalon" class="salonView">
+  <header><div><b id="svTitle"></b> <small id="svPeer"></small></div><button id="svClose" aria-label="Fermer">✕</button></header>
+  <div class="svCols">
+    <section><h4>Mes sessions partagées</h4><div id="svMine"></div></section>
+    <section><h4 id="svTheirsTitle">Sessions partagées par l’autre machine</h4><div id="svTheirs"></div><small id="svSeen" class="hint"></small></section>
+  </div>
+  <div id="svLog" class="svLog"></div>
+  <footer><label class="check"><input type="checkbox" id="svShare"> <span>Partager l'activité de mes sessions partagées (statut et action en cours, secrets masqués)</span></label></footer>
+</dialog>
+<dialog id="dlgCoShare" class="coDlg">
+  <form method="dialog">
+    <h3 id="coShareTitle">Partager avec…</h3>
+    <p class="hint">Ces contacts verront le nom de cette session et pourront lui écrire. Les autres ne verront rien.</p>
+    <ul id="coShareList" class="coPick"></ul>
+    <menu><button value="cancel">Fermer</button></menu>
+  </form>
+</dialog>
+<dialog id="dlgCoAsk" class="coDlg">
+  <form method="dialog" id="coAskForm">
+    <h3>Demander de l'aide</h3>
+    <p class="hint" id="coAskFrom"></p>
+    <ul id="coAskList" class="coPick"></ul>
+    <label>Ta demande <textarea id="coAskText" rows="4" placeholder="ex. Ton avis sur le nouveau format des événements ?"></textarea></label>
+    <p class="hint">Ta session envoie la demande et reçoit la réponse ; le fil reste visible dans Réglages › Collaboration.</p>
+    <menu><button value="cancel" formnovalidate>Annuler</button><button value="ok" class="primary" id="coAskSend">Envoyer</button></menu>
+  </form>
+</dialog>
+<dialog id="dlgName" class="nameAsk">
+  <form method="dialog">
+    <h3>Choisis ton nom</h3>
+    <p>Nouveau dans cette version : tes sessions peuvent discuter avec celles d'un ami (Réglages › Collaboration). Ce nom est celui que tes amis verront, et celui qu'affiche l'administrateur de ton serveur de synchronisation.</p>
+    <label>Ton nom <input id="nameAskIn" maxlength="60" required minlength="2" autocomplete="nickname"></label>
+    <p class="hint">Modifiable à tout moment dans Réglages › Collaboration.</p>
+    <menu><button value="later" formnovalidate>Plus tard</button><button value="ok" class="primary">Enregistrer</button></menu>
+  </form>
+</dialog>
+<script src="salons.js"></script>
+<script src="wipe.js"></script>
 <script src="remote.js"></script>
 <script src="quotastop.js"></script>
 <script src="mobile.js"></script>
