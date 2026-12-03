@@ -414,3 +414,91 @@ test('web : chargeur servi avec sa politique de sécurité, chiffrement identiqu
   const js = await (await fetch(`${U}/web/remote-crypto.js`)).text();
   assert.equal(js, fs.readFileSync(path.join(DIR, '..', 'public', 'remote-crypto.js'), 'utf8'), 'web/remote-crypto.txt = public/remote-crypto.js (copier après un changement)');
 });
+
+// ---- 3.94 : page Mon compte, machine coupée, journal, place propre, salons et nettoyage dans le backoffice
+test('Mon compte et backoffice étendu : machine coupée, blocage par l’utilisateur, journal, place, salons, nettoyage', async () => {
+  const s = await space();
+  const A = 'cccccccccccc', B = 'dddddddddddd';
+  const as = (dev, method, p, body, ver = '3.94.0') => fetch(U + p, { method, headers: { ...s.H, 'content-type': 'application/json', 'x-csm-dev': dev, 'x-csm-version': ver, 'x-csm-machine': encodeURIComponent(dev === A ? 'Bureau' : 'Portable') }, body: body && JSON.stringify(body) });
+  const acc = (p, body) => s.j(body ? 'POST' : 'GET', '/account' + p, body); // page Mon compte : clé seule, sans machine
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions', undefined, '3.93.4')).status, 200);
+  await new Promise(r => setTimeout(r, 300)); // machines notées après la réponse
+  // page servie, autonome
+  const page = await fetch(U + '/compte');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-security-policy'), /default-src 'none'/);
+  assert.doesNotMatch(await page.text(), /<script src=|https:\/\/cdn/, 'aucune ressource externe');
+  let me = (await acc('')).body;
+  assert.deepEqual(me.devices.map(d => d.ver).sort(), ['3.93.4', '3.94.0'], 'version de chaque machine');
+  assert.ok(me.max > 0 && me.blocked === null);
+  assert.ok(me.log.some(l => l.action === 'nouvelle machine'), 'machines nouvelles journalisées');
+  // couper l'accès d'une seule machine
+  assert.equal((await acc('/device', { dev: B, blocked: true })).status, 200);
+  const cut = await as(B, 'GET', '/sessions');
+  assert.equal(cut.status, 403);
+  assert.deepEqual([(await cut.json()).device, (await as(A, 'GET', '/sessions')).status], [true, 200], 'l’autre machine continue');
+  assert.equal((await acc('/device', { dev: B, blocked: false })).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200, 'accès rétabli');
+  // effacement demandé puis annulé depuis la page
+  assert.equal((await acc('/wipe', { dev: B })).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 410);
+  assert.equal((await acc('/wipe', { dev: B, cancel: true })).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200);
+  // l'utilisateur bloque tout son espace : la page reste accessible, il débloque lui-même
+  assert.equal((await acc('/block', { blocked: true })).status, 200);
+  const blocked = await as(A, 'GET', '/sessions');
+  assert.equal(blocked.status, 403);
+  assert.equal((await blocked.json()).by, 'compte');
+  me = (await acc('')).body;
+  assert.equal(me.blocked.by, 'compte', 'page accessible malgré le blocage');
+  assert.equal((await acc('/block', { blocked: false })).status, 200);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+
+  // backoffice
+  const ip = '10.7.7.' + (TOTP_ONLY ? 2 : 1);
+  const ok = await fetch(U + '/admin/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ password: TOTP_ONLY ? undefined : ADMIN_PASS, code: totpNow() }) });
+  assert.equal(ok.status, 200);
+  const cookie = ok.headers.get('set-cookie').split(';')[0];
+  const adm = async (p, body) => { const r = await fetch(U + '/admin/api/' + p, { method: body ? 'POST' : 'GET', headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => null) }; };
+  const sp = sha(s.key);
+  // blocage de l'administrateur : l'utilisateur ne peut pas le lever
+  assert.equal((await adm('block', { space: sp, blocked: true, reason: 'test' })).status, 200);
+  assert.equal((await acc('/block', { blocked: false })).status, 403, 'blocage de l’administrateur : pas levé depuis la page');
+  assert.equal((await acc('')).body.blocked.by, 'admin');
+  assert.equal((await adm('block', { space: sp, blocked: false })).status, 200);
+  // machine coupée par l'administrateur : l'utilisateur ne la rétablit pas
+  assert.equal((await adm('device', { space: sp, dev: B, blocked: true })).status, 200);
+  assert.equal((await acc('/device', { dev: B, blocked: false })).status, 403);
+  assert.equal((await adm('device', { space: sp, dev: B, blocked: false })).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions')).status, 200);
+  // place propre à l'espace
+  assert.equal((await adm('quota', { space: sp, mb: 1 })).status, 200);
+  assert.equal((await s.j('GET', '/usage')).body.max, 1048576);
+  assert.equal((await s.putPart('sess-quota', V('e'), 0, crypto.randomBytes(1048576 + 1))).status, 413, 'au-delà de la place propre');
+  assert.equal((await adm('quota', { space: sp, mb: null })).status, 200);
+  assert.ok((await s.j('GET', '/usage')).body.max > 1048576, 'place par défaut rétablie');
+  // liste : version, plus récente connue, place par défaut
+  const list = (await adm('spaces')).body;
+  const mine = list.spaces.find(x => x.space === sp);
+  assert.equal(list.latest, '3.94.0');
+  assert.ok(list.defaultMax > 0);
+  assert.equal(mine.devices.find(d => d.dev === B).ver, '3.94.0', 'version mise à jour (B est repassée en 3.94.0)');
+  // journal
+  const log = (await adm('audit')).body.items;
+  for (const a of ['connexion', 'machine coupée', 'espace bloqué', 'place maximale', 'effacement annulé']) assert.ok(log.some(l => l.action === a), 'journal : ' + a);
+  assert.ok(log.find(l => l.action === 'connexion').ip, 'adresse notée');
+  // salons : listés, fermés par l'administrateur
+  const c = await s.j('POST', '/salons', { auth: sha('jeton-salon-' + crypto.randomBytes(8).toString('hex')) });
+  assert.equal(c.status, 200);
+  const salons = (await adm('salons')).body;
+  const sal = salons.salons.find(x => x.id === c.body.id);
+  assert.ok(sal && sal.space === sp && sal.closed === false, 'salon listé avec son créateur');
+  assert.equal((await adm('salon-close', { id: c.body.id })).status, 200);
+  assert.equal((await adm('salons')).body.salons.find(x => x.id === c.body.id).closed, true);
+  // nettoyage : un espace actif n'est jamais effacé, même demandé
+  const inact = (await adm('inactive?days=30')).body;
+  assert.ok(!inact.spaces.some(x => x.space === sp), 'espace actif absent des inactifs');
+  assert.equal((await adm('purge', { spaces: [sp], days: 30 })).body.deleted, 0);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+});

@@ -41,7 +41,8 @@ import LOADER from '../web/loader.html';
 import REMOTE_CRYPTO from '../web/remote-crypto.txt';
 import { store, storeKind, LIMITS, blobHandler } from './store.js';
 import { salonRoutes } from './salon.js';
-import { gate, wipeRoutes, adminRoutes } from './security.js';
+import { gate, wipeRoutes, adminRoutes, accountRoutes } from './security.js';
+import { ACCOUNT_PAGE } from './account-page.js';
 export { Salon } from './salon.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -63,6 +64,8 @@ const CHUNK_MAX = 1024 * 1024 + 64, MAX_CHUNKS = 40;
 // octets par espace et tous espaces confondus : selon le stockage (sous ses limites gratuites, src/store.js)
 const spaceMax = env => LIMITS[storeKind(env)].space;
 const totalMax = env => LIMITS[storeKind(env)].total;
+// place propre à un espace (3.94, réglée dans le backoffice), sinon celle du stockage
+const spaceLimit = async (env, space) => (await env.DB.prepare('SELECT bytes FROM csm_quota WHERE space = ?').bind(space).first())?.bytes || spaceMax(env);
 // époque du stockage : changée à chaque nouveau départ (changement de stockage) ; les apps renvoient alors tout
 const epochOf = env => String(env.STORE_EPOCH || '');
 const ROWS_MAX = 5000;                     // sessions / groupes / modèles par espace (hors suppressions)
@@ -262,7 +265,7 @@ async function transcripts(req, env, space, parts, ctx) {
       const pend = await env.DB.prepare('SELECT COUNT(*) AS c FROM csm_parts WHERE space = ? AND ok = 0 AND at > ?').bind(space, Date.now() - 3600e3).first();
       if (pend.c >= PENDING_MAX) return json({ error: 'too many pending chunks' }, 429);
     }
-    if (await usedBytes(env, space) + delta > spaceMax(env)) return json({ error: 'space full' }, 413);
+    if (await usedBytes(env, space) + delta > await spaceLimit(env, space)) return json({ error: 'space full' }, 413);
     if (await totalBytes(env) + delta > totalMax(env)) return json({ error: 'server full' }, 507);
     // la ligne d'abord (en attente) : si l'écriture du morceau échoue, le ménage nocturne la retire
     await env.DB.batch([
@@ -440,7 +443,11 @@ export default {
     if (url.pathname === '/web/remote-crypto.js') return webPage(REMOTE_CRYPTO, 'text/javascript; charset=utf-8', url);
     if (url.pathname.startsWith('/web/')) return webPublic(req, env, url);
     // backoffice d'administration (src/security.js)
-    const adm = await adminRoutes(req, env, url, { deleteSpace: (e, sp) => clearSpace(e, sp, { keepAccess: true }) });
+    const adm = await adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit: spaceMax, ctx });
+    // page Mon compte (3.94) : chaque utilisateur gère son espace avec son code de synchro (src/account-page.js)
+    if (url.pathname === '/compte' || url.pathname === '/compte/') {
+      return new Response(ACCOUNT_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'" } });
+    }
     if (adm) return adm;
     // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
     const openSpace = async (r, e) => { const sp = await spaceOf(r, e); return sp && !(await gate(r, e, sp, ctx)) ? sp : null; };
@@ -448,13 +455,15 @@ export default {
     const tx = url.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32}))?$/);
     const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
-    if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wp) return json({ error: 'not found' }, 404);
+    const acc = /^\/account(\/(block|device|wipe))?$/.test(url.pathname);
+    if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wp && !acc) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
     if (!space) return json({ error: 'unauthorized' }, 401);
     // machine à effacer (410), espace bloqué (403) ; machine vue notée (src/security.js)
     const stop = await gate(req, env, space, ctx);
     if (stop) return stop;
-    if (wp) return wipeRoutes(req, env, url, space);
+    if (wp) return wipeRoutes(req, env, url, space, ctx);
+    if (acc) return accountRoutes(req, env, url, space, ctx, { spaceLimit });
     if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live', req)) : json({ error: 'not found' }, 404);
     if (url.pathname === '/relay') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/relay' + url.search, req)) : json({ error: 'not found' }, 404);
     if (wa) return webAccess(req, env, space, wa[1]);
@@ -470,7 +479,7 @@ export default {
            COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM csm_transcripts WHERE space = ? GROUP BY k`,
       ).bind(space).all();
       const parts = Object.fromEntries(results.map(r => [r.k, { n: r.n, bytes: r.bytes }]));
-      return json({ bytes: await usedBytes(env, space), max: spaceMax(env), store: storeKind(env), sessions: c.sessions, transcripts: c.transcripts, parts });
+      return json({ bytes: await usedBytes(env, space), max: await spaceLimit(env, space), store: storeKind(env), sessions: c.sessions, transcripts: c.transcripts, parts });
     }
     if (url.pathname === '/space') {
       if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);

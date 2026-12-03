@@ -10,6 +10,8 @@
   async function renderMachines() {
     const ul = $('#wipeMachines');
     let d; try { d = await api('GET', '/api/wipe/machines'); } catch (e) { ul.innerHTML = `<li class="empty"><small>${esc(e.message)}</small></li>`; return; }
+    $('#accountHint').hidden = !d.sync || !/^https?:\/\//.test(d.account || '');
+    if (d.account) $('#accountLink').href = d.account;
     if (!d.sync) { ul.innerHTML = `<li class="empty"><small>${t('Synchronisation désactivée : pas d\'effacement à distance.')}</small></li>`; return; }
     const others = d.devices.filter(x => x.dev !== d.me);
     ul.innerHTML = others.length ? others.map(x => {

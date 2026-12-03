@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.94.0] — 2026-12-03
+### Ajouté
+- Page **Mon compte** sur le serveur de synchro (`/compte`, lien dans Réglages › Sécurité) : avec son seul code de synchro (qui ne quitte pas le navigateur), chaque utilisateur voit ses machines (version de CSM, dernière connexion), coupe ou rétablit l'accès d'une machine, l'efface ou annule l'effacement, bloque puis débloque son espace, et voit l'activité récente. Un blocage de l'administrateur ne se lève pas d'ici.
+- Backoffice : couper l'accès d'une seule machine ; version de CSM de chaque machine (« À mettre à jour », filtre) ; place maximale propre à un espace ; onglets Journal (actions et connexions, 90 jours), Salons (liste, fermer) et Nettoyage (espaces inactifs) ; alertes vers un webhook Discord ou Slack (secret `ALERT_WEBHOOK`).
+- L'app envoie sa version au serveur de synchro et indique quand l'accès de la machine a été coupé.
+
+### Corrigé
+- Backoffice : une machine active pouvait apparaître hors ligne (elle ne se signale qu'une fois toutes les 10 minutes).
+
 ## [3.93.4] — 2026-12-03
 ### Ajouté
 - Serveur de synchro : connexion au backoffice avec le seul code TOTP. Sans le secret `ADMIN_PASSWORD_HASH`, la page ne demande plus de mot de passe ; `node scripts/admin-setup.mjs --totp-seul` le retire en gardant le secret TOTP (l'application d'authentification continue de marcher). Les limites d'essais sont inchangées.
