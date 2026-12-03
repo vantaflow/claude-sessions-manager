@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.95.2] — 2026-12-03
+### Corrigé
+- Windows : CSM se refermait tout seul au démarrage, plusieurs fois de suite, quand l'installation silencieuse d'une mise à jour n'avait pas pris (relancée dans l'ancienne version, l'app réinstallait aussitôt au lancement). Chaque installation est désormais notée : si l'app redémarre encore dans l'ancienne version, l'échec est écrit dans update.log et la même version n'est plus installée au lancement ; l'installation automatique (fenêtre cachée, aucune session au travail) la retente une fois au plus, puis seul le bouton « Redémarrer pour mettre à jour » l'installe. Une installation réussie est notée elle aussi.
+- Windows : avant de lancer l'installeur, l'app attend la fin réelle du serveur local (jusqu'à 20 s) et de ses terminaux, et plus seulement que son port soit libéré : un serveur encore en train de sortir gardait des fichiers de l'app ouverts et faisait échouer l'installation.
+
 ## [3.95.1] — 2026-12-03
 ### Modifié
 - Le menu « Amis » s'appelle désormais **Collaboration** (Réglages › Collaboration), en français comme en anglais.

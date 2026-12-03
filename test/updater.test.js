@@ -106,3 +106,36 @@ test('mises à jour macOS : coupure réseau pendant le téléchargement, nouvel 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+// 3.95.2 sous Windows : installation silencieuse qui ne prend pas ; relancée dans l'ancienne version, l'app réinstallait
+// au lancement et se refermait en boucle. L'échec est reconnu au lancement suivant ; une réussite efface la trace.
+test('mises à jour : installation qui n’a pas pris reconnue au lancement (pas de boucle), réussite effacée', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-maj-'));
+  let version = '1.0.0';
+  const electron = {
+    app: { isPackaged: true, getVersion: () => version, getPath: () => tmp, quit: () => { } },
+    net: { fetch: async () => ({ ok: true, json: async () => ({ tag_name: 'v1.0.0', html_url: 'https://x' }) }) },
+    shell: { openExternal: () => { } }, Notification: { isSupported: () => false },
+  };
+  const realLoad = Module._load;
+  Module._load = function (req, parent, ...rest) {
+    if (req === 'electron') return electron;
+    if (req === 'electron-updater') throw new Error('absent du test');
+    return realLoad.call(this, req, parent, ...rest);
+  };
+  const file = path.join(tmp, 'update-attempt.json');
+  const load = () => { const logs = []; delete require.cache[require.resolve('../electron/updater')]; require('../electron/updater')({ enabled: async () => false, onState: () => { }, log: m => logs.push(m) }); return logs.join('\n'); };
+  try {
+    fs.writeFileSync(file, JSON.stringify({ version: '1.1.0', from: '1.0.0', at: Date.now(), tries: 1 }));
+    assert.match(load(), /l'installation de la version 1\.1\.0 n'a pas pris \(toujours en 1\.0\.0, essai 1\) : pas de nouvelle installation au lancement/);
+    assert.ok(fs.existsSync(file), 'trace gardée (essais comptés)');
+    fs.writeFileSync(file, JSON.stringify({ version: '1.1.0', from: '1.0.0', at: Date.now(), tries: 2 }));
+    assert.match(load(), /seul le bouton/, 'deux échecs : plus d’installation automatique');
+    version = '1.1.0';
+    assert.match(load(), /installation de la version 1\.1\.0 réussie/);
+    assert.ok(!fs.existsSync(file), 'trace effacée après réussite');
+  } finally {
+    Module._load = realLoad;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
