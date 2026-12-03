@@ -155,7 +155,9 @@ function portTaken() {
   return new Promise(resolve => {
     const sock = require('net').connect({ port: PORT, host: '127.0.0.1' });
     const done = v => { sock.destroy(); resolve(v); };
-    sock.setTimeout(1500, () => done(true)); // connexion en attente : quelqu'un est là
+    // un serveur figé accepte la connexion aussitôt (c'est le système qui répond) ; sous Windows, un refus met jusqu'à
+    // ~2 s : délai dépassé = personne n'écoute
+    sock.setTimeout(4000, () => done(false));
     sock.once('connect', () => done(true));
     sock.once('error', e => done(e.code !== 'ECONNREFUSED'));
   });

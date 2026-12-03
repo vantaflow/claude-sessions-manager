@@ -49,7 +49,9 @@ public sealed class CsmServer : IAsyncDisposable
     // quelqu'un écoute-t-il encore sur le port ? (serveur figé mais vivant : on ne relance pas)
     public async Task<bool> PortTaken()
     {
-        try { using var c = new System.Net.Sockets.TcpClient(); var t = c.ConnectAsync("127.0.0.1", Port); return await Task.WhenAny(t, Task.Delay(1500)) == t ? c.Connected : true; }
+        // un serveur figé accepte la connexion aussitôt (c'est le système qui répond) ; sous Windows, un refus met
+        // jusqu'à ~2 s : délai dépassé = personne n'écoute
+        try { using var c = new System.Net.Sockets.TcpClient(); var t = c.ConnectAsync("127.0.0.1", Port); return await Task.WhenAny(t, Task.Delay(4000)) == t && c.Connected; }
         catch (System.Net.Sockets.SocketException e) { return e.SocketErrorCode != System.Net.Sockets.SocketError.ConnectionRefused; }
     }
     public void Log(string m) { try { File.AppendAllText(Path.Combine(DataDir, "update.log"), $"{DateTime.UtcNow:O} {m}\n"); } catch { } }
