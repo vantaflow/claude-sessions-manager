@@ -44,6 +44,6 @@
   async function loadSync() { try { sync = await api('GET', '/api/sync'); } catch { } render(); }
   window.addEventListener('csm:quota', loadQuota);
   window.addEventListener('csm:sync', e => { sync = e.detail || sync; render(); });
-  window.addEventListener('csm:ready', () => { loadQuota(); loadSync(); });
+  window.addEventListener('csm:ready', () => { loadQuota().catch(() => { }); loadSync().catch(() => { }); });
   setInterval(render, 60e3); // « reset 13:21 » / jour affiché à jour
 })();

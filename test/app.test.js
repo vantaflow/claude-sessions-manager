@@ -18,7 +18,7 @@ fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ onboarded: t
 
 const env = {
   ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', HOME, USERPROFILE: HOME,
-  CSM_HIDE_WINDOW: '1', CSM_READY_WATCH_MS: '15000', CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
+  CSM_HIDE_WINDOW: '1', CSM_READY_WATCH_MS: '15000', CSM_WATCH_MS: '4000', NO_COLOR: '1', CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
 };
 for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|ELECTRON_RUN_AS_NODE)/.test(k)) delete env[k];
 // PAT Azure DevOps de la machine (variable du compte) : jamais transmis aux sessions de test, qui vérifient le choix du coffre
@@ -71,9 +71,31 @@ test('créer une session depuis l’interface et échanger', async () => {
   await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: bonjour e2e')) return true; return false; }, null, { timeout: 45000 });
 });
 
-test('filtre par état : En cours, Travaillent, Attendent, Toutes (nombres, groupes masqués, gardé)', async () => {
+test('clic droit sur une session : « Réduire dans la zone de notification » présent et range la fenêtre', async () => {
+  const wasVisible = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].show());
+  try {
+    const id = await win.evaluate(() => [...sessions.values()].find(s => s.name === 'e2e').id);
+    await win.click(`#list li[data-id="${id}"]`, { button: 'right' });
+    const labels = await win.evaluate(() => [...document.querySelectorAll('#ctx button')].map(b => b.firstChild.textContent));
+    assert.equal(labels.filter(l => l === 'Arrêter').length, 1, '« Arrêter » une seule fois');
+    assert.equal(labels.at(-1), process.platform === 'darwin' ? 'Réduire dans la barre des menus' : 'Réduire dans la zone de notification', 'en fin de menu');
+    await win.locator('#ctx button').last().click();
+    await new Promise(r => setTimeout(r, 500));
+    // pendant les tests, pas d'icône dans la zone de notification (CSM_HIDE_WINDOW) : la fenêtre est réduite
+    assert.ok(await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; return !w.isVisible() || w.isMinimized(); }), 'fenêtre rangée');
+  } finally {
+    await app.evaluate(({ BrowserWindow }, was) => { const w = BrowserWindow.getAllWindows()[0]; w.restore(); if (was) w.show(); else w.hide(); }, wasVisible);
+    await app.evaluate(({ app: a }) => a.dock?.show?.()); // macOS : le choix explicite retire aussi l'icône du Dock
+  }
+});
+
+test('filtre par état : En cours, En veille, Travaillent, Attendent ; re-clic = toutes (nombres, groupes masqués, gardé)', async () => {
   const shown = () => win.evaluate(() => [...document.querySelectorAll('#list li[data-id]')].map(li => sessions.get(li.dataset.id)?.name));
   assert.ok((await shown()).includes('e2e'));
+  // la session vient de répondre au test précédent : attendre qu'elle soit vraiment au repos (machine lente : elle
+  // peut encore « travailler » quelques secondes), sinon le serveur la remettrait dans un autre état pendant le test
+  await win.waitForFunction(() => { const s = [...sessions.values()].find(x => x.name === 'e2e'); return s?.status === 'idle' && Date.now() - (s.statusSince || 0) > 1500; }, null, { timeout: 60000 });
   assert.equal(await win.textContent('#stFilter [data-f=working] b'), '0');
   await win.click('#stFilter [data-f=working]');
   await win.waitForFunction(() => !document.querySelector('#list li[data-id]'));
@@ -91,11 +113,49 @@ test('filtre par état : En cours, Travaillent, Attendent, Toutes (nombres, grou
   await win.evaluate(() => { const s = [...sessions.values()].find(x => x.name === 'e2e'); s.alive = false; render(); });
   assert.equal(await win.textContent('#list li.gempty'), 'Aucune session en cours.');
   await win.evaluate(() => { const s = [...sessions.values()].find(x => x.name === 'e2e'); s.alive = true; render(); });
+  // En veille : toute session qui ne tourne pas (arrêtée, en pause ou endormie)
+  await win.click('#stFilter [data-f=sleeping]');
+  assert.equal(await win.textContent('#list li.gempty'), 'Aucune session en veille.');
+  await win.evaluate(() => { const s = [...sessions.values()].find(x => x.name === 'e2e'); s.alive = false; render(); });
+  assert.deepEqual(await shown(), ['e2e']);
+  assert.equal(await win.textContent('#stFilter [data-f=sleeping] b'), '1');
+  await win.evaluate(() => { const s = [...sessions.values()].find(x => x.name === 'e2e'); s.alive = true; render(); });
   await win.click('#stFilter [data-f=attention]');
   assert.equal(await win.textContent('#list li.gempty'), 'Aucune session n’attend de réponse.');
-  await win.click('#stFilter [data-f=all]');
+  // re-clic sur le filtre actif : retiré, toutes les sessions
+  await win.click('#stFilter [data-f=attention]');
   assert.ok((await shown()).includes('e2e'));
+  assert.equal(await win.evaluate(() => document.querySelectorAll('#stFilter button.on').length), 0);
+  assert.equal(await win.evaluate(() => JSON.parse(localStorage.getItem('csm.filter'))), 'all');
+  // 4 filtres de même largeur sur 2 lignes
+  const boxes = await win.evaluate(() => [...document.querySelectorAll('#stFilter button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.top)]; }));
+  assert.equal(new Set(boxes.map(b => b[0])).size, 1, 'même largeur');
+  assert.equal(new Set(boxes.map(b => b[1])).size, 2, 'deux lignes');
   await win.click('.term.show'); // focus rendu au terminal (sinon les tests suivants reçoivent un signal de focus)
+});
+
+test('liens du terminal : URL en clair et lien OSC 8 de Claude Code s’ouvrent dans le navigateur au clic', async () => {
+  await app.evaluate(({ shell }) => { global.__opened = []; global.__openExternal = shell.openExternal; shell.openExternal = async u => { global.__opened.push(u); }; });
+  try {
+    const at = txt => win.evaluate(txt => {
+      const t = terms.get(active).term, b = t.buffer.active; t.scrollToBottom();
+      let row = -1; for (let y = 0; y < b.length; y++) if (b.getLine(y)?.translateToString().includes(txt)) row = y - b.viewportY;
+      const r = t.element.querySelector('.xterm-screen').getBoundingClientRect();
+      return { x: r.left + 5.5 * (r.width / t.cols), y: r.top + (row + 0.5) * (r.height / t.rows) };
+    }, txt);
+    // chaque lien est écrit juste avant son clic (la session redessine son écran entre deux)
+    for (const [line, txt, url] of [['A https://plain.example.com/a', 'plain.example', 'https://plain.example.com/a'], ['B \x1b]8;;https://osc.example.com/b\x07lien osc8\x1b]8;;\x07', 'lien osc8', 'https://osc.example.com/b']]) {
+      await win.evaluate(l => new Promise(r => terms.get(active).term.write('\r\n' + l + '\r\n', r)), line);
+      const p = await at(txt);
+      await win.mouse.move(p.x, p.y);
+      await new Promise(r => setTimeout(r, 300)); // survol : xterm repère le lien
+      await win.mouse.click(p.x, p.y);
+      for (let i = 0; i < 20 && !(await app.evaluate(() => global.__opened.length)); i++) await new Promise(r => setTimeout(r, 100));
+      assert.deepEqual(await app.evaluate(() => global.__opened.splice(0)), [url]);
+    }
+  } finally { await app.evaluate(({ shell }) => { shell.openExternal = global.__openExternal; }); }
+  await win.click('.term.show'); // focus rendu au terminal (sinon le test suivant reçoit un signal de focus)
+  await new Promise(r => setTimeout(r, 300));
 });
 
 test('Alt+Entrée (et Cmd+Entrée sur Mac) : retour à la ligne pour Claude, sans envoyer le message', async () => {
@@ -531,6 +591,37 @@ test('thème clair : le code coloré pour un fond sombre reste lisible (contrast
   await win.evaluate(() => saveSettings({ theme: 'dark' }));
   await win.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
   assert.equal(await win.evaluate(() => [...terms.values()][0].term.options.minimumContrastRatio), 1);
+});
+
+test('serveur mort pendant que la fenêtre est ouverte : bandeau, relance automatique, terminaux revenus et en couleur', async () => {
+  const term = () => win.evaluate(() => { const tt = terms.get(active); const b = tt.term.buffer.active; let s = ''; for (let y = 0; y < b.length; y++) s += b.getLine(y).translateToString(true) + '\n'; return s; });
+  const pid = Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8'));
+  process.kill(pid); // arrêt brutal, comme un plantage
+  await win.waitForFunction(() => !document.querySelector('#srvDown').hidden && document.body.classList.contains('srvOff'), null, { timeout: 15000 });
+  // relancé par l'app (electron/main.js, surveillance), puis la page se reconnecte d'elle-même
+  await win.waitForFunction(() => document.querySelector('#srvDown').hidden && !document.querySelector('#conn').classList.contains('off'), null, { timeout: 90000 });
+  assert.notEqual(Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8')), pid, 'nouveau serveur');
+  assert.match(fs.readFileSync(path.join(DATA, 'update.log'), 'utf8'), /arrêté sans prévenir/, 'relance notée');
+  assert.ok(fs.existsSync(path.join(DATA, 'server-stderr.log')), 'sortie d’erreur du serveur gardée');
+  // la session revient, son terminal se remplit et répond
+  await win.waitForFunction(() => [...sessions.values()].some(s => s.name === 'e2e' && s.status === 'idle'), null, { timeout: 120000 });
+  const s = await win.evaluate(() => [...sessions.values()].find(x => x.name === 'e2e').id);
+  await win.evaluate(id => select(id), s);
+  await win.click('.term.show');
+  await win.keyboard.type('montre-couleurs');
+  await win.keyboard.press('Enter');
+  await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('COULEURS:')) return true; return false; }, null, { timeout: 45000 });
+  const line = (await term()).split('\n').find(l => l.includes('COULEURS:'));
+  assert.match(line, /NO_COLOR=-\|TERM=xterm-256color\|COLORTERM=truecolor/, 'couleurs malgré NO_COLOR hérité');
+});
+
+test('collage d’un long texte (20 000 caractères) : reçu en entier et dans l’ordre par Claude', async () => {
+  await win.click('.term.show');
+  await win.evaluate(() => terms.get(active).term.paste('COLLAGE-LONG ' + 'abcdefghij'.repeat(2000) + ' FIN'));
+  await win.keyboard.press('Enter');
+  await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('LONGUEUR:')) return true; return false; }, null, { timeout: 60000 });
+  const line = await win.evaluate(() => { const b = terms.get(active).term.buffer.active; for (let y = b.length - 1; y >= 0; y--) { const l = b.getLine(y).translateToString(true); if (l.includes('LONGUEUR:')) return l; } return ''; });
+  assert.match(line, /INTACT:oui/, 'texte collé intact : ' + line);
 });
 
 test('affichage tué (mémoire saturée) : la fenêtre est recréée, les sessions continuent', async () => {
@@ -1019,6 +1110,44 @@ test('mes prompts (Ctrl+Alt+P depuis le terminal, une seule fois) et bouton Paus
   if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-pause.png') });
   await win.click('#btnRestart');
   await win.waitForFunction(() => { const s = [...sessions.values()].find(x => x.name === 'e2e'); return s?.alive && s.status === 'idle'; }, null, { timeout: 30000 });
+});
+
+test('historique identique : terminal libéré puis rouvert, même quand sa sortie dépasse ce que garde le serveur', async () => {
+  await win.click('[data-layout="1"]');
+  const id = await win.evaluate(() => [...sessions.values()].find(s => s.name === 'e2e').id);
+  await win.evaluate(id => select(id), id);
+  const has = (txt) => win.evaluate(([id, txt]) => { const tt = terms.get(id); if (!tt) return false; const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt]);
+  await win.waitForFunction(id => sessions.get(id)?.status === 'idle', id, { timeout: 60000 });
+  await win.click('.term.show');
+  await win.keyboard.type('repere-histo');
+  await win.keyboard.press('Enter');
+  await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: repere-histo')) return true; return false; }, id, { timeout: 30000 });
+  // ~4 Mo de redessin (comme l'indicateur de Claude Code) : plus rien du repère dans la sortie gardée par le serveur
+  await win.keyboard.type('redessine 7000');
+  await win.keyboard.press('Enter');
+  await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = b.length - 1; y >= 0; y--) if (b.getLine(y).translateToString().includes('Réflexion 6999')) return true; return false; }, id, { timeout: 120000 });
+  await win.waitForFunction(id => sessions.get(id)?.status === 'idle' && Date.now() - sessions.get(id).statusSince > 500, id, { timeout: 60000 });
+  // macOS, Linux : le serveur ne l'a plus (sous Windows, ConPTY ne transmet que les changements de l'écran : bien
+  // moins de sortie, le serveur peut l'avoir encore ; la réouverture depuis la copie est vérifiée pareil)
+  if (process.platform !== 'win32') assert.equal((await win.evaluate(() => api('GET', '/api/search?q=repere-histo'))).length, 0, 'le serveur ne l’a plus');
+  assert.ok(await has('echo: repere-histo'), 'le terminal l’a encore');
+  const lines = await win.evaluate(id => terms.get(id).term.buffer.active.length, id);
+  // libéré : une autre session affichée, aucun terminal gardé en plus
+  const other = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'histo-autre' })).id, WORK);
+  try {
+    await win.evaluate(() => { KEEP_TERMS = 0; });
+    await win.evaluate(o => select(o), other);
+    await win.waitForFunction(id => !terms.has(id) && snaps.has(id), id, { timeout: 10000 });
+    // rouvert : la copie puis la suite, rien de perdu
+    await win.evaluate(id => select(id), id);
+    await win.waitForFunction(id => terms.has(id) && !snaps.has(id), id, { timeout: 10000 });
+    await win.waitForFunction(([id, n]) => terms.get(id).term.buffer.active.length >= n, [id, lines], { timeout: 10000 });
+    assert.ok(await has('echo: repere-histo'), 'repère retrouvé après réouverture');
+    assert.ok(await has('Réflexion 6999'), 'fin de la sortie présente');
+  } finally {
+    await win.evaluate(() => { KEEP_TERMS = 3; });
+    await win.evaluate(o => api('DELETE', `/api/sessions/${o}`), other).catch(() => { });
+  }
 });
 
 test('Fermer retire la session de la liste', async () => {

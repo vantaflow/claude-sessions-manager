@@ -74,6 +74,10 @@ dialog .hint { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
 #side footer { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-top: 1px solid var(--line); }
 .conn { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .conn.off { background: var(--warn); }
+/* serveur local injoignable (3.94.1) : bandeau visible, liste et terminaux grisés (statuts périmés) */
+.srvDown { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000; max-width: min(720px, 94vw); padding: 10px 16px; border-radius: 10px; background: var(--warn); color: #1a1405; box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 13px; }
+.srvDown span { margin-left: 6px; }
+body.srvOff #side, body.srvOff main { opacity: .45; filter: grayscale(.6); pointer-events: none; }
 
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--off); display: inline-block; flex: none; }
 .dot.idle { background: var(--ok); }
@@ -131,6 +135,15 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: r
 .layouts { display: inline-flex; gap: 2px; }
 .layouts button { padding: 3px 7px; font-size: 14px; line-height: 1; }
 #btnChanges.has { border-color: var(--work); }
+/* analyse Sonar de la session (lib/sonar.js) : en cours, vert, problèmes */
+.sonarBadge { font-size: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; white-space: nowrap; color: var(--dim); }
+.sonarBadge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+.sonarBadge.issues, .sonarBadge.error { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+.sonarBadge.running { color: var(--work); }
+/* pastille Sonar sous le statut de la session (3.96) : la barre garde sa largeur */
+#bar .msgStack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; flex: 0 1 auto; }
+#bar .msgStack .sonarBadge { font-size: 11px; line-height: 16px; padding: 0 7px; }
+#bar .msgStack .msg { max-width: 100%; }
 #bar .branch, .branch { font-family: Consolas, Menlo, monospace; font-size: 12px; color: var(--accent2, var(--accent)); background: var(--panel2); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 .qbadge { font-size: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; cursor: pointer; }
 .stale.ok { background: rgba(79,191,122,.12); border-bottom-color: rgba(79,191,122,.4); }
@@ -699,6 +712,7 @@ ul.prompts li.open .ptext { display: block; -webkit-line-clamp: unset; }
 #dlgSkills { width: min(820px, 94vw); height: min(680px, 88vh); padding: 0; display: none; flex-direction: column; }
 #dlgSkills[open] { display: flex; }
 #dlgSkills .skIntro { margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.skKind { font-size: 11px; color: var(--dim); border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; font-weight: normal; }
 #skillList { overflow-y: auto; flex: 1; padding: 0 14px 10px; }
 ul.skills .ptext { -webkit-line-clamp: 2; color: var(--dim); }
 ul.skills .skName { color: var(--fg); font: 12px/1.4 var(--mono, Consolas, Menlo, monospace); overflow-wrap: anywhere; }
@@ -789,12 +803,14 @@ body.mobile .memTop { top: -14px; margin-top: -14px; padding-top: 14px; }
 .palRow #btnSkills { flex: none; width: 36px; height: 36px; border-radius: 8px; background: var(--bg); border-color: var(--line); color: var(--dim); }
 .palRow #btnSkills:hover { color: var(--fg); }
 /* filtre par état (comme l'app native) : Toutes, Travaillent, Attendent, avec leur nombre */
-.stFilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 12px 6px; }
-.stFilter button { padding: 3px 10px; border-radius: 999px; font-size: 12px; background: var(--bg); color: var(--dim); }
+/* 4 filtres de même largeur sur 2 lignes ; un clic sur le filtre actif le retire (toutes les sessions) */
+.stFilter { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 12px 6px; }
+.stFilter button { display: flex; justify-content: center; align-items: center; min-width: 0; white-space: nowrap; padding: 3px 8px; border-radius: 999px; font-size: 12px; background: var(--bg); color: var(--dim); }
 .stFilter button:hover { color: var(--fg); }
 .stFilter button.on { background: var(--panel2); border-color: var(--accent); color: var(--fg); }
 .stFilter b { font-weight: 600; margin-left: 5px; }
 .stFilter button[data-f="running"] b { color: var(--ok); }
+.stFilter button[data-f="sleeping"] b { color: var(--dim); }
 .stFilter button[data-f="working"] b { color: var(--work); }
 .stFilter button[data-f="attention"] b { color: var(--warn); }
 body.compact .stFilter { display: none; }
@@ -804,3 +820,92 @@ body.compact .palRow .palHint { width: 100%; }
 #side footer { gap: 4px; }
 #side footer button.icon { padding: 6px; min-width: 0; width: 32px; }
 #side footer #btnHistory { padding: 6px 10px; }
+/* Réglages › Amis (public/salons.js) */
+.friendId { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 6px 0; }
+.frShare { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 6px; }
+.frCode { width: 100%; font-family: var(--mono, monospace); font-size: 12px; }
+#frList .warn, #frPeople .warn { color: var(--warn, #e0a040); }
+#frList .ok { color: var(--ok, #4caf7a); }
+/* Vue d'un salon : deux côtés, activité, fil des échanges (public/salons.js) */
+.salonView { width: min(980px, 96vw); max-height: 90vh; padding: 0; display: none; }
+.salonView[open] { display: flex; flex-direction: column; }
+.salonView > header, .salonView > footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border, #333); }
+.salonView > footer { border-top: 1px solid var(--border, #333); border-bottom: 0; }
+.svCols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 14px; }
+.svCols h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.svSess { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--border, #333); border-radius: 8px; margin-bottom: 6px; }
+.svSess[data-open] { cursor: pointer; }
+.svSess small { display: block; opacity: .75; overflow-wrap: anywhere; }
+.svDot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: none; background: #777; }
+.svDot.work { background: #e0a040; } .svDot.att { background: #e05050; } .svDot.idle { background: #4caf7a; }
+.svLog { flex: 1; min-height: 160px; overflow: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border, #333); }
+.svMsg { max-width: 78%; padding: 6px 10px; border-radius: 10px; background: var(--bg2, rgba(255,255,255,.05)); }
+.svMsg.out { align-self: flex-end; background: rgba(90,140,255,.15); }
+.svMsg small { opacity: .7; }
+.svText { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+@media (max-width: 700px) { .svCols { grid-template-columns: 1fr; } .svMsg { max-width: 95%; } }
+/* Autodestruction (public/wipe.js) */
+.wipeOverlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.85); color: #fff; font-size: 18px; }
+#wipeMachines .warn { color: var(--warn, #e0a040); }
+
+/* 3.93 : choix des sessions par recherche (Réglages › Amis), mode d'emploi, question du nom */
+.sessPick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 6px; position: relative; max-width: 560px; }
+.spChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.spChip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--panel2); font-size: 12px; }
+.spChip button { border: 0; background: none; padding: 0 4px; cursor: pointer; color: inherit; opacity: .7; }
+.spChip button:hover { opacity: 1; }
+.spQ { width: 100%; }
+.spRes { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); max-height: 260px; overflow: auto; }
+.spRes li { display: flex; flex-direction: column; padding: 5px 8px; border-radius: 6px; cursor: pointer; background: none; border: 0; margin: 0; }
+.spRes li:hover, .spRes li:first-child:not(.empty) { background: var(--panel2); }
+.spRes li small { opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spRes li.empty { cursor: default; }
+.frGuide { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.frGuide summary { cursor: pointer; font-weight: 600; }
+.frGuide ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
+.nameAsk { max-width: 440px; }
+.nameAsk label { display: flex; flex-direction: column; gap: 4px; }
+
+/* Collaboration 2 (3.96) : profil, contacts, demandes, messages à valider, dialogues Partager / Demander de l'aide */
+.coProfile { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+.coMe { display: grid; gap: 4px; }
+.coMe label { display: grid; gap: 4px; font-weight: 600; }
+.coMe input { min-width: 220px; }
+.coAccount { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: inherit; font-weight: 600; white-space: nowrap; }
+.coAccount:hover { border-color: var(--accent); }
+.coHead { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; }
+.coAddBox { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 10px; }
+@media (max-width: 720px) { .coAddBox { grid-template-columns: 1fr; } }
+.coAddCol { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.coAddCol p { margin: 0; }
+.coAddCol input { font-family: ui-monospace, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; }
+#coMyCode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.coCode { font-family: ui-monospace, Consolas, monospace; font-size: 20px; font-weight: 700; letter-spacing: .1em; padding: 2px 10px; border-radius: 8px; background: var(--panel); border: 1px dashed var(--accent); user-select: all; }
+.coList { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.coCard { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 6px; }
+.coCard.wait { border-style: dashed; }
+.coTop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.coTop .grow { flex: 1; }
+.coTop .svDot { margin-top: 0; }
+.coRow { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: center; }
+.coRow > small { color: var(--dim); }
+.coChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.coChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: var(--panel2); font-size: 12px; }
+.coChip button { border: 0; background: none; padding: 0 2px; cursor: pointer; color: inherit; opacity: .6; }
+.coChip button:hover { opacity: 1; }
+.coBadge { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--dim); cursor: default; }
+button.coBadge { cursor: pointer; color: var(--work); border-color: color-mix(in srgb, var(--work) 45%, var(--line)); }
+.coBadge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.coBox { padding: 10px 12px; margin: 0 0 10px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 10px; display: grid; gap: 8px; }
+.coBox.warn { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.coRev, .coReq { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.coReq { grid-template-columns: 1fr auto; align-items: center; }
+.coReq small { display: block; color: var(--dim); }
+.coRev pre { margin: 0; max-height: 120px; overflow: auto; white-space: pre-wrap; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--panel2); }
+.coRev .acts, .coReq .acts { display: flex; gap: 6px; }
+.coDlg { width: min(480px, 94vw); }
+.coDlg form { display: grid; gap: 10px; }
+.coDlg h3 { margin: 0; }
+.coDlg textarea { width: 100%; }
+.coPick { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.collabIc { margin-left: 4px; font-size: 11px; flex: none; }

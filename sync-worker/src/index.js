@@ -30,14 +30,20 @@
 // Authorization: Bearer <clé d'accès>, dérivée du code par l'app (le code, qui sert aussi à chiffrer, ne vient
 // jamais ici). Une clé est acceptée si son empreinte est dans csm_auth (rattachée à un espace), dans csm_spaces,
 // ou si elle figure dans le secret SYNC_KEYS. Le serveur ne garde que des empreintes.
-// Stockage : métadonnées dans D1, morceaux chiffrés dans R2 (BUCKET, clé <space>/<uid>/<ver>/<n>), place occupée
-// tenue dans csm_usage (aucune requête ne relit toutes les lignes).
+// Stockage : métadonnées dans D1, morceaux chiffrés (clé <space>/<uid>/<ver>/<n>) dans le stockage choisi par STORE
+// (src/store.js : Durable Object de l'espace par défaut, S3 compatible ou R2 en secours) ; place occupée tenue dans
+// csm_usage (aucune requête ne relit toutes les lignes).
 // Limites : 5 créations d'espace par jour et par adresse (/64 en IPv6), 2000 par jour au total ; par espace
-// 5000 lignes et 1 Gio de données ; 8 Gio au total (R2 gratuit : 10 Go).
+// 5000 lignes ; place par espace et au total selon le stockage (LIMITS, sous ses limites gratuites).
 // Le rev est attribué dans SQL : D1 sérialise les écritures, deux push simultanés n'ont jamais le même rev.
 
 import LOADER from '../web/loader.html';
 import REMOTE_CRYPTO from '../web/remote-crypto.txt';
+import { store, storeKind, LIMITS, blobHandler } from './store.js';
+import { salonRoutes } from './salon.js';
+import { gate, wipeRoutes, adminRoutes, accountRoutes } from './security.js';
+import { ACCOUNT_PAGE } from './account-page.js';
+export { Salon } from './salon.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -55,8 +61,13 @@ const DAY = 86400000;
 const PER_IP_PER_DAY = 5;
 const PER_DAY = 2000;
 const CHUNK_MAX = 1024 * 1024 + 64, MAX_CHUNKS = 40;
-const SPACE_MAX = 1024 * 1024 * 1024;      // octets par espace (1 Gio ; R2 gratuit : 10 Go au total)
-const TOTAL_MAX = 8 * 1024 * 1024 * 1024;  // octets de conversations tous espaces confondus (R2 gratuit : 10 Go)
+// octets par espace et tous espaces confondus : selon le stockage (sous ses limites gratuites, src/store.js)
+const spaceMax = env => LIMITS[storeKind(env)].space;
+const totalMax = env => LIMITS[storeKind(env)].total;
+// place propre à un espace (3.94, réglée dans le backoffice), sinon celle du stockage
+const spaceLimit = async (env, space) => (await env.DB.prepare('SELECT bytes FROM csm_quota WHERE space = ?').bind(space).first())?.bytes || spaceMax(env);
+// époque du stockage : changée à chaque nouveau départ (changement de stockage) ; les apps renvoient alors tout
+const epochOf = env => String(env.STORE_EPOCH || '');
 const ROWS_MAX = 5000;                     // sessions / groupes / modèles par espace (hors suppressions)
 const TOMBSTONE_DAYS = 90;                 // suppressions gardées 90 jours (le temps que toutes les machines les voient)
 // Horloges : une date à plus d'1 h dans le futur est refusée (tolérance large : une horloge un peu en avance ne
@@ -90,11 +101,14 @@ export class Hub {
   constructor(state, env) {
     this.state = state;
     this.staleMs = Number(env?.RELAY_STALE_MS) || 75e3;
+    // morceaux chiffrés de l'espace (stockage "do") : table dans la base SQLite de l'objet
+    this.blob = state.storage.sql ? blobHandler(state.storage.sql) : null;
     // « ping » de maintien de la connexion : répondu sans réveiller l'objet
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/blob/')) return this.blob ? this.blob(req, url) : json({ error: 'stockage indisponible' }, 501);
     if (url.pathname === '/notify') {
       const from = url.searchParams.get('from') || '';
       for (const ws of this.state.getWebSockets()) {
@@ -105,6 +119,18 @@ export class Hub {
       return new Response('ok');
     }
     // pilotage à distance : ticket d'un pilote web (créé après /web/unlock, usage unique), générations d'accès web
+    // sécurité (src/security.js) : effacement demandé pour une machine, ou espace bloqué → les apps reconnectées
+    // refont une requête et reçoivent 410 { wipe } ou 403 { blocked }
+    if (url.pathname === '/wipe') {
+      for (const ws of this.state.getWebSockets()) { if (this.state.getTags(ws).includes('relay')) continue; try { ws.send('wipe'); } catch { } }
+      return new Response('ok');
+    }
+    // 3.95 : nouvelle machine dans l'espace, annoncée aux apps connectées (« newdev:{dev,name} ») ; elles la signalent
+    if (url.pathname === '/newdev') {
+      const msg = 'newdev:' + JSON.stringify({ dev: url.searchParams.get('dev') || '', name: (url.searchParams.get('name') || '').slice(0, 80) });
+      for (const ws of this.state.getWebSockets()) { if (this.state.getTags(ws).includes('relay')) continue; try { ws.send(msg); } catch { } }
+      return new Response('ok');
+    }
     if (url.pathname === '/ticket') {
       const t = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
       await this.state.storage.put('ticket:' + t, { dev: url.searchParams.get('dev'), gen: Number(url.searchParams.get('gen')), at: Date.now() });
@@ -203,12 +229,12 @@ const totalBytes = async env => (await env.DB.prepare('SELECT COALESCE(SUM(bytes
 const addUsage = (env, space, delta) => env.DB.prepare(
   'INSERT INTO csm_usage (space, bytes) VALUES (?1, MAX(0, ?2)) ON CONFLICT(space) DO UPDATE SET bytes = MAX(0, bytes + ?2)',
 ).bind(space, delta);
-// Efface des morceaux : objets R2 d'abord (par lots), puis lignes D1 et place occupée (requêtes groupées).
-// Si R2 échoue, les lignes restent et le prochain ménage réessaie : aucun objet ne reste sans sa ligne.
+// Efface des morceaux : stockage d'abord, puis lignes D1 et place occupée (requêtes groupées).
+// Si le stockage échoue, les lignes restent et le prochain ménage réessaie : aucun morceau ne reste sans sa ligne.
 // rows = [{ space, uid, ver, n, size }]
 async function dropParts(env, rows) {
   if (!rows.length) return;
-  for (let i = 0; i < rows.length; i += 1000) await env.BUCKET.delete(rows.slice(i, i + 1000).map(r => partKey(r.space, r.uid, r.ver, r.n)));
+  await store(env).del(rows.map(r => partKey(r.space, r.uid, r.ver, r.n)));
   const del = env.DB.prepare('DELETE FROM csm_parts WHERE space = ? AND uid = ? AND ver = ? AND n = ?');
   const freed = new Map();
   for (const r of rows) freed.set(r.space, (freed.get(r.space) || 0) + (r.size || 0));
@@ -229,11 +255,11 @@ async function transcripts(req, env, space, parts, ctx) {
     const { results } = await env.DB.prepare(
       'SELECT uid, cid, ver, chunks, size, updatedAt, origin FROM csm_transcripts WHERE space = ?',
     ).bind(space).all();
-    return json({ items: results });
+    return json({ items: results, epoch: epochOf(env) });
   }
   if (n !== undefined && req.method === 'GET') {
-    const obj = await env.BUCKET.get(partKey(space, uid, ver, idx));
-    return obj ? new Response(obj.body, { headers: { 'content-type': 'application/octet-stream' } }) : json({ error: 'not found' }, 404);
+    const buf = await store(env).get(partKey(space, uid, ver, idx));
+    return buf ? new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }) : json({ error: 'not found' }, 404);
   }
   if (n !== undefined && req.method === 'PUT') {
     const body = new Uint8Array(await req.arrayBuffer());
@@ -245,16 +271,16 @@ async function transcripts(req, env, space, parts, ctx) {
       const pend = await env.DB.prepare('SELECT COUNT(*) AS c FROM csm_parts WHERE space = ? AND ok = 0 AND at > ?').bind(space, Date.now() - 3600e3).first();
       if (pend.c >= PENDING_MAX) return json({ error: 'too many pending chunks' }, 429);
     }
-    if (await usedBytes(env, space) + delta > SPACE_MAX) return json({ error: 'space full' }, 413);
-    if (await totalBytes(env) + delta > TOTAL_MAX) return json({ error: 'server full' }, 507);
-    // la ligne d'abord (en attente) : si l'écriture R2 échoue, le ménage nocturne la retire
+    if (await usedBytes(env, space) + delta > await spaceLimit(env, space)) return json({ error: 'space full' }, 413);
+    if (await totalBytes(env) + delta > totalMax(env)) return json({ error: 'server full' }, 507);
+    // la ligne d'abord (en attente) : si l'écriture du morceau échoue, le ménage nocturne la retire
     await env.DB.batch([
       env.DB.prepare(
         'INSERT INTO csm_parts (space, uid, ver, n, size, at, ok) VALUES (?, ?, ?, ?, ?, ?, 0) ON CONFLICT(space, uid, ver, n) DO UPDATE SET size = excluded.size, at = excluded.at',
       ).bind(space, uid, ver, idx, body.length, Date.now()),
       addUsage(env, space, delta),
     ]);
-    await env.BUCKET.put(partKey(space, uid, ver, idx), body);
+    await store(env).put(partKey(space, uid, ver, idx), body);
     return json({ ok: true });
   }
   if (uid && ver === undefined && req.method === 'PUT') {
@@ -334,12 +360,28 @@ async function linkSpace(req, env) {
 }
 
 // Accès web (pilotage à distance) : publié par la machine pilotée, authentifiée par la clé de son espace.
+// place par catégorie, d'après le préfixe des éléments (cf- configuration, nm- et ob- mémoire intégrée, mem- claude-mem,
+// sec- coffre) : GET /usage des apps et page Mon compte
+async function usageParts(env, space) {
+  const { results } = await env.DB.prepare(
+    `SELECT CASE WHEN uid LIKE 'cf-%' THEN 'config' WHEN uid LIKE 'nm-%' OR uid LIKE 'ob-%' THEN 'memory' WHEN uid LIKE 'sec-%' THEN 'vault' WHEN uid LIKE 'mem-%' THEN 'claudemem' ELSE 'conversations' END AS k,
+       COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM csm_transcripts WHERE space = ? GROUP BY k`,
+  ).bind(space).all();
+  return Object.fromEntries(results.map(r => [r.k, { n: r.n, bytes: r.bytes }]));
+}
+
+// lien d'accès web retiré : les pilotes web de cette machine sont déconnectés (app, ou page Mon compte)
+async function revokeWeb(env, space, w) {
+  const row = await env.DB.prepare('SELECT dev FROM csm_web WHERE w = ? AND space = ?').bind(w, space).first();
+  await env.DB.prepare('DELETE FROM csm_web WHERE w = ? AND space = ?').bind(w, space).run();
+  if (row && env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/webgen?dev=${row.dev}&gen=0`);
+  return !!row;
+}
+
 async function webAccess(req, env, space, w) {
   if (req.method === 'DELETE') {
     if (!w) return json({ error: 'lien manquant' }, 400);
-    const row = await env.DB.prepare('SELECT dev FROM csm_web WHERE w = ? AND space = ?').bind(w, space).first();
-    await env.DB.prepare('DELETE FROM csm_web WHERE w = ? AND space = ?').bind(w, space).run();
-    if (row && env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/webgen?dev=${row.dev}&gen=0`);
+    await revokeWeb(env, space, w);
     return json({ ok: true });
   }
   if (req.method !== 'PUT') return json({ error: 'method not allowed' }, 405);
@@ -397,8 +439,15 @@ function webPage(body, type, url) {
 }
 // SHA-256 d'une preuve donnée en hexadécimal (octets, comme côté app : public/remote-crypto.js sha)
 async function sha256Hex(h) {
-  const bytes = new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+  const bytes = new Uint8Array(h.match(/../g).map(x => Number.parseInt(x, 16)));
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function clearSpace(env, space, { keepAccess = false } = {}) {
+  // tous les morceaux de l'espace (y compris ceux qu'aucune ligne ne référence), puis toutes les lignes
+  await store(env).clear(space);
+  const tables = ['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_web', ...(keepAccess ? [] : ['csm_auth', 'csm_spaces'])];
+  await env.DB.batch(tables.map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
 }
 
 async function currentRev(env, space) {
@@ -415,11 +464,28 @@ export default {
     if (url.pathname === '/web' || url.pathname === '/web/') return webPage(LOADER, 'text/html; charset=utf-8', url);
     if (url.pathname === '/web/remote-crypto.js') return webPage(REMOTE_CRYPTO, 'text/javascript; charset=utf-8', url);
     if (url.pathname.startsWith('/web/')) return webPublic(req, env, url);
+    // backoffice d'administration (src/security.js)
+    const adm = await adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit: spaceMax, ctx });
+    // page Mon compte (3.94) : chaque utilisateur gère son espace avec son code de synchro (src/account-page.js)
+    if (url.pathname === '/compte' || url.pathname === '/compte/') {
+      return new Response(ACCOUNT_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'" } });
+    }
+    if (adm) return adm;
+    // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
+    const openSpace = async (r, e) => { const sp = await spaceOf(r, e); return sp && !(await gate(r, e, sp, ctx)) ? sp : null; };
+    if (url.pathname === '/salons' || url.pathname === '/invites' || url.pathname === '/salon' || url.pathname.startsWith('/salon/')) return salonRoutes(req, env, url, openSpace, sha256);
     const tx = url.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32}))?$/);
-    if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa) return json({ error: 'not found' }, 404);
+    const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
+    const acc = /^\/account(\/(block|device|wipe|web|device-name|forget|salons|salon-close|log|delete-space))?$/.test(url.pathname);
+    if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wp && !acc) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
     if (!space) return json({ error: 'unauthorized' }, 401);
+    // machine à effacer (410), espace bloqué (403) ; machine vue notée (src/security.js)
+    const stop = await gate(req, env, space, ctx);
+    if (stop) return stop;
+    if (wp) return wipeRoutes(req, env, url, space, ctx);
+    if (acc) return accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace });
     if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live', req)) : json({ error: 'not found' }, 404);
     if (url.pathname === '/relay') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/relay' + url.search, req)) : json({ error: 'not found' }, 404);
     if (wa) return webAccess(req, env, space, wa[1]);
@@ -429,25 +495,12 @@ export default {
       const c = await env.DB.prepare(
         'SELECT (SELECT COUNT(*) FROM csm_sessions WHERE space = ?1 AND deleted = 0) AS sessions, (SELECT COUNT(*) FROM csm_transcripts WHERE space = ?1) AS transcripts',
       ).bind(space).first();
-      // détail par catégorie, d'après le préfixe des éléments (cf- configuration, nm- et ob- mémoire intégrée, mem- claude-mem)
-      const { results } = await env.DB.prepare(
-        `SELECT CASE WHEN uid LIKE 'cf-%' THEN 'config' WHEN uid LIKE 'nm-%' OR uid LIKE 'ob-%' THEN 'memory' WHEN uid LIKE 'sec-%' THEN 'vault' WHEN uid LIKE 'mem-%' THEN 'claudemem' ELSE 'conversations' END AS k,
-           COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM csm_transcripts WHERE space = ? GROUP BY k`,
-      ).bind(space).all();
-      const parts = Object.fromEntries(results.map(r => [r.k, { n: r.n, bytes: r.bytes }]));
-      return json({ bytes: await usedBytes(env, space), max: SPACE_MAX, sessions: c.sessions, transcripts: c.transcripts, parts });
+      const parts = await usageParts(env, space);
+      return json({ bytes: await usedBytes(env, space), max: await spaceLimit(env, space), store: storeKind(env), sessions: c.sessions, transcripts: c.transcripts, parts });
     }
     if (url.pathname === '/space') {
       if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);
-      // morceaux R2 (listés par préfixe : y compris ceux qu'aucune ligne ne référence), puis toutes les lignes
-      let cursor;
-      do {
-        const page = await env.BUCKET.list({ prefix: space + '/', cursor, limit: 1000 });
-        if (page.objects.length) await env.BUCKET.delete(page.objects.map(o => o.key));
-        cursor = page.truncated ? page.cursor : undefined;
-      } while (cursor);
-      await env.DB.batch(['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_web', 'csm_auth', 'csm_spaces']
-        .map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
+      await clearSpace(env, space);
       return json({ ok: true });
     }
 
@@ -490,12 +543,15 @@ export default {
         dels.push(it.deleted ? it.uid : null);
       }
       const out = stmts.length ? (await env.DB.batch(stmts)).slice(0, stmts.length) : [];
-      // conversation d'une session supprimée : liste, morceaux (R2) et place occupée libérés — seulement si la
+      // conversation d'une session supprimée : liste, morceaux et place occupée libérés — seulement si la
       // suppression a été appliquée (une suppression plus ancienne que la ligne en vigueur ne touche à rien)
       const gone = dels.filter((u, i) => u && out[i]?.meta?.changes);
-      for (const u of gone) {
-        const parts = (await env.DB.prepare('SELECT space, uid, ver, n, size FROM csm_parts WHERE space = ? AND uid = ?').bind(space, u).all()).results;
-        await env.DB.prepare('DELETE FROM csm_transcripts WHERE space = ? AND uid = ?').bind(space, u).run();
+      // en une seule fois pour toutes les sessions supprimées : le nombre de requêtes D1 par appel est limité
+      // (bien plus bas sur l'offre gratuite), une machine peut en supprimer 500 d'un coup
+      if (gone.length) {
+        const list = JSON.stringify(gone);
+        const parts = (await env.DB.prepare('SELECT space, uid, ver, n, size FROM csm_parts WHERE space = ?1 AND uid IN (SELECT value FROM json_each(?2))').bind(space, list).all()).results;
+        await env.DB.prepare('DELETE FROM csm_transcripts WHERE space = ?1 AND uid IN (SELECT value FROM json_each(?2))').bind(space, list).run();
         await dropParts(env, parts);
       }
       const applied = out.filter(r => r.meta?.changes).length;

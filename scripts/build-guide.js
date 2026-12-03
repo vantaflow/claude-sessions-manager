@@ -14,18 +14,35 @@ const body = md.slice(md.indexOf('## 1. '), md.indexOf('## Licence'));
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[`'’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+const NUL = String.fromCharCode(0), NUL_REF = new RegExp(`${NUL}(\\d+)${NUL}`, 'g');
+// [texte](adresse) → fn(texte, adresse) ; même résultat que s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, …) sans retour arrière quadratique
+function replaceLinks(s, fn) {
+  let out = '', from = 0, i = s.indexOf('[');
+  let close = -2;
+  while (i >= 0) {
+    if (close !== -1 && close <= i) close = s.indexOf(']', i + 1);
+    if (close === -1) break;
+    const d = close > i + 1 && s[close + 1] === '(' ? s.indexOf(')', close + 2) : -1;
+    if (d > close + 2) {
+      out += s.slice(from, i) + fn(s.slice(i + 1, close), s.slice(close + 2, d));
+      from = d + 1; i = s.indexOf('[', from);
+    } else i = s.indexOf('[', i + 1);
+  }
+  return out + s.slice(from);
+}
+
 // Mise en forme en ligne : code, gras, italique, liens ; les balises <kbd> du README sont conservées.
 function inline(s) {
   const codes = [];
   s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(`<code>${esc(c)}</code>`); return `\u0000${codes.length - 1}\u0000`; });
   s = esc(s).replace(/&lt;(\/?)kbd&gt;/g, '<$1kbd>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*]+)\*/g, '$1<i>$2</i>');
-  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, t, u) => {
+  s = replaceLinks(s, (t, u) => {
     if (u.startsWith('#')) u = '#' + u.slice(1).replace(/^(\d+)-/, 'g$1-'); // ancres du README → ancres du guide
     const ext = /^https?:/.test(u) && !u.includes('vantaflow.github.io');
     return `<a href="${u}"${ext ? ' target="_blank" rel="noopener"' : ''}>${t}</a>`;
   });
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[+i]);
+  return s.replace(NUL_REF, (_, i) => codes[+i]);
 }
 
 const IDS = Object.fromEntries([...body.matchAll(/^## (d+). (.*)$/gm)].map(m => [m[1], `g${m[1]}-${slug(m[2])}`]));

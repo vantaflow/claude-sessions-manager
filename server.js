@@ -6,11 +6,13 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const { stripAnsi } = require('./lib/ansi');
+const { trimEndChars } = require('./lib/strutil');
 const { execFile } = require('child_process');
 const { beforeLastCompaction } = require('./lib/history-render');
 const pty = require('node-pty');
 const { WebSocketServer } = require('ws');
-const { ROOT, PORT, IS_WIN, IS_MAC, DATA, LEGACY_DATA, which, resolveClaude, stablePath, addBinDirToPath } = require('./lib/config');
+const { ROOT, PORT, IS_WIN, IS_MAC, DATA, LEGACY_DATA, which, resolveClaude, stablePath, addBinDirToPath, claudeVersion, ptyColors } = require('./lib/config');
 
 const HOST = '127.0.0.1';
 const VERSION = require('./package.json').version;
@@ -59,6 +61,10 @@ process.on('uncaughtException', e => console.error('uncaught', e));
   }, 500).unref();
 }
 process.on('unhandledRejection', e => console.error('unhandled', e));
+// fin du processus toujours notée (3.94.1) : une mort sans cette ligne vient d'un arrêt forcé ou d'un plantage natif,
+// dont la sortie d'erreur est gardée par l'app dans server-stderr.log
+// (sauf autodestruction : rien ne doit être réécrit dans les données effacées)
+process.on('exit', code => { if (!ctx.isWiping?.()) console.error(`arrêt du serveur (code ${code}, pid ${process.pid})`); });
 
 // Jeton anti-CSRF : un site tiers ne peut pas lire la page, donc ne peut pas connaître le jeton.
 const TOKEN_FILE = path.join(DATA, 'token');
@@ -115,11 +121,15 @@ function nodeRunner(script) {
     ? `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${process.execPath}" "${js}" %*\r\n`
     : `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec "${process.execPath}" "${js}" "$@"\n`;
   fs.writeFileSync(file, body);
-  if (!IS_WIN) fs.chmodSync(file, 0o755);
+  if (!IS_WIN) fs.chmodSync(file, 0o700);
   return `"${fwd(file)}"`;
 }
 const HOOK_RUNNER = nodeRunner('hook.js');
-const hookCmd = (ev) => [{ hooks: [{ type: 'command', command: `${HOOK_RUNNER} ${ev}`, timeout: 15 }] }];
+// fin de tour (idle) : jusqu'à 10 min, le temps d'une analyse Sonar (lib/sonar.js) ; réponse immédiate sinon
+const hookCmd = (ev) => [{ hooks: [{ type: 'command', command: `${HOOK_RUNNER} ${ev}`, timeout: ev === 'idle' ? 600 : 15 }] }];
+// garde-fou des sessions partagées avec un contact (3.96, lib/salons.js collabGuard) : chaque outil est soumis à CSM,
+// qui autorise, demande à l'utilisateur ou refuse ; le délai couvre la réponse du serveur, jamais l'attente d'un humain
+const GUARD_HOOK = { hooks: [{ type: 'command', command: `${HOOK_RUNNER} guard`, timeout: 20 }] };
 const HOOKS = {
   SessionStart: hookCmd('start'),
   UserPromptSubmit: hookCmd('working'),
@@ -148,8 +158,8 @@ function systemLanguage() {
   if (SYS_LANG !== null) return SYS_LANG;
   let l = process.env.CSM_SYS_LANG || '';
   try {
-    if (!l && IS_MAC) l = (require('child_process').execFileSync('defaults', ['read', '-g', 'AppleLanguages'], { encoding: 'utf8', timeout: 3000 }).match(/[a-z]{2}/i) || [''])[0];
-    if (!l && IS_WIN) l = require('child_process').execFileSync('powershell', ['-NoProfile', '-Command', '(Get-Culture).TwoLetterISOLanguageName'], { encoding: 'utf8', timeout: 5000, windowsHide: true }).trim();
+    if (!l && IS_MAC) l = (require('child_process').execFileSync('/usr/bin/defaults', ['read', '-g', 'AppleLanguages'], { encoding: 'utf8', timeout: 3000 }).match(/[a-z]{2}/i) || [''])[0];
+    if (!l && IS_WIN) l = require('child_process').execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-Command', '(Get-Culture).TwoLetterISOLanguageName'], { encoding: 'utf8', timeout: 5000, windowsHide: true }).trim();
   } catch { }
   if (!l) l = (process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '').slice(0, 2);
   return (SYS_LANG = l.toLowerCase());
@@ -415,17 +425,22 @@ const DARIJA_VERBS = [
   "Dreb l hdid ma hdou skhoun",
   "Li darha bidih yfekha b snih",
 ];
-function sessionSettings(withStatusLine) {
+function sessionSettings(withStatusLine, collab = false) {
   const st = ctx.getSettings?.() || {};
   const engine = st.memoryEngine || 'native';
   // RTK (lib/rtk.js) : hook « rtk hook claude » sur les commandes Bash, en plus de ceux de CSM
   const rtk = ctx.rtkHooks?.() || [];
   const o = { hooks: rtk.length ? { ...HOOKS, PreToolUse: [...HOOKS.PreToolUse, ...rtk] } : HOOKS };
+  if (collab) o.hooks = { ...o.hooks, PreToolUse: [GUARD_HOOK, ...o.hooks.PreToolUse] };
   if (withStatusLine) o.statusLine = withStatusLine === 'relay' ? STATUS_RELAY : STATUS_LINE;
   // claude-mem : coupé pour les sessions de l'app quand la mémoire IA est active (lib/memai)
   o.enabledPlugins = { 'claude-mem@thedotmack': engine === 'claude-mem' && st.memoryAI === false };
   // outils de recherche de la mémoire IA (MCP csm-memoire, lecture seule) : sans demande d'autorisation à chaque appel
-  if (st.memoryAI !== false) o.permissions = { allow: ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] };
+  // et outils des sessions entre elles (voir et réveiller une autre session, lib/peers.js)
+  // session partagée avec un contact (3.96) : seulement les outils de collaboration (ni mémoire, ni autres sessions)
+  const allow = collab ? ['mcp__csm-memoire__ami', 'mcp__csm-memoire__amis']
+    : [...(st.memoryAI !== false ? ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] : []), ...(st.peerMessages !== false ? ['mcp__csm-memoire__sessions', 'mcp__csm-memoire__reveiller', 'mcp__csm-memoire__ami', 'mcp__csm-memoire__amis'] : [])];
+  if (allow.length) o.permissions = { allow };
   // Langue des réponses de Claude (réglage « language » de Claude Code) : par défaut celle de l'app
   const lang = replyLanguage(st);
   if (lang) o.language = lang;
@@ -456,7 +471,8 @@ function userHasStatusLine(cwd) {
   if (cwd) files.push(path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json'));
   return files.some(f => { try { return !!JSON.parse(fs.readFileSync(f, 'utf8')).statusLine; } catch { return false; } });
 }
-const settingsFor = s => sessionSettings(userHasStatusLine(s.cwd) ? 'relay' : ctx.getSettings?.().statusLine !== false);
+const collabOf = s => !!ctx.salonsOf?.(s.id)?.length; // session partagée avec un contact : garde-fous (lib/salons.js)
+const settingsFor = s => sessionSettings(userHasStatusLine(s.cwd) ? 'relay' : ctx.getSettings?.().statusLine !== false, collabOf(s));
 
 // ---------------------------------------------------------------- sessions gérées
 const STORE = path.join(DATA, 'sessions.json');
@@ -464,12 +480,13 @@ const STORE = path.join(DATA, 'sessions.json');
 const sessions = new Map();
 
 // Champs ajoutés par les modules (lib/*) : mémorisés et envoyés à l'interface tels quels.
-const EXTRA_FIELDS = ['group', 'pinned', 'color', 'worktree', 'queue', 'quotaWait', 'alerts', 'remote', 'syncId', 'origin', 'syncCwd', 'type', 'paused', 'quotaStop', 'sleeping', 'noSleep'];
+const EXTRA_FIELDS = ['group', 'pinned', 'color', 'worktree', 'queue', 'quotaWait', 'alerts', 'remote', 'syncId', 'origin', 'syncCwd', 'type', 'paused', 'quotaStop', 'sleeping', 'noSleep', 'sonar', 'sonarState'];
 const extra = s => Object.fromEntries(EXTRA_FIELDS.filter(k => s[k] !== undefined).map(k => [k, s[k]]));
 
 // Appelés après chaque écriture de sessions.json (lib/sync : repère les changements à envoyer).
 const persistHooks = [];
 function persist() {
+  if (ctx.isWiping?.()) return; // autodestruction en cours (lib/wipe.js) : plus rien n'est écrit
   const list = [...sessions.values()].map(s => ({
     id: s.id, name: s.name, cwd: s.cwd, args: s.args, claudeSessionId: s.claudeSessionId,
     createdAt: s.createdAt, order: s.order, wantRun: s.wantRun !== false, named: !!s.named, titleFor: s.titleFor || null,
@@ -644,7 +661,49 @@ function checkNameFlag() {
   return cur.ready;
 }
 
-function spawnSession(s, { resume, fork } = {}) {
+// Claude Code en cours de mise à jour : son exécutable disparaît un instant et claudeBin() se rabat sur un autre
+// claude de la machine, souvent bien plus ancien (Homebrew, nvm) qui ne connaît pas les options d'aujourd'hui
+// (--remote-control…) : la session s'arrêtait aussitôt et il fallait cliquer « Reprendre » plusieurs fois. Une
+// session n'est donc jamais lancée avec un claude plus ancien que le meilleur déjà utilisé : elle attend son retour
+// (au plus CLAUDE_WAIT_MS), puis part avec ce qui est là.
+const CLAUDE_WAIT_MS = Number(process.env.CSM_CLAUDE_WAIT_MS) || 120e3;
+let claudeBest = null; // version la plus récente avec laquelle une session a été lancée
+const verCmp = (a, b) => { for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); return 0; };
+// Version du Claude Code réellement lancé. Installation npm sous Windows : claudeBin() est node.exe et cli.js est
+// passé en argument (lib/config winClaude) ; c'est cli.js que sa mise à jour supprime ou remplace, pas node.exe.
+function launchedVersion(bin) {
+  const cli = /node(\.exe)?$/i.test(bin) && ((process.env.CSM_CLAUDE_ARGS || '').match(/"([^"]*[\\/]@anthropic-ai[\\/]claude-code[\\/]cli\.js)"/) || [])[1];
+  if (cli) {
+    try {
+      const m = fs.existsSync(cli) && String(JSON.parse(fs.readFileSync(path.join(path.dirname(cli), 'package.json'), 'utf8')).version).match(/(?<!\d)(\d+)\.(\d+)\.(\d+)/);
+      return m ? m.slice(1).map(Number) : null;
+    } catch { return null; }
+  }
+  return claudeFound(bin) ? claudeVersion(bin) : null;
+}
+function claudeTooOld(bin) {
+  const v = launchedVersion(bin);
+  if (v && (!claudeBest || verCmp(v, claudeBest) > 0) && !claudeFallback) claudeBest = v;
+  return !!claudeBest && (!v || verCmp(v, claudeBest) < 0);
+}
+function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
+  // attendre la fin de la mise à jour de Claude Code : nouvel essai toutes les 3 s, au plus CLAUDE_WAIT_MS
+  const waitClaude = () => {
+    const since = waitedSince || Date.now();
+    if (Date.now() - since >= CLAUDE_WAIT_MS) return false;
+    if (!waitedSince) appendOut(s, '\r\n\x1b[90m[csm] Mise à jour de Claude Code en cours : la session démarre dès qu\'elle est finie…\x1b[0m\r\n');
+    setStatus(s, 'starting', 'mise à jour de Claude Code…');
+    clearTimeout(s.claudeWait);
+    s.claudeWait = setTimeout(() => {
+      if (!sessions.has(s.id) || s.pty) return;
+      claudeAt = 0; // relit tout de suite les Claude Code installés (sinon une fois par minute pendant un repli)
+      spawnSession(s, { resume, fork }, since);
+    }, 3000);
+    s.claudeWait.unref?.();
+    return true;
+  };
+  if (claudeTooOld(claudeBin()) && waitClaude()) return;
+  clearTimeout(s.claudeWait);
   if (resume && !transcriptExists(resume)) resume = undefined;
   // CSM_CLAUDE_ARGS : arguments placés avant ceux de claude (tests : CSM_CLAUDE=node, CSM_CLAUDE_ARGS=faux-claude.js)
   s.settingsFile = settingsFor(s); // réglages de lancement (langue, mémoire, compactage…) : comparés après un changement
@@ -670,12 +729,30 @@ function spawnSession(s, { resume, fork } = {}) {
   const env = { ...process.env, CSM_ID: s.id, CSM_PORT: String(PORT), CSM_TOKEN: HOOK_TOKEN, COLORTERM: 'truecolor' };
   // RTK (lib/rtk.js) : les commandes réécrites par son hook appellent « rtk » (dossier du programme en tête du PATH)
   const rtkDir = ctx.rtkDir?.();
-  if (rtkDir) { const k = Object.keys(env).find(x => /^path$/i.test(x)) || 'PATH'; env[k] = rtkDir + path.delimiter + (env[k] || ''); }
+  if (rtkDir) {
+    const k = Object.keys(env).find(x => /^path$/i.test(x)) || 'PATH'; env[k] = rtkDir + path.delimiter + (env[k] || '');
+    // l'outil Bash de Claude Code recharge le profil de l'utilisateur avant chaque commande (Git Bash : PATH refait, C:\
+    // ou un vieux rtk passaient devant) : le script CLAUDE_ENV_FILE, lu avant chaque commande, remet le RTK tenu à jour
+    // par CSM en tête ; un script CLAUDE_ENV_FILE de l'utilisateur est lu ensuite
+    try {
+      const posix = IS_WIN ? rtkDir.replace(/^([A-Za-z]):/, (_m, d) => '/' + d.toLowerCase()).replace(/\\/g, '/') : rtkDir;
+      const envFile = path.join(DATA, 'rtk-env.sh');
+      const body = `# Claude Sessions Manager : RTK tenu à jour par CSM en tête du PATH (lib/rtk.js)\nexport PATH="${posix.replace(/"/g, '')}:$PATH"\n`
+        + '[ -n "$CSM_USER_ENV_FILE" ] && [ -f "$CSM_USER_ENV_FILE" ] && . "$CSM_USER_ENV_FILE"\n';
+      if (!fs.existsSync(envFile) || fs.readFileSync(envFile, 'utf8') !== body) fs.writeFileSync(envFile, body);
+      if (env.CLAUDE_ENV_FILE && path.resolve(env.CLAUDE_ENV_FILE) !== path.resolve(envFile)) env.CSM_USER_ENV_FILE = env.CLAUDE_ENV_FILE;
+      env.CLAUDE_ENV_FILE = envFile;
+    } catch (e) { console.error('[rtk] script d’environnement :', e.message); }
+  }
   // Si le serveur a été lancé depuis une session Claude, ne pas propager son identité (sinon session "enfant" non persistée).
   for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_PID$|CLAUDE_EFFORT$|AI_AGENT$|ELECTRON_RUN_AS_NODE$)/i.test(k)) delete env[k];
+  ptyColors(env);
   if (ctx.getSettings?.().classicTerminal !== false) env.CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN = '1'; // affichage classique (voir sessionSettings)
-  Object.assign(env, ctx.memEnv?.() || {}); // mémoire claude-mem synchronisée, séparée de celle du terminal
-  Object.assign(env, ctx.vaultEnv?.(s) || {}); // PAT Azure DevOps de l'organisation du dossier (lib/vault)
+  // session partagée avec un contact (3.96) : ni coffre, ni mémoire des autres projets — même avec l'accord de l'utilisateur
+  if (!collabOf(s)) {
+    Object.assign(env, ctx.memEnv?.() || {}); // mémoire claude-mem synchronisée, séparée de celle du terminal
+    Object.assign(env, ctx.vaultEnv?.(s) || {}); // PAT Azure DevOps de l'organisation du dossier (lib/vault)
+  }
   Object.assign(env, ctx.typeEnv?.(s) || {}); // type de session : fichier de la vue (CSM_VIEW_FILE)
   // un claude déjà lancé (double « Relancer », reprise automatique + clic…) : arrêté, jamais laissé orphelin
   if (s.pty) { const old = s.pty; s.pty = null; killPty(old); }
@@ -695,6 +772,9 @@ function spawnSession(s, { resume, fork } = {}) {
     });
   } catch (e) {
     s.pty = null;
+    // exécutable présent mais pas lançable (verrouillé pendant son remplacement par la mise à jour, surtout sous
+    // Windows) : nouvel essai au lieu d'un « échec du lancement » qu'il fallait relancer à la main
+    if (claudeFound(claudeBin()) && waitClaude()) return;
     appendOut(s, claudeFound(claudeBin())
       ? `\r\n\x1b[31m[csm] Échec du lancement : ${e.message}\x1b[0m\r\n`
       : `\r\n\x1b[31m[csm] Claude Code est introuvable sur cette machine.\x1b[0m\r\n[csm] Installe-le (${IS_WIN ? 'PowerShell' : 'Terminal'}) :  ${CLAUDE_INSTALL}\r\n[csm] puis clique « Relancer » : inutile de redémarrer l'app.\r\n`);
@@ -720,16 +800,26 @@ function spawnSession(s, { resume, fork } = {}) {
   });
 }
 
+// Position de la fin de la sortie (nombre de caractères écrits depuis le démarrage du serveur) : la fenêtre la garde
+// avec la copie d'un terminal libéré (public/app.js syncTerms) et ne redemande que la suite.
+const bufEnd = s => (s.bufCut || 0) + s.buf.length;
 function appendOut(s, d) {
   s.buf += d; s.bufDirty = true;
   if (s.buf.length > SCROLLBACK_MAX) {
     // coupe au prochain saut de ligne pour limiter les séquences d'échappement tronquées
     let cut = s.buf.length - SCROLLBACK_MAX;
     const nl = s.buf.indexOf('\n', cut);
-    s.buf = s.buf.slice(nl > 0 ? nl + 1 : cut);
+    cut = nl > 0 ? nl + 1 : cut;
+    s.bufCut = (s.bufCut || 0) + cut; // position de s.buf[0] dans toute la sortie de la session (bufEnd)
+    s.buf = s.buf.slice(cut);
   }
-  const data = JSON.stringify({ t: 'out', id: s.id, d });
-  for (const c of clients) if (wsReady(c) && (!s.lock || ctx.wsCan?.(s, c))) c.send(data);
+  const data = JSON.stringify({ t: 'out', id: s.id, d, p: bufEnd(s) });
+  const now = Date.now();
+  for (const c of clients) if (wsReady(c) && (!s.lock || ctx.wsCan?.(s, c))) {
+    if (!c.lazy || c.sub.has(s.id)) c.send(data);
+    // fenêtre qui n'affiche pas ce terminal : un signal d'activité (pastille « non lu »), au plus une fois par seconde
+    else if (now - (c.actAt.get(s.id) || 0) >= 1000) { c.actAt.set(s.id, now); c.send(JSON.stringify({ t: 'act', id: s.id })); }
+  }
 }
 
 function createSession({ name, cwd, args, resume, fork, ...more }) {
@@ -752,6 +842,39 @@ function createSession({ name, cwd, args, resume, fork, ...more }) {
 
 // Une seule demande d'arrêt par processus : sous Windows, arrêter deux fois le même terminal (conpty) corrompt la
 // mémoire du module natif et fait tomber tout le serveur (code 0xC0000374).
+// Saisie longue (collage d'un long texte, 3.94.1) : écrite dans le terminal par morceaux, dans l'ordre. Écrite d'un
+// coup, ConPTY (Windows) perdait ou mélangeait des caractères et le terminal se figeait. Une coupure ne tombe jamais
+// au milieu d'une séquence d'échappement (un ESC seul serait lu comme la touche Échap) ni d'un caractère en deux parties.
+const IN_CHUNK = 512, IN_GAP_MS = 6;
+function splitInput(d) {
+  const out = [];
+  for (let i = 0; i < d.length;) {
+    let j = Math.min(d.length, i + IN_CHUNK);
+    if (j < d.length) {
+      const esc = d.lastIndexOf('\x1b', j - 1);
+      if (esc > i && j - esc < 16) j = esc;
+      const c = d.charCodeAt(j - 1);
+      if (c >= 0xd800 && c <= 0xdbff) j--;
+    }
+    out.push(d.slice(i, j));
+    i = j;
+  }
+  return out;
+}
+function ptyInput(s, d) {
+  if (!s.inQ?.length && d.length <= IN_CHUNK) { s.pty.write(d); return; }
+  (s.inQ ||= []).push(...splitInput(d));
+  if (s.inBusy) return;
+  s.inBusy = true;
+  const p = s.pty;
+  const next = () => {
+    if (s.pty !== p || !s.inQ.length) { s.inBusy = false; s.inQ = []; return; } // claude relancé ou fini : on s'arrête
+    try { p.write(s.inQ.shift()); } catch { }
+    setTimeout(next, IN_GAP_MS);
+  };
+  next();
+}
+
 function killPty(p) {
   if (!p || p.csmKilled) return;
   p.csmKilled = true;
@@ -830,8 +953,8 @@ function restoreSessions() {
       if (!sessions.has(s.id) || s.pty) return;
       appendOut(s, `\x1b[90m[csm] Session restaurée.\x1b[0m\r\n`);
       spawnSession(s, { resume: s.claudeSessionId || undefined });
-    });
-  }, i * 1200))); // échelonné : évite de lancer N claude + hooks en même temps
+    }).catch(() => { });
+  }, i * 1200))).catch(() => { }); // échelonné : évite de lancer N claude + hooks en même temps
 }
 
 // ---------------------------------------------------------------- historique (~/.claude/projects)
@@ -1024,6 +1147,7 @@ const STATIC = {
   '/addon-fit.js': 'node_modules/@xterm/addon-fit/lib/addon-fit.js',
   '/addon-web-links.js': 'node_modules/@xterm/addon-web-links/lib/addon-web-links.js',
   '/addon-webgl.js': 'node_modules/@xterm/addon-webgl/lib/addon-webgl.js',
+  '/addon-serialize.js': 'node_modules/@xterm/addon-serialize/lib/addon-serialize.js',
 };
 
 // Aucun script inline ni ressource externe ; WebSocket limité au serveur local ; pas d'intégration dans un cadre.
@@ -1047,9 +1171,9 @@ const SECURITY_HEADERS = {
 // ouverture d'un éditeur sur cet écran ; un navigateur (accès web) ne lit pas non plus les valeurs du coffre.
 // Le sélecteur de dossier ouvrirait une fenêtre sur cette machine : le chemin se saisit.
 function remoteForbidden(method, rawPath, kind) {
-  let p; try { p = decodeURIComponent(rawPath).toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, ''); } catch { return 'path'; }
+  let p; try { p = trimEndChars(decodeURIComponent(rawPath).toLowerCase().replace(/\/{2,}/g, '/'), '/'); } catch { return 'path'; }
   if (p === '/api/pick-folder') return 'folder';
-  if (p === '/api/shutdown' || p === '/api/sync/rotate' || p === '/api/sync/code' || p.startsWith('/api/sync/machines')) return 'local';
+  if (p === '/api/shutdown' || p.startsWith('/api/wipe') || p === '/api/sync/rotate' || p === '/api/sync/code' || p.startsWith('/api/sync/machines')) return 'local';
   if (p.startsWith('/api/remote') && !(method === 'GET' && p === '/api/remote/status')) return 'local';
   if (method !== 'GET' && (p.startsWith('/api/transfer') || p.startsWith('/api/extensions') || p.startsWith('/api/auth/') || p.startsWith('/api/secrets')
     || p === '/api/claude-sync/decide' || p === '/api/claude-sync/restore' || p === '/api/sync/plugins/decide' || /^\/api\/sessions\/\w+\/(open|lock)$/.test(p))) return 'local';
@@ -1133,7 +1257,9 @@ const server = http.createServer(async (req, res) => {
   if (!p.startsWith('/api/')) { res.writeHead(404); return res.end(); }
   const tk = String(req.headers['x-csm-token'] || '');
   // jeton des hooks : le hook, et la lecture de la mémoire IA par le serveur MCP csm-memoire (lib/memai/mcp.js)
-  const hookOk = p === '/api/hook' || (req.method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p));
+  const hookOk = p === '/api/hook' || (req.method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p))
+    || (req.method === 'GET' && p === '/api/peers') || (req.method === 'POST' && p === '/api/peers/wake')
+    || (req.method === 'GET' && p === '/api/salons/mine') || (req.method === 'POST' && p === '/api/salons/send') // salons entre utilisateurs (lib/salons.js); // sessions entre elles (lib/peers.js)
   if (!(tk === TOKEN || (hookOk && tk === HOOK_TOKEN))) return json(res, 401, { error: 'token' });
   // pilotage à distance (lib/remote/host.js) : ce qui reste réservé à la machine elle-même
   if (req.headers['x-csm-remote']) {
@@ -1163,9 +1289,15 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/hook' && req.method === 'POST') {
       const { csm, event, data } = await readBody(req);
+      let hookOut = {};
       const s = sessions.get(csm);
       if (!s) return json(res, 404, {});
       if (data && data.session_id && s.claudeSessionId !== data.session_id) { s.claudeSessionId = data.session_id; persist(); }
+      // garde-fou d'une session partagée (3.96) : décision pour l'outil demandé, sans toucher à l'état de la session
+      if (event === 'guard') return json(res, 200, ctx.collabGuard?.(s, data?.tool_name, data?.tool_input) || {});
+      // tour ouvert par le message d'un contact (lib/salons.js) : les garde-fous « demander » s'appliquent jusqu'à sa fin
+      if (event === 'working' && typeof data?.prompt === 'string') s.collabTurn = data.prompt.startsWith('Message de « ');
+      if (event === 'idle' || event === 'end') s.collabTurn = false;
       // hooks d'un claude déjà arrêté (arrivés après sa fin) : l'état de la session n'en dépend plus
       if (!s.pty && (event === 'working' || event === 'idle' || event === 'attention')) return json(res, 200, {});
       if (event === 'start') {
@@ -1176,7 +1308,8 @@ const server = http.createServer(async (req, res) => {
         emit('start', s, data || {});
         // mémoire native (lib/memory.js) : contexte des sessions précédentes du dossier, affiché à Claude par hook.js.
         // Pas après un compactage : le résumé l'inclut déjà, le réinjecter remplirait le contexte pour rien.
-        const context = data && data.source === 'compact' ? '' : ctx.memoryContext?.(s, data && data.session_id) || '';
+        // + contexte CSM (lib/csmcontext.js) : à chaque démarrage, compactage compris (le résumé ne le garde pas toujours)
+        const context = [ctx.csmContext?.(s) || '', data && data.source === 'compact' ? '' : ctx.memoryContext?.(s, data && data.session_id) || ''].filter(Boolean).join('\n\n');
         // résumé visible dans le terminal (mémoire IA), aux mêmes moments : pas après un compactage
         const display = data && data.source === 'compact' ? '' : ctx.memoryDisplay?.(s, data && data.session_id) || '';
         broadcast({ t: 'session', s: publicView(s) });
@@ -1192,7 +1325,12 @@ const server = http.createServer(async (req, res) => {
       }
       else if (event === 'attention') setStatus(s, 'attention', (data && data.message) || 'attend une réponse');
       else if (event === 'idle') {
+        // analyse Sonar du code écrit pendant le tour (lib/sonar.js) : problèmes trouvés, Claude continue et les corrige
+        const verdict = ctx.sonarStop ? await ctx.sonarStop(s, data || {}).catch(() => null) : null;
+        if (verdict?.block) { broadcast({ t: 'session', s: publicView(s) }); return json(res, 200, { block: true, reason: verdict.reason }); }
         setStatus(s, 'idle', 'terminé');
+        if (verdict?.attention) setStatus(s, 'attention', verdict.attention);
+        if (verdict?.message) hookOut = { message: verdict.message }; // bilan Sonar affiché dans le terminal
         emit('idle', s);
         // Nom donné avant que le transcript existe (ou nouvel id après /clear) : on l'écrit maintenant.
         if (s.named && s.claudeSessionId && s.titleFor !== s.claudeSessionId && writeCustomTitle(s.claudeSessionId, s.name)) {
@@ -1200,7 +1338,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       broadcast({ t: 'session', s: publicView(s) });
-      return json(res, 200, {});
+      return json(res, 200, hookOut);
     }
     if (p === '/api/sessions' && req.method === 'GET') return json(res, 200, [...sessions.values()].map(publicView));
     if (p === '/api/sessions' && req.method === 'POST') {
@@ -1319,17 +1457,37 @@ server.on('upgrade', (req, sock, head) => {
   wss.handleUpgrade(req, sock, head, ws => {
     clients.add(ws);
     ws.csmRemote = url.searchParams.get('remote') ? decodeURIComponent(url.searchParams.get('remote')).slice(0, 80) : ''; // pilote (lib/remote/host.js)
+    // fenêtre « à la demande » (lazy=1, public/app.js) : ne reçoit le texte que des terminaux qu'elle demande (message
+    // « sub ») et un signal d'activité pour les autres. Sans ce paramètre (client natif, pilote, anciennes
+    // versions) : tout, comme avant.
+    ws.lazy = url.searchParams.get('lazy') === '1'; ws.sub = new Set(); ws.actAt = new Map();
     ws.send(JSON.stringify({ t: 'sessions', list: [...sessions.values()].map(publicView) }));
-    for (const s of sessions.values()) if (s.buf && !s.lock) ws.send(JSON.stringify({ t: 'replay', id: s.id, d: s.buf }));
+    if (!ws.lazy) for (const s of sessions.values()) if (s.buf && !s.lock) ws.send(JSON.stringify({ t: 'replay', id: s.id, d: s.buf }));
     ws.on('message', raw => {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (!m || typeof m !== 'object' || Array.isArray(m)) return; // « null », « 5 »… : ignorés
+      if (m.t === 'sub' && Array.isArray(m.ids)) {
+        // terminaux demandés par la fenêtre : relecture de ceux qui s'ajoutent, puis leur sortie en direct
+        // from[id] : position jusqu'où la fenêtre a déjà ce terminal (copie gardée) → seulement la suite (delta) ;
+        // position plus ancienne que la sortie gardée ici → tout, signalé (gap) ; sinon tout.
+        const next = new Set(m.ids.filter(id => typeof id === 'string').slice(0, 64));
+        for (const id of next) {
+          const s = sessions.get(id);
+          if (ws.sub.has(id) || !s || (s.lock && !ctx.wsCan?.(s, ws))) continue;
+          const from = Number(m.from?.[id]), start = s.bufCut || 0, end = bufEnd(s);
+          if (m.from?.[id] != null && from >= start && from <= end) ws.send(JSON.stringify({ t: 'replay', id, d: s.buf.slice(from - start), p: end, delta: true }));
+          else if (m.from?.[id] != null && from < start) ws.send(JSON.stringify({ t: 'replay', id, d: s.buf, p: end, gap: true }));
+          else if (s.buf) ws.send(JSON.stringify({ t: 'replay', id, d: s.buf, p: end }));
+        }
+        ws.sub = next;
+        return;
+      }
       if (ctx.onWsMessage?.(ws, m)) return;
       const s = sessions.get(m.id);
       if (!s) return;
       if (s.lock && !ctx.wsCan?.(s, ws)) return; // verrouillée : ni saisie ni redimensionnement
       if (m.t === 'input' && s.pty && typeof m.d === 'string') {
-        s.pty.write(m.d);
+        ptyInput(s, m.d);
         // qui a tapé en dernier (pilotage à distance : « ici » ou le nom du pilote), signalé aux fenêtres s'il change
         const by = ws.csmRemote || '';
         if ((s.typedBy || '') !== by && (by || s.typedBy)) { s.typedBy = by; broadcast({ t: 'session', s: publicView(s) }); }
@@ -1363,11 +1521,18 @@ async function pauseAndSave(s) {
 // Une relance à la fois par session : un second appel pendant la première (double clic, reprise automatique,
 // apply-settings) attend celle en cours au lieu de lancer un second claude.
 const restarting = new Map();
+const PREPARE_MAX_MS = Number(process.env.CSM_PREPARE_MAX_MS) || 20000;
 function restartSession(s) {
   if (restarting.has(s.id)) return restarting.get(s.id);
   const run = (async () => {
     // conversation modifiée sur une autre machine (lib/sync) ; un échec n'empêche pas la relance
-    if (!s.pty) { try { await ctx.prepareResume?.(s); } catch (e) { console.error('relance : préparation', e); } }
+    // conversation récupérée de l'autre machine : au plus PREPARE_MAX_MS (réseau lent, synchro en cours sur la
+    // même session…), puis relance avec celle d'ici ; visible pendant ce temps (sinon on recliquait « Reprendre »)
+    if (!s.pty && ctx.prepareResume) {
+      setStatus(s, 'starting', 'récupération de la conversation…');
+      try { await Promise.race([ctx.prepareResume(s), new Promise(r => { const t = setTimeout(r, PREPARE_MAX_MS); t.unref?.(); })]); }
+      catch (e) { console.error('relance : préparation', e); }
+    }
     delete s.applyOnIdle;
     killSession(s);
     s.buf += '\x1b[2J\x1b[H';
@@ -1385,6 +1550,20 @@ async function showCompacted(s) {
   s.hasHistory = true;
   try { const t = await beforeLastCompaction(transcriptPath(s.claudeSessionId)); if (t) appendOut(s, t); } catch { }
 }
+// Recherche dans la sortie des sessions dont la fenêtre n'a pas de terminal (public/palette.js : celles qui en ont
+// un y cherchent elles-mêmes) ; jamais dans une session verrouillée
+route('GET', /^\/api\/search$/, async ({ res, url }) => {
+  const q = (url.searchParams.get('q') || '').toLowerCase(), skip = new Set((url.searchParams.get('skip') || '').split(','));
+  const out = [];
+  if (q.length >= 2) for (const s of sessions.values()) {
+    if (skip.has(s.id) || s.lock || !s.buf) continue;
+    for (const raw of stripAnsi(s.buf).split(/\r?\n/)) {
+      const line = trimEndChars(raw, '\r').split('\r').pop(), i = line.toLowerCase().indexOf(q);
+      if (i >= 0) { out.push({ id: s.id, line, i }); if (out.length >= 300) return json(res, 200, out); }
+    }
+  }
+  json(res, 200, out);
+});
 // Réglages de lancement changés (langue des réponses, mémoire, compactage…) : Claude Code ne les lit qu'au
 // démarrage. Sessions ouvertes avec d'anciens réglages : relancées dans leur conversation, tout de suite si elles
 // sont au repos, sinon dès qu'elles ont fini leur tour.
@@ -1404,7 +1583,15 @@ route('POST', /^\/api\/apply-settings$/, async ({ res }) => {
 // Modèle changé en cours de session (/model dans Claude Code) : repris dans les arguments de la session, pour qu'une
 // relance, une reprise et les autres machines (synchro) utilisent le même. Un alias (« opus ») et l'identifiant
 // complet du même modèle (« claude-opus-5-5 », « …[1m] ») ne changent rien.
-const modelFamily = m => (String(m || '').toLowerCase().match(/opus|sonnet|haiku|fable/) || [String(m || '').toLowerCase().replace(/\[.*\]$/, '')])[0];
+// retire un suffixe « [1m] » : équivalent de .replace(/\[.*\]$/, '') sans retour arrière quadratique
+function dropBracketSuffix(t) {
+  if (!t.endsWith(']')) return t;
+  let from = 0;
+  for (let k = t.length - 1; k >= 0; k--) if ('\n\r\u2028\u2029'.includes(t[k])) { from = k + 1; break; }
+  const i = t.indexOf('[', from);
+  return i >= 0 && i < t.length - 1 ? t.slice(0, i) : t;
+}
+const modelFamily = m => (String(m || '').toLowerCase().match(/opus|sonnet|haiku|fable/) || [dropBracketSuffix(String(m || '').toLowerCase())])[0];
 function followModel(s) {
   if (!s.claudeSessionId || s.lock) return;
   const used = (conversationModelArgs(s.claudeSessionId).match(/^--model (\S+)$/) || [])[1];
@@ -1449,8 +1636,10 @@ const ctx = {
 // dans sa conversation à la fin de son prochain tour
 ctx.appendNote = (s, text) => appendOut(s, `\r\n\x1b[90m${text}\x1b[0m\r\n`);
 ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle = true; };
+// session lancée avec d'autres réglages que ceux qu'elle doit avoir maintenant (ex. garde-fous de collaboration, lib/salons.js)
+ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
-for (const mod of ['lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep']) {
+for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe']) {
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
 }
 
@@ -1468,6 +1657,7 @@ const SHUTDOWN_SYNC_MS = Number(process.env.CSM_SHUTDOWN_SYNC_MS) || 12000;
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
+  if (ctx.isWiping?.()) process.exit(0); // autodestruction : ni sauvegarde ni dernière synchro
   persist(); // avant de tuer : les sessions ouvertes seront restaurées au prochain démarrage
   for (const s of sessions.values()) killSession(s);
   // fin des processus : la conversation est entièrement écrite avant l'envoi (≤ 3 s)

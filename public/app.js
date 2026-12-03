@@ -84,9 +84,14 @@ function ensureTerm(id) {
     fontFamily: SETTINGS.fontFamily || '"JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace', fontSize: LS.get('csm.font', SETTINGS.fontSize || 14),
     cursorBlink: true, scrollback: 10000, allowProposedApi: true, macOptionIsMeta: true, scrollOnEraseInDisplay: keepScrollback(),
     theme: termTheme(), minimumContrastRatio: termContrast(),
+    // liens de terminal (OSC 8, ceux de Claude Code) : ouverts dans le navigateur comme les URL en clair. Sans ce
+    // gestionnaire, xterm demande une confirmation puis ouvre une fenêtre vide, refusée par l'app : rien ne s'ouvre.
+    linkHandler: { activate: (e, uri) => window.open(uri, '_blank'), allowNonHttpProtocols: false },
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
+  const ser = window.SerializeAddon ? new SerializeAddon.SerializeAddon() : null; // copie avant libération (syncTerms)
+  if (ser) term.loadAddon(ser);
   term.loadAddon(new WebLinksAddon.WebLinksAddon((e, uri) => window.open(uri, '_blank')));
   term.open(el);
   term.onData(d => { send({ t: 'input', id, d }); if (d.includes('\r')) attachmentsSent(id); });
@@ -107,13 +112,13 @@ function ensureTerm(id) {
     const files = [...(e.dataTransfer?.files || [])];
     if (!files.length) return;
     e.preventDefault();
-    attachFiles(id, files);
+    attachFiles(id, files).catch(() => { });
   });
   el.addEventListener('paste', e => {
     const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
     if (!files.length) return; // texte : xterm s'en charge
     e.preventDefault(); e.stopImmediatePropagation();
-    attachFiles(id, files);
+    attachFiles(id, files).catch(() => { });
   }, true); // phase de capture : avant le gestionnaire de xterm, qui ne garderait que le texte
   // copie (Cmd+C, menu Édition) : texte remis en forme (lignes recollées, retrait et espaces de fin retirés)
   el.addEventListener('copy', e => {
@@ -145,7 +150,7 @@ function ensureTerm(id) {
     // (événement paste natif). macOS : Cmd+C / Cmd+V sont natifs ; Ctrl+C et Ctrl+V restent à Claude (interrompre,
     // coller une image).
     if (!IS_MAC && term.hasSelection() && ((e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'c') || (e.ctrlKey && !e.shiftKey && e.key === 'Insert'))) {
-      clip.copy(selText(term)); term.clearSelection(); e.preventDefault(); return false;
+      clip.copy(selText(term)).catch(() => { }); term.clearSelection(); e.preventDefault(); return false;
     }
     if (!IS_MAC && e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') { e.preventDefault(); return false; } // rien de sélectionné : pas d'interruption non voulue
     if (!IS_MAC && e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'v') return false; // laisse l'événement paste natif
@@ -154,7 +159,7 @@ function ensureTerm(id) {
     return true;
   });
   el.style.setProperty('--term-bg', termTheme().background); // fond de la marge du terminal
-  const t = { term, fit, el };
+  const t = { term, fit, el, ser, pos: null }; // pos : position de la sortie déjà écrite (serveur : bufEnd)
   terms.set(id, t);
   return t;
 }
@@ -169,6 +174,61 @@ function gpu(t, on) {
       t.term.loadAddon(gl); t.webgl = gl;
     } catch { t.webgl = null; }
   } else if (!on && t.webgl) { try { t.webgl.dispose(); } catch { } t.webgl = null; }
+}
+
+// Terminaux gardés en mémoire : sessions affichées, les KEEP_TERMS dernières ouvertes et celles qui attendent une
+// réponse (contexte du centre d'attention). Les autres n'ont pas de terminal : le serveur garde leur sortie et ne
+// l'envoie pas (seulement un signal d'activité) ; ouvrir la session recrée le terminal et relit son historique.
+// Avec 20 sessions actives, c'est 20 terminaux de 10 000 lignes et 20 flux décodés en continu de moins.
+// Historique identique : avant d'être libéré, un terminal est copié (module de sérialisation de xterm : texte,
+// couleurs, ses 10 000 lignes et la position de défilement) avec la position de la sortie déjà écrite. À la
+// réouverture, la copie est réaffichée puis le serveur n'envoie que la suite. La copie est faite un peu après le
+// clic (pas de saccade) ; une copie pèse bien moins qu'un terminal.
+let KEEP_TERMS = 3;
+let recentTerms = [], lastSub = '', lastSubIds = new Set();
+const snaps = new Map(); // id -> { d (Uint8Array), pos, y, bottom }
+const utf8 = new TextEncoder();
+const dropLater = new Set();
+const wantedTerms = () => new Set([...visibleIds(), ...recentTerms.slice(0, KEEP_TERMS).filter(id => sessions.has(id)), ...[...sessions.values()].filter(s => s.status === 'attention').map(s => s.id)]);
+function syncTerms() {
+  const want = wantedTerms();
+  for (const id of terms.keys()) if (!want.has(id) && !dropLater.has(id)) { dropLater.add(id); scheduleDrops(); }
+  for (const id of want) { dropLater.delete(id); if (!terms.has(id)) ensureTerm(id); }
+  const sub = JSON.stringify([...want].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+  if (sub === lastSub || !ws || ws.readyState !== 1) return;
+  // terminaux qui s'ajoutent : position déjà connue (terminal encore là ou copie gardée) → seulement la suite
+  const from = {};
+  for (const id of want) {
+    if (lastSubIds.has(id)) continue;
+    const tt = terms.get(id), sn = snaps.get(id);
+    if (tt?.pos != null && !sn) from[id] = tt.pos;
+    else if (sn?.pos != null) from[id] = sn.pos;
+  }
+  lastSub = sub; lastSubIds = want;
+  send({ t: 'sub', ids: [...want], from });
+}
+let dropTimer = null;
+function scheduleDrops() {
+  if (dropTimer) return;
+  const run = () => {
+    dropTimer = null;
+    const want = wantedTerms();
+    for (const id of dropLater) {
+      dropLater.delete(id);
+      const tt = terms.get(id);
+      if (!tt || want.has(id)) continue;
+      if (tt.ser && tt.pos != null && !snaps.has(id)) {
+        try {
+          const b = tt.term.buffer.active;
+          // en octets UTF-8 d'un seul bloc : la chaîne produite est faite de milliers de morceaux, qui pèsent
+          // chacun bien plus que leur texte (27 Mo de texte occupaient ~230 Mo) ; xterm relit ces octets tels quels
+          snaps.set(id, { d: utf8.encode(tt.ser.serialize({ scrollback: 10000 })), pos: tt.pos, y: b.viewportY, bottom: b.viewportY >= b.baseY });
+        } catch { }
+      }
+      dropTerm(id);
+    }
+  };
+  dropTimer = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 500 }) : setTimeout(run, 200);
 }
 
 function zoom(k) {
@@ -212,7 +272,8 @@ function fitBar() {
   bar.classList.remove('fit1', 'fit2', 'fit3', 'fit4');
   const over = () => bar.scrollWidth > bar.clientWidth + 1;
   // libellés retirés aussi pour laisser lire le nom ; message masqué et seconde ligne seulement en cas de débordement
-  for (let n = 1; n <= 4 && (over() || (n <= 2 && id && id.clientWidth < 200)); n++) bar.classList.add(`fit${n}`);
+  const narrow = () => !!id && id.clientWidth < 200;
+  for (let n = 1; n <= 4 && (over() || (n <= 2 && narrow())); n++) bar.classList.add(`fit${n}`);
 }
 {
   // minuteur plutôt que requestAnimationFrame : une fenêtre masquée ou couverte (Windows) n'en exécute aucun
@@ -321,6 +382,7 @@ function renderPanes() {
   grid.dataset.layout = layout;
   while (paneEls().length < 4) grid.appendChild(makePane());
   paneEls().forEach((p, i) => { p.hidden = i >= n; });
+  syncTerms();
   const shown = new Set(visibleIds());
   for (const [id, tt] of terms) {
     const slot = shown.has(id) ? paneEls()[panes.indexOf(id)].querySelector('.pslot') : $('#park');
@@ -344,11 +406,20 @@ function sendShown() {
   lastShown = v; send({ t: 'shown', ids: JSON.parse(v) });
 }
 
+// Serveur local injoignable (3.94.1) : après 3 s sans connexion, bandeau visible et liste grisée, jamais une liste
+// figée sur des statuts périmés. L'app relance le serveur (electron/main.js) ; la page se reconnecte seule.
+let downTimer = null;
+function serverDown(off) {
+  if (!off) { clearTimeout(downTimer); downTimer = null; $('#srvDown').hidden = true; document.body.classList.remove('srvOff'); return; }
+  if (downTimer || !$('#srvDown').hidden) return;
+  downTimer = setTimeout(() => { downTimer = null; $('#srvDown').hidden = false; document.body.classList.add('srvOff'); }, 3000);
+}
+
 function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws?token=${TOKEN}`);
+  ws = new WebSocket(`ws://${location.host}/ws?token=${TOKEN}&lazy=1`);
   let fresh = true; // 1re liste de cette connexion : suivie d'un replay, les terminaux peuvent être remis à zéro
-  ws.onopen = () => { lastShown = ''; $('#conn').classList.remove('off'); checkServerVersion(); };
-  ws.onclose = () => { $('#conn').classList.add('off'); setTimeout(connect, 1500); };
+  ws.onopen = () => { lastShown = ''; lastSub = ''; $('#conn').classList.remove('off'); serverDown(false); checkServerVersion().catch(() => { }); };
+  ws.onclose = () => { $('#conn').classList.add('off'); serverDown(true); setTimeout(connect, 1500); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     window.dispatchEvent(new CustomEvent('csm:ws', { detail: m })); // modules (verrouillage…)
@@ -356,20 +427,36 @@ function connect() {
       const ids = new Set(m.list.map(s => s.id));
       for (const id of [...sessions.keys()]) if (!ids.has(id)) removeLocal(id);
       // Liste rediffusée (ordre, etc.) sans replay : ne pas effacer les terminaux existants.
-      for (const s of m.list) { const isNew = !terms.has(s.id); sessions.set(s.id, s); const t = ensureTerm(s.id); if (fresh || isNew) t.term.reset(); }
+      for (const s of m.list) sessions.set(s.id, s);
+      // nouvelle connexion : terminaux remis à zéro, relus à la demande (« sub » renvoyé par syncTerms)
+      if (fresh) { for (const tt of terms.values()) { tt.term.reset(); tt.pos = null; } snaps.clear(); lastSubIds = new Set(); }
       fresh = false;
       if (!sessions.has(active)) active = sorted()[0]?.id || null;
       render(); select(active); setLayout(layout);
+    } else if (m.t === 'act') {
+      if (m.id !== active) bump(m.id);
     } else if (m.t === 'replay' || m.t === 'out') {
-      ensureTerm(m.id).term.write(termData(m.d));
+      const tt = terms.get(m.id);
+      if (!tt) { if (m.t === 'out' && m.id !== active) bump(m.id); return; } // terminal non gardé : relu quand on l'ouvre
+      if (m.t === 'replay') {
+        const sn = snaps.get(m.id); snaps.delete(m.id);
+        if (!m.delta) tt.term.reset(); // relecture complète : jamais en double
+        if (sn && (m.delta || m.gap)) {
+          tt.term.write(sn.d);
+          if (m.gap) tt.term.write('\r\n\x1b[90m[csm] ── sortie trop longue pendant que la session était cachée : début non gardé ──\x1b[0m\r\n');
+        }
+        tt.term.write(termData(m.d), () => { if (sn && !sn.bottom && m.delta) tt.term.scrollToLine(sn.y); });
+      } else tt.term.write(termData(m.d));
+      tt.pos = m.p ?? null;
       if (m.t === 'out' && m.id !== active) bump(m.id);
       if (m.t === 'replay' && visibleIds().includes(m.id)) scheduleRedraw(m.id);
     } else if (m.t === 'clear') {
+      snaps.delete(m.id);
       terms.get(m.id)?.term.reset();
     } else if (m.t === 'session') {
       const prev = sessions.get(m.s.id);
       sessions.set(m.s.id, m.s);
-      ensureTerm(m.s.id);
+      if (!prev || (prev.status === 'attention') !== (m.s.status === 'attention')) syncTerms();
       notifyTransition(prev, m.s);
       window.dispatchEvent(new CustomEvent('csm:session', { detail: { prev, s: m.s } }));
       render();
@@ -397,7 +484,9 @@ function connect() {
       window.dispatchEvent(new CustomEvent('csm:memai', { detail: m.id })); // onglet Mémoire du panneau
     } else if (m.t === 'templates' || m.t === 'prompts') {
       window.dispatchEvent(new CustomEvent(`csm:${m.t}`, { detail: m[m.t] }));
-    } else if (m.t === 'removed') {
+    } else if (m.t === 'sonar') {
+    window.csmFeatures.renderSonar?.(m.status);
+  } else if (m.t === 'removed') {
       removeLocal(m.id);
       panes = panes.map(x => (x === m.id ? null : x));
       if (active === m.id) active = visibleIds()[0] || sorted()[0]?.id || null;
@@ -408,8 +497,12 @@ function connect() {
 
 function removeLocal(id) {
   sessions.delete(id);
+  snaps.delete(id); dropLater.delete(id);
+  dropTerm(id);
+}
+function dropTerm(id) {
   const t = terms.get(id);
-  if (t) { t.term.dispose(); t.el.remove(); terms.delete(id); }
+  if (t) { try { t.webgl?.dispose(); } catch { } t.term.dispose(); t.el.remove(); terms.delete(id); }
 }
 
 const unread = new Set();
@@ -546,7 +639,7 @@ async function renameGroup(g) {
   await repathGroup(g, gParent(g) ? `${gParent(g)}${GSEP}${leaf}` : leaf);
 }
 // Range le groupe (avec ses sous-groupes) dans dest, ou au premier niveau si dest est vide.
-function moveGroup(g, dest) {
+async function moveGroup(g, dest) {
   if (dest && gUnder(dest, g)) return; // pas dans lui-même ni dans un de ses sous-groupes
   return repathGroup(g, dest ? `${dest}${GSEP}${gLeaf(g)}` : gLeaf(g));
 }
@@ -600,10 +693,10 @@ function groupHeadEvents(el, g) {
   el.ondrop = e => {
     el.classList.remove('dragover');
     const grp = e.dataTransfer.getData('text/csm-group');
-    if (grp) { e.preventDefault(); e.stopPropagation(); if (grp !== g) moveGroup(grp, g); return; }
+    if (grp) { e.preventDefault(); e.stopPropagation(); if (grp !== g) moveGroup(grp, g).catch(() => { }); return; }
     const id = e.dataTransfer.getData('text/csm-session'); if (!id) return;
     e.preventDefault(); e.stopPropagation();
-    moveToGroup(id, g);
+    moveToGroup(id, g).catch(() => { });
   };
   el.oncontextmenu = e => {
     e.preventDefault(); e.stopPropagation();
@@ -631,7 +724,7 @@ function groupHead(g, count) {
       b.ondblclick = e => e.stopPropagation();
       acts.appendChild(b);
     }
-    h.ondblclick = e => { e.stopPropagation(); clearTimeout(groupClickTimer); renameGroup(g); };
+    h.ondblclick = e => { e.stopPropagation(); clearTimeout(groupClickTimer); renameGroup(g).catch(() => { }); };
   }
   groupHeadEvents(h, g);
   return h;
@@ -653,17 +746,20 @@ function ago(ts) {
   if (s < 86400) return `${Math.floor(s / 3600)}h`; return `${Math.floor(s / 86400)}j`;
 }
 
-// Filtre par état (Toutes / Travaillent / Attendent), gardé d'une ouverture à l'autre
+// Filtre par état (En cours / En veille / Travaillent / Attendent), gardé d'une ouverture à l'autre. Aucun filtre
+// actif = toutes les sessions ; un clic sur le filtre actif le retire.
 // « En cours » : sessions lancées (Claude tourne), quel que soit leur état ; ni arrêtées, ni en pause, ni en veille
-const ST_FILTERS = { all: () => true, running: s => !!s.alive, working: s => s.status === 'working', attention: s => s.status === 'attention' };
+// « En veille » : toute session qui ne tourne pas (arrêtée, en pause ou endormie) ; En cours + En veille = total
+const ST_FILTERS = { all: () => true, running: s => !!s.alive, sleeping: s => !s.alive, working: s => s.status === 'working', attention: s => s.status === 'attention' };
 let stFilter = ST_FILTERS[LS.get('csm.filter', 'all')] ? LS.get('csm.filter', 'all') : 'all';
-for (const b of document.querySelectorAll('#stFilter button')) b.onclick = () => { stFilter = b.dataset.f; LS.set('csm.filter', stFilter); render(); };
+for (const b of document.querySelectorAll('#stFilter button')) b.onclick = () => { stFilter = stFilter === b.dataset.f ? 'all' : b.dataset.f; LS.set('csm.filter', stFilter); render(); };
 function renderStFilter() {
   const all = [...sessions.values()];
   for (const b of document.querySelectorAll('#stFilter button')) {
     const f = b.dataset.f;
-    b.textContent = t({ all: 'Toutes', running: 'En cours', working: 'Travaillent', attention: 'Attendent' }[f]);
-    if (f !== 'all') { const c = document.createElement('b'); c.textContent = all.filter(ST_FILTERS[f]).length; b.appendChild(c); }
+    b.textContent = t({ running: 'En cours', sleeping: 'En veille', working: 'Travaillent', attention: 'Attendent' }[f]);
+    const c = document.createElement('b'); c.textContent = all.filter(x => ST_FILTERS[f](x)).length; b.appendChild(c);
+    b.title = f === stFilter ? t('Cliquer pour afficher toutes les sessions') : '';
     b.classList.toggle('on', f === stFilter); b.setAttribute('aria-pressed', f === stFilter ? 'true' : 'false');
   }
 }
@@ -674,7 +770,7 @@ function render() {
   renderStFilter();
   // Sections dans l'ordre de sorted() : épinglées, groupes en arbre (un sous-groupe sous son parent), Sans groupe.
   // Filtre actif : seules les sessions qui travaillent (ou qui attendent), groupes vides masqués.
-  const full = sorted(), list = full.filter(ST_FILTERS[stFilter]), names = groupNames(), filtering = stFilter !== 'all';
+  const full = sorted(), list = full.filter(x => ST_FILTERS[stFilter](x)), names = groupNames(), filtering = stFilter !== 'all';
   const keyOf = s => (s.pinned ? '📌' : gOf(s));
   const showHeads = names.length || list.some(x => x.pinned);
   // replié par un groupe parent : titre masqué
@@ -707,7 +803,7 @@ function render() {
   }
   if (filtering && !list.length) {
     const li = document.createElement('li'); li.className = 'gempty';
-    li.textContent = t({ running: 'Aucune session en cours.', working: 'Aucune session ne travaille.', attention: 'Aucune session n’attend de réponse.' }[stFilter]);
+    li.textContent = t({ running: 'Aucune session en cours.', sleeping: 'Aucune session en veille.', working: 'Aucune session ne travaille.', attention: 'Aucune session n’attend de réponse.' }[stFilter]);
     ul.appendChild(li);
   }
   function renderItem(s, i, depth) {
@@ -720,6 +816,8 @@ function render() {
     li.title = `${s.name}\n${s.cwd}${s.worktree ? `\n⎇ ${s.worktree.branch}` : ''}\n${stateText(s, ' — ')}`;
     li.innerHTML = `<span class="dot ${s.status}"></span><span class="n"></span><span class="acts"><button class="ren" title="Renommer" aria-label="Renommer"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><span class="k">${i < 9 ? i + 1 : ''}${unread.has(s.id) && s.id !== active ? ' •' : ''}</span></span><span class="sub"></span>`;
     li.querySelector('.n').textContent = (s.locked ? (window.csmFeatures.isLockedHere?.(s.id) ? '🔒 ' : '🔓 ') : '') + s.name;
+    const co = window.csmFeatures.collabOf?.(s.id) || []; // partagée avec des contacts (public/salons.js)
+    if (co.length) { const c = document.createElement('span'); c.className = 'collabIc'; c.textContent = '🤝'; c.title = `${t('Partagée avec')} ${co.join(', ')}`; li.querySelector('.n').after(c); }
     li.querySelector('.dot').textContent = '';
     li.querySelector('.dot').dataset.initial = (s.name || '?').trim().charAt(0).toUpperCase();
     const subEl = li.querySelector('.sub');
@@ -727,7 +825,7 @@ function render() {
     if (isRemote(s)) { const ph = svgIcon('M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z|M11 18h2', 12); ph.classList.add('remoteIc'); ph.setAttribute('aria-label', t('Accessible depuis l’app Claude')); subEl.prepend(ph); }
     li.onclick = () => select(s.id);
     li.ondblclick = () => renameSession(s.id);
-    li.querySelector('.ren').onclick = e => { e.stopPropagation(); renameSession(s.id); };
+    li.querySelector('.ren').onclick = e => { e.stopPropagation(); renameSession(s.id).catch(() => { }); };
     li.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); sessionMenu(s.id, e.clientX, e.clientY); };
     li.ondragstart = e => { e.dataTransfer.setData('text/plain', s.id); e.dataTransfer.setData('text/csm-session', s.id); };
     li.ondragover = e => { e.preventDefault(); li.classList.add('dragover'); };
@@ -736,10 +834,10 @@ function render() {
       e.preventDefault(); li.classList.remove('dragover');
       const from = e.dataTransfer.getData('text/plain'); if (!from || from === s.id) return;
       const src = sessions.get(from);
-      if (src && !s.pinned && gOf(src) !== gOf(s)) moveToGroup(from, gOf(s));
+      if (src && !s.pinned && gOf(src) !== gOf(s)) moveToGroup(from, gOf(s)).catch(() => { });
       const ids = sorted().map(x => x.id).filter(x => x !== from);
       ids.splice(ids.indexOf(s.id), 0, from);
-      api('POST', '/api/order', { ids });
+      api('POST', '/api/order', { ids }).catch(() => { });
     };
     ul.appendChild(li);
   }
@@ -758,6 +856,25 @@ function stateText(s, sep) {
   if (!s.alive && s.paused) return /^en pause sur /.test(s.message || '') ? t('en pause sur') + ' ' + s.message.slice(13) : t('en pause');
   return `${STATUS_LABEL[s.status] || s.status}${s.message && s.status !== 'working' ? sep + t(s.message) : ''}`;
 }
+// Analyse Sonar (lib/sonar.js) : activée pour la session (choix de la session, sinon réglage général)
+const sonarOn = s => (s.sonar === true || s.sonar === false ? s.sonar : !!SETTINGS.sonar);
+function renderSonarBadge(s) {
+  const b = $('#curSonar'), st = s.sonarState || {};
+  b.hidden = !sonarOn(s);
+  if (b.hidden) return;
+  b.className = `sonarBadge ${st.state || ''}`;
+  b.textContent = st.state === 'running' ? t('Sonar…') : st.state === 'ok' ? t('Sonar ✓') : st.state === 'issues' ? `Sonar · ${st.n}` : st.state === 'error' ? t('Sonar : erreur') : 'Sonar';
+  b.title = st.state === 'issues' ? (st.issues || []).map(i => `${i.f}:${i.l} [${i.r}] ${i.m}`).join('\n') + (st.n > (st.issues || []).length ? `\n… (${st.n})` : '') + '\n\n' + t('Cliquer pour relancer l’analyse')
+    : st.state === 'error' ? `${st.message || ''}\n\n${t('Cliquer pour relancer l’analyse')}`
+    : t('Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour analyser maintenant les fichiers modifiés.');
+  if (st.note) b.title += `\n\n${t('Non vérifié')} : ${st.note}`; // C# : projet qui ne compile pas sur cette machine…
+}
+$('#curSonar').onclick = () => {
+  const s = sessions.get(active);
+  if (!s || s.sonarState?.state === 'running') return;
+  api('POST', `/api/sessions/${s.id}/sonar`).catch(e => toast(t(e.message), true));
+};
+
 function renderBar() {
   const s = sessions.get(active);
   if (!s) return;
@@ -771,6 +888,7 @@ function renderBar() {
   $('#btnPause').hidden = !s.alive; // en pause / arrêtée : « Reprendre » à la place
   $('#btnRestart .lbl').textContent = s.alive ? t('Relancer') : (s.claudeSessionId ? t('Reprendre') : t('Relancer'));
   window.csmFeatures?.renderTypeBar?.(s); // type de session d'une extension (public/extensions.js)
+  renderSonarBadge(s);
   $('#curBranch').hidden = !s.worktree;
   $('#curBranch').textContent = s.worktree ? `⎇ ${s.worktree.branch}` : '';
   $('#curBranch').title = s.worktree ? `${t('Worktree')} : ${s.worktree.path}\n${t('base')} : ${s.worktree.base}` : '';
@@ -782,6 +900,7 @@ function renderBar() {
 function select(id) {
   if (!id || !sessions.has(id)) { active = null; LS.set('csm.active', null); render(); return; }
   active = id; LS.set('csm.active', id);
+  recentTerms = [id, ...recentTerms.filter(x => x !== id)].slice(0, KEEP_TERMS);
   unread.delete(id);
   const n = LAYOUTS[layout] || 1;
   const at = panes.indexOf(id);
@@ -819,7 +938,7 @@ async function renameSession(id) {
   try { const v = await api('POST', `/api/sessions/${id}/rename`, { name }); sessions.set(id, v); render(); }
   catch (e) { alert(`${t('Renommage impossible')} : ${e.message}`); }
 }
-function startRename() { if (active) renameSession(active); }
+function startRename() { if (active) renameSession(active).catch(() => { }); }
 $('#curName').ondblclick = startRename;
 $('#btnRename').onclick = startRename;
 
@@ -884,7 +1003,7 @@ const hasFiles = dt => !!dt && [...dt.types].includes('Files');
 
 let pickTarget = null;
 function pickFiles(id) { pickTarget = id; $('#fileInput').value = ''; $('#fileInput').click(); }
-$('#fileInput').onchange = () => { const f = [...$('#fileInput').files]; if (f.length && pickTarget) attachFiles(pickTarget, f); };
+$('#fileInput').onchange = () => { const f = [...$('#fileInput').files]; if (f.length && pickTarget) attachFiles(pickTarget, f).catch(() => { }); };
 $('#btnAttach').onclick = () => active && pickFiles(active);
 
 async function uploadFile(file) {
@@ -966,7 +1085,7 @@ window.addEventListener('dragover', e => { if (hasFiles(e.dataTransfer)) e.preve
 window.addEventListener('drop', e => {
   if (!hasFiles(e.dataTransfer)) return;
   e.preventDefault();
-  if (active && !e.target.closest('.term')) attachFiles(active, [...e.dataTransfer.files]);
+  if (active && !e.target.closest('.term')) attachFiles(active, [...e.dataTransfer.files]).catch(() => { });
 });
 
 function sessionItems(id) {
@@ -978,10 +1097,13 @@ function sessionItems(id) {
     [t('Ouvrir dans…'), () => showMenu(openItems(id), ...lastMenuPos)],
     ['Copier le chemin', () => clip.copy(s.cwd)],
     '-',
-    ...moreItems(id).slice(0, -1),
+    ...(window.csmFeatures?.collabItems?.(id) || []), // collaboration (public/salons.js)
+    '-',
+    ...moreItems(id, true),
     ...(s.claudeSessionId ? [['Copier l’identifiant de session', () => clip.copy(s.claudeSessionId)]] : []),
     '-',
     ['Fermer', () => closeSession(id), { kbd: id === active ? `${MOD}+Alt+W` : '' }],
+    ...trayItems(),
   ];
 }
 // Menu clic droit sur une session de la liste.
@@ -991,8 +1113,8 @@ function terminalItems(id) {
   const t = terms.get(id); if (!t) return [];
   const { term } = t;
   return [
-    ['Copier', () => { clip.copy(selText(term)); term.clearSelection(); term.focus(); }, { disabled: !term.hasSelection(), kbd: IS_MAC ? '⌘C' : 'Ctrl+C' }],
-    ['Copier tel quel', () => { clip.copy(term.getSelection()); term.clearSelection(); term.focus(); }, { disabled: !term.hasSelection() }],
+    ['Copier', () => { clip.copy(selText(term)).catch(() => { }); term.clearSelection(); term.focus(); }, { disabled: !term.hasSelection(), kbd: IS_MAC ? '⌘C' : 'Ctrl+C' }],
+    ['Copier tel quel', () => { clip.copy(term.getSelection()).catch(() => { }); term.clearSelection(); term.focus(); }, { disabled: !term.hasSelection() }],
     ['Coller', async () => {
       const imgs = await clip.images();
       if (imgs.length) return attachFiles(id, imgs);
@@ -1015,8 +1137,8 @@ function fieldItems(el) {
   const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? el.value.length;
   const put = txt => { el.focus(); el.setRangeText(txt, a, b, 'end'); el.dispatchEvent(new Event('input', { bubbles: true })); };
   return [
-    ['Couper', () => { clip.copy(el.value.slice(a, b)); put(''); }, { disabled: ro || b <= a, kbd: `${MOD}+X` }],
-    ['Copier', () => { clip.copy(el.value.slice(a, b)); el.focus(); }, { disabled: b <= a, kbd: `${MOD}+C` }],
+    ['Couper', () => { clip.copy(el.value.slice(a, b)).catch(() => { }); put(''); }, { disabled: ro || b <= a, kbd: `${MOD}+X` }],
+    ['Copier', () => { clip.copy(el.value.slice(a, b)).catch(() => { }); el.focus(); }, { disabled: b <= a, kbd: `${MOD}+C` }],
     ['Coller', async () => put(await clip.read()), { disabled: ro, kbd: `${MOD}+V` }],
     '-',
     ['Tout sélectionner', () => { el.focus(); el.select(); }, { kbd: `${MOD}+A` }],
@@ -1079,7 +1201,8 @@ $('#emptyNew').onclick = () => openNew();
 $('#btnCompact').onclick = () => saveSettings({ compactSidebar: !SETTINGS.compactSidebar });
 $('#paneHintX').onclick = () => { LS.set('csm.paneHintOff', true); updatePaneHint(); };
 document.querySelectorAll('[data-layout]').forEach(b => { b.onclick = () => setLayout(b.dataset.layout); });
-function moreItems(id) {
+// forList : menu du clic droit sur une session, qui a déjà « Arrêter » en tête et la zone de notification à la fin
+function moreItems(id, forList = false) {
   const s = sessions.get(id); if (!s) return [];
   return [
     [t('File d’attente…'), () => window.csmFeatures.openQueue(id), { kbd: `${MOD}+Alt+Q` }],
@@ -1104,12 +1227,13 @@ function moreItems(id) {
     [t('Mettre en pause'), () => pauseSession(id), { disabled: !s.alive }],
     [t('Mettre en veille'), () => api('POST', `/api/sessions/${id}/sleep`).catch(e => toast(t(e.message), true)), { disabled: !s.alive || s.status === 'working' || s.status === 'attention' }],
     [s.noSleep ? t('Autoriser la mise en veille') : t('Ne jamais mettre en veille'), () => api('POST', `/api/sessions/${id}/meta`, { noSleep: !s.noSleep })],
+    [sonarOn(s) ? t('Désactiver l’analyse Sonar pour cette session') : t('Activer l’analyse Sonar pour cette session'), () => api('POST', `/api/sessions/${id}/meta`, { sonar: !sonarOn(s) })],
     [window.csmFeatures.quotaStopLabel?.(s) || t('Plafond de quota…'), () => window.csmFeatures.openQuotaStop(id)],
-    [t('Arrêter'), () => api('POST', `/api/sessions/${id}/kill`), { disabled: !s.alive }],
-    ...(window.csmNative?.toTray ? ['-', [trayLabel(), () => window.csmNative.toTray()]] : []),
+    ...(forList ? [] : [[t('Arrêter'), () => api('POST', `/api/sessions/${id}/kill`), { disabled: !s.alive }], ...trayItems()]),
   ];
 }
 // Réduire (bouton de la fenêtre) va dans la barre des tâches ; la zone de notification se choisit ici
+const trayItems = () => (window.csmNative?.toTray ? ['-', [trayLabel(), () => window.csmNative.toTray()]] : []);
 const trayLabel = () => window.csmNative?.platform === 'darwin' ? t('Réduire dans la barre des menus') : t('Réduire dans la zone de notification');
 $('#btnKill').onclick = () => active && api('POST', `/api/sessions/${active}/kill`);
 // Pause : arrêt, puis mémoire et synchro enregistrées avant de rendre la main (le serveur attend les deux)
@@ -1199,7 +1323,7 @@ function openNew(tpl) {
   setGroupField(''); // rien de choisi = Sans groupe
   f.worktree.checked = !!SETTINGS.worktreeDefault;
   f.remote.checked = !!SETTINGS.remoteAll;
-  loadHistory();
+  loadHistory().catch(() => { });
   f.dataset.type = ''; showTplInput(null); setQuotaFields(null);
   Promise.all([loadTemplates(), loadExtTemplates()]).then(([list, ext]) => {
     $('#tplRow').hidden = false;
@@ -1215,7 +1339,7 @@ function openNew(tpl) {
       sel.append(g);
     }
     if (tpl) { sel.value = tpl.id; applyTemplate(tpl); }
-  });
+  }).catch(() => { });
   $('#dlgNew').returnValue = ''; // Échap après un « ok » précédent : pas de création fantôme
   $('#dlgNew').showModal();
   checkRepo();
@@ -1355,7 +1479,7 @@ function renderHistory() {
     if (h.managed) ti.insertAdjacentHTML('beforeend', `<span class="tag">${t('ouverte')}</span>`);
     const ren = document.createElement('button');
     ren.className = 'ren'; ren.textContent = '✎'; ren.title = t('Renommer');
-    ren.onclick = e => { e.stopPropagation(); renameHistory(h); };
+    ren.onclick = e => { e.stopPropagation(); renameHistory(h).catch(() => { }); };
     ti.prepend(ren);
     d1.textContent = new Date(h.mtime).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'short', timeStyle: 'short' });
     c.textContent = h.cwd || '';
@@ -1396,7 +1520,7 @@ async function openHistory() {
 async function resumeHistory(h) {
   $('#dlgHistory').close();
   const existing = [...sessions.values()].find(s => s.claudeSessionId === h.id);
-  if (existing) { select(existing.id); if (!existing.alive) api('POST', `/api/sessions/${existing.id}/restart`); return; }
+  if (existing) { select(existing.id); if (!existing.alive) api('POST', `/api/sessions/${existing.id}/restart`).catch(() => { }); return; }
   const s = await api('POST', '/api/sessions', { cwd: h.cwd, name: h.title.slice(0, 40), resume: h.id });
   sessions.set(s.id, s); ensureTerm(s.id); select(s.id);
 }
@@ -1417,7 +1541,7 @@ $('#histSearch').oninput = () => { histSel = 0; renderHistory(); };
 $('#histSearch').onkeydown = e => {
   if (e.key === 'ArrowDown') { histSel++; renderHistory(); e.preventDefault(); }
   else if (e.key === 'ArrowUp') { histSel = Math.max(0, histSel - 1); renderHistory(); e.preventDefault(); }
-  else if (e.key === 'Enter') { const it = renderHistory()[histSel]; if (it) resumeHistory(it); }
+  else if (e.key === 'Enter') { const it = renderHistory()[histSel]; if (it) resumeHistory(it).catch(() => { }); }
 };
 $('#dlgHistory').addEventListener('close', () => terms.get(active)?.term.focus());
 
@@ -1462,11 +1586,11 @@ async function importExternal(items) {
     if (r.done[0]) select(r.done[0].id);
     if (r.errors.length) alert(r.errors.join('\n'));
   } catch (e) { alert(e.message); }
-  finally { $('#btnImportAll').disabled = false; refreshExternal(); }
+  finally { $('#btnImportAll').disabled = false; refreshExternal().catch(() => { }); }
 }
 $('#btnImportAll').onclick = () => external.length && importExternal(external);
 setInterval(refreshExternal, 5000);
-refreshExternal();
+refreshExternal().catch(() => { });
 
 // ------------------------------------------------------------------ raccourcis
 function globalShortcut(e) {
@@ -1478,7 +1602,7 @@ function globalShortcut(e) {
   const list = sorted();
   const idx = list.findIndex(s => s.id === active);
   if (k === 'n') { openNew(); return true; }
-  if (k === 'h') { openHistory(); return true; }
+  if (k === 'h') { openHistory().catch(() => { }); return true; }
   if (k === 'r') { startRename(); return true; }
   if (k === 'w') { $('#btnClose').click(); return true; }
   // Chiffres par touche physique (AZERTY : 1 = « & »). Un caractère AltGr (@ # { [ | \ ^ ] }) n'est pas un raccourci.
@@ -1490,7 +1614,7 @@ function globalShortcut(e) {
   if (k === 'g') { window.csmFeatures.togglePanel('changes'); return true; }
   if (k === 'p') { window.csmFeatures.togglePanel('prompts'); return true; }
   if (k === 'k') { window.csmFeatures.openSkills(); return true; }
-  if (k === 'e' && active) { openIn(active, 'editor'); return true; }
+  if (k === 'e' && active) { openIn(active, 'editor').catch(() => { }); return true; }
   if (k === 'q' && active) { window.csmFeatures.openQueue(active); return true; }
   if (k === 'b') { window.csmFeatures.openBroadcast(); return true; }
   if (k === 'i') { window.csmFeatures.openAttention?.(); return true; }
@@ -1523,13 +1647,13 @@ document.addEventListener('keydown', e => {
 }, true);
 
 function askNotify() {
-  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  if ('Notification' in window && Notification.permission === 'default') Promise.resolve(Notification.requestPermission()).catch(() => { });
 }
 document.addEventListener('click', askNotify, { once: true });
 
 // Actions venant du menu de l'application (barre des tâches / de menus).
 window.csmNative?.onAction(a => {
-  if (a === 'new') openNew(); else if (a === 'history') openHistory(); else if (a === 'settings') window.csmFeatures.openSettings();
+  if (a === 'new') openNew(); else if (a === 'history') openHistory().catch(() => { }); else if (a === 'settings') window.csmFeatures.openSettings().catch(() => { });
   else if (a.startsWith('select:') && sessions.has(a.slice(7))) select(a.slice(7)); // depuis le menu de l'icône
 });
 
@@ -1537,10 +1661,10 @@ window.csmFeatures = {}; // rempli par panel.js, settings.js, palette.js
 // polices embarquées chargées avant de mesurer les terminaux (sinon largeur des caractères fausse)
 const fontsReady = (document.fonts?.load ? Promise.all(['400 13px "JetBrains Mono"', '500 13px "JetBrains Mono"', '400 14px "IBM Plex Sans"'].map(f => document.fonts.load(f))) : Promise.resolve()).catch(() => { });
 // police arrivée après l'ouverture des terminaux : nouvelle mesure des caractères, puis ajustement
-fontsReady.then(() => { for (const tt of terms.values()) { tt.term.options.fontFamily = tt.term.options.fontFamily; } fitAll(true); });
+fontsReady.then(() => { for (const tt of terms.values()) { const { fontFamily } = tt.term.options; tt.term.options.fontFamily = fontFamily; } fitAll(true); }).catch(() => { });
 // fenêtre de nouveau visible (sortie de la zone de notification…) : terminaux réajustés et redessinés
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => fitAll(true), 50); });
-loadSettings().then(() => Promise.race([fontsReady, new Promise(r => setTimeout(r, 1500))])).finally(() => { connect(); setLayout(layout); window.dispatchEvent(new Event('csm:ready')); document.documentElement.dataset.ready = '1'; }); // réglages et langue définitifs (repère pour les tests)
+loadSettings().then(() => Promise.race([fontsReady, new Promise(r => setTimeout(r, 1500))])).finally(() => { connect(); setLayout(layout); window.dispatchEvent(new Event('csm:ready')); document.documentElement.dataset.ready = '1'; }).catch(() => { }); // réglages et langue définitifs (repère pour les tests)
 
 // ------------------------------------------------------------------ version du serveur
 // Le serveur survit aux mises à jour de l'app : s'il tourne un ancien code, les nouvelles routes manquent.

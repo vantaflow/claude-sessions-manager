@@ -117,13 +117,15 @@ let turn = 0;
 const queued = []; // comme Claude Code : un message tapé pendant un tour part au tour suivant
 let pending = null; // 'busy' : long tour qui finit seul ; 'long' : réponse en cours (Ctrl+C l'interrompt) ; 'ask' : attend une permission (Entrée répond)
 async function prompt(text) {
+  // mots déclencheurs du faux claude : pas dans la consigne que CSM ajoute après un message d'un contact (« — Ce message… »)
+  const k = String(text).split('\n\n— ')[0];
   turn++;
   log({ type: 'user', message: { role: 'user', content: text }, uuid: crypto.randomUUID() });
   await hook('UserPromptSubmit', { prompt: text });
   await hook('PreToolUse', { tool_name: 'Read' });
   // comme Claude Code : Ctrl+C n'appelle aucun hook, seule une ligne est ajoutée au transcript
-  if (/longue/.test(text)) { pending = 'long'; out('\r\n✻ réfléchit…'); return; }
-  if (/travail-long/.test(text)) { // long tour qui se termine seul ; les messages reçus entre-temps partent ensuite
+  if (/longue/.test(k)) { pending = 'long'; out('\r\n✻ réfléchit…'); return; }
+  if (/travail-long/.test(k)) { // long tour qui se termine seul ; les messages reçus entre-temps partent ensuite
     pending = 'busy'; out('\r\n✻ travaille…');
     for (let k = 0; k < 6; k++) { await new Promise(r => setTimeout(r, 400)); await hook('PreToolUse', { tool_name: 'Bash' }); }
     out(`\r\n● echo: ${text}\r\n`); await hook('Stop'); out('\r\n❯ ');
@@ -132,18 +134,22 @@ async function prompt(text) {
     return;
   }
   // compactage automatique en plein tour : SessionStart (source compact) du même processus, puis le tour continue
-  if (/compacte/.test(text)) { await hook('SessionStart', { source: 'compact' }); out('\r\nCOMPACTÉ\r\n'); await new Promise(r => setTimeout(r, 1500)); }
-  if (/demande/.test(text)) { pending = 'ask'; await hook('Notification', { message: 'Claude needs your permission' }); out('\r\nDo you want to proceed? ❯ 1. Yes'); return; }
+  if (/compacte/.test(k)) { await hook('SessionStart', { source: 'compact' }); out('\r\nCOMPACTÉ\r\n'); await new Promise(r => setTimeout(r, 1500)); }
+  if (/demande/.test(k)) { pending = 'ask'; await hook('Notification', { message: 'Claude needs your permission' }); out('\r\nDo you want to proceed? ❯ 1. Yes'); return; }
   // commande laissée en arrière-plan (outil Bash) : la session ne doit pas être mise en veille tant qu'elle tourne
-  if (/arriere-plan/.test(text)) require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 9000)', 'CSM_FAKE_BG'], { stdio: 'ignore' });
-  const images = (text.match(/\S+\.(png|jpe?g|gif|webp)/gi) || []).length;
-  const reply = `echo: ${text.replace(/\S+\.(png|jpe?g|gif|webp)/gi, m => `[Image #${images}]`)}`;
+  if (/arriere-plan/.test(k)) require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 9000)', 'CSM_FAKE_BG'], { stdio: 'ignore' });
+  const images = (text.match(/(?<!\S)\S+\.(png|jpe?g|gif|webp)/gi) || []).length;
+  const reply = `echo: ${text.replace(/(?<!\S)\S+\.(png|jpe?g|gif|webp)/gi, m => `[Image #${images}]`)}`;
   log({ type: 'assistant', message: { id: `msg_${turn}_${sessionId.slice(0, 6)}`, model: 'claude-haiku-4-5', role: 'assistant',
     content: [{ type: 'text', text: reply }, { type: 'tool_use', name: 'Read', input: { file_path: path.join(cwd, 'README.md') } }],
     usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 } } });
   // session d'un type d'extension : consignes reçues (--append-system-prompt) et vue écrite dans CSM_VIEW_FILE
-  if (/montre-consignes/.test(text)) out(`\r\nCONSIGNES:${(opt('--append-system-prompt') || '').split('\n')[0]}|VUE:${process.env.CSM_VIEW_FILE ? 'oui' : 'non'}\r\n`);
-  if (/ecris-vue/.test(text) && process.env.CSM_VIEW_FILE) {
+  // variables de couleur reçues (3.94.1 : jamais NO_COLOR, même si le serveur en a hérité)
+  // long collage (3.94.1) : longueur reçue, et texte intact (rien de perdu ni de mélangé)
+  if (/COLLAGE-LONG/.test(k)) { const want = 'COLLAGE-LONG ' + 'abcdefghij'.repeat(2000) + ' FIN'; out(`\r\nLONGUEUR:${text.length}|INTACT:${text.includes(want) ? 'oui' : 'non'}\r\n`); }
+  if (/montre-couleurs/.test(k)) out(`\r\nCOULEURS:NO_COLOR=${process.env.NO_COLOR || '-'}|TERM=${process.env.TERM || '-'}|COLORTERM=${process.env.COLORTERM || '-'}\r\n`);
+  if (/montre-consignes/.test(k)) out(`\r\nCONSIGNES:${(opt('--append-system-prompt') || '').split('\n')[0]}|VUE:${process.env.CSM_VIEW_FILE ? 'oui' : 'non'}\r\n`);
+  if (/ecris-vue/.test(k) && process.env.CSM_VIEW_FILE) {
     fs.writeFileSync(process.env.CSM_VIEW_FILE, JSON.stringify({
       title: 'Analyse <b>test</b>', meta: [{ label: 'État', value: 'Active' }],
       sections: [
@@ -155,21 +161,48 @@ async function prompt(text) {
     }));
   }
   // publication : l'affichage est réécrit (état « publié »)
-  if (/publie :/.test(text) && process.env.CSM_VIEW_FILE) fs.writeFileSync(process.env.CSM_VIEW_FILE, JSON.stringify({ title: 'Publié', sections: [{ kind: 'text', text: 'publié' }] }));
-  if (/montre-jeton/.test(text)) out(`\r\nJETON:${process.env.CSM_TOKEN}\r\n`);
-  if (/touch (\S+)/.test(text)) fs.writeFileSync(path.join(cwd, RegExp.$1), `créé par le faux claude (${turn})\n`);
+  if (/publie :/.test(k) && process.env.CSM_VIEW_FILE) fs.writeFileSync(process.env.CSM_VIEW_FILE, JSON.stringify({ title: 'Publié', sections: [{ kind: 'text', text: 'publié' }] }));
+  if (/montre-jeton/.test(k)) out(`\r\nJETON:${process.env.CSM_TOKEN}\r\n`);
+  // comme l'indicateur de Claude Code : « redessine N » réécrit N fois les 5 mêmes lignes en bas de l'écran
+  // (beaucoup de sortie, aucune ligne de plus dans le terminal)
+  if (/^redessine (\d+)/.test(k)) {
+    const n = Number(RegExp.$1);
+    out('\r\n\r\n\r\n\r\n\r\n');
+    for (let k = 0; k < n; k += 200) {
+      let chunk = '';
+      for (let j = k; j < Math.min(n, k + 200); j++) {
+        chunk += '\x1b[5A';
+        for (let l = 0; l < 5; l++) chunk += `\r\x1b[2K\x1b[33m✻ Réflexion ${j} · ligne ${l} ${'·'.repeat(60)}\x1b[0m\r\n`;
+      }
+      out(chunk);
+      await new Promise(r => setTimeout(r, 5));
+    }
+  }
+  // mesure de performance (test/bench.js) : « flot N S » écrit N lignes colorées réparties sur S secondes
+  if (/^flot (\d+) (\d+)/.test(k)) {
+    const n = Number(RegExp.$1), ms = Number(RegExp.$2) * 1000, batch = Math.max(1, Math.ceil(n / Math.max(1, ms / 50)));
+    for (let k = 0; k < n; k += batch) {
+      let chunk = '';
+      for (let j = k; j < Math.min(n, k + batch); j++) chunk += `\x1b[3${j % 7 + 1}m● ligne ${j}\x1b[0m outil Read(src/fichier-${j % 97}.js) — ${'x'.repeat(j % 60)}\r\n`;
+      out(chunk);
+      if (ms) await new Promise(r => setTimeout(r, 50));
+    }
+  }
+  if (/touch (\S+)/.test(k)) fs.writeFileSync(path.join(cwd, RegExp.$1), `créé par le faux claude (${turn})\n`);
   out(`\r\n● ${reply}\r\n`);
-  if (/attends/.test(text)) await hook('Notification', { message: 'Claude attend ta permission' });
-  if (/quota-limite/.test(text)) out('\r\n  ⎿  5-hour limit reached ∙ resets 3am\r\n'); // message de Claude Code à la limite
+  if (/attends/.test(k)) await hook('Notification', { message: 'Claude attend ta permission' });
+  if (/quota-limite/.test(k)) out('\r\n  ⎿  5-hour limit reached ∙ resets 3am\r\n'); // message de Claude Code à la limite
   await hook('Stop');
   out('\r\n❯ ');
 }
 
-(async () => {
+void (async () => {
   await hook('SessionStart', { source: resume ? 'resume' : 'startup' });
   if (argv.includes('--chrome')) out('CHROME:oui\r\n');
   const rtkHook = (settings.hooks?.PreToolUse || []).flatMap(g => g.hooks || []).find(h => /hook claude/.test(h.command || ''));
   if (rtkHook) out(`RTKHOOK:${rtkHook.command}\r\nPATHHEAD:${(process.env.PATH || process.env.Path || '').split(path.delimiter)[0]}\r\n`);
+  // script lu par l'outil Bash avant chaque commande (RTK de CSM en tête du PATH)
+  if (process.env.CLAUDE_ENV_FILE) { try { out(`RTKENV:${require('fs').readFileSync(process.env.CLAUDE_ENV_FILE, 'utf8').split('\n').find(l => l.startsWith('export PATH=')) || ''}|USER:${process.env.CSM_USER_ENV_FILE || ''}\r\n`); } catch { } }
   if (argv.includes('--remote-control')) out(`REMOTE:${opt('--remote-control')}\r\n`);
   if (settings.language) out(`LANGUE:${settings.language}\r\n`);
   if (settings.crossSessionInbound) out(`MESSAGES:${settings.crossSessionInbound}\r\n`);
@@ -188,32 +221,45 @@ async function prompt(text) {
   out(`AFFICHAGE:${process.env.CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN === '1' ? 'classique' : 'plein-ecran'}\r\n`);
   out(`SIGNATURE:${settings.attribution ? JSON.stringify(settings.attribution) + '|' + settings.includeCoAuthoredBy : 'claude'}\r\n`);
   out(`FAUX CLAUDE prêt${resume ? '(reprise ' + resume.slice(0, 8) + ')' : ''} — session ${sessionId}\r\n❯ `);
-  let buf = '';
+  let buf = '', cur = '', inPaste = false, tail = '';
+  const ESC = String.fromCharCode(27); // Échap, sans caractère de contrôle dans les expressions régulières
+  const askKey = new RegExp(`[\\r\\n12${ESC}]`), askChoice = new RegExp(`[12${ESC}]`);
+  const PASTE_ON = `${ESC}[200~`, PASTE_OFF = `${ESC}[201~`;
   process.stdin.setRawMode?.(true);
-  process.stdin.on('data', d => {
-    buf += d.toString('utf8');
-    buf = buf.replace(/\x1b\[20[01]~/g, '');
+  process.stdin.on('data', chunk => {
+    // comme Claude Code : un collage (entre ESC[200~ et ESC[201~) peut arriver en plusieurs morceaux, ses retours à la
+    // ligne font partie du texte ; seul Entrée hors collage envoie. Une marque coupée en fin de morceau attend la suite.
+    let d = tail + chunk.toString('utf8'); tail = '';
+    const cut = d.lastIndexOf(ESC);
+    const end = cut >= 0 ? d.slice(cut) : '';
+    if (end.length > 1 && end.length < PASTE_ON.length && (PASTE_ON.startsWith(end) || PASTE_OFF.startsWith(end))) { tail = end; d = d.slice(0, cut); } // Échap seul : jamais retenu
+    buf += d;
     if (pending === 'long' && buf.includes('\x03')) {
-      buf = ''; pending = null;
+      buf = ''; cur = ''; pending = null;
       log({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }] }, uuid: crypto.randomUUID() });
       out('\r\n  ⎿ Interrupted · What should Claude do instead?\r\n❯ ');
       return;
     }
     // comme Claude Code : 1 / 2 / Échap répondent directement à une demande d'autorisation (Entrée = choix courant)
-    if (pending === 'ask' && /[\r\n12\x1b]/.test(buf)) {
-      const r = (buf.match(/[12\x1b]/) || ['1'])[0];
-      buf = ''; pending = null;
+    if (pending === 'ask' && askKey.test(buf)) {
+      const r = (buf.match(askChoice) || ['1'])[0];
+      buf = ''; cur = ''; pending = null;
       out(`\r\nAUTORISATION:${r === '\x1b' ? 'non' : r === '2' ? 'toujours' : 'oui'}`);
-      hook('Stop').then(() => out('\r\n❯ '));
+      void hook('Stop').then(() => out('\r\n❯ '));
       return;
     }
-    let i;
-    while ((i = buf.search(/[\r\n]/)) >= 0) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (line === '/exit') { hook('SessionEnd').then(() => process.exit(0)); return; }
-      if (line.startsWith('/rename ')) { log({ type: 'agent-name', agentName: line.slice(8) }); out(`\r\nRENOMMÉE:${line.slice(8)}\r\n❯ `); continue; }
-      if (line && pending === 'busy') queued.push(line);
-      else if (line) prompt(line);
+    buf = '';
+    for (let k = 0; k < d.length; k++) {
+      if (d.startsWith(PASTE_ON, k)) { inPaste = true; k += PASTE_ON.length - 1; continue; }
+      if (d.startsWith(PASTE_OFF, k)) { inPaste = false; k += PASTE_OFF.length - 1; continue; }
+      const ch = d[k];
+      if ((ch === '\r' || ch === '\n') && !inPaste) {
+        const line = cur.trim(); cur = '';
+        if (line === '/exit') { void hook('SessionEnd').then(() => process.exit(0)); return; }
+        if (line.startsWith('/rename ')) { log({ type: 'agent-name', agentName: line.slice(8) }); out(`\r\nRENOMMÉE:${line.slice(8)}\r\n❯ `); continue; }
+        if (line && pending === 'busy') queued.push(line);
+        else if (line) void prompt(line);
+      } else cur += ch === '\r' ? '\n' : ch;
     }
   });
 })();

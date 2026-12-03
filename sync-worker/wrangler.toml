@@ -2,17 +2,27 @@ name = "csm-sync"
 main = "src/index.js"
 compatibility_date = "2026-09-01"
 
-# Métadonnées (sessions, liste des conversations, espaces) dans D1, morceaux chiffrés dans R2.
+# Métadonnées (sessions, liste des conversations, espaces) dans D1, morceaux chiffrés dans le stockage choisi (STORE).
 [[d1_databases]]
 binding = "DB"
 database_name = "csm-sync"
 database_id = "d88de2ad-705f-40ec-988c-5b932b2d21c8"
 
-[[r2_buckets]]
-binding = "BUCKET"
-bucket_name = "csm-sync-chunks"
 
-# Temps réel : un Durable Object par espace garde les connexions WebSocket des machines (hibernation).
+# Stockage des morceaux chiffrés (src/store.js) :
+#  do : base SQLite du Durable Object de l'espace (offre Workers gratuite, sans moyen de paiement, rien de facturé)
+#  s3 : plan de secours, stockage compatible S3 (Backblaze B2…) : décommenter S3_* ci-dessous, puis
+#       wrangler secret put S3_KEY_ID et S3_SECRET (voir sync-worker/README.md)
+#  r2 : Cloudflare R2 (ajouter un [[r2_buckets]] BUCKET ; demande un moyen de paiement)
+# Changer de stockage : changer aussi STORE_EPOCH ; chaque app renvoie alors tout ce qu'elle a.
+[vars]
+STORE = "do"
+STORE_EPOCH = "2026-11-30"
+# S3_ENDPOINT = "https://s3.eu-central-003.backblazeb2.com"
+# S3_BUCKET = "csm-sync"
+# S3_REGION = "eu-central-003"
+
+# Temps réel et stockage : un Durable Object par espace garde les connexions WebSocket des machines (hibernation).
 [[durable_objects.bindings]]
 name = "HUB"
 class_name = "Hub"
@@ -20,6 +30,15 @@ class_name = "Hub"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Hub"]
+
+# Salons entre utilisateurs (src/salon.js) : un Durable Object par salon, messages chiffrés par les apps.
+[[durable_objects.bindings]]
+name = "SALON"
+class_name = "Salon"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Salon"]
 
 # Ménage quotidien : morceaux envoyés mais jamais validés.
 [triggers]

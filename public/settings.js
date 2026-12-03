@@ -8,14 +8,15 @@
   function page(name) {
     dlg.querySelectorAll('.setNav [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === name));
     dlg.querySelectorAll('.setPages > section').forEach(s => { s.hidden = s.dataset.st !== name; });
-    if (name === 'diag') loadDiag();
-    if (name === 'logs') loadLogs();
-    if (name === 'templates') renderTemplates();
-    if (name === 'schedules') renderSchedules();
-    if (name === 'memory') renderMemory();
+    if (name === 'diag') loadDiag().catch(() => { });
+    if (name === 'logs') loadLogs().catch(() => { });
+    if (name === 'templates') renderTemplates().catch(() => { });
+    if (name === 'schedules') renderSchedules().catch(() => { });
+    if (name === 'memory') renderMemory().catch(() => { });
     if (name === 'about') renderAbout();
-    if (name === 'sync') loadSync();
+    if (name === 'sync') loadSync().catch(() => { });
     if (name === 'general') api('GET', '/api/sync').then(renderEngine).catch(() => { });
+    window.dispatchEvent(new CustomEvent('csm:settings-page', { detail: name })); // modules (collaboration…)
   }
   dlg.querySelectorAll('.setNav [data-st]').forEach(b => { b.onclick = () => page(b.dataset.st); });
   $('#setClose').onclick = () => dlg.close();
@@ -36,16 +37,17 @@
       const v = el.type === 'checkbox' ? el.checked : num ? Math.round(Number(el.value)) : el.value;
       // champ numérique vidé ou hors bornes : rien d'envoyé (pas de 0 implicite), valeur précédente remise
       if (num && (el.value.trim() === '' || !Number.isFinite(v) || (el.min !== '' && v < +el.min) || (el.max !== '' && v > +el.max))) { el.value = SETTINGS[k] ?? ''; return; }
-      saveSettings({ [k]: v });
+      saveSettings({ [k]: v }).catch(() => { });
       if (k === 'memoryEngine') api('GET', '/api/sync').then(renderEngine).catch(() => { });
-      if (k === 'memoryAI') renderAiState();
+      if (k === 'memoryAI') renderAiState().catch(() => { });
+      if (k === 'sonar') { if (v) api('POST', '/api/sonar/install').then(renderSonar).catch(() => { }); else renderSonar().catch(() => { }); }
       if (k === 'remoteControl') setTimeout(() => window.csmFeatures.renderRemote?.(), 1500);
       // réglages lus par Claude Code au démarrage : proposer de relancer les sessions ouvertes
       if (['replyLanguage', 'memoryEngine', 'memoryAI', 'autoCompactWindow', 'statusLine', 'commitSignature', 'classicTerminal', 'rtk'].includes(k)) setTimeout(offerApply, 400);
       if (k === 'rtk') setTimeout(renderRtk, v ? 4000 : 300);
       if (k === 'editor') $('#editorCmdRow').hidden = v !== 'custom';
       if (k === 'fontSize') { LS.set('csm.font', v); for (const tt of terms.values()) tt.term.options.fontSize = v; fitAll(); }
-      if (k === 'notifications' && v && 'Notification' in window) Notification.requestPermission();
+      if (k === 'notifications' && v && 'Notification' in window) Notification.requestPermission().catch(() => { });
       if (k === 'lang') setTimeout(() => location.reload(), 300);
       if (k.startsWith('sync')) setTimeout(() => syncNow(), 300);
     });
@@ -59,7 +61,7 @@
       : r.installed ? `${t('RTK actif')} · ${r.version}${r.userHook ? ` · ${t('ton hook RTK est déjà dans ~/.claude/settings.json : celui de l’app n’est pas ajouté')}` : ''}` : '';
   }
   window.csmFeatures.renderRtk = renderRtk;
-  dlg.addEventListener('focusin', () => { if (!renderRtk.at || Date.now() - renderRtk.at > 5000) { renderRtk.at = Date.now(); renderRtk(); } });
+  dlg.addEventListener('focusin', () => { if (!renderRtk.at || Date.now() - renderRtk.at > 5000) { renderRtk.at = Date.now(); renderRtk().catch(() => { }); } });
   // Plugins Claude Code reçus d'une autre machine : à installer (ou désinstaller) après validation
   async function renderPlugins() {
     let v; try { v = await api('GET', '/api/sync/plugins'); } catch { return; }
@@ -79,7 +81,7 @@
         ok.disabled = no.disabled = true; ok.textContent = apply ? t('En cours…') : ok.textContent;
         try { await api('POST', '/api/sync/plugins/decide', { uid: p.uid, apply }); toast(apply ? t('Fait : redémarre les sessions pour charger le plugin') : t('Ignoré')); }
         catch (e) { toast(e.message, true); }
-        renderPlugins();
+        renderPlugins().catch(() => { });
       };
       ok.onclick = go(true); no.onclick = go(false);
       li.append(txt, ok, no); ul.append(li);
@@ -130,7 +132,7 @@
     if (!list.length) {
       ul.innerHTML = `<li class="empty"><div><b>${t('Aucun modèle pour l’instant.')}</b><small>${t('Un modèle relance en un clic une session type : même dossier, groupe, modèle Claude, mode, worktree et premier prompt.')}</small></div>
         <span class="acts">${active ? `<button data-a="from" class="primary">${t('Créer depuis la session active')}</button>` : ''}<button data-a="new">${t('Nouvelle session…')}</button></span></li>`;
-      ul.querySelector('[data-a=from]')?.addEventListener('click', async () => { await saveSessionAsTemplate(active); renderTemplates(); });
+      ul.querySelector('[data-a=from]')?.addEventListener('click', async () => { await saveSessionAsTemplate(active); renderTemplates().catch(() => { }); });
       ul.querySelector('[data-a=new]').onclick = () => { dlg.close(); openNew(); };
       return;
     }
@@ -139,8 +141,8 @@
     ul.querySelectorAll('li[data-i]').forEach(li => {
       const x = list[+li.dataset.i];
       li.querySelector('[data-a=run]').onclick = () => { dlg.close(); openNew(x); };
-      li.querySelector('[data-a=ren]').onclick = async () => { const n = await askName(t('Renommer le modèle'), x.name, ' '); if (n) { x.name = n; await api('PUT', '/api/templates', list); renderTemplates(); } };
-      li.querySelector('[data-a=del]').onclick = async () => { if (!confirm(`${t('Supprimer le modèle')} « ${x.name} » ?`)) return; list.splice(+li.dataset.i, 1); await api('PUT', '/api/templates', list); renderTemplates(); };
+      li.querySelector('[data-a=ren]').onclick = async () => { const n = await askName(t('Renommer le modèle'), x.name, ' '); if (n) { x.name = n; await api('PUT', '/api/templates', list); renderTemplates().catch(() => { }); } };
+      li.querySelector('[data-a=del]').onclick = async () => { if (!confirm(`${t('Supprimer le modèle')} « ${x.name} » ?`)) return; list.splice(+li.dataset.i, 1); await api('PUT', '/api/templates', list); renderTemplates().catch(() => { }); };
     });
   }
 
@@ -163,24 +165,38 @@
     el.innerHTML = st.suspended
       ? `⚠ ${t('Analyses suspendues après plusieurs échecs')} : ${esc(st.lastError || '')} <button type="button" id="memAiResume">${t('Reprendre')}</button>`
       : `${t('Analyses faites depuis le démarrage')} : ${st.done}${st.pending ? ` · ${t('en attente')} : ${st.pending}` : ''}${st.running ? ` · ${t('analyse en cours')}${st.runningTitle ? ` : « ${esc(st.runningTitle)} »` : '…'}` : ''}${st.lastError ? ` · ${t('dernier échec')} : ${esc(st.lastError)}` : ''}`;
-    $('#memAiResume')?.addEventListener('click', async () => { await api('POST', '/api/memory/ai/resume'); renderAiState(); });
+    $('#memAiResume')?.addEventListener('click', async () => { await api('POST', '/api/memory/ai/resume'); renderAiState().catch(() => { }); });
     // anciennes sessions (mémoire intégrée d'avant) : analyse progressive par Haiku, sur demande
     const why = st.backlogWait === 'quota' ? ` (${t('en pause : quota 5 h au-dessus de 70 %')})` : st.backlogWait === 'busy' ? ` (${t('après l’analyse en cours')})` : '';
     if (st.backlog) el.insertAdjacentHTML('beforeend', `<br>${t('Anciennes sessions à analyser')} : ${st.backlog}${why} <button type="button" id="memAiBackStop">${t('Arrêter')}</button>`);
     // suivi en direct tant que la page est affichée
     clearTimeout(renderAiState.timer);
-    if (st.running || st.pending || st.backlog) renderAiState.timer = setTimeout(() => { if (el.offsetParent) renderAiState(); }, 5000);
+    if (st.running || st.pending || st.backlog) renderAiState.timer = setTimeout(() => { if (el.offsetParent) renderAiState().catch(() => { }); }, 5000);
     else if (st.backlogAvailable) el.insertAdjacentHTML('beforeend', `<br><button type="button" id="memAiBack">${t('Analyser les anciennes sessions')} (${st.backlogAvailable})</button>`);
     $('#memAiBack')?.addEventListener('click', async () => {
       if (!confirm(`${t('Faire analyser par Haiku')} ${st.backlogAvailable} ${t('anciennes sessions ? Une à la fois, la suivante 15 s après la fin de la précédente, en pause dès que le quota 5 h dépasse 70 %. Chaque analyse prend une petite part du quota.')}`)) return;
-      await api('POST', '/api/memory/ai/backfill'); renderAiState();
+      await api('POST', '/api/memory/ai/backfill'); renderAiState().catch(() => { });
     });
-    $('#memAiBackStop')?.addEventListener('click', async () => { await api('DELETE', '/api/memory/ai/backfill'); renderAiState(); });
+    $('#memAiBackStop')?.addEventListener('click', async () => { await api('DELETE', '/api/memory/ai/backfill'); renderAiState().catch(() => { }); });
   }
+  // Analyse Sonar (lib/sonar.js) : état de l'installation du moteur (une fois, au premier usage)
+  async function renderSonar(st) {
+    const el = $('#sonarState'); if (!el) return;
+    if (!st || !('installed' in st)) { try { st = await api('GET', '/api/sonar'); } catch { return; } }
+    if (!st.supported) { el.textContent = t('Pas disponible sur ce système.'); return; }
+    const csharp = st.dotnet ? '' : ` ${t('C# : SDK .NET introuvable (dotnet), les fichiers C# ne sont pas analysés.')}`;
+    el.innerHTML = st.installing ? `${t('Installation du moteur')}… ${st.progress} %`
+      : st.error ? `⚠ ${esc(st.error)} <button type="button" id="sonarRetry">${t('Réessayer')}</button>`
+      : st.installed ? `${t('Moteur installé')} (SonarQube for IDE ${esc(st.version)}, ${t('règles C#')} ${esc(st.csharp)}). ${t('Langages : C#, JavaScript, TypeScript, Python, Java, Go, PHP, HTML, XML. Kotlin n’est pas couvert.')}${csharp}`
+      : `${t('Le moteur s’installe à la première activation (environ 250 Mo, une seule fois).')}`;
+    $('#sonarRetry')?.addEventListener('click', () => api('POST', '/api/sonar/install').then(renderSonar));
+  }
+  window.csmFeatures.renderSonar = renderSonar;
   function renderEngine(st) {
     const el = $('#memEngineInfo');
     if (!el || !st) return;
-    renderAiState();
+    renderAiState().catch(() => { });
+    renderSonar().catch(() => { });
     $('#memSuggest').hidden = st.memSuggest !== 'claude-mem' || SETTINGS.memoryEngine === 'claude-mem';
     if (SETTINGS.memoryEngine === 'off') { el.textContent = t('Mémoire désactivée : choisis-en une pour l’activer.'); return; }
     const mi = st.memInstall || '';
@@ -193,12 +209,12 @@
     if (!st) return;
     renderEngine(st);
     $('#machinesBox').hidden = !st.enabled;
-    if (st.enabled && !dlg.querySelector('section[data-st=sync]').hidden) renderMachines();
+    if (st.enabled && !dlg.querySelector('section[data-st=sync]').hidden) renderMachines().catch(() => { });
     $('#cfWarning').hidden = !st.cfWarning;
     $('#cfWarning').textContent = st.cfWarning ? t('{n} fichiers de Claude ont disparu d’un coup : leur suppression n’est pas envoyée aux autres machines. Vérifie ~/.claude.').replace('{n}', st.cfWarning) : '';
     $('#cfPendingCount').textContent = st.cfPending ? `(${st.cfPending} ${t('à valider')})` : '';
     if (st.cfPending && !$('#cfReview').open) $('#cfReview').open = true;
-    if ($('#cfReview').open) renderClaudeSync();
+    if ($('#cfReview').open) renderClaudeSync().catch(() => { });
     F.syncMachine = st.machine;
     $('#syncMachine').placeholder = st.machine;
     $('#syncServer').placeholder = st.server;
@@ -331,20 +347,20 @@
     $('#schList').querySelectorAll('li[data-i]').forEach(li => {
       const i = +li.dataset.i;
       li.querySelector('[data-a=on]').onchange = e => saveSchedules(schedules.map((x, j) => j === i ? { ...x, enabled: e.target.checked } : x));
-      li.querySelector('[data-a=run]').onclick = async () => { await api('POST', `/api/schedules/${schedules[i].id}/run`); renderSchedules(); };
+      li.querySelector('[data-a=run]').onclick = async () => { await api('POST', `/api/schedules/${schedules[i].id}/run`); renderSchedules().catch(() => { }); };
       li.querySelector('[data-a=del]').onclick = () => saveSchedules(schedules.filter((_, j) => j !== i));
     });
   }
-  async function saveSchedules(list) { schedules = await api('PUT', '/api/schedules', list); renderSchedules(); }
+  async function saveSchedules(list) { schedules = await api('PUT', '/api/schedules', list); renderSchedules().catch(() => { }); }
   schF.onsubmit = e => {
     e.preventDefault();
     const days = [...schF.querySelectorAll('[name=day]:checked')].map(c => +c.value);
     const x = { name: schF.name.value.trim(), target: schF.target.value, session: schF.session.value, template: schF.template.value, text: schF.text.value, time: schF.time.value, days, date: schF.date.value, enabled: true };
     if (x.target === 'session' && !x.text.trim()) return alert(t('Écris le prompt à envoyer.'));
-    saveSchedules([...schedules, x]);
+    saveSchedules([...schedules, x]).catch(() => { });
     schF.name.value = ''; schF.text.value = '';
   };
-  window.addEventListener('csm:schedules', () => { if (dlg.open && !dlg.querySelector('section[data-st=schedules]').hidden) renderSchedules(); });
+  window.addEventListener('csm:schedules', () => { if (dlg.open && !dlg.querySelector('section[data-st=schedules]').hidden) renderSchedules().catch(() => { }); });
 
   // ---------------------------------------------------------------- machines de l'espace de synchro
   const OS = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' };
@@ -379,7 +395,7 @@
       $('#machineList').append(li);
     }
     $('#machineList').querySelectorAll('[data-a=del]').forEach(b => {
-      b.onclick = async () => { await api('DELETE', `/api/sync/machines/${b.closest('li').dataset.id}`); renderMachines(true); };
+      b.onclick = async () => { await api('DELETE', `/api/sync/machines/${b.closest('li').dataset.id}`); renderMachines(true).catch(() => { }); };
     });
   }
   $('#syncRotate').onclick = async () => {
@@ -389,9 +405,9 @@
       const r = await api('POST', '/api/sync/rotate', {});
       SETTINGS.syncCode = r.code;
       alert(t('Nouveau code (à saisir sur tes autres machines, Réglages › Synchronisation › J’ai déjà un code) :') + '\n\n' + r.code);
-      loadSync();
+      loadSync().catch(() => { });
     } catch (e) { alert(e.message); }
-    finally { b.disabled = false; b.textContent = t('Changer de code (couper l’accès d’une machine)…'); renderMachines(true); }
+    finally { b.disabled = false; b.textContent = t('Changer de code (couper l’accès d’une machine)…'); renderMachines(true).catch(() => { }); }
   };
 
   // ---------------------------------------------------------------- mémoire (fiches, notes de Claude Code, claude-mem)
@@ -440,14 +456,14 @@
       <b>${t('Demandes')}</b><ul data-k="p">${e.prompts.map((p, i) => `<li><span>${esc(p.text)}</span><button data-i="${i}" title="${t('Retirer')}">✕</button></li>`).join('')}</ul>
       <b>${t('Réponses de Claude')}</b><ul data-k="a">${e.answers.map((a, i) => `<li><span>${esc(a)}</span><button data-i="${i}" title="${t('Retirer')}">✕</button></li>`).join('')}</ul>
       ${e.files.length ? `<b>${t('Fichiers modifiés')}</b><small>${e.files.map(esc).join(', ')}</small>` : ''}`;
-    box.querySelector('[data-a=save]').onclick = async () => { await api('PATCH', `/api/memory/cards/${id}`, { title: box.querySelector('[name=title]').value, note: box.querySelector('[name=note]').value }); renderMemory(); };
-    box.querySelector('[data-a=forget]').onclick = async () => { if (!confirm(t('Oublier cette fiche ? Elle ne sera plus donnée à Claude, ici ni sur tes autres machines.'))) return; await api('PATCH', `/api/memory/cards/${id}`, { forget: true }); renderMemory(); };
+    box.querySelector('[data-a=save]').onclick = async () => { await api('PATCH', `/api/memory/cards/${id}`, { title: box.querySelector('[name=title]').value, note: box.querySelector('[name=note]').value }); renderMemory().catch(() => { }); };
+    box.querySelector('[data-a=forget]').onclick = async () => { if (!confirm(t('Oublier cette fiche ? Elle ne sera plus donnée à Claude, ici ni sur tes autres machines.'))) return; await api('PATCH', `/api/memory/cards/${id}`, { forget: true }); renderMemory().catch(() => { }); };
     box.querySelector('[data-a=close]').onclick = () => { box.hidden = true; };
     box.querySelectorAll('ul[data-k] button').forEach(b => {
       b.onclick = async () => {
         const k = b.closest('ul').dataset.k, i = +b.dataset.i;
         await api('PATCH', `/api/memory/cards/${id}`, k === 'p' ? { dropPrompt: e.prompts[i].text } : { dropAnswer: e.answers[i] });
-        editCard(id);
+        editCard(id).catch(() => { });
       };
     });
     box.scrollIntoView({ block: 'nearest' });
@@ -463,16 +479,16 @@
       <b>${t('Où on en est')}</b><small>${esc(e.state)}</small>
       <b>${t('Ensuite')}</b><small>${esc(e.next)}</small>
       <b>${t('Observations')}</b><ul data-k="o">${e.obs.map((o, i) => `<li><span><b>[${esc(t(OBS_TYPE[o.type] || o.type))}] ${esc(o.title)}</b> — ${esc(o.body)}</span><button data-i="${i}" title="${t('Retirer')}">✕</button></li>`).join('')}</ul>`;
-    box.querySelector('[data-a=save]').onclick = async () => { await api('PATCH', `/api/memory/ai/cards/${id}`, { title: box.querySelector('[name=title]').value }); renderMemory(); };
+    box.querySelector('[data-a=save]').onclick = async () => { await api('PATCH', `/api/memory/ai/cards/${id}`, { title: box.querySelector('[name=title]').value }); renderMemory().catch(() => { }); };
     box.querySelector('[data-a=redo]').onclick = async () => {
       if (!confirm(t('Réanalyser toute la conversation depuis le début, avec une fiche par sujet ? Cela reprend tout le texte (une part du quota proportionnelle à sa longueur) ; la fiche actuelle est remplacée.'))) return;
       try { await api('POST', `/api/memory/ai/reanalyze/${id}`); toast(t('Réanalyse lancée')); box.hidden = true; } catch (err) { alert(err.message); }
-      renderAiState(); setTimeout(renderMemory, 4000);
+      renderAiState().catch(() => { }); setTimeout(renderMemory, 4000);
     };
-    box.querySelector('[data-a=again]').onclick = async () => { try { await api('POST', `/api/memory/ai/analyze/${id}`); toast(t('Analyse demandée')); } catch (err) { alert(err.message); } renderAiState(); };
-    box.querySelector('[data-a=forget]').onclick = async () => { if (!confirm(t('Oublier cette session ? Elle ne sera plus donnée à Claude, ici ni sur tes autres machines.'))) return; await api('PATCH', `/api/memory/ai/cards/${id}`, { forget: true }); renderMemory(); };
+    box.querySelector('[data-a=again]').onclick = async () => { try { await api('POST', `/api/memory/ai/analyze/${id}`); toast(t('Analyse demandée')); } catch (err) { alert(err.message); } renderAiState().catch(() => { }); };
+    box.querySelector('[data-a=forget]').onclick = async () => { if (!confirm(t('Oublier cette session ? Elle ne sera plus donnée à Claude, ici ni sur tes autres machines.'))) return; await api('PATCH', `/api/memory/ai/cards/${id}`, { forget: true }); renderMemory().catch(() => { }); };
     box.querySelector('[data-a=close]').onclick = () => { box.hidden = true; };
-    box.querySelectorAll('ul[data-k=o] button').forEach(b => { b.onclick = async () => { await api('PATCH', `/api/memory/ai/cards/${id}`, { dropObs: e.obs[+b.dataset.i].id }); editAi(id); }; });
+    box.querySelectorAll('ul[data-k=o] button').forEach(b => { b.onclick = async () => { await api('PATCH', `/api/memory/ai/cards/${id}`, { dropObs: e.obs[+b.dataset.i].id }); editAi(id).catch(() => { }); }; });
     box.scrollIntoView({ block: 'nearest' });
   }
   function editNote(n) {
@@ -481,8 +497,8 @@
     box.innerHTML = `<b>${esc(n.p)}</b><textarea name="text" rows="12">${esc(n.text)}</textarea>
       <div class="acts"><button data-a="save" class="primary">${t('Enregistrer')}</button><button data-a="del" class="danger">${t('Supprimer')}</button><button data-a="close">${t('Fermer')}</button></div>
       <small>${t('Une copie de la version actuelle est gardée 30 jours (claude-sync-backup). Le changement suit la synchro de ~/.claude.')}</small>`;
-    box.querySelector('[data-a=save]').onclick = async () => { await api('PUT', '/api/memory/notes', { p: n.p, text: box.querySelector('[name=text]').value }); renderMemory(); };
-    box.querySelector('[data-a=del]').onclick = async () => { if (!confirm(t('Supprimer cette note ?'))) return; await api('PUT', '/api/memory/notes', { p: n.p, delete: true }); renderMemory(); };
+    box.querySelector('[data-a=save]').onclick = async () => { await api('PUT', '/api/memory/notes', { p: n.p, text: box.querySelector('[name=text]').value }); renderMemory().catch(() => { }); };
+    box.querySelector('[data-a=del]').onclick = async () => { if (!confirm(t('Supprimer cette note ?'))) return; await api('PUT', '/api/memory/notes', { p: n.p, delete: true }); renderMemory().catch(() => { }); };
     box.querySelector('[data-a=close]').onclick = () => { box.hidden = true; };
   }
 
@@ -497,7 +513,7 @@
       <span class="acts"><button data-a="ok" class="primary">${t('Appliquer')}</button><button data-a="no">${t('Refuser')}</button></span></li>`).join('')
       : `<li class="empty"><small>${t('Rien à valider.')}</small></li>`;
     $('#cfPendingList').querySelectorAll('li[data-uid]').forEach(li => li.querySelectorAll('button').forEach(b => {
-      b.onclick = async () => { try { await api('POST', '/api/claude-sync/decide', { uids: [li.dataset.uid], apply: b.dataset.a === 'ok' }); } catch (e) { alert(t(e.message)); } renderClaudeSync(); };
+      b.onclick = async () => { try { await api('POST', '/api/claude-sync/decide', { uids: [li.dataset.uid], apply: b.dataset.a === 'ok' }); } catch (e) { alert(t(e.message)); } renderClaudeSync().catch(() => { }); };
     }));
     $('#cfLogList').innerHTML = d.log.slice(0, 50).map(x => `<li data-id="${esc(x.id)}"><div><b>${esc(x.p)}</b><small>${t(ACTION[x.action] || x.action)}${x.from ? ' · ' + esc(x.from) : ''} · ${esc(when(x.at))}</small></div>
       ${x.backup ? `<span class="acts"><button data-a="restore">${t('Restaurer')}</button></span>` : ''}</li>`).join('') || `<li class="empty"><small>${t('Aucun changement reçu pour l’instant.')}</small></li>`;
@@ -506,14 +522,14 @@
         const li = b.closest('li');
         if (!confirm(t('Remettre la version d’avant ce changement ? (la version actuelle est copiée d’abord)'))) return;
         try { await api('POST', '/api/claude-sync/restore', { id: li.dataset.id }); } catch (e) { alert(e.message); }
-        renderClaudeSync();
+        renderClaudeSync().catch(() => { });
       };
     });
   }
-  $('#cfReview').addEventListener('toggle', () => { if ($('#cfReview').open) renderClaudeSync(); });
-  $('#cfApplyAll').onclick = async () => { try { await api('POST', '/api/claude-sync/decide', { apply: true }); } catch (e) { alert(t(e.message)); } renderClaudeSync(); };
-  $('#cfRejectAll').onclick = async () => { if (confirm(t('Refuser tous les fichiers reçus ? Les versions de cette machine restent.'))) { await api('POST', '/api/claude-sync/decide', { apply: false }); renderClaudeSync(); } };
-  $('#memSuggestBtn').onclick = () => { saveSettings({ memoryEngine: 'claude-mem' }); SETTINGS.memoryEngine = 'claude-mem'; fill(); };
+  $('#cfReview').addEventListener('toggle', () => { if ($('#cfReview').open) renderClaudeSync().catch(() => { }); });
+  $('#cfApplyAll').onclick = async () => { try { await api('POST', '/api/claude-sync/decide', { apply: true }); } catch (e) { alert(t(e.message)); } renderClaudeSync().catch(() => { }); };
+  $('#cfRejectAll').onclick = async () => { if (confirm(t('Refuser tous les fichiers reçus ? Les versions de cette machine restent.'))) { await api('POST', '/api/claude-sync/decide', { apply: false }); renderClaudeSync().catch(() => { }); } };
+  $('#memSuggestBtn').onclick = () => { saveSettings({ memoryEngine: 'claude-mem' }).catch(() => { }); SETTINGS.memoryEngine = 'claude-mem'; fill(); };
   // réglages changés ailleurs (autre machine, autre fenêtre) pendant que la boîte est ouverte
   window.addEventListener('csm:settings', () => { if (dlg.open) { fill(); api('GET', '/api/sync').then(renderEngine).catch(() => { }); } });
 
@@ -575,22 +591,22 @@
     if (todo) rows.push(`<div class="fix"><button type="button" data-a="recheck">${t('Vérifier de nouveau')}</button></div>`);
     box.innerHTML = rows.join('');
     box.dataset.todo = todo ? '1' : '';
-    box.querySelector('[data-a=copy]')?.addEventListener('click', () => { clip.copy(c.install); toast(t('Commande copiée')); });
+    box.querySelector('[data-a=copy]')?.addEventListener('click', () => { clip.copy(c.install).catch(() => { }); toast(t('Commande copiée')); });
     box.querySelector('[data-a=recheck]')?.addEventListener('click', checkInstall);
     box.querySelector('[data-a=login]')?.addEventListener('click', () => {
       window.csmFeatures.renewLogin?.();
-      $('#dlgAuth').addEventListener('close', () => { if ($('#dlgWelcome').open) checkInstall(); }, { once: true });
+      $('#dlgAuth').addEventListener('close', () => { if ($('#dlgWelcome').open) checkInstall().catch(() => { }); }, { once: true });
     });
   }
   async function welcome() {
     if (SETTINGS.onboarded) return;
-    if (sessions.size) { saveSettings({ onboarded: true }); return; } // déjà utilisé : pas d'assistant
+    if (sessions.size) { saveSettings({ onboarded: true }).catch(() => { }); return; } // déjà utilisé : pas d'assistant
     const d = $('#dlgWelcome');
     d.returnValue = '';
     d.showModal();
     await checkInstall();
     const choice = await new Promise(res => d.addEventListener('close', () => res(d.returnValue), { once: true }));
-    saveSettings({ onboarded: true });
+    saveSettings({ onboarded: true }).catch(() => { });
     if (choice === 'ok') {
       const cwd = $('#welcomeCwd').value.trim();
       if (cwd) { try { const s = await api('POST', '/api/sessions', { cwd, args: SETTINGS.defaultModel ? `--model ${SETTINGS.defaultModel}` : '' }); sessions.set(s.id, s); ensureTerm(s.id); select(s.id); } catch (e) { alert(e.message); } }
@@ -611,7 +627,7 @@
     b.className = 'memAiBanner'; b.setAttribute('role', 'status');
     b.innerHTML = `<p><b>${t('Nouveau : mémoire IA des sessions')}</b> ${t('À la fin de chaque session, Haiku écrit un résumé fiable (sujet, état réel, prochaine étape) et retient les décisions et les choses à faire. La session suivante du même dossier le reçoit, et Claude peut chercher dans toute la mémoire, sur toutes tes machines. Coût : une petite part de ton quota, une fois par session.')}</p>
       <div class="acts"><button type="button" data-a="off">${t('Couper')}</button><button type="button" class="primary" data-a="ok">${t('Compris')}</button></div>`;
-    const close = patch => { saveSettings({ memoryAIWelcomed: true, ...patch }); b.remove(); };
+    const close = patch => { saveSettings({ memoryAIWelcomed: true, ...patch }).catch(() => { }); b.remove(); };
     b.querySelector('[data-a=ok]').onclick = () => close({});
     b.querySelector('[data-a=off]').onclick = () => { close({ memoryAI: false }); toast(t('Mémoire IA coupée : Réglages › Général pour la remettre')); };
     document.body.appendChild(b);

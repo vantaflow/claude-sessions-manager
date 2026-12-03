@@ -69,7 +69,7 @@
     $('#trGo').textContent = fresh ? `${t('Importer')} ${fresh} ${t('sessions')}` : t('Importer');
   }
   $('#trOpen').onclick = () => preview();
-  $('#trInPw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); preview(); } });
+  $('#trInPw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); preview().catch(() => { }); } });
   $('#trCancel').onclick = () => { reset(); say('#trImportMsg', ''); api('DELETE', '/api/transfer/upload').catch(() => { }); };
   $('#trGo').onclick = async () => {
     const btn = $('#trGo'); btn.disabled = true;
