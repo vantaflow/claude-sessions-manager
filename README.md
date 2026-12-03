@@ -8,6 +8,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ### Nouveautés (3.94.0)
 
+- **3.94.1** : serveur local surveillé par l'app : s'il s'arrête (après une mise à jour par exemple), un bandeau « Serveur local injoignable » s'affiche, l'app le relance seule et les sessions et terminaux reviennent ; sa fin est désormais notée (`server.log`, `server-stderr.log`). Terminaux toujours en couleur, même quand le serveur a été relancé depuis une session Claude. Collage de longs textes fiable (envoyé par morceaux).
 - **Page Mon compte** (`https://<serveur de synchro>/compte`, lien dans Réglages › Sécurité) : depuis n'importe quel navigateur, avec ton seul code de synchro (il ne quitte pas le navigateur), tu vois tes machines (version de CSM, dernière connexion), **coupes l'accès** d'une machine volée (réversible) ou l'**effaces**, **bloques tout ton espace** puis le débloques, et vois l'activité récente. Plus besoin d'avoir encore une autre machine sous la main.
 - **Backoffice** : couper l'accès d'une seule machine, version de CSM de chaque machine (« à mettre à jour »), place maximale propre à un espace, **journal** des actions et des connexions (90 jours), **salons** (liste, fermer), **nettoyage** des espaces inactifs, **alertes** (nouvelle machine, connexions au backoffice, blocages, effacements) vers un webhook Discord ou Slack. Détails : section 13 bis.
 

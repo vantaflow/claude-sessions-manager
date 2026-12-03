@@ -18,7 +18,7 @@ fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ onboarded: t
 
 const env = {
   ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', HOME, USERPROFILE: HOME,
-  CSM_HIDE_WINDOW: '1', CSM_READY_WATCH_MS: '15000', CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
+  CSM_HIDE_WINDOW: '1', CSM_READY_WATCH_MS: '15000', CSM_WATCH_MS: '4000', NO_COLOR: '1', CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
 };
 for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|ELECTRON_RUN_AS_NODE)/.test(k)) delete env[k];
 // PAT Azure DevOps de la machine (variable du compte) : jamais transmis aux sessions de test, qui vérifient le choix du coffre
@@ -591,6 +591,37 @@ test('thème clair : le code coloré pour un fond sombre reste lisible (contrast
   await win.evaluate(() => saveSettings({ theme: 'dark' }));
   await win.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
   assert.equal(await win.evaluate(() => [...terms.values()][0].term.options.minimumContrastRatio), 1);
+});
+
+test('serveur mort pendant que la fenêtre est ouverte : bandeau, relance automatique, terminaux revenus et en couleur', async () => {
+  const term = () => win.evaluate(() => { const tt = terms.get(active); const b = tt.term.buffer.active; let s = ''; for (let y = 0; y < b.length; y++) s += b.getLine(y).translateToString(true) + '\n'; return s; });
+  const pid = Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8'));
+  process.kill(pid); // arrêt brutal, comme un plantage
+  await win.waitForFunction(() => !document.querySelector('#srvDown').hidden && document.body.classList.contains('srvOff'), null, { timeout: 15000 });
+  // relancé par l'app (electron/main.js, surveillance), puis la page se reconnecte d'elle-même
+  await win.waitForFunction(() => document.querySelector('#srvDown').hidden && !document.querySelector('#conn').classList.contains('off'), null, { timeout: 90000 });
+  assert.notEqual(Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8')), pid, 'nouveau serveur');
+  assert.match(fs.readFileSync(path.join(DATA, 'update.log'), 'utf8'), /arrêté sans prévenir/, 'relance notée');
+  assert.ok(fs.existsSync(path.join(DATA, 'server-stderr.log')), 'sortie d’erreur du serveur gardée');
+  // la session revient, son terminal se remplit et répond
+  await win.waitForFunction(() => [...sessions.values()].some(s => s.name === 'e2e' && s.status === 'idle'), null, { timeout: 120000 });
+  const s = await win.evaluate(() => [...sessions.values()].find(x => x.name === 'e2e').id);
+  await win.evaluate(id => select(id), s);
+  await win.click('.term.show');
+  await win.keyboard.type('montre-couleurs');
+  await win.keyboard.press('Enter');
+  await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('COULEURS:')) return true; return false; }, null, { timeout: 45000 });
+  const line = (await term()).split('\n').find(l => l.includes('COULEURS:'));
+  assert.match(line, /NO_COLOR=-\|TERM=xterm-256color\|COLORTERM=truecolor/, 'couleurs malgré NO_COLOR hérité');
+});
+
+test('collage d’un long texte (20 000 caractères) : reçu en entier et dans l’ordre par Claude', async () => {
+  await win.click('.term.show');
+  await win.evaluate(() => terms.get(active).term.paste('COLLAGE-LONG ' + 'abcdefghij'.repeat(2000) + ' FIN'));
+  await win.keyboard.press('Enter');
+  await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('LONGUEUR:')) return true; return false; }, null, { timeout: 60000 });
+  const line = await win.evaluate(() => { const b = terms.get(active).term.buffer.active; for (let y = b.length - 1; y >= 0; y--) { const l = b.getLine(y).translateToString(true); if (l.includes('LONGUEUR:')) return l; } return ''; });
+  assert.match(line, /INTACT:oui/, 'texte collé intact : ' + line);
 });
 
 test('affichage tué (mémoire saturée) : la fenêtre est recréée, les sessions continuent', async () => {

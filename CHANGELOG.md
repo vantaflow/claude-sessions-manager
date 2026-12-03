@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.94.1] — 2026-12-03
+### Corrigé
+- Serveur local arrêté sans prévenir (vu juste après une mise à jour automatique sous Windows) : la fenêtre restait affichée, liste figée sur des statuts périmés et terminaux blancs. L'app surveille désormais le serveur (toutes les 5 s) : plus rien sur son port, il est relancé seul et la page se reconnecte (sessions et terminaux reviennent) ; figé mais vivant, on attend sans jamais le tuer. Pendant la coupure, un bandeau « Serveur local injoignable » s'affiche et la liste est grisée.
+- Fin du serveur toujours tracée : ligne « arrêt du serveur » dans server.log, et sa sortie d'erreur gardée dans server-stderr.log (plantage natif). Un arrêt sans aucune trace signale désormais un arrêt forcé.
+- Terminaux en noir et blanc quand le serveur avait été relancé depuis une session Claude Code (son outil Bash exporte NO_COLOR=1, transmis à toutes les sessions) : le serveur fixe lui-même TERM et COLORTERM et retire NO_COLOR pour chaque terminal.
+- Collage d'un long texte dans un terminal : le texte est maintenant écrit dans la session par petits morceaux, dans l'ordre, sans jamais couper une séquence de contrôle. Écrit d'un coup, il pouvait être tronqué ou mélangé sous Windows et le terminal se figeait.
+- RTK : extraction refusée sous Windows quand le tar de Git Bash passait devant celui de Windows (« Cannot connect to C: resolve failed ») ; le tar de Windows est appelé directement.
+
 ## [3.94.0] — 2026-12-03
 ### Ajouté
 - Page **Mon compte** sur le serveur de synchro (`/compte`, lien dans Réglages › Sécurité) : avec son seul code de synchro (qui ne quitte pas le navigateur), chaque utilisateur voit ses machines (version de CSM, dernière connexion), coupe ou rétablit l'accès d'une machine, l'efface ou annule l'effacement, bloque puis débloque son espace, et voit l'activité récente. Un blocage de l'administrateur ne se lève pas d'ici.

@@ -118,7 +118,13 @@ function loginShellPath() {
   } catch { return process.env.PATH; }
 }
 
-async function ensureServer() {
+// Un seul lancement à la fois (premier démarrage, page en échec de chargement, surveillance) : jamais deux serveurs.
+let starting = null;
+function ensureServer() {
+  if (!starting) starting = startServer().finally(() => { starting = null; });
+  return starting;
+}
+async function startServer() {
   if (await isUp()) return true;
   fs.mkdirSync(DATA, { recursive: true });
   // Electron lui-même en mode Node : aucune installation de Node.js requise. Détaché = survit à l'app.
@@ -126,9 +132,56 @@ async function ensureServer() {
   let sysLang = '';
   try { sysLang = (app.getPreferredSystemLanguages?.()[0] || app.getLocale() || '').slice(0, 2).toLowerCase(); } catch { }
   const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', PATH: loginShellPath(), CSM_SYS_LANG: sysLang };
-  spawn(process.execPath, [SERVER, `--port=${PORT}`], { cwd: ROOT, env, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  // sortie d'erreur gardée (3.94.1) : un plantage natif (module natif, mémoire) n'écrit rien dans server.log
+  const errLog = path.join(DATA, 'server-stderr.log');
+  let err = 'ignore';
+  try {
+    try { if (fs.statSync(errLog).size > 2e6) fs.renameSync(errLog, errLog + '.1'); } catch { }
+    fs.appendFileSync(errLog, `--- ${new Date().toISOString()} lancement du serveur par l'app ---\n`);
+    err = fs.openSync(errLog, 'a');
+  } catch { }
+  spawn(process.execPath, [SERVER, `--port=${PORT}`], { cwd: ROOT, env, detached: true, stdio: ['ignore', 'ignore', err], windowsHide: true }).unref();
+  if (typeof err === 'number') try { fs.closeSync(err); } catch { }
   for (let i = 0; i < 150; i++) { if (await isUp()) return true; await new Promise(r => setTimeout(r, 200)); }
   return false;
+}
+
+// Surveillance (3.94.1) : le serveur est détaché ; s'il meurt, personne ne le voyait et la fenêtre restait figée
+// sur des statuts périmés. Toutes les 5 s : s'il ne répond pas, on regarde si quelqu'un écoute encore sur le port.
+// Personne (deux fois de suite) : mort, relancé ; la page se reconnecte seule et les sessions reviennent. Port
+// occupé mais sans réponse : serveur figé (il arrive qu'il le soit une minute) : on attend, sans jamais tuer.
+let serverPaused = 0; // arrêt ou relance volontaire en cours
+function portTaken() {
+  return new Promise(resolve => {
+    const sock = require('net').connect({ port: PORT, host: '127.0.0.1' });
+    const done = v => { sock.destroy(); resolve(v); };
+    sock.setTimeout(1500, () => done(true)); // connexion en attente : quelqu'un est là
+    sock.once('connect', () => done(true));
+    sock.once('error', e => done(e.code !== 'ECONNREFUSED'));
+  });
+}
+function watchServer() {
+  let dead = 0, frozenSince = 0, busy = false;
+  setInterval(async () => {
+    if (busy || serverPaused || starting || quitting) return;
+    busy = true;
+    try {
+      if (await isUp()) {
+        if (frozenSince) updLog(`[serveur] répond de nouveau après ${Math.round((Date.now() - frozenSince) / 1000)} s sans réponse`);
+        dead = 0; frozenSince = 0; return;
+      }
+      if (await portTaken()) {
+        dead = 0;
+        if (!frozenSince) { frozenSince = Date.now(); updLog('[serveur] ne répond plus mais tient toujours son port (figé) : on attend'); }
+        return;
+      }
+      if (++dead < 2 || serverPaused) return;
+      updLog('[serveur] arrêté sans prévenir (plus rien sur le port) : relance automatique ; détails dans server.log et server-stderr.log');
+      dead = 0; frozenSince = 0;
+      const ok = await ensureServer();
+      updLog(ok ? '[serveur] relancé : la page se reconnecte' : '[serveur] relance impossible');
+    } catch (e) { updLog(`[serveur] surveillance : ${e.message}`); } finally { busy = false; }
+  }, Number(process.env.CSM_WATCH_MS) || 5000).unref();
 }
 
 const windowAway = () => !win || win.isDestroyed() || !win.isVisible() || win.isMinimized();
@@ -145,6 +198,10 @@ function serverPost(p) {
   });
 }
 async function stopServer() {
+  serverPaused++;
+  try { await stopServerNow(); } finally { setTimeout(() => { serverPaused--; }, 15000); } // le temps de la relance qui suit
+}
+async function stopServerNow() {
   let pid = 0; try { pid = Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8')); } catch { }
   if (await serverPost('/api/shutdown')) for (let i = 0; i < 100 && (await isUp()); i++) await new Promise(r => setTimeout(r, 200));
   if (!(await isUp())) return;
@@ -643,6 +700,7 @@ app.whenReady().then(async () => {
     (process.env.CSM_HIDE_WINDOW ? (t, m) => console.error(m) : dialog.showErrorBox)('Claude Sessions', `Le serveur local ne démarre pas.\n\nJournal : ${path.join(DATA, 'server.log')}`);
   }
   createWindow();
+  watchServer();
   // module des mises à jour : s'il plante au lancement, l'erreur est écrite dans update.log (3.59.1 à 3.64.3, une
   // erreur silencieuse ici a bloqué toutes les mises à jour)
   try { updates = setupUpdates(); } catch (e) { updLog(`[maj] module des mises à jour indisponible : ${e.stack || e.message}`); }

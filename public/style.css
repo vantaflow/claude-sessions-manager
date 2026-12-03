@@ -74,6 +74,10 @@ dialog .hint { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
 #side footer { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-top: 1px solid var(--line); }
 .conn { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .conn.off { background: var(--warn); }
+/* serveur local injoignable (3.94.1) : bandeau visible, liste et terminaux grisés (statuts périmés) */
+.srvDown { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000; max-width: min(720px, 94vw); padding: 10px 16px; border-radius: 10px; background: var(--warn); color: #1a1405; box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 13px; }
+.srvDown span { margin-left: 6px; }
+body.srvOff #side, body.srvOff main { opacity: .45; filter: grayscale(.6); pointer-events: none; }
 
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--off); display: inline-block; flex: none; }
 .dot.idle { background: var(--ok); }

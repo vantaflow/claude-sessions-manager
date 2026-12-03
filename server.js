@@ -12,7 +12,7 @@ const { execFile } = require('child_process');
 const { beforeLastCompaction } = require('./lib/history-render');
 const pty = require('node-pty');
 const { WebSocketServer } = require('ws');
-const { ROOT, PORT, IS_WIN, IS_MAC, DATA, LEGACY_DATA, which, resolveClaude, stablePath, addBinDirToPath, claudeVersion } = require('./lib/config');
+const { ROOT, PORT, IS_WIN, IS_MAC, DATA, LEGACY_DATA, which, resolveClaude, stablePath, addBinDirToPath, claudeVersion, ptyColors } = require('./lib/config');
 
 const HOST = '127.0.0.1';
 const VERSION = require('./package.json').version;
@@ -61,6 +61,10 @@ process.on('uncaughtException', e => console.error('uncaught', e));
   }, 500).unref();
 }
 process.on('unhandledRejection', e => console.error('unhandled', e));
+// fin du processus toujours notée (3.94.1) : une mort sans cette ligne vient d'un arrêt forcé ou d'un plantage natif,
+// dont la sortie d'erreur est gardée par l'app dans server-stderr.log
+// (sauf autodestruction : rien ne doit être réécrit dans les données effacées)
+process.on('exit', code => { if (!ctx.isWiping?.()) console.error(`arrêt du serveur (code ${code}, pid ${process.pid})`); });
 
 // Jeton anti-CSRF : un site tiers ne peut pas lire la page, donc ne peut pas connaître le jeton.
 const TOKEN_FILE = path.join(DATA, 'token');
@@ -735,6 +739,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   }
   // Si le serveur a été lancé depuis une session Claude, ne pas propager son identité (sinon session "enfant" non persistée).
   for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_PID$|CLAUDE_EFFORT$|AI_AGENT$|ELECTRON_RUN_AS_NODE$)/i.test(k)) delete env[k];
+  ptyColors(env);
   if (ctx.getSettings?.().classicTerminal !== false) env.CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN = '1'; // affichage classique (voir sessionSettings)
   Object.assign(env, ctx.memEnv?.() || {}); // mémoire claude-mem synchronisée, séparée de celle du terminal
   Object.assign(env, ctx.vaultEnv?.(s) || {}); // PAT Azure DevOps de l'organisation du dossier (lib/vault)
@@ -827,6 +832,39 @@ function createSession({ name, cwd, args, resume, fork, ...more }) {
 
 // Une seule demande d'arrêt par processus : sous Windows, arrêter deux fois le même terminal (conpty) corrompt la
 // mémoire du module natif et fait tomber tout le serveur (code 0xC0000374).
+// Saisie longue (collage d'un long texte, 3.94.1) : écrite dans le terminal par morceaux, dans l'ordre. Écrite d'un
+// coup, ConPTY (Windows) perdait ou mélangeait des caractères et le terminal se figeait. Une coupure ne tombe jamais
+// au milieu d'une séquence d'échappement (un ESC seul serait lu comme la touche Échap) ni d'un caractère en deux parties.
+const IN_CHUNK = 512, IN_GAP_MS = 6;
+function splitInput(d) {
+  const out = [];
+  for (let i = 0; i < d.length;) {
+    let j = Math.min(d.length, i + IN_CHUNK);
+    if (j < d.length) {
+      const esc = d.lastIndexOf('\x1b', j - 1);
+      if (esc > i && j - esc < 16) j = esc;
+      const c = d.charCodeAt(j - 1);
+      if (c >= 0xd800 && c <= 0xdbff) j--;
+    }
+    out.push(d.slice(i, j));
+    i = j;
+  }
+  return out;
+}
+function ptyInput(s, d) {
+  if (!s.inQ?.length && d.length <= IN_CHUNK) { s.pty.write(d); return; }
+  (s.inQ ||= []).push(...splitInput(d));
+  if (s.inBusy) return;
+  s.inBusy = true;
+  const p = s.pty;
+  const next = () => {
+    if (s.pty !== p || !s.inQ.length) { s.inBusy = false; s.inQ = []; return; } // claude relancé ou fini : on s'arrête
+    try { p.write(s.inQ.shift()); } catch { }
+    setTimeout(next, IN_GAP_MS);
+  };
+  next();
+}
+
 function killPty(p) {
   if (!p || p.csmKilled) return;
   p.csmKilled = true;
@@ -1434,7 +1472,7 @@ server.on('upgrade', (req, sock, head) => {
       if (!s) return;
       if (s.lock && !ctx.wsCan?.(s, ws)) return; // verrouillée : ni saisie ni redimensionnement
       if (m.t === 'input' && s.pty && typeof m.d === 'string') {
-        s.pty.write(m.d);
+        ptyInput(s, m.d);
         // qui a tapé en dernier (pilotage à distance : « ici » ou le nom du pilote), signalé aux fenêtres s'il change
         const by = ws.csmRemote || '';
         if ((s.typedBy || '') !== by && (by || s.typedBy)) { s.typedBy = by; broadcast({ t: 'session', s: publicView(s) }); }

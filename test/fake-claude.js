@@ -142,6 +142,10 @@ async function prompt(text) {
     content: [{ type: 'text', text: reply }, { type: 'tool_use', name: 'Read', input: { file_path: path.join(cwd, 'README.md') } }],
     usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 } } });
   // session d'un type d'extension : consignes reçues (--append-system-prompt) et vue écrite dans CSM_VIEW_FILE
+  // variables de couleur reçues (3.94.1 : jamais NO_COLOR, même si le serveur en a hérité)
+  // long collage (3.94.1) : longueur reçue, et texte intact (rien de perdu ni de mélangé)
+  if (/COLLAGE-LONG/.test(text)) { const want = 'COLLAGE-LONG ' + 'abcdefghij'.repeat(2000) + ' FIN'; out(`\r\nLONGUEUR:${text.length}|INTACT:${text.includes(want) ? 'oui' : 'non'}\r\n`); }
+  if (/montre-couleurs/.test(text)) out(`\r\nCOULEURS:NO_COLOR=${process.env.NO_COLOR || '-'}|TERM=${process.env.TERM || '-'}|COLORTERM=${process.env.COLORTERM || '-'}\r\n`);
   if (/montre-consignes/.test(text)) out(`\r\nCONSIGNES:${(opt('--append-system-prompt') || '').split('\n')[0]}|VUE:${process.env.CSM_VIEW_FILE ? 'oui' : 'non'}\r\n`);
   if (/ecris-vue/.test(text) && process.env.CSM_VIEW_FILE) {
     fs.writeFileSync(process.env.CSM_VIEW_FILE, JSON.stringify({

@@ -406,11 +406,20 @@ function sendShown() {
   lastShown = v; send({ t: 'shown', ids: JSON.parse(v) });
 }
 
+// Serveur local injoignable (3.94.1) : après 3 s sans connexion, bandeau visible et liste grisée, jamais une liste
+// figée sur des statuts périmés. L'app relance le serveur (electron/main.js) ; la page se reconnecte seule.
+let downTimer = null;
+function serverDown(off) {
+  if (!off) { clearTimeout(downTimer); downTimer = null; $('#srvDown').hidden = true; document.body.classList.remove('srvOff'); return; }
+  if (downTimer || !$('#srvDown').hidden) return;
+  downTimer = setTimeout(() => { downTimer = null; $('#srvDown').hidden = false; document.body.classList.add('srvOff'); }, 3000);
+}
+
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws?token=${TOKEN}&lazy=1`);
   let fresh = true; // 1re liste de cette connexion : suivie d'un replay, les terminaux peuvent être remis à zéro
-  ws.onopen = () => { lastShown = ''; lastSub = ''; $('#conn').classList.remove('off'); checkServerVersion().catch(() => { }); };
-  ws.onclose = () => { $('#conn').classList.add('off'); setTimeout(connect, 1500); };
+  ws.onopen = () => { lastShown = ''; lastSub = ''; $('#conn').classList.remove('off'); serverDown(false); checkServerVersion().catch(() => { }); };
+  ws.onclose = () => { $('#conn').classList.add('off'); serverDown(true); setTimeout(connect, 1500); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     window.dispatchEvent(new CustomEvent('csm:ws', { detail: m })); // modules (verrouillage…)
