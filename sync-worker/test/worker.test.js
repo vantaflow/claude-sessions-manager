@@ -502,3 +502,64 @@ test('Mon compte et backoffice étendu : machine coupée, blocage par l’utilis
   assert.equal((await adm('purge', { spaces: [sp], days: 30 })).body.deleted, 0);
   assert.equal((await as(A, 'GET', '/sessions')).status, 200);
 });
+
+// ---- 3.95 : page Mon compte complétée
+test('Mon compte (3.95) : place par catégorie, machines renommées et retirées, liens web révoqués, salons, export, suppression de l’espace', async () => {
+  const s = await space();
+  const A = 'eeeeeeeeeeee', B = 'ffffffffffff';
+  const as = (dev, method, p, body, ver = '3.95.0') => fetch(U + p, { method, headers: { ...s.H, 'content-type': 'application/json', 'x-csm-dev': dev, 'x-csm-version': ver, 'x-csm-machine': encodeURIComponent(dev === A ? 'Fixe' : 'Vieux portable') }, body: body && JSON.stringify(body) });
+  const acc = (p, body) => s.j(body ? 'POST' : 'GET', '/account' + p, body);
+  assert.equal((await as(A, 'GET', '/sessions')).status, 200);
+  assert.equal((await as(B, 'GET', '/sessions', undefined, '3.90.0')).status, 200);
+  await new Promise(r => setTimeout(r, 300));
+  // place par catégorie (mêmes chiffres que /usage des apps)
+  const blob = crypto.randomBytes(2000);
+  await s.putPart('cf-reglages', V('a'), 0, blob);
+  assert.equal((await s.j('PUT', '/transcripts/cf-reglages', { cid: 'c', ver: V('a'), chunks: 1, size: 1, updatedAt: 1 })).body.applied, true);
+  let me = (await acc('')).body;
+  assert.equal(me.parts.config.bytes, 2000);
+  assert.deepEqual(me.parts, (await s.j('GET', '/usage')).body.parts, '/usage inchangé');
+  assert.ok(!newerThan(me.latest, '3.95.0') && me.latest, 'version la plus récente connue');
+  // renommer : affiché partout (page, app, journal), vide = nom d'origine
+  assert.equal((await acc('/device-name', { dev: B, name: 'Portable de Sara' })).status, 200);
+  me = (await acc('')).body;
+  assert.equal(me.devices.find(d => d.dev === B).label, 'Portable de Sara');
+  assert.equal((await (await as(A, 'GET', '/wipe')).json()).devices.find(d => d.dev === B).name, 'Portable de Sara', 'nom vu par l’app');
+  await as(B, 'GET', '/sessions'); // l'app renvoie son nom d'origine : le libellé reste
+  assert.equal((await acc('')).body.devices.find(d => d.dev === B).label, 'Portable de Sara');
+  // retirer de la liste ; un accès coupé reste coupé
+  assert.equal((await acc('/device', { dev: B, blocked: true })).status, 200);
+  assert.equal((await acc('/forget', { dev: B })).status, 200);
+  me = (await acc('')).body;
+  assert.ok(!me.devices.some(d => d.dev === B), 'retirée');
+  assert.equal((await as(B, 'GET', '/sessions')).status, 403, 'toujours coupée');
+  assert.equal((await acc('/device', { dev: B, blocked: false })).status, 200);
+  // lien d'accès web : listé (sans secret), révoqué depuis la page
+  const w = crypto.randomBytes(16).toString('hex');
+  assert.equal((await s.j('PUT', '/web-access', { w, dev: A, salt: 'c2Vs', iter: 600000, verifier: sha('v'), envelope: 'ZW52' })).status, 200);
+  me = (await acc('')).body;
+  assert.deepEqual(Object.keys(me.web[0]).sort(), ['dev', 'failsRecent', 'updatedAt', 'w'], 'ni vérificateur ni enveloppe');
+  assert.equal((await fetch(`${U}/web/info?w=${w}`)).status, 200);
+  assert.equal((await acc('/web', { w })).status, 200);
+  assert.equal((await fetch(`${U}/web/info?w=${w}`)).status, 404, 'lien mort');
+  assert.equal((await acc('/web', { w })).status, 404);
+  // mes salons : listés, fermés ; pas ceux d'un autre espace
+  const c = await s.j('POST', '/salons', { auth: sha('salon-' + crypto.randomBytes(6).toString('hex')) });
+  const other = await (await space()).j('POST', '/salons', { auth: sha('autre-' + crypto.randomBytes(6).toString('hex')) });
+  assert.equal((await acc('')).body.salons, 1);
+  const mine = (await acc('/salons')).body.salons;
+  assert.deepEqual(mine.map(x => [x.id, x.closed]), [[c.body.id, false]]);
+  assert.equal((await acc('/salon-close', { id: other.body.id })).status, 404, 'salon d’un autre espace');
+  assert.equal((await acc('/salon-close', { id: c.body.id })).status, 200);
+  assert.equal((await acc('/salons')).body.salons[0].closed, true);
+  // export de l'activité
+  const log = (await acc('/log')).body.items;
+  for (const a of ['machine renommée', 'machine retirée de la liste', 'accès web révoqué', 'salon fermé']) assert.ok(log.some(l => l.action === a), 'activité : ' + a);
+  // suppression de l'espace : confirmation exigée, puis tout disparaît, code refusé
+  assert.equal((await acc('/delete-space', { confirm: 'oui' })).status, 400);
+  assert.equal((await acc('/delete-space', { confirm: 'SUPPRIMER' })).status, 200);
+  assert.equal((await acc('')).status, 401, 'code refusé');
+  assert.equal((await as(A, 'GET', '/sessions')).status, 401);
+  assert.equal(sql(`SELECT COUNT(*) AS n FROM csm_transcripts WHERE space = '${sha(s.key)}'`)[0].n, 0, 'données en ligne effacées');
+});
+function newerThan(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; }

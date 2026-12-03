@@ -50,6 +50,10 @@ main{max-width:920px;margin:0 auto;padding:20px;display:grid;gap:16px}
 .code{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--mut)}
 .log{list-style:none;margin:0;padding:0}.log li{display:flex;gap:12px;padding:8px 16px;border-top:1px solid var(--line);font-size:13px}.log li:first-child{border-top:0}.log time{color:var(--mut);white-space:nowrap;min-width:120px}
 .empty{padding:20px 16px;color:var(--mut)}
+.parts{display:grid;gap:4px;margin-top:10px;font-size:12px;color:var(--mut)}.parts div{display:flex;justify-content:space-between;gap:8px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}.row:first-child{border-top:0}.row .grow{flex:1;min-width:200px}
+.danger{border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.linkbtn{border:0;background:transparent;color:var(--mut);cursor:pointer;font-size:12px;text-decoration:underline;padding:0 4px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--fg);padding:0;width:min(480px,94vw);box-shadow:var(--sh)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg{padding:22px;display:grid;gap:14px}.dlg h2{margin:0;font-size:17px}.dlg p{margin:0}
@@ -84,12 +88,18 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div id="banner"></div>
     <div class="stats" id="stats"></div>
     <section class="box"><h2><span class="grow">Mes machines</span></h2><div id="devs"></div></section>
+    <section class="box" id="webBox" hidden><h2><span class="grow">Accès web au pilotage à distance</span></h2><div id="web"></div></section>
+    <section class="box"><h2><span class="grow">Mes salons</span><button class="btn sm" id="salonsLoad">Afficher</button></h2><div id="salons"><div class="empty" id="salonsNote"></div></div></section>
     <section class="box"><h2><span class="grow">Mon espace</span></h2><div class="pad stack">
       <p class="muted" style="margin:0">Une machine volée ou perdue ? <b>Coupe son accès</b> (réversible), puis <b>efface-la</b> : elle supprime les données de CSM à sa prochaine connexion. Tout perdu ? Bloque tout ton espace, le temps de reprendre la main.</p>
       <div id="spaceActs"></div>
       <p class="muted small" style="margin:0">Quelqu'un d'autre connaît ton code ? Seul un changement de code coupe vraiment l'accès : dans CSM, Réglages › Synchronisation › <b>Changer de code</b>, puis saisis le nouveau sur tes autres machines.</p>
     </div></section>
-    <section class="box"><h2><span class="grow">Activité récente</span></h2><ul class="log" id="log"></ul></section>
+    <section class="box"><h2><span class="grow">Activité récente</span><button class="btn sm" id="export">Exporter (CSV)</button></h2><ul class="log" id="log"></ul></section>
+    <section class="box danger"><h2><span class="grow">Supprimer mon espace</span></h2><div class="pad stack">
+      <p class="muted" style="margin:0">Tout ce qui est en ligne est effacé (sessions, conversations, coffre, mémoire, chiffrés) et ton code de synchro ne marche plus : tes machines gardent leurs données mais ne se synchronisent plus. Pour repartir, crée un nouveau code dans CSM. <b>Irréversible.</b></p>
+      <div><button class="btn bad" data-a="delspace">Supprimer mon espace…</button></div>
+    </div></section>
   </main>
 </section>
 
@@ -102,6 +112,9 @@ var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, f
 var ONLINE = 15 * 60e3; // une machine se signale au plus toutes les 10 minutes
 function ago(t) { if (!t) return 'jamais'; var s = Math.round((Date.now() - t) / 1000); if (s < 60) return "à l'instant"; var m = Math.round(s / 60); if (m < 60) return 'il y a ' + m + ' min'; var h = Math.round(m / 60); if (h < 48) return 'il y a ' + h + ' h'; return 'il y a ' + Math.round(h / 24) + ' j'; }
 function when(t) { return new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+var PARTS = { conversations: 'Conversations', config: 'Configuration de Claude', memory: 'Mémoire des sessions', claudemem: 'claude-mem', vault: 'Coffre' };
+function older(a, b) { var x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number); for (var k = 0; k < 3; k++) if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) < (y[k] || 0); return false; }
+function label(x) { return (x && (x.label || x.name)) || 'Machine'; }
 function size(b) { b = b || 0; return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' Ko' : b < 1073741824 ? (b / 1048576).toFixed(1) + ' Mo' : (b / 1073741824).toFixed(2) + ' Go'; }
 function toast(msg, kind) { var t = document.createElement('div'); t.className = 'toast ' + (kind || 'ok'); t.textContent = msg; $('#toasts').append(t); setTimeout(function () { t.remove(); }, 4000); }
 
@@ -143,7 +156,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
 async function load() { try { data = await api(''); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
 $('#logout').onclick = function () { key = ''; data = null; $('#app').hidden = true; $('#login').hidden = false; $('#code').focus(); };
-setInterval(function () { if (key && !document.hidden) load(); }, 60e3);
+setInterval(function () { if (key && !document.hidden && !$('#dlg').open) load(); }, 60e3);
 
 var ACTOR = { admin: 'Administrateur', compte: 'Page Mon compte', machine: 'Une machine', serveur: 'Serveur' };
 function render() {
@@ -156,22 +169,64 @@ function render() {
   var pct = d.max ? Math.min(100, Math.round(d.bytes / d.max * 100)) : 0, on = d.devices.filter(function (x) { return x.seen && Date.now() - x.seen < ONLINE; }).length;
   $('#stats').innerHTML = '<div class="stat"><b>' + d.devices.length + '</b><span>Machines · ' + on + ' en ligne</span></div>'
     + '<div class="stat"><b>' + d.sessions + '</b><span>Éléments synchronisés</span></div>'
-    + '<div class="stat"><b>' + size(d.bytes) + '</b><span>sur ' + (d.max ? size(d.max) : '—') + ' (' + pct + ' %)</span><div class="gauge"><i style="width:' + pct + '%"></i></div></div>';
+    + '<div class="stat"><b>' + size(d.bytes) + '</b><span>sur ' + (d.max ? size(d.max) : '—') + ' (' + pct + ' %)</span><div class="gauge"><i style="width:' + pct + '%"></i></div>'
+    + '<div class="parts">' + Object.keys(d.parts || {}).sort(function (a, b) { return d.parts[b].bytes - d.parts[a].bytes; }).map(function (k) { return '<div><span>' + esc(PARTS[k] || k) + ' (' + d.parts[k].n + ')</span><span>' + size(d.parts[k].bytes) + '</span></div>'; }).join('') + '</div></div>';
   $('#devs').innerHTML = d.devices.length ? d.devices.map(function (x) {
     var online = x.seen && Date.now() - x.seen < ONLINE, b = blocks[x.dev], w = wipes[x.dev];
     var tags = (b ? '<span class="tag bad">Accès coupé' + (b.origin === 'admin' ? ' (administrateur)' : '') + '</span>' : '') + (w && !w.done ? '<span class="tag warn">Effacement en attente</span>' : '');
     var acts = (b ? (b.origin === 'admin' ? '' : '<button class="btn sm" data-a="restore" data-dev="' + esc(x.dev) + '">Rétablir l’accès</button>') : '<button class="btn bad sm" data-a="cut" data-dev="' + esc(x.dev) + '">Couper l’accès</button>')
       + (w && !w.done ? '<button class="btn sm" data-a="cancel" data-dev="' + esc(x.dev) + '">Annuler l’effacement</button>' : '<button class="btn bad sm" data-a="wipe" data-dev="' + esc(x.dev) + '">Effacer</button>');
-    return '<div class="dev"><span class="dot' + (online ? ' on' : '') + '" title="' + (online ? 'En ligne' : 'Hors ligne') + '"></span><div class="grow"><b>' + esc(x.name || 'Machine') + '</b> ' + tags
-      + '<div class="muted small">' + (online ? 'En ligne' : 'Vue ' + ago(x.seen)) + (x.ver ? ' · CSM ' + esc(x.ver) : '') + ' · <span class="code">' + esc(x.dev) + '</span></div></div>' + acts + '</div>';
+    var old = x.ver && d.latest && older(x.ver, d.latest) ? ' <span class="tag warn">À mettre à jour</span>' : '';
+    return '<div class="dev"><span class="dot' + (online ? ' on' : '') + '" title="' + (online ? 'En ligne' : 'Hors ligne') + '"></span><div class="grow"><b>' + esc(label(x)) + '</b> ' + tags
+      + '<div class="muted small">' + (online ? 'En ligne' : 'Vue ' + ago(x.seen)) + (x.ver ? ' · CSM ' + esc(x.ver) + old : '') + (x.label && x.name && x.label !== x.name ? ' · nom d’origine : ' + esc(x.name) : '') + ' · <span class="code">' + esc(x.dev) + '</span>'
+      + ' <button class="linkbtn" data-a="rename" data-dev="' + esc(x.dev) + '">Renommer</button>' + (online ? '' : '<button class="linkbtn" data-a="forget" data-dev="' + esc(x.dev) + '">Retirer de la liste</button>') + '</div></div>' + acts + '</div>';
   }).join('') : '<div class="empty">Aucune machine vue récemment.</div>';
+  var names = {}; d.devices.forEach(function (x) { names[x.dev] = label(x); });
+  $('#webBox').hidden = !d.web.length;
+  $('#web').innerHTML = d.web.map(function (l) {
+    return '<div class="row"><div class="grow"><b>Lien vers « ' + esc(names[l.dev] || l.dev) + ' »</b> <span class="code">' + esc(l.w.slice(0, 8)) + '…</span><div class="muted small">Mot de passe posé ' + ago(l.updatedAt) + (l.failsRecent ? ' · <b>' + l.failsRecent + ' mauvais mot(s) de passe dans l’heure</b>' : '') + '</div></div>'
+      + '<button class="btn bad sm" data-a="revoke" data-w="' + esc(l.w) + '">Révoquer</button></div>';
+  }).join('');
+  $('#salonsNote').textContent = d.salons ? d.salons + ' salon(s) créé(s) depuis cet espace (depuis la 3.94). Le serveur ne lit pas les messages.' : 'Aucun salon créé depuis cet espace (depuis la 3.94).';
+  $('#salonsLoad').hidden = !d.salons;
   $('#spaceActs').innerHTML = d.blocked ? (d.blocked.by === 'admin' ? '<span class="tag bad">Bloqué par l’administrateur</span>' : '<button class="btn pri" data-a="unblock">Débloquer mon espace</button>') : '<button class="btn bad" data-a="block">Bloquer tout mon espace</button>';
   $('#log').innerHTML = d.log.length ? d.log.map(function (l) {
-    var dev = l.dev ? (d.devices.find(function (x) { return x.dev === l.dev; }) || {}).name || l.detail || l.dev : '';
+    var dev = l.dev ? names[l.dev] || l.detail || l.dev : '';
     return '<li><time>' + esc(when(l.at)) + '</time><span><b>' + esc(l.action) + '</b>' + (dev ? ' · ' + esc(dev) : '') + ' <span class="muted">(' + esc(ACTOR[l.actor] || l.actor) + ')</span></span></li>';
   }).join('') : '<li class="empty">Rien pour l’instant.</li>';
 }
 
+function askText(title, text, value) {
+  return new Promise(function (resolve) {
+    var dl = $('#dlg'), f = $('#dlgForm');
+    f.innerHTML = '<h2>' + esc(title) + '</h2><p class="muted">' + esc(text) + '</p><div class="field"><label for="dlgIn">Nom</label><input class="inp" id="dlgIn" maxlength="80" autocomplete="off" value="' + esc(value) + '"></div>'
+      + '<div class="row" style="border:0;padding:0;justify-content:flex-end"><button class="btn ghost" value="no">Annuler</button><button class="btn pri" value="ok">Enregistrer</button></div>';
+    var input = f.querySelector('#dlgIn');
+    dl.onclose = function () { resolve(dl.returnValue === 'ok' ? input.value.trim() : null); };
+    dl.returnValue = ''; dl.showModal(); input.focus(); input.select();
+  });
+}
+async function loadSalons() {
+  try {
+    var j = await api('/salons');
+    $('#salons').innerHTML = j.salons.length ? j.salons.map(function (r) {
+      return '<div class="row"><div class="grow"><b>Salon du ' + esc(when(r.at)) + '</b> <span class="code">' + esc(r.id.slice(0, 8)) + '…</span><div class="muted small">' + (r.closed ? 'Fermé' : (r.messages || 0) + ' message(s)' + (r.last ? ', dernier ' + ago(r.last) : '') + ' · ' + (r.sockets || 0) + ' connecté(s)') + '</div></div>'
+        + (r.closed ? '<span class="tag">Fermé</span>' : '<button class="btn bad sm" data-a="closesalon" data-id="' + esc(r.id) + '">Fermer</button>') + '</div>';
+    }).join('') : '<div class="empty">Aucun salon.</div>';
+    $('#salonsLoad').textContent = 'Actualiser';
+  } catch (x) { toast(x.message, 'bad'); }
+}
+$('#salonsLoad').onclick = loadSalons;
+$('#export').onclick = async function () {
+  try {
+    var j = await api('/log'), names = {}; (data.devices || []).forEach(function (x) { names[x.dev] = label(x); });
+    var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+    var csv = ['date;action;machine;par;détail'].concat(j.items.map(function (l) { return [new Date(l.at).toISOString(), l.action, names[l.dev] || l.dev, ACTOR[l.actor] || l.actor, l.detail].map(q).join(';'); })).join(String.fromCharCode(13, 10));
+    var url = URL.createObjectURL(new Blob([String.fromCharCode(0xfeff) + csv], { type: 'text/csv;charset=utf-8' }));
+    var link = document.createElement('a'); link.href = url; link.download = 'csm-activite-' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.append(link); link.click(); link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  } catch (x) { toast(x.message, 'bad'); }
+};
 function ask(o) {
   return new Promise(function (resolve) {
     var dl = $('#dlg'), f = $('#dlgForm');
@@ -186,7 +241,7 @@ function ask(o) {
 }
 document.addEventListener('click', async function (e) {
   var b = e.target.closest('button[data-a]'); if (!b || !data) return;
-  var a = b.dataset.a, dev = b.dataset.dev, x = dev && data.devices.find(function (d) { return d.dev === dev; }), name = (x && x.name) || dev;
+  var a = b.dataset.a, dev = b.dataset.dev, x = dev && data.devices.find(function (d) { return d.dev === dev; }), name = x ? label(x) : dev;
   try {
     if (a === 'cut') { if (!(await ask({ title: 'Couper l’accès de « ' + name + ' » ?', text: 'Elle ne peut plus se synchroniser ni rien recevoir de tes autres machines. Ses données restent sur elle ; tu peux rétablir l’accès à tout moment.', ok: 'Couper l’accès', danger: true }))) return; await api('/device', { dev: dev, blocked: true }); toast('Accès coupé pour ' + name); }
     if (a === 'restore') { await api('/device', { dev: dev, blocked: false }); toast('Accès rétabli pour ' + name); }
@@ -194,6 +249,16 @@ document.addEventListener('click', async function (e) {
     if (a === 'cancel') { await api('/wipe', { dev: dev, cancel: true }); toast('Effacement annulé'); }
     if (a === 'block') { if (!(await ask({ title: 'Bloquer tout ton espace ?', text: 'Toutes tes machines perdent aussitôt l’accès au serveur (synchro, salons). Rien n’est effacé ; tu pourras débloquer ici avec ton code.', ok: 'Bloquer', danger: true }))) return; await api('/block', { blocked: true }); toast('Espace bloqué'); }
     if (a === 'unblock') { await api('/block', { blocked: false }); toast('Espace débloqué'); }
+    if (a === 'rename') { var nn = await askText('Renommer « ' + name + ' »', 'Visible ici, dans CSM (Réglages › Sécurité) et pour l’administrateur. Vide : nom d’origine.', (x && x.label) || ''); if (nn === null) return; await api('/device-name', { dev: dev, name: nn }); toast('Machine renommée'); }
+    if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour une machine qui n’existe plus. Si elle se reconnecte, elle réapparaît (et tu seras prévenu) ; pour l’en empêcher, coupe plutôt son accès.', ok: 'Retirer' }))) return; await api('/forget', { dev: dev }); toast('Machine retirée'); }
+    if (a === 'revoke') { if (!(await ask({ title: 'Révoquer ce lien ?', text: 'Plus personne ne pourra piloter cette machine par ce lien, même avec le mot de passe ; ceux qui l’utilisent sont déconnectés. Tu pourras en recréer un depuis CSM.', ok: 'Révoquer', danger: true }))) return; await api('/web', { w: b.dataset.w }); toast('Lien révoqué'); }
+    if (a === 'closesalon') { if (!(await ask({ title: 'Fermer ce salon ?', text: 'Ses messages sont effacés et les deux personnes sont déconnectées. Irréversible.', ok: 'Fermer', danger: true }))) return; await api('/salon-close', { id: b.dataset.id }); toast('Salon fermé'); loadSalons(); }
+    if (a === 'delspace') {
+      if (!(await ask({ title: 'Supprimer tout ton espace ?', text: 'Données en ligne effacées et code de synchro désactivé pour toutes tes machines. <b>Irréversible.</b>', must: 'SUPPRIMER', ok: 'Supprimer mon espace', danger: true }))) return;
+      await api('/delete-space', { confirm: 'SUPPRIMER' });
+      key = ''; data = null; $('#app').hidden = true; $('#login').hidden = false;
+      var er = $('#err'); er.textContent = 'Espace supprimé. Crée un nouveau code dans CSM pour repartir.'; er.classList.add('on'); return;
+    }
     await load();
   } catch (x2) { toast(x2.message, 'bad'); }
 });

@@ -125,6 +125,12 @@ export class Hub {
       for (const ws of this.state.getWebSockets()) { if (this.state.getTags(ws).includes('relay')) continue; try { ws.send('wipe'); } catch { } }
       return new Response('ok');
     }
+    // 3.95 : nouvelle machine dans l'espace, annoncée aux apps connectées (« newdev:{dev,name} ») ; elles la signalent
+    if (url.pathname === '/newdev') {
+      const msg = 'newdev:' + JSON.stringify({ dev: url.searchParams.get('dev') || '', name: (url.searchParams.get('name') || '').slice(0, 80) });
+      for (const ws of this.state.getWebSockets()) { if (this.state.getTags(ws).includes('relay')) continue; try { ws.send(msg); } catch { } }
+      return new Response('ok');
+    }
     if (url.pathname === '/ticket') {
       const t = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
       await this.state.storage.put('ticket:' + t, { dev: url.searchParams.get('dev'), gen: Number(url.searchParams.get('gen')), at: Date.now() });
@@ -354,12 +360,28 @@ async function linkSpace(req, env) {
 }
 
 // Accès web (pilotage à distance) : publié par la machine pilotée, authentifiée par la clé de son espace.
+// place par catégorie, d'après le préfixe des éléments (cf- configuration, nm- et ob- mémoire intégrée, mem- claude-mem,
+// sec- coffre) : GET /usage des apps et page Mon compte
+async function usageParts(env, space) {
+  const { results } = await env.DB.prepare(
+    `SELECT CASE WHEN uid LIKE 'cf-%' THEN 'config' WHEN uid LIKE 'nm-%' OR uid LIKE 'ob-%' THEN 'memory' WHEN uid LIKE 'sec-%' THEN 'vault' WHEN uid LIKE 'mem-%' THEN 'claudemem' ELSE 'conversations' END AS k,
+       COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM csm_transcripts WHERE space = ? GROUP BY k`,
+  ).bind(space).all();
+  return Object.fromEntries(results.map(r => [r.k, { n: r.n, bytes: r.bytes }]));
+}
+
+// lien d'accès web retiré : les pilotes web de cette machine sont déconnectés (app, ou page Mon compte)
+async function revokeWeb(env, space, w) {
+  const row = await env.DB.prepare('SELECT dev FROM csm_web WHERE w = ? AND space = ?').bind(w, space).first();
+  await env.DB.prepare('DELETE FROM csm_web WHERE w = ? AND space = ?').bind(w, space).run();
+  if (row && env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/webgen?dev=${row.dev}&gen=0`);
+  return !!row;
+}
+
 async function webAccess(req, env, space, w) {
   if (req.method === 'DELETE') {
     if (!w) return json({ error: 'lien manquant' }, 400);
-    const row = await env.DB.prepare('SELECT dev FROM csm_web WHERE w = ? AND space = ?').bind(w, space).first();
-    await env.DB.prepare('DELETE FROM csm_web WHERE w = ? AND space = ?').bind(w, space).run();
-    if (row && env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/webgen?dev=${row.dev}&gen=0`);
+    await revokeWeb(env, space, w);
     return json({ ok: true });
   }
   if (req.method !== 'PUT') return json({ error: 'method not allowed' }, 405);
@@ -455,7 +477,7 @@ export default {
     const tx = url.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32}))?$/);
     const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
-    const acc = /^\/account(\/(block|device|wipe))?$/.test(url.pathname);
+    const acc = /^\/account(\/(block|device|wipe|web|device-name|forget|salons|salon-close|log|delete-space))?$/.test(url.pathname);
     if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wp && !acc) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
     if (!space) return json({ error: 'unauthorized' }, 401);
@@ -463,7 +485,7 @@ export default {
     const stop = await gate(req, env, space, ctx);
     if (stop) return stop;
     if (wp) return wipeRoutes(req, env, url, space, ctx);
-    if (acc) return accountRoutes(req, env, url, space, ctx, { spaceLimit });
+    if (acc) return accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace });
     if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live', req)) : json({ error: 'not found' }, 404);
     if (url.pathname === '/relay') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/relay' + url.search, req)) : json({ error: 'not found' }, 404);
     if (wa) return webAccess(req, env, space, wa[1]);
@@ -473,12 +495,7 @@ export default {
       const c = await env.DB.prepare(
         'SELECT (SELECT COUNT(*) FROM csm_sessions WHERE space = ?1 AND deleted = 0) AS sessions, (SELECT COUNT(*) FROM csm_transcripts WHERE space = ?1) AS transcripts',
       ).bind(space).first();
-      // détail par catégorie, d'après le préfixe des éléments (cf- configuration, nm- et ob- mémoire intégrée, mem- claude-mem)
-      const { results } = await env.DB.prepare(
-        `SELECT CASE WHEN uid LIKE 'cf-%' THEN 'config' WHEN uid LIKE 'nm-%' OR uid LIKE 'ob-%' THEN 'memory' WHEN uid LIKE 'sec-%' THEN 'vault' WHEN uid LIKE 'mem-%' THEN 'claudemem' ELSE 'conversations' END AS k,
-           COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM csm_transcripts WHERE space = ? GROUP BY k`,
-      ).bind(space).all();
-      const parts = Object.fromEntries(results.map(r => [r.k, { n: r.n, bytes: r.bytes }]));
+      const parts = await usageParts(env, space);
       return json({ bytes: await usedBytes(env, space), max: await spaceLimit(env, space), store: storeKind(env), sessions: c.sessions, transcripts: c.transcripts, parts });
     }
     if (url.pathname === '/space') {
