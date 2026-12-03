@@ -42,6 +42,7 @@ public sealed class CsmServer : IAsyncDisposable
     }
 
     public bool IsConnected => ws?.State == WebSocketState.Open;
+    public bool Lazy { get; set; } // terminaux à la demande (fenêtre) ; l'autotest reçoit tout
     // serveur lancé par cet exécutable (embarqué) et non par un autre programme : seul cas où l'autotest l'arrête
     public bool LaunchedHere => Environment.GetEnvironmentVariable("CSM_SERVER_JS") is null or "" && File.Exists(Path.Combine(DataDir, "server-stderr.log"));
     public Task<bool> IsUp() => Alive();
@@ -159,7 +160,9 @@ public sealed class CsmServer : IAsyncDisposable
     {
         ws = new ClientWebSocket();
         ws.Options.SetRequestHeader("Host", $"127.0.0.1:{Port}");
-        await ws.ConnectAsync(new Uri($"ws://127.0.0.1:{Port}/ws?token={Uri.EscapeDataString(Token)}"), cts.Token);
+        // lazy=1 (3.84) : le texte des seuls terminaux demandés (message « sub », MainWindow.Subscribe), un signal
+        // d'activité pour les autres ; sans terminal, aucune sortie ne transite
+        await ws.ConnectAsync(new Uri($"ws://127.0.0.1:{Port}/ws?token={Uri.EscapeDataString(Token)}{(Lazy ? "&lazy=1" : "")}"), cts.Token);
         _ = Task.Run(ReceiveLoop);
     }
 
