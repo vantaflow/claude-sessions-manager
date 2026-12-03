@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.96.3] — 2026-12-03
+### Corrigé
+- Windows : la surveillance du serveur local pouvait ne jamais relancer un serveur arrêté. Sous Windows, une connexion refusée met jusqu'à 2 s à échouer, ce qui était pris pour un serveur figé encore présent ; seul un serveur qui accepte la connexion est désormais considéré comme présent.
+
 ## [3.96.2] — 2026-12-03
 ### Modifié
 - La pastille Sonar a la même taille que celle du statut de la session (même hauteur, même police, même arrondi).

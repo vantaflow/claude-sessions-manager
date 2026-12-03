@@ -11,6 +11,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 - **Collaboration repensée** : contacts ajoutés par un **code court** et acceptés des deux côtés ; **Partager avec…** et **Demander de l'aide…** dans le menu de chaque session ; « demande à la session Front de Karim… » ; les sessions discutent seules et **seul le dangereux te revient** (messages et actions contrôlés) ; une session partagée n'accède jamais au coffre, à la mémoire de CSM ni à tes autres projets.
 - **Mon compte** dans Réglages › Collaboration, à côté de ton nom.
 - **3.96.1 et 3.96.2** : la pastille **Sonar** reste à droite du statut de la session, à la même taille que lui.
+- **3.96.3** : Windows, un serveur local arrêté est bien relancé par l'app (la surveillance le prenait pour un serveur figé).
 
 ### Nouveautés (3.95.0)
 
