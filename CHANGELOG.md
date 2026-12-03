@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.95.0] — 2026-12-03
+### Ajouté
+- Page Mon compte : détail de la place par catégorie ; renommer une machine (nom repris dans CSM et le backoffice) ou la retirer de la liste ; « À mettre à jour » à côté de la version ; liens d'accès web au pilotage à distance listés (sans aucun secret) et révocables ; mes salons (liste chargée à la demande, fermer) ; export de l'activité en CSV ; suppression de tout l'espace (données en ligne et code), confirmée par SUPPRIMER.
+- Nouvelle machine dans l'espace de synchro : notification sur les autres machines connectées, même en « ne pas déranger ».
+
+### Modifié
+- Page Mon compte : pas d'actualisation automatique pendant qu'une fenêtre de confirmation est ouverte.
+
 ## [3.94.1] — 2026-12-03
 ### Corrigé
 - Serveur local arrêté sans prévenir (vu juste après une mise à jour automatique sous Windows) : la fenêtre restait affichée, liste figée sur des statuts périmés et terminaux blancs. L'app surveille désormais le serveur (toutes les 5 s) : plus rien sur son port, il est relancé seul et la page se reconnecte (sessions et terminaux reviennent) ; figé mais vivant, on attend sans jamais le tuer. Pendant la coupure, un bandeau « Serveur local injoignable » s'affiche et la liste est grisée.

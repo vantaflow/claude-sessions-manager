@@ -153,3 +153,11 @@ CREATE TABLE IF NOT EXISTS csm_salons (
   space TEXT NOT NULL,
   at    INTEGER NOT NULL
 );
+-- 3.95 : nom donné à une machine depuis la page Mon compte (prioritaire sur le nom envoyé par l'app).
+CREATE TABLE IF NOT EXISTS csm_device_labels (
+  space TEXT NOT NULL,
+  dev   TEXT NOT NULL,
+  label TEXT NOT NULL,
+  PRIMARY KEY (space, dev)
+);
+CREATE INDEX IF NOT EXISTS csm_salons_space ON csm_salons(space);

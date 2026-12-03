@@ -54,7 +54,8 @@ async function spaceName(env, space) {
   return r?.label || r?.user || space.slice(0, 12) + '…';
 }
 async function deviceName(env, space, dev) {
-  const r = await env.DB.prepare('SELECT name FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev).first().catch(() => null);
+  const r = await env.DB.prepare(`SELECT COALESCE((SELECT label FROM csm_device_labels WHERE space = ?1 AND dev = ?2),
+    (SELECT name FROM csm_devices WHERE space = ?1 AND dev = ?2)) AS name`).bind(space, dev).first().catch(() => null);
   return r?.name || dev;
 }
 
@@ -87,7 +88,11 @@ export async function gate(req, env, space, ctx) {
       if (ins.meta?.changes) {
         const others = await env.DB.prepare('SELECT COUNT(*) AS n FROM csm_devices WHERE space = ? AND dev <> ?').bind(space, dev).first();
         await audit(env, null, req, 'machine', 'nouvelle machine', { space, dev, detail: name });
-        if (others?.n) await alert(env, null, `nouvelle machine « ${name || dev} » dans l'espace « ${await spaceName(env, space)} » (${others.n + 1} machines)`);
+        if (others?.n) {
+          await alert(env, null, `nouvelle machine « ${name || dev} » dans l'espace « ${await spaceName(env, space)} » (${others.n + 1} machines)`);
+          // 3.95 : les autres machines connectées de l'espace la signalent dans CSM
+          if (env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/newdev?dev=${dev}&name=${encodeURIComponent(name)}`).catch(() => { });
+        }
         return;
       }
       await env.DB.prepare(`UPDATE csm_devices SET name = CASE WHEN ?3 <> '' THEN ?3 ELSE name END, seen = ?4, ver = CASE WHEN ?5 <> '' THEN ?5 ELSE ver END
@@ -166,7 +171,8 @@ export async function wipeRoutes(req, env, url, space, ctx) {
     return json({ ok: true });
   }
   if (req.method === 'GET') {
-    const { results: devices } = await env.DB.prepare('SELECT dev, name, seen, ver FROM csm_devices WHERE space = ? ORDER BY seen DESC').bind(space).all();
+    const { results: devices } = await env.DB.prepare(`SELECT d.dev, COALESCE(l.label, d.name) AS name, d.seen, d.ver FROM csm_devices d
+      LEFT JOIN csm_device_labels l ON l.space = d.space AND l.dev = d.dev WHERE d.space = ? ORDER BY d.seen DESC`).bind(space).all();
     const { results: wipes } = await env.DB.prepare('SELECT dev, at, origin, done FROM csm_wipes WHERE space = ? ORDER BY at DESC').bind(space).all();
     return json({ devices, wipes });
   }
@@ -181,36 +187,60 @@ export async function wipeRoutes(req, env, url, space, ctx) {
   return json({ ok: true });
 }
 
-// ---------------------------------------------------------------- page Mon compte (3.94)
+// ---------------------------------------------------------------- page Mon compte (3.94, complétée en 3.95)
 // Chaque utilisateur gère son espace depuis un navigateur (/compte) avec son code de synchro : la page en tire la
 // clé d'accès comme l'app (le code ne quitte jamais le navigateur) et appelle ces routes, avec la même autorisation
 // qu'une machine de l'espace. Un espace bloqué y reste accessible (voir son état, effacer ou couper une machine,
 // débloquer s'il l'a bloqué lui-même) ; un blocage de l'administrateur ne se lève pas d'ici.
-// GET /account : état ; POST /account/block { blocked } ; POST /account/device { dev, blocked } ;
-// POST /account/wipe { dev, cancel }.
-export async function accountRoutes(req, env, url, space, ctx, { spaceLimit } = {}) {
+// GET  /account : état (machines, place par catégorie, liens d'accès web, activité, dernière version connue)
+// GET  /account/log : activité complète (export, 1000 lignes) ; GET /account/salons : mes salons (à la demande)
+// POST /account/block { blocked } ; /account/device { dev, blocked } ; /account/wipe { dev, cancel } ;
+//      /account/device-name { dev, name } ; /account/forget { dev } ; /account/web { w } (révoquer un lien) ;
+//      /account/salon-close { id } ; /account/delete-space { confirm: 'SUPPRIMER' }
+const ACCOUNT_SALONS = 20; // une requête à chaque salon (limite de sous-requêtes d'un Worker gratuit : 50)
+export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace } = {}) {
   const sec = { 'cache-control': 'no-store' };
-  if (url.pathname === '/account') {
-    if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405, sec);
-    const [devices, wipes, blocks, info, log] = await env.DB.batch([
-      env.DB.prepare('SELECT dev, name, seen, ver FROM csm_devices WHERE space = ? ORDER BY seen DESC').bind(space),
-      env.DB.prepare('SELECT dev, at, origin, done FROM csm_wipes WHERE space = ? ORDER BY at DESC').bind(space),
-      env.DB.prepare('SELECT dev, at, origin FROM csm_device_blocks WHERE space = ?').bind(space),
-      env.DB.prepare(`SELECT (SELECT bytes FROM csm_usage WHERE space = ?1) AS bytes,
-        (SELECT COUNT(*) FROM csm_sessions WHERE space = ?1 AND deleted = 0) AS sessions,
-        (SELECT name FROM csm_space_names WHERE space = ?1) AS user,
-        (SELECT origin FROM csm_blocked WHERE space = ?1) AS blockedBy,
-        (SELECT at FROM csm_blocked WHERE space = ?1) AS blockedAt`).bind(space),
-      // activité de l'espace (sans les libellés privés de l'administrateur ni les adresses)
-      env.DB.prepare(`SELECT at, actor, action, dev, detail FROM csm_audit WHERE space = ? AND action <> 'libellé' ORDER BY id DESC LIMIT 50`).bind(space),
-    ]);
-    const i = info.results[0] || {};
-    return json({
-      user: i.user || '', bytes: i.bytes || 0, max: spaceLimit ? await spaceLimit(env, space) : null, sessions: i.sessions || 0,
-      blocked: i.blockedBy ? { by: i.blockedBy, at: i.blockedAt } : null,
-      devices: devices.results, wipes: wipes.results, deviceBlocks: blocks.results,
-      log: log.results.map(r => ({ ...r, detail: r.actor === 'admin' ? '' : r.detail })),
-    }, 200, sec);
+  if (req.method === 'GET') {
+    if (url.pathname === '/account') {
+      const [devices, wipes, blocks, info, log, webs, vers, salons] = await env.DB.batch([
+        env.DB.prepare(`SELECT d.dev, d.name, d.seen, d.ver, l.label FROM csm_devices d LEFT JOIN csm_device_labels l ON l.space = d.space AND l.dev = d.dev
+          WHERE d.space = ? ORDER BY d.seen DESC`).bind(space),
+        env.DB.prepare('SELECT dev, at, origin, done FROM csm_wipes WHERE space = ? ORDER BY at DESC').bind(space),
+        env.DB.prepare('SELECT dev, at, origin FROM csm_device_blocks WHERE space = ?').bind(space),
+        env.DB.prepare(`SELECT (SELECT bytes FROM csm_usage WHERE space = ?1) AS bytes,
+          (SELECT COUNT(*) FROM csm_sessions WHERE space = ?1 AND deleted = 0) AS sessions,
+          (SELECT name FROM csm_space_names WHERE space = ?1) AS user,
+          (SELECT origin FROM csm_blocked WHERE space = ?1) AS blockedBy,
+          (SELECT at FROM csm_blocked WHERE space = ?1) AS blockedAt`).bind(space),
+        // activité de l'espace (sans les libellés privés de l'administrateur ni les adresses)
+        env.DB.prepare(`SELECT at, actor, action, dev, detail FROM csm_audit WHERE space = ? AND action <> 'libellé' ORDER BY id DESC LIMIT 50`).bind(space),
+        env.DB.prepare('SELECT w, dev, updatedAt, fails, failAt FROM csm_web WHERE space = ? ORDER BY updatedAt DESC').bind(space),
+        // versions vues sur le serveur : la plus récente sert de repère « à mettre à jour »
+        env.DB.prepare(`SELECT DISTINCT ver FROM csm_devices WHERE ver <> '' LIMIT 200`),
+        env.DB.prepare('SELECT COUNT(*) AS n FROM csm_salons WHERE space = ?').bind(space),
+      ]);
+      const i = info.results[0] || {};
+      return json({
+        user: i.user || '', bytes: i.bytes || 0, max: spaceLimit ? await spaceLimit(env, space) : null, sessions: i.sessions || 0,
+        parts: usageParts ? await usageParts(env, space) : {},
+        blocked: i.blockedBy ? { by: i.blockedBy, at: i.blockedAt } : null,
+        devices: devices.results, wipes: wipes.results, deviceBlocks: blocks.results,
+        web: webs.results.map(r => ({ w: r.w, dev: r.dev, updatedAt: r.updatedAt, failsRecent: r.failAt > Date.now() - 3600e3 ? r.fails : 0 })),
+        latest: vers.results.reduce((v, r) => newer(r.ver, v) ? r.ver : v, ''),
+        salons: salons.results[0]?.n || 0,
+        log: log.results.map(r => ({ ...r, detail: r.actor === 'admin' ? '' : r.detail })),
+      }, 200, sec);
+    }
+    if (url.pathname === '/account/log') {
+      const { results } = await env.DB.prepare(`SELECT at, actor, action, dev, detail FROM csm_audit WHERE space = ? AND action <> 'libellé' ORDER BY id DESC LIMIT 1000`).bind(space).all();
+      return json({ items: results.map(r => ({ ...r, detail: r.actor === 'admin' ? '' : r.detail })) }, 200, sec);
+    }
+    if (url.pathname === '/account/salons') {
+      const { results } = await env.DB.prepare('SELECT id, at FROM csm_salons WHERE space = ? ORDER BY at DESC LIMIT ?').bind(space, ACCOUNT_SALONS).all();
+      const stats = env.SALON ? await Promise.all(results.map(r => env.SALON.get(env.SALON.idFromName(r.id)).fetch('https://salon/stats').then(x => x.json()).catch(() => ({})))) : [];
+      return json({ salons: results.map((r, k) => ({ ...r, ...(stats[k] || {}) })) }, 200, sec);
+    }
+    return json({ error: 'not found' }, 404, sec);
   }
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405, sec);
   const b = await req.json().catch(() => ({}));
@@ -225,6 +255,32 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit } = 
     if (!(await setSpaceBlock(env, space, false, 'compte'))) return json({ error: 'espace bloqué par l’administrateur : lui seul peut le débloquer' }, 403, sec);
     audit(env, ctx, req, 'compte', 'espace débloqué', { space });
     alert(env, ctx, `espace « ${who} » débloqué par son utilisateur (page Mon compte)`);
+    return json({ ok: true }, 200, sec);
+  }
+  if (url.pathname === '/account/web') {
+    const w = String(b.w || '');
+    if (!/^[0-9a-f]{32}$/.test(w) || !revokeWeb) return json({ error: 'lien invalide' }, 400, sec);
+    if (!(await revokeWeb(env, space, w))) return json({ error: 'lien inconnu' }, 404, sec);
+    audit(env, ctx, req, 'compte', 'accès web révoqué', { space, detail: w.slice(0, 8) });
+    return json({ ok: true }, 200, sec);
+  }
+  if (url.pathname === '/account/salon-close') {
+    const id = String(b.id || '');
+    const mine = /^[0-9a-f]{32}$/.test(id) && await env.DB.prepare('SELECT 1 FROM csm_salons WHERE id = ? AND space = ?').bind(id, space).first();
+    if (!mine || !env.SALON) return json({ error: 'salon inconnu' }, 404, sec);
+    await env.SALON.get(env.SALON.idFromName(id)).fetch('https://salon/admin-close', { method: 'POST' });
+    audit(env, ctx, req, 'compte', 'salon fermé', { space, detail: id.slice(0, 8) });
+    return json({ ok: true }, 200, sec);
+  }
+  if (url.pathname === '/account/delete-space') {
+    // tout l'espace : données en ligne et accès ; les machines reçoivent ensuite « code refusé »
+    if (b.confirm !== 'SUPPRIMER' || !clearSpace) return json({ error: 'confirmation manquante' }, 400, sec);
+    await audit(env, null, req, 'compte', 'espace supprimé', { space, detail: who });
+    alert(env, ctx, `espace « ${who} » supprimé par son utilisateur (page Mon compte)`);
+    await clearSpace(env, space, { keepAccess: false });
+    await env.DB.batch(['csm_devices', 'csm_wipes', 'csm_blocked', 'csm_device_blocks', 'csm_device_labels', 'csm_space_names', 'csm_admin_labels', 'csm_quota']
+      .map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
+    await kick(env, space);
     return json({ ok: true }, 200, sec);
   }
   const dev = String(b.dev || '');
@@ -246,6 +302,23 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit } = 
     await requestWipe(env, space, dev, 'compte');
     audit(env, ctx, req, 'compte', 'effacement demandé', { space, dev, detail: name });
     alert(env, ctx, `effacement de « ${name} » demandé par l'utilisateur de l'espace « ${who} » (page Mon compte)`);
+    return json({ ok: true }, 200, sec);
+  }
+  if (url.pathname === '/account/device-name') {
+    const label = String(b.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
+    if (label) await env.DB.prepare('INSERT INTO csm_device_labels (space, dev, label) VALUES (?, ?, ?) ON CONFLICT(space, dev) DO UPDATE SET label = excluded.label').bind(space, dev, label).run();
+    else await env.DB.prepare('DELETE FROM csm_device_labels WHERE space = ? AND dev = ?').bind(space, dev).run();
+    audit(env, ctx, req, 'compte', 'machine renommée', { space, dev, detail: label || 'nom d’origine' });
+    return json({ ok: true }, 200, sec);
+  }
+  if (url.pathname === '/account/forget') {
+    // retirée de la liste (ancienne machine) ; un accès coupé reste coupé. Si elle se reconnecte, elle réapparaît.
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev),
+      env.DB.prepare('DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NOT NULL').bind(space, dev),
+      env.DB.prepare('DELETE FROM csm_device_labels WHERE space = ? AND dev = ?').bind(space, dev),
+    ]);
+    audit(env, ctx, req, 'compte', 'machine retirée de la liste', { space, dev, detail: name });
     return json({ ok: true }, 200, sec);
   }
   return json({ error: 'not found' }, 404, sec);
@@ -343,7 +416,8 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
           (SELECT label FROM csm_admin_labels l WHERE l.space = s.space) AS label,
           (SELECT name FROM csm_space_names n WHERE n.space = s.space) AS user
         FROM csm_spaces s ORDER BY seen DESC NULLS LAST, s.createdAt DESC LIMIT 500`).all();
-      const { results: devices } = await env.DB.prepare('SELECT space, dev, name, seen, ver FROM csm_devices ORDER BY seen DESC LIMIT 2000').all();
+      const { results: devices } = await env.DB.prepare(`SELECT d.space, d.dev, COALESCE(l.label, d.name) AS name, d.seen, d.ver FROM csm_devices d
+        LEFT JOIN csm_device_labels l ON l.space = d.space AND l.dev = d.dev ORDER BY d.seen DESC LIMIT 2000`).all();
       const { results: wipes } = await env.DB.prepare('SELECT space, dev, at, origin, done FROM csm_wipes ORDER BY at DESC LIMIT 2000').all();
       const { results: blocks } = await env.DB.prepare('SELECT space, dev, at, origin, reason FROM csm_device_blocks LIMIT 2000').all();
       const of = (rows, s) => rows.filter(r => r.space === s.space);
@@ -397,7 +471,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
       if (!r || r.last >= Date.now() - days * 864e5) continue;
       const who = await spaceName(env, space);
       await clearSpace(env, space, { keepAccess: false });
-      await env.DB.batch(['csm_devices', 'csm_wipes', 'csm_blocked', 'csm_device_blocks', 'csm_space_names', 'csm_admin_labels', 'csm_quota']
+      await env.DB.batch(['csm_devices', 'csm_wipes', 'csm_blocked', 'csm_device_blocks', 'csm_device_labels', 'csm_space_names', 'csm_admin_labels', 'csm_quota']
         .map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
       log('espace inactif effacé', { space, detail: `${who} (inactif depuis plus de ${days} jours)` });
       done++;

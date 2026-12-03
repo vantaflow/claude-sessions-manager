@@ -41,6 +41,16 @@
   };
   dlg.querySelector('.setNav [data-st=security]').addEventListener('click', renderMachines);
 
+  // nouvelle machine dans l'espace de synchro (3.95) : notification, même en « ne pas déranger » (sécurité), et liste
+  // des machines rafraîchie si elle est affichée
+  window.addEventListener('csm:ws', e => {
+    const m = e.detail; if (m?.t !== 'newdev') return;
+    const title = t('Nouvelle machine dans ta synchronisation'), body = `« ${m.name || m.dev} » ${t('vient de rejoindre ton espace. Si ce n’est pas toi : Réglages › Sécurité, ou la page Mon compte.')}`;
+    if (!sec.hidden) renderMachines().catch(() => { });
+    if (window.csmNative?.notify) { window.csmNative.notify(title, body, ''); return; }
+    if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, tag: 'csm-newdev-' + m.dev, icon: 'icon.svg' });
+  });
+
   // effacement (demandé ici ou à distance) : écran d'attente, stockage local vidé, serveur vierge relancé
   window.addEventListener('csm:ws', e => {
     const m = e.detail; if (m?.t !== 'wipe') return;
