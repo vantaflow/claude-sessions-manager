@@ -4,10 +4,10 @@
 //   s'efface (données de CSM, conversations de ses sessions), puis le confirme (POST /wipe/done). Ses connexions
 //   temps réel sont prévenues tout de suite (« wipe »). Les autres machines ne sont jamais touchées.
 // - Espace bloqué (backoffice) : tout accès refusé (403 { blocked: true }), salons compris.
-// - Backoffice /admin : mot de passe (secret ADMIN_PASSWORD_HASH, « pbkdf2$<itérations>$<sel hex>$<hash hex> ») et
-//   code TOTP à 6 chiffres (secret ADMIN_TOTP, base32) ; session de 30 min (cookie HttpOnly, Secure, SameSite=Strict,
+// - Backoffice /admin : code TOTP à 6 chiffres (secret ADMIN_TOTP, base32), et mot de passe si le secret
+//   ADMIN_PASSWORD_HASH (« pbkdf2$<itérations>$<sel hex>$<hash hex> ») est posé (3.93.4 : sans lui, TOTP seul) ; session de 30 min (cookie HttpOnly, Secure, SameSite=Strict,
 //   signé) ; 5 échecs par 15 min et par adresse, 20 par heure en tout. Il voit les espaces (empreinte, machines vues,
-//   place, activité), jamais leurs données (chiffrées par les apps). Sans les deux secrets : backoffice fermé.
+//   place, activité), jamais leurs données (chiffrées par les apps). Sans ADMIN_TOTP : backoffice fermé.
 //   Mise en place : sync-worker/scripts/admin-setup.mjs.
 
 import { ADMIN_PAGE } from './admin-page.js';
@@ -135,12 +135,12 @@ const ipOf = req => { const ip = req.headers.get('cf-connecting-ip') || ''; retu
 
 export async function adminRoutes(req, env, url, { deleteSpace } = {}) {
   if (!url.pathname.startsWith('/admin')) return null;
-  const configured = !!(env.ADMIN_PASSWORD_HASH && env.ADMIN_TOTP);
+  const configured = !!env.ADMIN_TOTP, withPassword = !!env.ADMIN_PASSWORD_HASH;
   const sec = { 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
   if (url.pathname === '/admin' || url.pathname === '/admin/') {
-    return new Response(ADMIN_PAGE(configured), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
+    return new Response(ADMIN_PAGE(configured, withPassword), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
   }
-  if (!configured) return json({ error: 'backoffice non configuré (secrets ADMIN_PASSWORD_HASH et ADMIN_TOTP)' }, 503, sec);
+  if (!configured) return json({ error: 'backoffice non configuré (secret ADMIN_TOTP)' }, 503, sec);
   if (url.pathname === '/admin/api/login') {
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405, sec);
     const now = Date.now(), ip = ipOf(req);
@@ -148,7 +148,7 @@ export async function adminRoutes(req, env, url, { deleteSpace } = {}) {
     const t = await env.DB.prepare('SELECT SUM(ip = ? AND at > ?) AS mine, COUNT(*) AS total FROM csm_admin_tries').bind(ip, now - 900e3).first();
     if ((t.mine || 0) >= 5 || (t.total || 0) >= 20) return json({ error: 'trop d’essais : réessaie plus tard' }, 429, sec);
     const { password, code } = await req.json().catch(() => ({}));
-    const ok = (await pbkdf2Check(password, env.ADMIN_PASSWORD_HASH)) && (await totpCheck(env.ADMIN_TOTP, code));
+    const ok = (!withPassword || (await pbkdf2Check(password, env.ADMIN_PASSWORD_HASH))) && (await totpCheck(env.ADMIN_TOTP, code));
     if (!ok) {
       await env.DB.prepare('INSERT INTO csm_admin_tries (ip, at) VALUES (?, ?)').bind(ip, now).run();
       return json({ error: 'mot de passe ou code incorrect' }, 401, sec);

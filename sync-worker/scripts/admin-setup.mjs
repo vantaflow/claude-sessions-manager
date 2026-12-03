@@ -3,7 +3,9 @@
 // ADMIN_TOTP : base32). Rien n'est affiché : le mot de passe, le secret et le QR code à scanner (Google Authenticator,
 // 1Password, Microsoft Authenticator…) sont écrits dans une page locale de ton dossier personnel, à ouvrir, scanner,
 // puis supprimer. Relancer le script change les deux (les sessions ouvertes du backoffice sont alors coupées).
-// Usage (dans sync-worker/, wrangler connecté au compte du Worker) : node scripts/admin-setup.mjs
+// --totp-seul (3.93.4) : connexion au seul code TOTP ; seul le secret ADMIN_PASSWORD_HASH est retiré, ADMIN_TOTP est gardé
+// (l'application d'authentification continue de marcher), rien n'est écrit.
+// Usage (dans sync-worker/, wrangler connecté au compte du Worker) : node scripts/admin-setup.mjs [--totp-seul]
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,6 +16,13 @@ import { fileURLToPath } from 'node:url';
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WRANGLER = path.join(DIR, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
+
+if (process.argv.includes('--totp-seul')) {
+  const r = spawnSync(process.execPath, [WRANGLER, 'secret', 'delete', 'ADMIN_PASSWORD_HASH'], { cwd: DIR, input: 'y\n', encoding: 'utf8', env: { ...process.env, CI: '1' } });
+  if (r.status !== 0) { console.error(`échec de « wrangler secret delete ADMIN_PASSWORD_HASH » :\n${(r.stderr || r.stdout || '').slice(-600)}`); process.exit(1); }
+  console.log('Backoffice : connexion au seul code TOTP (secret TOTP inchangé).');
+  process.exit(0);
+}
 
 const password = arg('--password-file') ? fs.readFileSync(arg('--password-file'), 'utf8').trim() : crypto.randomBytes(18).toString('base64url');
 if (password.length < 12) { console.error('mot de passe trop court (12 caractères au moins)'); process.exit(1); }

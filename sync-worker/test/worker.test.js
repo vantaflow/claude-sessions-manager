@@ -39,6 +39,7 @@ const V = c => c.repeat(32);
 // backoffice (src/security.js) : mot de passe et secret TOTP de test
 const ADMIN_PASS = 'mot-de-passe-admin-test', ADMIN_TOTP = 'JBSWY3DPEHPK3PXP', ADMIN_SALT = 'a1b2c3d4e5f6a7b8';
 const ADMIN_HASH = `pbkdf2$1000$${ADMIN_SALT}$${crypto.pbkdf2Sync(ADMIN_PASS, Buffer.from(ADMIN_SALT, 'hex'), 1000, 32, 'sha256').toString('hex')}`;
+const TOTP_ONLY = process.env.CSM_TEST_STORE === 's3';
 function totpNow(secret = ADMIN_TOTP, t = Date.now()) {
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
   for (const ch of secret) bits += A.indexOf(ch).toString(2).padStart(5, '0');
@@ -50,7 +51,9 @@ function totpNow(secret = ADMIN_TOTP, t = Date.now()) {
 
 before(async () => {
   execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--file', 'schema.sql'], { cwd: DIR, stdio: 'ignore' });
-  const vars = ['RELAY_STALE_MS:1500', 'STORE_EPOCH:test-epoch', `ADMIN_PASSWORD_HASH:${ADMIN_HASH}`, `ADMIN_TOTP:${ADMIN_TOTP}`];
+  // passage S3 : backoffice au code TOTP seul (sans ADMIN_PASSWORD_HASH)
+  const vars = ['RELAY_STALE_MS:1500', 'STORE_EPOCH:test-epoch', `ADMIN_TOTP:${ADMIN_TOTP}`];
+  if (!TOTP_ONLY) vars.push(`ADMIN_PASSWORD_HASH:${ADMIN_HASH}`);
   if (process.env.CSM_TEST_STORE === 's3') {
     s3 = await startS3Mock('csm-test');
     vars.push('STORE:s3', `S3_ENDPOINT:http://127.0.0.1:${s3.port}`, 'S3_BUCKET:csm-test', 'S3_REGION:test', 'S3_KEY_ID:id', 'S3_SECRET:secret');
@@ -238,8 +241,9 @@ test('sécurité : effacement à distance d’une seule machine, espace bloqué,
   assert.equal((await fetch(U + '/admin/api/spaces')).status, 401, 'connexion requise');
   const login = (password, code, ip = '10.0.0.1') => fetch(U + '/admin/api/login', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ password, code }) });
   assert.equal((await login(ADMIN_PASS, '000000')).status, 401, 'mauvais code TOTP');
-  assert.equal((await login('faux', totpNow())).status, 401, 'mauvais mot de passe');
-  const ok = await login(ADMIN_PASS, totpNow());
+  if (TOTP_ONLY) assert.ok(!(await (await fetch(U + '/admin')).text()).includes('id="pwField">'), 'champ mot de passe caché');
+  else assert.equal((await login('faux', totpNow())).status, 401, 'mauvais mot de passe');
+  const ok = await login(TOTP_ONLY ? undefined : ADMIN_PASS, totpNow());
   assert.equal(ok.status, 200);
   const cookie = ok.headers.get('set-cookie').split(';')[0];
   assert.match(ok.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
