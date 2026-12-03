@@ -4,6 +4,10 @@
         Title="Claude Sessions" Height="900" Width="1440" MinWidth="900" MinHeight="560"
         Style="{StaticResource CsmWindow}">
   <DockPanel>
+    <!-- Serveur local injoignable (3.94.1) : bandeau visible pendant la relance, jamais une liste figée sans le dire -->
+    <Border x:Name="ServerDown" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource Warn}" Padding="16,8">
+      <TextBlock Foreground="#1A1405" FontWeight="SemiBold" Text="Serveur local injoignable — relance en cours : les sessions et les terminaux reviennent dès qu'il répond."/>
+    </Border>
     <!-- Barre du haut : recherche (palette), synchro, quotas -->
     <Border DockPanel.Dock="Top" Height="44" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
       <DockPanel Margin="16,0,12,0">
