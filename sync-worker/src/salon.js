@@ -12,6 +12,10 @@
 // DELETE /salon?id=  (Bearer clé du salon) -> { ok }  ferme le salon pour tous (messages effacés)
 // Backoffice (3.94, appels internes du Worker, jamais transmis depuis l'extérieur) : /stats (messages, dernier,
 // connectés, fermé) et /admin-close (ferme le salon pour tous).
+// Fichiers (3.97) : morceaux chiffrés par les apps (le serveur ne peut pas les lire), déposés par un membre et lus par
+// l'autre, gardés 24 h au plus et effacés dès que le destinataire a fini (ou refuse).
+// PUT /salon/file?id=&m=&f=&n=&k= (corps : un morceau, 1 Mo au plus) ; GET /salon/file?id=&m=&f=&n= ;
+// DELETE /salon/file?id=&m=&f= . Limites : 100 Mo par fichier, 300 Mo en attente par salon.
 // Limites : 500 messages gardés (30 jours), 48 Ko par message, 300 messages par heure et par salon, 8 connexions.
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -19,7 +23,9 @@ export const SALON_ID = /^[0-9a-f]{32}$/;
 export const MEMBER = /^[0-9a-f]{16}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 const KEEP = 500, KEEP_MS = 30 * 86400e3, MSG_MAX = 48 * 1024, PER_HOUR = 300, SOCKETS = 8;
-const EPH_MAX = 4096, EPH_PER_HOUR = 1500; // activité des sessions : petites trames non stockées
+const EPH_MAX = 4096, EPH_PER_HOUR = 1500;
+const CHUNK_MAX = 1024 * 1024 + 64, FILE_MAX = 100 * 1024 * 1024, FILES_MAX = 300 * 1024 * 1024, FILE_TTL = 24 * 3600e3; // fichiers (3.97)
+const FILE_ID = /^[0-9a-f]{32}$/; // activité des sessions : petites trames non stockées
 
 function sameString(a, b) {
   if (a.length !== b.length) return false;
@@ -34,6 +40,7 @@ export class Salon {
     this.sql = state.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS msgs (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, m TEXT NOT NULL, d TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS files (f TEXT NOT NULL, n INTEGER NOT NULL, m TEXT NOT NULL, at INTEGER NOT NULL, size INTEGER NOT NULL, d BLOB NOT NULL, PRIMARY KEY (f, n))');
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
@@ -61,6 +68,7 @@ export class Salon {
     if (url.pathname === '/close') return this.close();
     if (!MEMBER.test(m)) return json({ error: 'membre invalide' }, 400);
     if (url.pathname === '/send') return this.send(req, m);
+    if (url.pathname === '/file') return this.file(req, url, m);
     if (url.pathname !== '/live') return json({ error: 'not found' }, 404);
     if ((req.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return json({ error: 'websocket attendu' }, 426);
     for (const old of this.state.getWebSockets('m:' + m)) try { old.close(4409, 'remplacé'); } catch { } // une connexion par membre
@@ -74,8 +82,39 @@ export class Salon {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  // fichiers chiffrés (3.97) : dépôt d'un morceau, lecture, effacement ; ménage des plus de 24 h à chaque dépôt et par alarme
+  async file(req, url, m) {
+    const f = url.searchParams.get('f') || '', now = Date.now();
+    if (!FILE_ID.test(f)) return json({ error: 'fichier invalide' }, 400);
+    if (req.method === 'DELETE') { this.sql.exec('DELETE FROM files WHERE f = ?', f); return json({ ok: true }); }
+    const n = Number(url.searchParams.get('n'));
+    if (!Number.isInteger(n) || n < 0 || n > 200) return json({ error: 'morceau invalide' }, 400);
+    if (req.method === 'GET') {
+      const r = this.sql.exec('SELECT d FROM files WHERE f = ? AND n = ?', f, n).toArray()[0];
+      return r ? new Response(r.d, { headers: { 'content-type': 'application/octet-stream' } }) : json({ error: 'fichier inconnu ou expiré' }, 404);
+    }
+    if (req.method !== 'PUT') return json({ error: 'method not allowed' }, 405);
+    const body = new Uint8Array(await req.arrayBuffer());
+    if (!body.length || body.length > CHUNK_MAX) return json({ error: 'morceau trop gros' }, 413);
+    this.sql.exec('DELETE FROM files WHERE at < ?', now - FILE_TTL);
+    const owner = this.sql.exec('SELECT m FROM files WHERE f = ? LIMIT 1', f).toArray()[0]?.m;
+    if (owner && owner !== m) return json({ error: 'fichier d’un autre membre' }, 403);
+    const cur = this.sql.exec('SELECT COALESCE(SUM(size), 0) AS t, COALESCE(SUM(CASE WHEN f = ? THEN size ELSE 0 END), 0) AS mine FROM files', f).toArray()[0];
+    if (cur.mine + body.length > FILE_MAX) return json({ error: 'fichier trop gros (100 Mo au plus)' }, 413);
+    if (cur.t + body.length > FILES_MAX) return json({ error: 'trop de fichiers en attente dans ce salon (300 Mo)' }, 507);
+    this.sql.exec('INSERT OR REPLACE INTO files (f, n, m, at, size, d) VALUES (?, ?, ?, ?, ?, ?)', f, n, m, now, body.length, body);
+    if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(now + FILE_TTL + 60e3);
+    return json({ ok: true });
+  }
+  async alarm() {
+    this.sql.exec('DELETE FROM files WHERE at < ?', Date.now() - FILE_TTL);
+    const left = this.sql.exec('SELECT MIN(at) AS a FROM files').toArray()[0]?.a;
+    if (left) await this.state.storage.setAlarm(left + FILE_TTL + 60e3);
+  }
+
   close() {
     this.sql.exec('DELETE FROM msgs');
+    this.sql.exec('DELETE FROM files');
     this.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', 'closed', String(Date.now()));
     for (const ws of this.state.getWebSockets()) try { ws.close(4410, 'salon fermé'); } catch { }
     return json({ ok: true });
@@ -170,6 +209,16 @@ export async function salonRoutes(req, env, url, spaceOf, sha256) {
   const stub = env.SALON.get(env.SALON.idFromName(id));
   if (url.pathname === '/salon' && req.method === 'DELETE') return stub.fetch('https://salon/close?' + q);
   if (url.pathname === '/salon/live') return stub.fetch(new Request('https://salon/live?' + q, req));
+  if (url.pathname === '/salon/file') {
+    // morceau lu ici (borné) puis transmis : même raison que /salon/send
+    const fq = new URLSearchParams({ h: q.get('h'), m: q.get('m'), f: url.searchParams.get('f') || '', n: url.searchParams.get('n') || '0' });
+    if (req.method === 'PUT') {
+      if (Number(req.headers.get('content-length')) > 1024 * 1024 + 64) return json({ error: 'morceau trop gros' }, 413);
+      const body = await req.arrayBuffer();
+      return stub.fetch('https://salon/file?' + fq, { method: 'PUT', body });
+    }
+    return stub.fetch('https://salon/file?' + fq, { method: req.method });
+  }
   if (url.pathname === '/salon/send') {
     // corps lu ici (borné) puis transmis en entier : en flux, un refus de l'objet (clé, salon fermé) sans le lire
     // laissait le flux ouvert et faisait tomber la requête (« Can't read from request stream after response »)

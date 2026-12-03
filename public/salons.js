@@ -79,6 +79,26 @@
       try { await api('POST', `/api/salons/${box.dataset.s}/review`, { rid: box.dataset.r, ok: b.dataset.ok === '1' }); } catch (e) { alert(e.message); }
       render().catch(() => { });
     }; });
+    // fichiers reçus (3.97) : rien n'est enregistré sans accord
+    const inc = d.list.flatMap(s => (s.incoming || []).map(x => ({ ...x, salon: s.id, who: contactOf(s) })));
+    const ko = b => b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} Ko` : `${(b / 1048576).toFixed(1)} Mo`;
+    $('#coFiles').innerHTML = inc.length ? `<div class="coBox"><b>${t('Fichiers reçus')}</b>${inc.map(x => `<div class="coReq" data-s="${esc(x.salon)}" data-f="${esc(x.f)}">
+        <div><b>📎 ${esc(x.name)}</b> <small>${ko(x.size)} · ${t('de')} ${esc(x.who)}${x.fromName ? ` (${esc(x.fromName)})` : ''}${x.note ? ` — ${esc(x.note)}` : ''}</small>
+        <small>${t('Enregistré dans')} ${esc(x.toCwd || t('Téléchargements'))}</small></div>
+        <span class="acts"><button data-a="save" class="primary">${t('Enregistrer')}</button><button data-a="elsewhere">${t('Ailleurs…')}</button><button data-a="no" class="danger">${t('Refuser')}</button></span></div>`).join('')}</div>` : '';
+    $('#coFiles').querySelectorAll('.coReq').forEach(el => {
+      const go = async (ok, dir) => {
+        el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        try { const r = await api('POST', `/api/salons/${el.dataset.s}/files/${el.dataset.f}`, { ok, dir }); if (ok) toast(`${t('Enregistré :')} ${r.path}`); } catch (e) { alert(e.message); }
+        render().catch(() => { });
+      };
+      el.querySelector('[data-a=save]').onclick = () => go(true);
+      el.querySelector('[data-a=no]').onclick = () => go(false);
+      el.querySelector('[data-a=elsewhere]').onclick = async () => {
+        const dir = window.csmNative ? await window.csmNative.pickFolder('') : (await api('POST', '/api/pick-folder', { initial: '' }).catch(() => ({}))).path;
+        if (dir) go(true, dir);
+      };
+    });
     // demandes de contact reçues
     const req = d.list.filter(isRequest);
     $('#coRequests').innerHTML = req.length ? `<div class="coBox"><b>${t('Demandes de contact')}</b>${req.map(s => `<div class="coReq" data-id="${esc(s.id)}">
@@ -99,6 +119,7 @@
         <div class="coTop"><span class="svDot ${s.online && !s.paused ? 'idle' : 'off'}"></span><b>${esc(s.peer.name)}</b>
           ${s.peer.verified ? `<span class="coBadge ok">${t('vérifié')}</span>` : `<button type="button" class="coBadge" data-a="verify" title="${esc(t('Après avoir comparé vos empreintes de vive voix'))}">${t('non vérifié')}</button>`}
           <small>${state}</small><span class="grow"></span>
+          <button type="button" data-a="send" title="${esc(t('Envoyer un fichier (100 Mo au plus) ; tu peux aussi le glisser sur cette fiche'))}">📎 ${t('Envoyer un fichier…')}</button>
           <button type="button" data-a="view">${t('Échanges')}</button>
           <button type="button" data-a="more" aria-label="${esc(t('Plus'))}">⋯</button></div>
         ${s.alert ? `<small class="warn">⚠ ${esc(s.alert)} <button type="button" data-a="ack">${t('OK')}</button></small>` : ''}
@@ -115,6 +136,10 @@
       const id = li.dataset.id, s = d.list.find(x => x.id === id);
       const act = (sel, fn) => li.querySelector(sel)?.addEventListener('click', fn);
       act('[data-a=view]', () => openSalon(id));
+      act('[data-a=send]', () => { pickFor = id; $('#coFilePick').value = ''; $('#coFilePick').click(); });
+      li.addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); li.classList.add('drop'); } });
+      li.addEventListener('dragleave', () => li.classList.remove('drop'));
+      li.addEventListener('drop', e => { li.classList.remove('drop'); const fl = [...(e.dataTransfer?.files || [])]; if (!fl.length) return; e.preventDefault(); sendFiles(id, fl); });
       act('[data-a=ack]', () => patch(id, { alert: false }).then(render));
       act('[data-a=verify]', () => { if (confirm(t('As-tu comparé les empreintes avec ton ami (de vive voix) et sont-elles identiques ?'))) patch(id, { verified: true }).then(render).catch(() => { }); });
       act('[data-a=del]', async () => { await api('DELETE', `/api/salons/${id}`).catch(e => alert(e.message)); render().catch(() => { }); });
@@ -135,6 +160,22 @@
     });
   }
 
+  let pickFor = null;
+  async function sendFiles(salon, files) {
+    const s = D?.list.find(x => x.id === salon);
+    for (const f of files) {
+      if (f.size > 100 * 1048576) { alert(`${f.name} : ${t('fichier trop gros (100 Mo au plus)')}`); continue; }
+      toast(`${t('Envoi de')} ${f.name}…`);
+      try {
+        const r = await fetch(`/api/salons/${salon}/file?name=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'X-CSM-Token': TOKEN, 'X-CSM-Unlock': window.csmUnlockHeader?.() || '' }, body: f });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || r.statusText);
+        toast(`📎 ${f.name} ${t('envoyé à')} ${s?.peer?.name || ''}`);
+      } catch (e) { alert(`${f.name} : ${e.message}`); }
+    }
+    render().catch(() => { });
+  }
+  $('#coFilePick').onchange = e => { if (pickFor) sendFiles(pickFor, [...e.target.files]); };
   $('#frName').addEventListener('change', e => api('PUT', '/api/salons/identity', { name: e.target.value }).then(render).catch(err => alert(err.message)));
   $('#coAdd').onclick = () => { $('#coAddBox').hidden = !$('#coAddBox').hidden; };
   $('#coMakeCode').onclick = async () => {
@@ -198,6 +239,11 @@
   };
   window.addEventListener('csm:ws', e => {
     const m = e.detail;
+    if (m?.t === 'collabFile') {
+      const title = `${m.who} ${t('t’envoie un fichier')}`, body = `📎 ${m.name} — ${t('Réglages › Collaboration pour l’enregistrer')}`;
+      if (window.csmNative?.notify) window.csmNative.notify(title, body, ''); else if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, icon: 'icon.svg' });
+      toast(title); return;
+    }
     if (m?.t !== 'collabAsk') return;
     // message retenu : notification système, Réglages › Collaboration pour décider
     const title = m.dir === 'in' ? `${t('Message de')} ${m.who} ${t('à valider')}` : `${t('Message pour')} ${m.who} ${t('à valider')}`;
