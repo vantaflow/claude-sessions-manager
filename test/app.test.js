@@ -319,7 +319,7 @@ test('vue partagée : envoi groupé aux sessions affichées depuis la barre du b
   await win.fill('#sbText', 'groupe-e2e');
   await win.click('#splitBar button[type=submit]');
   try {
-    for (const id of ids) await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: groupe-e2e')) return true; return false; }, id, { timeout: 30000 });
+    for (const id of ids) await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: groupe-e2e')) return true; return false; }, id, { timeout: 30000, polling: 100 });
   } catch (e) {
     const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 8); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
     throw new Error(e.message + ' — ' + JSON.stringify(diag));
@@ -332,17 +332,20 @@ test('vue partagée : envoi groupé mis en file quand les sessions affichées tr
   await win.waitForSelector('#splitBar:not([hidden])');
   const ids = await win.evaluate(() => visibleIds().filter(id => sessions.get(id)?.alive));
   const has = (id, txt) => win.evaluate(([id, txt]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt]);
+  // historique des états reçus par la fenêtre (diagnostic en cas d'échec)
+  await win.evaluate(() => { window.__st = []; const t0 = Date.now(), set = sessions.set.bind(sessions); sessions.set = (id, v) => { window.__st.push(`${Date.now() - t0}ms ${v?.name}:${v?.status}`); return set(id, v); }; });
   try {
     await win.fill('#sbText', 'travail-long-groupe');
     await win.click('#splitBar button[type=submit]');
-    for (const id of ids) await win.waitForFunction(id => sessions.get(id)?.status === 'working', id, { timeout: 10000 });
+    // les deux à la fois, sondées toutes les 100 ms (le sondage par image s'arrête quand la fenêtre de test est cachée)
+    await win.waitForFunction(ids => ids.every(id => sessions.get(id)?.status === 'working'), ids, { timeout: 10000, polling: 100 });
     await win.fill('#sbText', 'apres-groupe');
     await win.press('#sbText', 'Enter');
-    for (const id of ids) await win.waitForFunction(([id, t]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(t)) return true; return false; }, [id, 'echo: apres-groupe'], { timeout: 30000 });
+    for (const id of ids) await win.waitForFunction(([id, t]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(t)) return true; return false; }, [id, 'echo: apres-groupe'], { timeout: 30000, polling: 100 });
   } catch (e) {
     const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 10); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { cols: terms.get(id).term.cols, px: Math.round(terms.get(id).el.getBoundingClientRect().width), name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
-    throw new Error(e.message + ' — ' + JSON.stringify(diag));
-  } finally { await win.click('[data-layout="1"]'); }
+    throw new Error(e.message + ' — ' + JSON.stringify(diag) + ' — états : ' + JSON.stringify(await win.evaluate(() => window.__st.slice(-40))));
+  } finally { await win.evaluate(() => { delete sessions.set; }); await win.click('[data-layout="1"]'); }
 });
 
 test('groupes : créer un groupe vide, y glisser une session, le renommer, le supprimer', async () => {
@@ -620,7 +623,7 @@ test('collage d’un long texte (20 000 caractères) : reçu en entier et dans l
   await win.click('.term.show');
   await win.evaluate(() => terms.get(active).term.paste('COLLAGE-LONG ' + 'abcdefghij'.repeat(2000) + ' FIN'));
   await win.keyboard.press('Enter');
-  await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('LONGUEUR:')) return true; return false; }, null, { timeout: 60000 });
+  await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('LONGUEUR:')) return true; return false; }, null, { timeout: 60000, polling: 200 });
   const line = await win.evaluate(() => { const b = terms.get(active).term.buffer.active; for (let y = b.length - 1; y >= 0; y--) { const l = b.getLine(y).translateToString(true); if (l.includes('LONGUEUR:')) return l; } return ''; });
   assert.match(line, /INTACT:oui/, 'texte collé intact : ' + line);
 });
