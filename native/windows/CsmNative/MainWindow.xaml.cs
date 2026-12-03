@@ -81,7 +81,7 @@ public partial class MainWindow : Window
     }
     DataTemplate fullTemplate = null!;
     GroupStyle groupStyle = null!;
-    // pastille Sonar sous le statut (3.85, placée dessous en 3.96) : état de l'analyse de fin de tour, clic = analyser
+    // pastille Sonar à droite du statut (3.85) : état de l'analyse de fin de tour, clic = analyser
     bool SonarOn(SessionItem it) => it.Data["sonar"] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : (bool?)settings["sonar"] == true;
     void RenderSonar(SessionItem? it)
     {
