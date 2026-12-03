@@ -862,6 +862,7 @@ function splitInput(d) {
   return out;
 }
 function ptyInput(s, d) {
+  s.inputAt = Date.now(); // saisie récente : pas de relance pour réglages qui couperait le message (on('idle') plus bas)
   if (!s.inQ?.length && d.length <= IN_CHUNK) { s.pty.write(d); return; }
   (s.inQ ||= []).push(...splitInput(d));
   if (s.inBusy) return;
@@ -1626,7 +1627,18 @@ on('removed', s => { nameSeen.delete(s.id); restarting.delete(s.id); if (s.claud
     known = new Map([...sessions.values()].map(s => [s.id, { id: s.id, claudeSessionId: s.claudeSessionId }]));
   }, Number(process.env.CSM_REMOVED_SWEEP) || 60e3).unref?.();
 }
-on('idle', s => { if (s.applyOnIdle && s.settingsFile !== settingsFor(s)) setTimeout(() => restartSession(s).catch(() => { }), 800); else delete s.applyOnIdle; });
+// relance différée de 800 ms : un message arrivé entre-temps a déjà relancé un tour, que la relance couperait (message
+// perdu) ; la session est alors relancée à la fin de ce tour-là
+on('idle', s => {
+  if (!s.applyOnIdle || s.settingsFile === settingsFor(s)) { delete s.applyOnIdle; return; }
+  const idleAt = Date.now();
+  setTimeout(() => {
+    if (!s.applyOnIdle || !s.pty || s.settingsFile === settingsFor(s)) return;
+    // un tour vient de commencer, ou un message a été tapé ou envoyé depuis (Claude ne l'a pas encore signalé) : repris au prochain « idle »
+    if (s.status === 'working' || s.status === 'attention' || s.status === 'starting' || Math.max(s.inputAt || 0, s.promptAt || 0) >= idleAt) return; // promptAt : file d'attente, envoi groupé (lib/queue.js)
+    restartSession(s).catch(() => { });
+  }, 800);
+});
 
 const ctx = {
   route, on, emit, json, readBody, sessions, publicView, persist, persistHooks, broadcast, createSession, killSession, spawnSession,

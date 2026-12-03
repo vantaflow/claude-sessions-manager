@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.98.1] — 2026-12-03
+### Corrigé
+- Un message pouvait être perdu quand un réglage de lancement venait de changer (langue des réponses, RTK…) : la session, relancée 800 ms après la fin de son tour pour prendre le réglage, coupait le message tapé ou envoyé par la file d'attente (envoi groupé compris) entre-temps. La relance attend maintenant la fin de ce nouveau tour.
+- Tests de l'app fiabilisés (vue partagée, collage d'un long texte) : conditions vérifiées à intervalle fixe, même quand la fenêtre de test est cachée.
+
 ## [3.98.0] — 2026-12-03
 ### Modifié
 - Réglages refaits : barre latérale en 4 groupes (Préférences, Données et partage, Outils, Aide), chaque page en cartes avec un titre et une ligne d'aide grise sous chaque réglage, interrupteurs à droite, options rarement touchées repliées sous « Avancé ».
