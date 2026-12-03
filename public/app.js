@@ -816,6 +816,8 @@ function render() {
     li.title = `${s.name}\n${s.cwd}${s.worktree ? `\n⎇ ${s.worktree.branch}` : ''}\n${stateText(s, ' — ')}`;
     li.innerHTML = `<span class="dot ${s.status}"></span><span class="n"></span><span class="acts"><button class="ren" title="Renommer" aria-label="Renommer"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><span class="k">${i < 9 ? i + 1 : ''}${unread.has(s.id) && s.id !== active ? ' •' : ''}</span></span><span class="sub"></span>`;
     li.querySelector('.n').textContent = (s.locked ? (window.csmFeatures.isLockedHere?.(s.id) ? '🔒 ' : '🔓 ') : '') + s.name;
+    const co = window.csmFeatures.collabOf?.(s.id) || []; // partagée avec des contacts (public/salons.js)
+    if (co.length) { const c = document.createElement('span'); c.className = 'collabIc'; c.textContent = '🤝'; c.title = `${t('Partagée avec')} ${co.join(', ')}`; li.querySelector('.n').after(c); }
     li.querySelector('.dot').textContent = '';
     li.querySelector('.dot').dataset.initial = (s.name || '?').trim().charAt(0).toUpperCase();
     const subEl = li.querySelector('.sub');
@@ -1094,6 +1096,8 @@ function sessionItems(id) {
     ['Arrêter', () => api('POST', `/api/sessions/${id}/kill`), { disabled: !s.alive }],
     [t('Ouvrir dans…'), () => showMenu(openItems(id), ...lastMenuPos)],
     ['Copier le chemin', () => clip.copy(s.cwd)],
+    '-',
+    ...(window.csmFeatures?.collabItems?.(id) || []), // collaboration (public/salons.js)
     '-',
     ...moreItems(id, true),
     ...(s.claudeSessionId ? [['Copier l’identifiant de session', () => clip.copy(s.claudeSessionId)]] : []),

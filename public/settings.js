@@ -16,6 +16,7 @@
     if (name === 'about') renderAbout();
     if (name === 'sync') loadSync().catch(() => { });
     if (name === 'general') api('GET', '/api/sync').then(renderEngine).catch(() => { });
+    window.dispatchEvent(new CustomEvent('csm:settings-page', { detail: name })); // modules (collaboration…)
   }
   dlg.querySelectorAll('.setNav [data-st]').forEach(b => { b.onclick = () => page(b.dataset.st); });
   $('#setClose').onclick = () => dlg.close();

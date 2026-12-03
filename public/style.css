@@ -865,3 +865,47 @@ body.compact .palRow .palHint { width: 100%; }
 .frGuide ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
 .nameAsk { max-width: 440px; }
 .nameAsk label { display: flex; flex-direction: column; gap: 4px; }
+
+/* Collaboration 2 (3.96) : profil, contacts, demandes, messages à valider, dialogues Partager / Demander de l'aide */
+.coProfile { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+.coMe { display: grid; gap: 4px; }
+.coMe label { display: grid; gap: 4px; font-weight: 600; }
+.coMe input { min-width: 220px; }
+.coAccount { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: inherit; font-weight: 600; white-space: nowrap; }
+.coAccount:hover { border-color: var(--accent); }
+.coHead { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; }
+.coAddBox { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 10px; }
+@media (max-width: 720px) { .coAddBox { grid-template-columns: 1fr; } }
+.coAddCol { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.coAddCol p { margin: 0; }
+.coAddCol input { font-family: ui-monospace, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; }
+#coMyCode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.coCode { font-family: ui-monospace, Consolas, monospace; font-size: 20px; font-weight: 700; letter-spacing: .1em; padding: 2px 10px; border-radius: 8px; background: var(--panel); border: 1px dashed var(--accent); user-select: all; }
+.coList { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.coCard { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 6px; }
+.coCard.wait { border-style: dashed; }
+.coTop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.coTop .grow { flex: 1; }
+.coTop .svDot { margin-top: 0; }
+.coRow { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: center; }
+.coRow > small { color: var(--dim); }
+.coChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.coChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: var(--panel2); font-size: 12px; }
+.coChip button { border: 0; background: none; padding: 0 2px; cursor: pointer; color: inherit; opacity: .6; }
+.coChip button:hover { opacity: 1; }
+.coBadge { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--dim); cursor: default; }
+button.coBadge { cursor: pointer; color: var(--work); border-color: color-mix(in srgb, var(--work) 45%, var(--line)); }
+.coBadge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.coBox { padding: 10px 12px; margin: 0 0 10px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 10px; display: grid; gap: 8px; }
+.coBox.warn { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.coRev, .coReq { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.coReq { grid-template-columns: 1fr auto; align-items: center; }
+.coReq small { display: block; color: var(--dim); }
+.coRev pre { margin: 0; max-height: 120px; overflow: auto; white-space: pre-wrap; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--panel2); }
+.coRev .acts, .coReq .acts { display: flex; gap: 6px; }
+.coDlg { width: min(480px, 94vw); }
+.coDlg form { display: grid; gap: 10px; }
+.coDlg h3 { margin: 0; }
+.coDlg textarea { width: 100%; }
+.coPick { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.collabIc { margin-left: 4px; font-size: 11px; flex: none; }

@@ -563,3 +563,20 @@ test('Mon compte (3.95) : place par catégorie, machines renommées et retirées
   assert.equal(sql(`SELECT COUNT(*) AS n FROM csm_transcripts WHERE space = '${sha(s.key)}'`)[0].n, 0, 'données en ligne effacées');
 });
 function newerThan(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; }
+
+// ---- 3.96 : codes de contact courts (Collaboration)
+test('codes de contact courts : dépôt par un espace, lecture une seule fois, essais limités', async () => {
+  const s = await space();
+  const h = sha('code-' + crypto.randomBytes(8).toString('hex')), blob = crypto.randomBytes(120).toString('base64url');
+  assert.equal((await fetch(U + '/invites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ h, blob }) })).status, 401, 'dépôt réservé à un espace');
+  assert.equal((await s.j('POST', '/invites', { h: 'pas-hex', blob })).status, 400);
+  assert.equal((await s.j('POST', '/invites', { h, blob })).status, 200);
+  const get = (hh, ip = '10.8.8.8') => fetch(`${U}/invites?h=${hh}`, { headers: { 'cf-connecting-ip': ip } });
+  const r = await get(h);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).blob, blob, 'invitation rendue telle quelle (chiffrée par l’app)');
+  assert.equal((await get(h)).status, 404, 'usage unique');
+  // essais manqués limités par adresse
+  for (let i = 0; i < 30; i++) await get(sha('x' + i), '10.8.8.9');
+  assert.equal((await get(sha('y'), '10.8.8.9')).status, 429);
+});
