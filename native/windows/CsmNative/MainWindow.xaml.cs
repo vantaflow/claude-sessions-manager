@@ -228,6 +228,10 @@ public partial class MainWindow : Window
             case "salons": // collaboration : contacts, partages, messages à valider
                 _ = Collab.Refresh(this);
                 break;
+            case "collabFile": // fichier proposé par un contact (3.97)
+                tray.Toast($"{(string?)m["who"]} t'envoie un fichier", $"📎 {(string?)m["name"]} — Réglages › Collaboration pour l'enregistrer", () => new SettingsWindow(this, "Collaboration").ShowDialog());
+                _ = Collab.Refresh(this);
+                break;
             case "collabAsk": // message retenu (dangereux) : Réglages › Collaboration pour décider
                 tray.Toast($"{((string?)m["dir"] == "in" ? "Message de" : "Message pour")} {(string?)m["who"]} à valider", string.Join(", ", (m["why"] as JsonArray ?? []).Select(x => (string?)x)) + " — Réglages › Collaboration", () => new SettingsWindow(this, "Collaboration").ShowDialog());
                 break;
