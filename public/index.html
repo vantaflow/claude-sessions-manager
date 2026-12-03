@@ -413,114 +413,172 @@
 <dialog id="dlgSettings" class="wide settings">
   <div class="histHead">
     <h2>Réglages</h2>
+    <label class="setSearch"><span aria-hidden="true">⌕</span><input id="setSearch" type="search" placeholder="Rechercher un réglage (ex. veille, quota, langue)…" aria-label="Rechercher un réglage" autocomplete="off"></label>
     <span class="spacer"></span>
     <button id="setClose" class="icon">✕</button>
   </div>
   <div class="setBody">
     <nav class="setNav">
-      <button data-st="general" class="on">Général</button>
-      <button data-st="terminal">Terminal</button>
-      <button data-st="alerts">Notifications</button>
-      <button data-st="security">Sécurité</button>
-      <button data-st="templates">Modèles de session</button>
-      <button data-st="prompts">Prompts</button>
-      <button data-st="extensions">Extensions</button>
-      <button data-st="schedules">Programmées</button>
-      <button data-st="memory">Mémoire</button>
-      <button data-st="sync">Synchronisation</button>
-      <button data-st="friends">Collaboration</button>
-<button data-st="transfer">Export / import</button>
-      <button data-st="diag">Diagnostic</button>
-      <button data-st="logs">Journaux</button>
-      <button data-st="about">À propos</button>
+      <h6>Préférences</h6>
+      <button data-st="general" class="on"><span class="ic">⚙</span>Général</button>
+      <button data-st="sessions"><span class="ic">▤</span>Sessions</button>
+      <button data-st="terminal"><span class="ic">›_</span>Terminal</button>
+      <button data-st="alerts"><span class="ic">🔔</span>Notifications</button>
+      <button data-st="quota"><span class="ic">◔</span>Quotas</button>
+      <h6>Données et partage</h6>
+      <button data-st="sync"><span class="ic">⇄</span>Synchronisation</button>
+      <button data-st="friends"><span class="ic">🤝</span>Collaboration</button>
+      <button data-st="security"><span class="ic">🔒</span>Sécurité</button>
+      <button data-st="memory"><span class="ic">◈</span>Mémoire</button>
+      <h6>Outils</h6>
+      <button data-st="quality"><span class="ic">✓</span>Qualité du code</button>
+      <button data-st="templates" data-grp="library"><span class="ic">☰</span>Bibliothèque</button>
+      <h6>Aide</h6>
+      <button data-st="transfer" data-grp="maint"><span class="ic">⛭</span>Maintenance</button>
+      <button data-st="about"><span class="ic">ⓘ</span>À propos</button>
     </nav>
     <div class="setPages">
       <section data-st="general">
-        <label>Thème <select data-set="theme"><option value="system">Système (suit Windows / macOS)</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
-        <label>Langue des réponses de Claude <select data-set="replyLanguage"><option value="app">Celle de l'interface</option><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="ar">العربية</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option><option value="claude">Réglage de Claude Code</option></select></label>
-        <label>Langue <select data-set="lang"><option value="auto">Automatique</option><option value="fr">Français</option><option value="en">English</option></select></label>
-        <label>Modèle par défaut <select data-set="defaultModel"><option value="opus">opus</option><option value="sonnet">sonnet</option><option value="haiku">haiku</option><option value="">défaut Claude Code</option></select></label>
-        <label>Mode par défaut <select data-set="defaultMode"><option value="">par défaut</option><option value="acceptEdits">acceptEdits</option><option value="plan">plan</option><option value="bypassPermissions">bypassPermissions</option></select></label>
-        <label class="check"><input type="checkbox" data-set="worktreeDefault"> <span>Proposer un worktree git par défaut dans un dépôt</span></label>
-        <label>Éditeur pour « Ouvrir dans » <select data-set="editor" id="setEditor"><option value="auto">Automatique</option></select></label>
-        <label id="editorCmdRow">Commande personnalisée <input data-set="editorCommand" placeholder="mon-editeur {path}" spellcheck="false"></label>
-        <label class="check"><input type="checkbox" data-set="authReminder"> <span>🔑 Prévenir avant l'expiration de la connexion à Claude et la renouveler en un clic</span></label>
-        <label>Prévenir combien de jours avant <input type="number" min="1" max="30" data-set="authWarnDays"></label>
-        <label class="check"><input type="checkbox" data-set="commitSignature"> <span><span>Signer les commits et les PR faits par Claude</span> (<code>Co-Authored-By: Claude…</code>, <span>« Generated with Claude Code », lien de la session</span>). <span>Décoché : aucune signature.</span></span></label>
-        <label class="check"><input type="checkbox" data-set="statusLine"> <span>Afficher les quotas et l'heure de leur réinitialisation sous chaque session (si tu n'as pas ta propre barre d'état Claude Code)</span></label>
-        <label class="check"><input type="checkbox" data-set="csmContext"> <span><b>Dire à chaque session qu'elle tourne dans CSM</b>, avec ses règles : autres sessions en parallèle, ne jamais arrêter CSM, veille et reprise, mémoire, coffre, commits sans signature, analyse Sonar… Donné à Claude au démarrage, à la reprise et après un compactage.</span></label>
-        <fieldset class="syncWhat">
-          <legend>Qualité du code (Sonar)</legend>
-          <label class="check"><input type="checkbox" data-set="sonar"> <span><b>Analyser le code écrit par Claude</b> à la fin de chaque tour, avec les règles Sonar, sur cette machine. S'il y a des problèmes dans les lignes qu'il vient d'écrire, Claude les corrige avant de rendre la main. Rien n'est envoyé : ni compte, ni serveur. Se règle aussi pour une seule session (clic droit sur la session).</span></label>
-          <label>Corrections demandées à Claude au plus, par tour <input type="number" min="1" max="10" data-set="sonarMaxTries"></label>
-          <label>Règles ignorées <input data-set="sonarIgnore" placeholder="S1220,S3903" spellcheck="false"></label>
-          <p class="hint" id="sonarState"></p>
-        </fieldset>
-        <fieldset class="syncWhat memChoice">
-          <legend>Mémoire des sessions</legend>
-          <label class="check"><input type="checkbox" data-set="memoryAI"> <span><b>Mémoire IA</b> (recommandé) : à la fin de chaque session, Haiku écrit un résumé fiable (sujet, état réel, prochaine étape) et retient les décisions, corrections et choses à faire. La session suivante du dossier le reçoit, et Claude peut chercher dans toute la mémoire. Coût : une petite part de ton quota, une fois par session.</span></label>
-          <p class="hint" id="memAiState"></p>
-          <p class="hint" id="memClaudeMem" hidden>claude-mem reste actif dans Claude Code lancé hors de l'app (console, terminal). Dans les sessions de l'app, il est coupé : la mémoire IA le remplace.</p>
-          <p class="hint" id="memSuggest" hidden><span>Tes autres machines utilisent claude-mem.</span> <button type="button" id="memSuggestBtn">Installer et utiliser claude-mem</button></p>
-          <p class="hint" id="memEngineInfo">Seulement pour les sessions lancées par l'app. Avec la synchro, la mémoire est partagée chiffrée entre tes machines.</p>
-        </fieldset>
-        <label class="check"><input type="checkbox" data-set="queueQuotaPause"> <span>Mettre la file d'attente en pause près de la limite des 5 h et la reprendre à la réinitialisation</span></label>
-        <label>Seuil de la pause <select data-set="queueQuotaThreshold"><option value="80">80 %</option><option value="90">90 %</option><option value="95">95 %</option><option value="99">99 %</option></select></label>
-        <label class="check"><input type="checkbox" data-set="queueResumeAfterLimit"> <span>À la réinitialisation, relancer (« continue ») les sessions coupées par la limite</span></label>
-        <label>Mettre en veille une session au repos depuis <select data-set="sleepMinutes"><option value="0">Jamais</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 h</option><option value="120">2 h</option><option value="240">4 h</option></select></label>
-        <label class="check"><input type="checkbox" data-set="sleepOnPressure"> <span>Mémoire de l'ordinateur presque pleine : mettre en veille sans attendre les sessions au repos depuis le plus longtemps</span></label>
-        <p class="hint">Une session en veille libère la mémoire de son Claude et reste dans la liste. Elle reprend sa conversation dès que tu l'affiches ou lui envoies un message. Jamais pendant qu'elle travaille, attend une réponse, a une file d'attente ou une commande en cours, ni quand elle est affichée ou réglée sur « Ne jamais mettre en veille » (clic droit).</p>
-        <label>Compactage automatique <select data-set="autoCompactWindow"><option value="model">Fenêtre complète du modèle (recommandé)</option><option value="400000">Vers 400 000 tokens</option><option value="200000">Vers 200 000 tokens</option><option value="claude">Réglage de Claude Code</option></select></label>
-        <p class="hint">Si Claude compacte la conversation en boucle, c'est souvent une fenêtre trop petite imposée par CLAUDE_CODE_AUTO_COMPACT_WINDOW : « Fenêtre complète » la remplace pour les sessions de l'app.</p>
-        <label class="check"><input type="checkbox" data-set="trustFolders"> <span>Faire confiance au dossier de chaque session</span></label>
-        <p class="hint">Claude Code ne demande plus « Do you trust the files in this folder? » au lancement d'une session : son dossier est approuvé d'avance, quel qu'il soit.</p>
-        <label class="check"><input type="checkbox" data-set="spinnerDarija"> <span>Messages d'attente de Claude en darija</span></label>
-        <p class="hint">Pendant que Claude travaille, « Polishing… » ou « Thinking… » deviennent « Kan-khemem a sahbi… », « Sber m3aya chwia… », « Kan7fer f had lcode… ». Décoché : les messages de Claude Code.</p>
-        <label class="check"><input type="checkbox" data-set="peerMessages"> <span>Accepter les messages entre sessions</span></label>
-        <p class="hint">Une session reçoit les messages de tes autres sessions même si leurs modes d'autorisation diffèrent (par exemple bypass et auto) ; sinon Claude Code les retient. Ce qu'un message demande reste soumis aux autorisations habituelles.</p>
-        <label class="check"><input type="checkbox" data-set="peerMachines"> <span>Aussi avec les sessions de mes autres machines</span></label>
-        <p class="hint">Avec la synchronisation, une session peut écrire à une session d'une autre machine, ou la réveiller, pour lui demander ce que seule cette machine peut faire (une clé, un accès, son réseau). Les messages passent par le relais chiffré du pilotage à distance, limité à ces messages : la machine n'est pas pilotable pour autant. Réglable seulement sur la machine elle-même.</p>
-        <label class="check"><input type="checkbox" data-set="chromeAll"> <span>Claude in Chrome dans toutes les sessions</span></label>
-        <p class="hint">Lance chaque session avec <code>--chrome</code> : Claude peut piloter Chrome (extension Claude in Chrome requise). Vaut aussi pour les sessions déjà créées, à leur prochain lancement ou reprise. <code>--no-chrome</code> dans les arguments d'une session l'exclut.</p>
-        <label class="check"><input type="checkbox" data-set="rtk"> <span>RTK : moins de tokens sur les commandes de Claude</span></label>
-        <p class="hint">RTK (Rust Token Killer, rtk-ai/rtk, Apache-2.0) filtre la sortie des commandes que lance Claude (git, tests, ls, grep…) avant qu'elle n'arrive dans le contexte : jusqu'à 90 % de tokens en moins. Installé et mis à jour par l'app, actif dans toutes les sessions, anciennes comprises (à leur relance).</p>
-        <p class="hint" id="rtkState"></p>
-        <label class="check"><input type="checkbox" data-set="remoteAll"> <span>Rendre toutes les sessions joignables (Remote Control)</span></label>
-        <p class="hint">Remote Control de Claude Code : chaque session apparaît dans l'app Claude (onglet Code) et sur claude.ai/code, et reçoit les messages des sessions de tes autres machines. Connexion sortante via Anthropic, aucun port ouvert ; le code reste sur ce PC. Nécessite un abonnement Pro, Max, Team ou Enterprise connecté avec /login (sans compte claude.ai, rien n'est ajouté). Une session peut s'en retirer (clic droit). La veille reste possible : endormie, la session reçoit le message à son réveil.</p>
-        <label class="check"><input type="checkbox" data-set="autoUpdate"> <span>Mises à jour automatiques</span></label>
-        <label class="check app-only"><input type="checkbox" data-set="autoRestart"> <span>Installer la mise à jour et redémarrer tout seul (fenêtre réduite ou en arrière-plan, ou après 5 min d'inactivité ; jamais pendant qu'une session travaille ; les sessions reviennent)</span></label>
-        <label class="check"><input type="checkbox" data-set="compactSidebar"> <span>Barre latérale compacte</span></label>
-        <label class="check app-only"><input type="checkbox" data-set="closeToTray"> <span>Fermer la fenêtre la garde dans la zone de notification (sinon l'app se ferme ; les sessions continuent)</span></label>
+        <p class="setLead">L’essentiel : langue, apparence, mises à jour.</p>
+        <div class="setCard">
+          <h3>Langue et apparence</h3>
+          <label>Langue <select data-set="lang"><option value="auto">Automatique</option><option value="fr">Français</option><option value="en">English</option></select></label>
+          <label>Langue des réponses de Claude <select data-set="replyLanguage"><option value="app">Celle de l'interface</option><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="ar">العربية</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option><option value="claude">Réglage de Claude Code</option></select></label>
+          <label>Thème <select data-set="theme"><option value="system">Système (suit Windows / macOS)</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
+          <label class="check"><input type="checkbox" data-set="compactSidebar"> <span>Barre latérale compacte</span></label>
+        </div>
+        <div class="setCard">
+          <h3>Application</h3>
+          <label class="check app-only"><input type="checkbox" data-set="closeToTray"> <span><b>Garder l'app dans la zone de notification à la fermeture</b><small class="setHint">Sinon l'app se ferme ; les sessions continuent dans tous les cas</small></span></label>
+          <label class="check"><input type="checkbox" data-set="autoUpdate"> <span>Mises à jour automatiques</span></label>
+          <label data-sub="1" class="check app-only"><input type="checkbox" data-set="autoRestart"> <span><b>Installer la mise à jour et redémarrer tout seul</b><small class="setHint">Fenêtre réduite, en arrière-plan ou après 5 min d'inactivité ; jamais pendant qu'une session travaille</small></span></label>
+        </div>
+      </section>
+      <section data-st="sessions" hidden>
+        <p class="setLead">Comment les nouvelles sessions démarrent et vivent.</p>
+        <div class="setCard">
+          <h3>Nouvelle session</h3>
+          <label>Modèle par défaut <select data-set="defaultModel"><option value="opus">opus</option><option value="sonnet">sonnet</option><option value="haiku">haiku</option><option value="">défaut Claude Code</option></select></label>
+          <label>Mode par défaut <select data-set="defaultMode"><option value="">par défaut</option><option value="acceptEdits">acceptEdits</option><option value="plan">plan</option><option value="bypassPermissions">bypassPermissions</option></select></label>
+          <label class="check"><input type="checkbox" data-set="worktreeDefault"> <span>Proposer un worktree git par défaut dans un dépôt</span></label>
+          <label>Éditeur pour « Ouvrir dans » <select data-set="editor" id="setEditor"><option value="auto">Automatique</option></select></label>
+          <label data-sub="1" id="editorCmdRow">Commande personnalisée <input data-set="editorCommand" placeholder="mon-editeur {path}" spellcheck="false"></label>
+        </div>
+        <div class="setCard">
+          <h3>Veille</h3>
+          <label>Mettre en veille une session au repos depuis <select data-set="sleepMinutes"><option value="0">Jamais</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 h</option><option value="120">2 h</option><option value="240">4 h</option></select></label>
+          <label class="check"><input type="checkbox" data-set="sleepOnPressure"> <span><b>Mémoire presque pleine : mettre en veille sans attendre</b><small class="setHint">Les sessions au repos depuis le plus longtemps d'abord</small></span></label>
+          <p class="hint">Une session en veille libère la mémoire de son Claude et reste dans la liste. Elle reprend sa conversation dès que tu l'affiches ou lui envoies un message. Jamais pendant qu'elle travaille, attend une réponse, a une file d'attente ou une commande en cours, ni quand elle est affichée ou réglée sur « Ne jamais mettre en veille » (clic droit).</p>
+        </div>
+        <div class="setCard">
+          <h3>Claude Code</h3>
+          <label class="check"><input type="checkbox" data-set="trustFolders"> <span>Faire confiance au dossier de chaque session</span></label>
+          <p class="hint">Claude Code ne demande plus « Do you trust the files in this folder? » au lancement d'une session : son dossier est approuvé d'avance, quel qu'il soit.</p>
+          <label>Compactage automatique <select data-set="autoCompactWindow"><option value="model">Fenêtre complète du modèle (recommandé)</option><option value="400000">Vers 400 000 tokens</option><option value="200000">Vers 200 000 tokens</option><option value="claude">Réglage de Claude Code</option></select></label>
+          <p class="hint">Si Claude compacte la conversation en boucle, c'est souvent une fenêtre trop petite imposée par CLAUDE_CODE_AUTO_COMPACT_WINDOW : « Fenêtre complète » la remplace pour les sessions de l'app.</p>
+          <label class="check"><input type="checkbox" data-set="chromeAll"> <span>Claude in Chrome dans toutes les sessions</span></label>
+          <p class="hint">Lance chaque session avec <code>--chrome</code> : Claude peut piloter Chrome (extension Claude in Chrome requise). Vaut aussi pour les sessions déjà créées, à leur prochain lancement ou reprise. <code>--no-chrome</code> dans les arguments d'une session l'exclut.</p>
+          <label class="check"><input type="checkbox" data-set="remoteAll"> <span>Rendre toutes les sessions joignables (Remote Control)</span></label>
+          <p class="hint">Remote Control de Claude Code : chaque session apparaît dans l'app Claude (onglet Code) et sur claude.ai/code, et reçoit les messages des sessions de tes autres machines. Connexion sortante via Anthropic, aucun port ouvert ; le code reste sur ce PC. Nécessite un abonnement Pro, Max, Team ou Enterprise connecté avec /login (sans compte claude.ai, rien n'est ajouté). Une session peut s'en retirer (clic droit). La veille reste possible : endormie, la session reçoit le message à son réveil.</p>
+        </div>
+        <details class="setAdv">
+          <summary>Avancé</summary>
+          <div class="setCard">
+            <label class="check"><input type="checkbox" data-set="peerMessages"> <span>Accepter les messages entre sessions</span></label>
+            <p class="hint">Une session reçoit les messages de tes autres sessions même si leurs modes d'autorisation diffèrent (par exemple bypass et auto) ; sinon Claude Code les retient. Ce qu'un message demande reste soumis aux autorisations habituelles.</p>
+            <label data-sub="1" class="check"><input type="checkbox" data-set="peerMachines"> <span>Aussi avec les sessions de mes autres machines</span></label>
+            <p class="hint">Avec la synchronisation, une session peut écrire à une session d'une autre machine, ou la réveiller, pour lui demander ce que seule cette machine peut faire (une clé, un accès, son réseau). Les messages passent par le relais chiffré du pilotage à distance, limité à ces messages : la machine n'est pas pilotable pour autant. Réglable seulement sur la machine elle-même.</p>
+            <label class="check"><input type="checkbox" data-set="csmContext"> <span><b>Dire à chaque session qu'elle tourne dans CSM</b>, avec ses règles : autres sessions en parallèle, ne jamais arrêter CSM, veille et reprise, mémoire, coffre, commits sans signature, analyse Sonar… Donné à Claude au démarrage, à la reprise et après un compactage.</span></label>
+            <label class="check"><input type="checkbox" data-set="rtk"> <span>RTK : moins de tokens sur les commandes de Claude</span></label>
+            <p class="hint">RTK (Rust Token Killer, rtk-ai/rtk, Apache-2.0) filtre la sortie des commandes que lance Claude (git, tests, ls, grep…) avant qu'elle n'arrive dans le contexte : jusqu'à 90 % de tokens en moins. Installé et mis à jour par l'app, actif dans toutes les sessions, anciennes comprises (à leur relance).</p>
+            <p class="hint" id="rtkState"></p>
+            <label class="check"><input type="checkbox" data-set="commitSignature"> <span><span>Signer les commits et les PR faits par Claude</span> (<code>Co-Authored-By: Claude…</code>, <span>« Generated with Claude Code », lien de la session</span>). <span>Décoché : aucune signature.</span></span></label>
+            <label class="check"><input type="checkbox" data-set="spinnerDarija"> <span>Messages d'attente de Claude en darija</span></label>
+            <p class="hint">Pendant que Claude travaille, « Polishing… » ou « Thinking… » deviennent « Kan-khemem a sahbi… », « Sber m3aya chwia… », « Kan7fer f had lcode… ». Décoché : les messages de Claude Code.</p>
+          </div>
+        </details>
+      </section>
+      <section data-st="quota" hidden>
+        <p class="setLead">Tes limites Claude et ce que fait la file d’attente.</p>
+        <div class="setCard">
+          <h3>Affichage</h3>
+          <label class="check"><input type="checkbox" data-set="statusLine"> <span><b>Quotas sous chaque session</b><small class="setHint">5 h et 7 jours, avec l'heure de réinitialisation (si tu n'as pas ta propre barre d'état Claude Code)</small></span></label>
+        </div>
+        <div class="setCard">
+          <h3>File d’attente</h3>
+          <label class="check"><input type="checkbox" data-set="queueQuotaPause"> <span><b>Mettre la file d'attente en pause près de la limite</b><small class="setHint">Limite des 5 h ; reprise à la réinitialisation</small></span></label>
+          <label data-sub="1">Seuil de la pause <select data-set="queueQuotaThreshold"><option value="80">80 %</option><option value="90">90 %</option><option value="95">95 %</option><option value="99">99 %</option></select></label>
+          <label class="check"><input type="checkbox" data-set="queueResumeAfterLimit"> <span><b>Relancer les sessions coupées par la limite</b><small class="setHint">À la réinitialisation, elles reçoivent « continue »</small></span></label>
+        </div>
+        <div class="setCard">
+          <h3>Connexion à Claude</h3>
+          <label class="check"><input type="checkbox" data-set="authReminder"> <span><b>Prévenir avant l'expiration de la connexion à Claude</b><small class="setHint">Et la renouveler en un clic</small></span></label>
+          <label data-sub="1">Prévenir combien de jours avant <input type="number" min="1" max="30" data-set="authWarnDays"></label>
+        </div>
+      </section>
+      <section data-st="quality" hidden>
+        <p class="setLead">Sonar analyse le code écrit par Claude à la fin de chaque tour ; Claude corrige avant de rendre la main.</p>
+        <div class="setCard">
+          <h3>Sonar</h3>
+            <label class="check"><input type="checkbox" data-set="sonar"> <span><b>Analyser le code écrit par Claude</b> à la fin de chaque tour, avec les règles Sonar, sur cette machine. S'il y a des problèmes dans les lignes qu'il vient d'écrire, Claude les corrige avant de rendre la main. Rien n'est envoyé : ni compte, ni serveur. Se règle aussi pour une seule session (clic droit sur la session).</span></label>
+            <label data-sub="1">Corrections demandées à Claude au plus, par tour <input type="number" min="1" max="10" data-set="sonarMaxTries"></label>
+            <label>Règles ignorées <input data-set="sonarIgnore" placeholder="S1220,S3903" spellcheck="false"></label>
+            <p class="hint" id="sonarState"></p>
+        </div>
       </section>
       <section data-st="terminal" hidden>
-        <label>Taille du texte <input type="number" min="9" max="28" data-set="fontSize"></label>
-        <label>Police <input data-set="fontFamily" placeholder="Cascadia Mono, Menlo…" spellcheck="false"></label>
-        <p class="hint">Raccourcis : <kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>−</kbd>/<kbd>0</kbd> pour zoomer.</p>
-        <label class="check"><input type="checkbox" data-set="classicTerminal"> <span>Affichage classique de Claude Code : défilement à la molette, historique gardé et recherche dans le terminal. Décoché : son affichage plein écran, qui gère lui-même le défilement</span></label>
-        <label class="check"><input type="checkbox" data-set="keepScrollback"> <span>Garder l’historique affiché quand Claude Code efface l’écran (compaction, /clear) : il reste en remontant dans le terminal</span></label>
+        <p class="setLead">Lecture et confort du terminal.</p>
+        <div class="setCard">
+          <h3>Texte</h3>
+          <label>Taille du texte <input type="number" min="9" max="28" data-set="fontSize"></label>
+          <label>Police <input data-set="fontFamily" placeholder="Cascadia Mono, Menlo…" spellcheck="false"></label>
+          <p class="hint">Raccourcis : <kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>−</kbd>/<kbd>0</kbd> pour zoomer.</p>
+        </div>
+        <div class="setCard">
+          <h3>Affichage</h3>
+          <label class="check"><input type="checkbox" data-set="classicTerminal"> <span><b>Affichage classique de Claude Code</b><small class="setHint">Molette, historique gardé et recherche dans le terminal ; décoché : son affichage plein écran</small></span></label>
+          <label class="check"><input type="checkbox" data-set="keepScrollback"> <span><b>Garder l'historique quand Claude efface l'écran</b><small class="setHint">Compaction, /clear : il reste en remontant dans le terminal</small></span></label>
+        </div>
       </section>
       <section data-st="security" hidden>
-        <p class="hint"><span>Verrouiller une session : menu ⋯ ou clic droit › « Verrouiller par mot de passe… »</span> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>).</p>
-        <label class="check"><input type="checkbox" data-set="lockOnHide"> <span>Reverrouiller les sessions quand la fenêtre est réduite ou masquée</span></label>
-        <label>Reverrouiller après une inactivité de (minutes, 0 = jamais) <input type="number" min="0" max="600" data-set="autoLockMinutes"></label>
-        <h4>Ordinateur perdu ou volé</h4>
-        <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de CSM et conversations de ses sessions), les autres ne sont pas touchées. Nécessite la synchronisation.</p>
-        <ul id="wipeMachines" class="results"></ul>
-        <p class="hint" id="accountHint" hidden><span>Plus aucune machine sous la main ? Depuis n'importe quel navigateur, avec ton code de synchro : coupe l'accès d'une machine, efface-la, bloque tout ton espace.</span> <a id="accountLink" target="_blank" rel="noopener">Ouvrir la page Mon compte</a></p>
-        <h4>Tout effacer sur cette machine</h4>
-        <p class="hint">Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que CSM a rangés dans le trousseau ou les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de <code>~/.claude</code> ne sont pas touchés. Irréversible.</p>
-        <label class="check"><input type="checkbox" id="wipeOnline"> <span>Effacer aussi mes données en ligne (toutes mes machines perdent alors la synchronisation de ces données)</span></label>
-        <div class="row"><input id="wipeConfirm" aria-label="Confirmation : tape EFFACER" placeholder="Tape EFFACER" autocomplete="off"> <button id="wipeGo" class="danger" disabled>Tout effacer sur cette machine</button></div>
+        <p class="setLead">Verrouillage des sessions et que faire si un ordinateur est perdu.</p>
+        <div class="setCard">
+          <h3>Verrouillage</h3>
+          <p class="hint"><span>Verrouiller une session : menu ⋯ ou clic droit › « Verrouiller par mot de passe… »</span> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd>).</p>
+          <label class="check"><input type="checkbox" data-set="lockOnHide"> <span>Reverrouiller les sessions quand la fenêtre est réduite ou masquée</span></label>
+          <label>Reverrouiller après une inactivité de (minutes, 0 = jamais) <input type="number" min="0" max="600" data-set="autoLockMinutes"></label>
+        </div>
+        <div class="setCard">
+          <h3>Ordinateur perdu ou volé</h3>
+          <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de CSM et conversations de ses sessions), les autres ne sont pas touchées. Nécessite la synchronisation.</p>
+          <ul id="wipeMachines" class="results"></ul>
+          <p class="hint" id="accountHint" hidden><span>Plus aucune machine sous la main ? Depuis n'importe quel navigateur, avec ton code de synchro : coupe l'accès d'une machine, efface-la, bloque tout ton espace.</span> <a id="accountLink" target="_blank" rel="noopener">Ouvrir la page Mon compte</a></p>
+        </div>
+        <details class="setAdv danger">
+          <summary>Tout effacer sur cette machine</summary>
+          <div class="setCard">
+            <p class="hint">Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que CSM a rangés dans le trousseau ou les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de <code>~/.claude</code> ne sont pas touchés. Irréversible.</p>
+            <label class="check"><input type="checkbox" id="wipeOnline"> <span>Effacer aussi mes données en ligne (toutes mes machines perdent alors la synchronisation de ces données)</span></label>
+            <div class="row"><input id="wipeConfirm" aria-label="Confirmation : tape EFFACER" placeholder="Tape EFFACER" autocomplete="off"> <button id="wipeGo" class="danger" disabled>Tout effacer sur cette machine</button></div>
+          </div>
+        </details>
       </section>
       <section data-st="alerts" hidden>
-        <label class="check"><input type="checkbox" data-set="notifications"> <span>Notifications système</span></label>
-        <div class="row"><button type="button" id="notifTest">Tester la notification</button><span id="notifTestResult" class="hint"></span></div>
-        <label>Son <select data-set="sound"><option value="off">Aucun</option><option value="soft">Discret</option><option value="bell">Clochette</option></select> <button type="button" id="soundTest">▶ Tester</button></label>
-        <label class="check"><input type="checkbox" data-set="dnd"> <span>Ne pas déranger (ni notification ni son)</span></label>
-        <label>Rappel si une session attend depuis (minutes, 0 = jamais) <input type="number" min="0" max="600" data-set="waitingMinutes"></label>
-        <label>Alerte si une session travaille depuis plus de (minutes, 0 = jamais) <input type="number" min="0" max="600" data-set="longRunMinutes"></label>
+        <p class="setLead">Être prévenu sans être dérangé.</p>
+        <div class="setCard">
+          <h3>Alertes</h3>
+          <label class="check"><input type="checkbox" data-set="notifications"> <span>Notifications système</span></label>
+          <div class="row setRowBtn"><button type="button" id="notifTest">Tester la notification</button><span id="notifTestResult" class="hint"></span></div>
+          <label>Son <select data-set="sound"><option value="off">Aucun</option><option value="soft">Discret</option><option value="bell">Clochette</option></select> <button type="button" id="soundTest">▶ Tester</button></label>
+          <label class="check"><input type="checkbox" data-set="dnd"> <span><b>Ne pas déranger</b><small class="setHint">Ni notification ni son</small></span></label>
+        </div>
+        <div class="setCard">
+          <h3>Rappels</h3>
+          <label>Rappel si une session attend depuis (minutes, 0 = jamais) <input type="number" min="0" max="600" data-set="waitingMinutes"></label>
+          <label>Alerte si une session travaille depuis plus de (minutes, 0 = jamais) <input type="number" min="0" max="600" data-set="longRunMinutes"></label>
+        </div>
       </section>
-      <section data-st="templates" hidden>
+      <section data-st="templates" data-grp="library" hidden>
         <p class="hint">Un modèle mémorise dossier, nom, modèle, mode, worktree, groupe et premier prompt. Créer : « Enregistrer comme modèle » dans la fenêtre Nouvelle session.</p>
         <ul id="tplList" class="results"></ul>
       </section>
@@ -564,7 +622,7 @@
           </ol>
         </details>
       </section>
-      <section data-st="schedules" hidden>
+      <section data-st="schedules" data-grp="library" hidden>
         <p class="hint">Envoyer un prompt à une session, ou lancer un modèle de session, à une heure donnée. Session occupée ou en pause de quota : le prompt attend dans sa file. L'app doit être ouverte (une échéance manquée depuis moins de 2 h est rattrapée au démarrage).</p>
         <ul id="schList" class="results"></ul>
         <form id="schForm" class="schForm">
@@ -580,6 +638,15 @@
         </form>
       </section>
       <section data-st="memory" hidden>
+        <p class="setLead">Ce que tes sessions retiennent d’une fois sur l’autre.</p>
+        <div class="setCard memChoice">
+          <h3>Mémoire IA</h3>
+            <label class="check"><input type="checkbox" data-set="memoryAI"> <span><b>Mémoire IA</b> (recommandé) : à la fin de chaque session, Haiku écrit un résumé fiable (sujet, état réel, prochaine étape) et retient les décisions, corrections et choses à faire. La session suivante du dossier le reçoit, et Claude peut chercher dans toute la mémoire. Coût : une petite part de ton quota, une fois par session.</span></label>
+            <p class="hint" id="memAiState"></p>
+            <p class="hint" id="memClaudeMem" hidden>claude-mem reste actif dans Claude Code lancé hors de l'app (console, terminal). Dans les sessions de l'app, il est coupé : la mémoire IA le remplace.</p>
+            <p class="hint" id="memSuggest" hidden><span>Tes autres machines utilisent claude-mem.</span> <button type="button" id="memSuggestBtn">Installer et utiliser claude-mem</button></p>
+            <p class="hint" id="memEngineInfo">Seulement pour les sessions lancées par l'app. Avec la synchro, la mémoire est partagée chiffrée entre tes machines.</p>
+        </div>
         <div class="memTop"><!-- explication et filtres épinglés en haut : un seul défilement, celui de la page -->
         <p class="hint">Ce que Claude retient d'une session à l'autre. Corrige une fiche fausse, ajoute une note « À retenir » (donnée à Claude en premier dans ce dossier), ou oublie une fiche : les changements suivent la synchro.</p>
         <div class="memBar">
@@ -592,11 +659,11 @@
         <ul id="memList" class="results"></ul>
         <div id="memEdit" hidden></div>
       </section>
-      <section data-st="prompts" hidden>
+      <section data-st="prompts" data-grp="library" hidden>
         <p class="hint">Snippets réutilisables, insérés dans la session active depuis la palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>) ou le menu ⋯.</p>
         <button type="button" id="openPrompts">Ouvrir la bibliothèque de prompts</button>
       </section>
-      <section data-st="extensions" hidden>
+      <section data-st="extensions" data-grp="library" hidden>
         <p class="hint">Une extension est un fichier <code>.csm.json</code> qui ajoute des modèles de session, des prompts et des types de session (un affichage dédié et des actions), sans rien exécuter dans l'app. Partage-le en privé ; un plugin Claude Code peut aussi en fournir. Glisse un fichier ici ou :</p>
         <div class="row"><button type="button" id="extImport" class="primary">Importer un fichier…</button><input type="file" id="extFile" aria-label="Fichier d’extension à importer" accept=".json,application/json" multiple hidden></div>
         <div class="row extUrlRow"><input type="url" id="extUrl" placeholder="ou un lien : https://github.com/compte/depot (fichier, dossier, dépôt ou gist)" spellcheck="false" autocomplete="off" aria-label="Lien de l'extension"><button type="button" id="extUrlGo">Importer le lien</button></div>
@@ -604,7 +671,7 @@
         <ul id="extsList" class="results extList"></ul>
         <p class="hint"><a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/docs/extensions.md" target="_blank" rel="noopener">Créer une extension : le format</a></p>
       </section>
-      <section data-st="transfer" hidden>
+      <section data-st="transfer" data-grp="maint" hidden>
         <p class="hint">Pour changer d’ordinateur sans synchronisation : un fichier avec toutes les sessions de cette machine (noms, dossiers, groupes, options), leurs conversations, les groupes, les modèles, les extensions importées et la mémoire des sessions. Copie-le sur le nouvel ordinateur (clé USB, cloud…) et importe-le ici. Rien n’est envoyé sur internet.</p>
         <h4>Exporter</h4>
         <label class="check"><input type="checkbox" id="trConv" checked> <span>Avec les conversations (reprises avec « Reprendre » sur l’autre ordinateur)</span></label>
@@ -650,8 +717,15 @@
           <p class="syncMeta"><span id="syncMachCount"></span><span id="syncRecv"></span></p>
         </div>
         <p id="syncStatus" class="hint"></p>
+        <fieldset class="syncWhat" id="machinesBox">
+          <legend>Machines</legend>
+          <div id="usageBar" class="usageBar" hidden><div><span></span></div><small></small></div>
+          <ul id="machineList" class="results machCards"></ul>
+          <button type="button" id="machAdd" class="machAdd"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><b>Ajouter une machine</b><small>Saisir ce code sur l'autre machine</small></button>
+          <p class="hint">« Retirer » enlève une machine de la liste, mais elle garde le code : pour lui couper vraiment l'accès, change de code. L'ancien espace est alors effacé du serveur, et tu saisis le nouveau code sur tes autres machines.</p>
+        </fieldset>
         <fieldset class="syncWhat">
-          <legend>À synchroniser</legend>
+          <legend>Quoi synchroniser</legend>
           <label class="sw"><input type="checkbox" role="switch" checked disabled><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Sessions</b><small>Nom, dossier, modèle, groupe de chaque session, épinglage, couleur</small></span></label>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncTranscripts"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Conversations</b><small>Historique et contexte, chiffrés</small></span></label>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncGroups"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Groupes</b><small>Groupes vides compris, dans l'ordre</small></span></label>
@@ -661,15 +735,12 @@
           <p id="plugWarning" class="hint bad" hidden></p>
           <div id="plugPending" hidden><p class="hint"><b>Plugins à valider</b></p><ul id="plugList" class="results"></ul></div>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncExtensions"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Extensions importées</b><small>Installées sur les autres machines, chiffrées</small></span></label>
-          <label class="sw"><input type="checkbox" role="switch" data-set="syncSessionMemory"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Mémoire des sessions</b><small>Celle choisie dans Réglages › Général, et ce choix lui-même, chiffrés</small></span></label>
-        </fieldset>
-        <fieldset class="syncWhat">
-          <legend>Configuration de Claude (chiffrée, la plus récente gagne)</legend>
+          <label class="sw"><input type="checkbox" role="switch" data-set="syncSessionMemory"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Mémoire des sessions</b><small>Celle choisie dans Réglages › Mémoire, et ce choix lui-même, chiffrés</small></span></label>
+          <h4 class="setSub">Configuration de Claude (chiffrée, la plus récente gagne)</h4>
           <label class="check"><input type="checkbox" data-set="syncClaudeRules"> <span>Règles : ~/.claude/CLAUDE.md et les fichiers .md à côté (importés avec @), ~/.claude/rules</span></label>
           <label class="check"><input type="checkbox" data-set="syncClaudeSkills"> <span>Skills : ~/.claude/skills</span></label>
           <label class="check"><input type="checkbox" data-set="syncClaudeAgents"> <span>Agents et commandes : ~/.claude/agents, ~/.claude/commands</span></label>
           <label class="check"><input type="checkbox" data-set="syncClaudeMemory"> <span>Notes de Claude Code : les dossiers memory/ de ~/.claude/projects, que Claude écrit lui-même (projets situés au même endroit sous le dossier personnel)</span></label>
-          <label class="check"><input type="checkbox" data-set="claudeSyncReview"> <span>Me demander avant d'appliquer les règles, skills, agents, commandes et plugins reçus (sinon tout s'applique seul ; ils guident et peuvent faire exécuter du code par Claude)</span></label>
           <p class="hint">Un fichier remplacé ou supprimé sur cette machine est d'abord copié dans le dossier de données de l'app (claude-sync-backup, gardé 30 jours). Jamais d'écriture à travers un lien ni hors de ~/.claude. Les skills installées par des plugins ne sont pas concernées.</p>
           <p class="hint warn" id="cfWarning" hidden></p>
           <details id="cfReview">
@@ -680,42 +751,38 @@
             <ul id="cfLogList" class="results"></ul>
           </details>
         </fieldset>
-        <fieldset class="syncWhat" id="remoteBox">
-          <legend>Pilotage à distance</legend>
-          <label class="check"><input type="checkbox" data-set="remoteControl"> <span>Autoriser le contrôle à distance de cette machine : depuis CSM sur tes autres machines (bouton en haut de la barre latérale), elles affichent et pilotent tout CSM d'ici, en direct. Chiffré de bout en bout, aucun port ouvert. Seulement modifiable ici.</span></label>
-          <p class="hint" id="remoteState"></p>
-          <div id="remoteWeb">
-            <p class="hint">Depuis un navigateur sans CSM : choisis un mot de passe (12 caractères au moins), puis garde le lien dans tes favoris.</p>
-            <div class="row"><input id="remotePw" aria-label="Mot de passe d’accès web" type="password" autocomplete="new-password" placeholder="Mot de passe d'accès web" spellcheck="false"><button type="button" id="remotePwSet">Enregistrer</button><button type="button" id="remotePwOff" class="danger">Couper l'accès web</button></div>
-            <div class="row" id="remoteLinkRow" hidden><input id="remoteLink" aria-label="Lien d’accès web" readonly><button type="button" id="remoteLinkCopy">Copier le lien</button></div>
-          </div>
-        </fieldset>
-        <fieldset class="syncWhat" id="machinesBox">
-          <legend>Machines</legend>
-          <div id="usageBar" class="usageBar" hidden><div><span></span></div><small></small></div>
-          <ul id="machineList" class="results machCards"></ul>
-          <button type="button" id="machAdd" class="machAdd"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><b>Ajouter une machine</b><small>Saisir ce code sur l'autre machine</small></button>
-          <p class="hint">« Retirer » enlève une machine de la liste, mais elle garde le code : pour lui couper vraiment l'accès, change de code. L'ancien espace est alors effacé du serveur, et tu saisis le nouveau code sur tes autres machines.</p>
-          <button type="button" id="syncRotate" class="danger">Changer de code (couper l'accès d'une machine)…</button>
-        </fieldset>
-        <label>Synchroniser automatiquement <select data-set="syncMinutes"><option value="5">toutes les 5 minutes</option><option value="10">toutes les 10 minutes</option><option value="30">toutes les 30 minutes</option><option value="60">toutes les heures</option></select></label>
-        <p class="hint">Ce que tu modifies sur cette machine part tout de suite ; l'intervalle règle la récupération des changements des autres machines. « Synchroniser maintenant » reste disponible.</p>
-        <details>
+        <details class="setAdv">
           <summary>Avancé</summary>
-          <label>Nom de cette machine <input data-set="syncMachine" id="syncMachine" spellcheck="false"></label>
-          <label>Racines de dossiers (une par ligne, alias=chemin)
-            <textarea data-set="syncRoots" rows="3" spellcheck="false" placeholder="code=D:\dev&#10;pro=~/Travail"></textarea></label>
-          <p class="hint">Le dossier personnel est reconnu tout seul ({home}). Déclare le même alias sur chaque machine pour les dossiers rangés ailleurs (ex. code=D:\dev sur le PC, code=~/dev sur le Mac).</p>
-          <label>Serveur de synchro <input data-set="syncServer" id="syncServer" spellcheck="false" placeholder="https://…"></label>
-          <p class="hint">Vide = serveur par défaut. Pour héberger le tien, voir sync-worker/ dans le dépôt.</p>
+          <div class="setCard">
+          <label>Synchroniser automatiquement <select data-set="syncMinutes"><option value="5">toutes les 5 minutes</option><option value="10">toutes les 10 minutes</option><option value="30">toutes les 30 minutes</option><option value="60">toutes les heures</option></select></label>
+          <p class="hint">Ce que tu modifies sur cette machine part tout de suite ; l'intervalle règle la récupération des changements des autres machines. « Synchroniser maintenant » reste disponible.</p>
+            <label class="check"><input type="checkbox" data-set="claudeSyncReview"> <span>Me demander avant d'appliquer les règles, skills, agents, commandes et plugins reçus (sinon tout s'applique seul ; ils guident et peuvent faire exécuter du code par Claude)</span></label>
+            <label>Nom de cette machine <input data-set="syncMachine" id="syncMachine" spellcheck="false"></label>
+            <label>Racines de dossiers (une par ligne, alias=chemin)
+              <textarea data-set="syncRoots" rows="3" spellcheck="false" placeholder="code=D:\dev&#10;pro=~/Travail"></textarea></label>
+            <p class="hint">Le dossier personnel est reconnu tout seul ({home}). Déclare le même alias sur chaque machine pour les dossiers rangés ailleurs (ex. code=D:\dev sur le PC, code=~/dev sur le Mac).</p>
+            <label>Serveur de synchro <input data-set="syncServer" id="syncServer" spellcheck="false" placeholder="https://…"></label>
+            <p class="hint">Vide = serveur par défaut. Pour héberger le tien, voir sync-worker/ dans le dépôt.</p>
+            <div class="setRowBtn"><button type="button" id="syncRotate" class="danger">Changer de code (couper l'accès d'une machine)…</button></div>
+          </div>
+          <fieldset class="syncWhat" id="remoteBox">
+            <legend>Pilotage à distance</legend>
+            <label class="check"><input type="checkbox" data-set="remoteControl"> <span>Autoriser le contrôle à distance de cette machine : depuis CSM sur tes autres machines (bouton en haut de la barre latérale), elles affichent et pilotent tout CSM d'ici, en direct. Chiffré de bout en bout, aucun port ouvert. Seulement modifiable ici.</span></label>
+            <p class="hint" id="remoteState"></p>
+            <div id="remoteWeb">
+              <p class="hint">Depuis un navigateur sans CSM : choisis un mot de passe (12 caractères au moins), puis garde le lien dans tes favoris.</p>
+              <div class="row"><input id="remotePw" aria-label="Mot de passe d’accès web" type="password" autocomplete="new-password" placeholder="Mot de passe d'accès web" spellcheck="false"><button type="button" id="remotePwSet">Enregistrer</button><button type="button" id="remotePwOff" class="danger">Couper l'accès web</button></div>
+              <div class="row" id="remoteLinkRow" hidden><input id="remoteLink" aria-label="Lien d’accès web" readonly><button type="button" id="remoteLinkCopy">Copier le lien</button></div>
+            </div>
+          </fieldset>
         </details>
       </section>
-      <section data-st="diag" hidden>
+      <section data-st="diag" data-grp="maint" hidden>
         <pre id="diagOut" class="mono">…</pre>
         <button type="button" id="diagCopy">Copier le rapport</button>
         <button type="button" id="diagRefresh">Actualiser</button>
       </section>
-      <section data-st="logs" hidden>
+      <section data-st="logs" data-grp="maint" hidden>
         <div class="row"><input id="logFilter" aria-label="Filtrer les journaux" placeholder="Filtrer les journaux…"><button type="button" id="logRefresh">Actualiser</button></div>
         <pre id="logOut" class="mono logs"></pre>
       </section>

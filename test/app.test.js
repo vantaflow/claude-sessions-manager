@@ -490,11 +490,12 @@ test('synchro : créer un code l’affiche en clair, prêt à copier', async () 
 
 test('réglages : mémoire au choix, demandes programmées, fichiers reçus', async () => {
   try {
-    await win.evaluate(() => window.csmFeatures.openSettings('general'));
+    await win.evaluate(() => window.csmFeatures.openSettings('memory')); // mémoire IA : page Mémoire (3.98)
     await win.waitForSelector('[data-set=memoryAI]');
     assert.equal(await win.isChecked('[data-set=memoryAI]'), true, 'mémoire IA cochée par défaut');
     assert.equal(await win.isChecked('[data-set=queueQuotaPause]'), true);
-    await win.click('.setNav [data-st=schedules]');
+    await win.click('.setNav [data-grp=library]'); // Bibliothèque › Tâches programmées (sous-onglet, 3.98)
+    await win.click('.setSubTabs [data-sub=schedules]');
     await win.waitForSelector('#schForm');
     await win.fill('#schForm [name=name]', 'Revue du matin');
     await win.fill('#schForm [name=text]', 'relis le dépôt');
