@@ -176,9 +176,13 @@
                 <Border x:Name="BranchBadge" Background="{DynamicResource AccentSoft}" CornerRadius="4" Padding="7,1" Margin="6,0,0,0" Visibility="Collapsed">
                   <TextBlock x:Name="BranchText" Foreground="{DynamicResource Branch}" FontSize="11" FontFamily="{StaticResource MonoFont}"/>
                 </Border>
-                <Border x:Name="StateBadge" CornerRadius="4" Padding="7,1" Margin="6,0,0,0">
-                  <TextBlock x:Name="StateText" FontSize="11"/>
-                </Border>
+                <!-- statut, et dessous la pastille Sonar (3.96) -->
+                <StackPanel Margin="6,0,0,0" VerticalAlignment="Center">
+                  <Border x:Name="StateBadge" CornerRadius="4" Padding="7,1">
+                    <TextBlock x:Name="StateText" FontSize="11"/>
+                  </Border>
+                  <Button x:Name="BtnSonar" Style="{StaticResource Ghost}" Visibility="Collapsed" Click="OnSonar" FontSize="10" Padding="6,0" Margin="0,2,0,0" HorizontalAlignment="Left" BorderBrush="{DynamicResource Line}" BorderThickness="1"/>
+                </StackPanel>
               </StackPanel>
               <TextBlock x:Name="Subtitle" Foreground="{DynamicResource Muted}" FontSize="12" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>

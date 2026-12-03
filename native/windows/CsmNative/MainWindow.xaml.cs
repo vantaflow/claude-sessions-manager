@@ -81,6 +81,26 @@ public partial class MainWindow : Window
     }
     DataTemplate fullTemplate = null!;
     GroupStyle groupStyle = null!;
+    // pastille Sonar sous le statut (3.85, placée dessous en 3.96) : état de l'analyse de fin de tour, clic = analyser
+    bool SonarOn(SessionItem it) => it.Data["sonar"] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : (bool?)settings["sonar"] == true;
+    void RenderSonar(SessionItem? it)
+    {
+        if (it is null || !SonarOn(it)) { BtnSonar.Visibility = Visibility.Collapsed; return; }
+        var st = it.Data["sonarState"] as JsonObject; var state = (string?)st?["state"] ?? "";
+        BtnSonar.Visibility = Visibility.Visible;
+        BtnSonar.Content = state switch { "running" => "Sonar…", "ok" => "Sonar ✓", "issues" => $"Sonar · {(int?)st?["n"] ?? 0}", "error" => "Sonar : erreur", _ => "Sonar" };
+        BtnSonar.SetResourceReference(ForegroundProperty, state switch { "ok" => "Ok", "issues" or "error" => "Warn", "running" => "Work", _ => "Muted" });
+        BtnSonar.ToolTip = state == "issues"
+            ? string.Join("\n", (st?["issues"] as JsonArray ?? []).Select(i => $"{(string?)i?["f"]}:{(int?)i?["l"]} [{(string?)i?["r"]}] {(string?)i?["m"]}")) + "\n\nCliquer pour relancer l'analyse"
+            : state == "error" ? $"{(string?)st?["message"]}\n\nCliquer pour relancer l'analyse"
+            : "Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour analyser maintenant les fichiers modifiés.";
+    }
+    async void OnSonar(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } it || (string?)it.Data["sonarState"]?["state"] == "running") return;
+        await Try(() => server.Api(HttpMethod.Post, $"/api/sessions/{it.Id}/sonar"));
+    }
+
     internal void ApplySettings(JsonNode? st)
     {
         if (st is JsonObject o) settings = (JsonObject)o.DeepClone();
@@ -123,7 +143,7 @@ public partial class MainWindow : Window
             await server.EnsureRunningAsync();
             await server.ConnectAsync();
             SessionItem.Shared = id => Collab.CollabOf(id).Count > 0;
-            _ = Collab.Refresh(this);
+            await Collab.Refresh(this);
             VersionText.Text = server.Version;
             StatusText.Text = "";
             await LoadQuota();
@@ -136,6 +156,12 @@ public partial class MainWindow : Window
             _ = WatchServer();
             // premier lancement (aucune session, jamais accueilli) : fenêtre Bienvenue
             if ((bool?)st?["onboarded"] != true && items.Count == 0) new WelcomeWindow(this).ShowDialog();
+            // 3.93 : nom demandé une fois aux utilisateurs de la synchro (vu par leurs contacts et l'administrateur du serveur)
+            else if ((string?)st?["syncCode"] is { Length: > 0 } && (bool?)Collab.D["identity"]?["chosen"] == false)
+            {
+                var n = Ui.Ask(this, "Choisis ton nom", "Ton nom : celui que voient tes contacts (Réglages › Collaboration) et l'administrateur de ton serveur de synchronisation. Modifiable à tout moment.", (string?)Collab.D["identity"]?["name"] ?? "");
+                if (n is { Length: >= 2 }) await Try(() => server.Api(HttpMethod.Put, "/api/salons/identity", new { name = n }));
+            }
         }
         catch (Exception e) { StatusText.Text = e.Message; }
     }
@@ -202,6 +228,10 @@ public partial class MainWindow : Window
                 break;
             case "collabAsk": // message retenu (dangereux) : Réglages › Collaboration pour décider
                 tray.Toast($"{((string?)m["dir"] == "in" ? "Message de" : "Message pour")} {(string?)m["who"]} à valider", string.Join(", ", (m["why"] as JsonArray ?? []).Select(x => (string?)x)) + " — Réglages › Collaboration", () => new SettingsWindow(this, "Collaboration").ShowDialog());
+                break;
+            case "wipe": // effacement de cette machine (Réglages › Sécurité, ou ordre à distance) : le serveur s'arrête puis repart vierge
+                StatusText.Text = (string?)m["phase"] == "done" ? "Effacé. Redémarrage…" : "Effacement en cours…";
+                if ((string?)m["phase"] == "done") { items.Clear(); terms.Clear(); early.Clear(); RenderPanes(); }
                 break;
             case "newdev": // une nouvelle machine a rejoint l'espace de synchro (3.95)
                 tray.Toast("Nouvelle machine dans ta synchronisation", $"« {(string?)m["name"] ?? (string?)m["dev"]} » vient de rejoindre ton espace. Si ce n'est pas toi : Réglages › Sécurité, ou la page Mon compte.");
@@ -502,6 +532,7 @@ public partial class MainWindow : Window
         BranchBadge.Visibility = it?.Branch.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         BranchText.Text = it != null ? $"⎇ {it.Branch}" : "";
         StateText.Text = it?.StatusLabel ?? "";
+        RenderSonar(it);
         StateText.Foreground = it?.StateBrush ?? Brushes.Transparent;
         StateBadge.Background = it == null ? Brushes.Transparent : new SolidColorBrush(Color.FromArgb(0x24, ((SolidColorBrush)it.StateBrush).Color.R, ((SolidColorBrush)it.StateBrush).Color.G, ((SolidColorBrush)it.StateBrush).Color.B));
         Subtitle.Text = it == null ? "" : string.Join(" · ", new[] { SessionItem.Tilde(it.Cwd), it.Model, it.Mode }.Where(x => x.Length > 0));
@@ -726,6 +757,7 @@ public partial class MainWindow : Window
         menu.Items.Add(Item("Mettre en veille", () => Post(it.Id, "sleep"), it.Alive && it.Status is not ("working" or "attention")));
         menu.Items.Add(Item(it.NoSleep ? "Autoriser la mise en veille" : "Ne jamais mettre en veille", () => Meta(it.Id, new { noSleep = !it.NoSleep })));
         menu.Items.Add(Item("Plafond de quota…", () => { Dialogs.QuotaStop(this, it); return Task.CompletedTask; }));
+        menu.Items.Add(Item(SonarOn(it) ? "Désactiver l’analyse Sonar pour cette session" : "Activer l’analyse Sonar pour cette session", () => Meta(it.Id, new { sonar = !SonarOn(it) })));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Fermer", () => CloseSession(it), kbd: "Ctrl+Alt+W"));
         return menu;

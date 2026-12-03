@@ -34,6 +34,11 @@ public sealed class SettingsWindow : Screen
         ("Général", "trustFolders", "Faire confiance au dossier de chaque session", "bool", "", "Claude Code ne demande plus « Do you trust the files in this folder? » au lancement d'une session : son dossier est approuvé d'avance, quel qu'il soit."),
         ("Général", "spinnerDarija", "Messages d'attente de Claude en darija", "bool", "", "Pendant que Claude travaille, « Polishing… » ou « Thinking… » deviennent « Kan-khemem a sahbi… », « Sber m3aya chwia… », « Kan7fer f had lcode… »."),
         ("Général", "peerMessages", "Accepter les messages entre sessions", "bool", "", "Une session reçoit les messages de tes autres sessions même si leurs modes d'autorisation diffèrent (par exemple bypass et auto)."),
+        ("Général", "peerMachines", "Aussi avec les sessions de mes autres machines", "bool", "", "Avec la synchronisation, une session peut écrire à une session d'une autre machine, ou la réveiller, pour lui demander ce que seule cette machine peut faire (une clé, un accès, son réseau)."),
+        ("Général", "csmContext", "Dire à chaque session qu'elle tourne dans CSM", "bool", "", "Avec ses règles : autres sessions en parallèle, ne jamais arrêter CSM, veille et reprise, mémoire, coffre, commits sans signature."),
+        ("Général", "sonar", "Qualité du code (Sonar) : analyser le code écrit par Claude à la fin de chaque tour", "bool", "", "Règles Sonar, sur cette machine. S'il y a des problèmes dans les lignes qu'il vient d'écrire, Claude les corrige avant de rendre la main. Le moteur s'installe à la première activation (environ 250 Mo, une seule fois)."),
+        ("Général", "sonarMaxTries", "Sonar : corrections demandées à Claude au plus, par tour", "int", "1,10", ""),
+        ("Général", "sonarIgnore", "Sonar : règles ignorées", "text", "", "Par exemple S1220,S3903."),
         ("Général", "rtk", "RTK : moins de tokens sur les commandes de Claude", "bool", "", ""),
         ("Général", "chromeAll", "Claude in Chrome dans toutes les sessions", "bool", "", "Lance chaque session avec --chrome : Claude peut piloter Chrome (extension Claude in Chrome requise)."),
         ("Général", "remoteAll", "Rendre toutes les sessions joignables (Remote Control)", "bool", "", "Chaque session apparaît dans l'app Claude (onglet Code) et sur claude.ai/code, et reçoit les messages des sessions de tes autres machines."),
@@ -147,6 +152,7 @@ public sealed class SettingsWindow : Screen
         switch (tab)
         {
             case "Synchronisation": blocks.Insert(0, SyncBox()); break;
+            case "Sécurité": blocks.Add(Security.Panel(main, this)); break; // effacement à distance, Mon compte, Tout effacer (3.92+)
             case "Modèles": blocks.Add(SettingsParts.Templates(main, this)); break;
             case "Prompts": blocks.Add(Ui.Btn("Ouvrir la bibliothèque de prompts", (_, _) => new PromptsWindow(main).ShowDialog())); break;
             case "Extensions": blocks.Add(SettingsParts.Extensions(main, this)); blocks.Add(Ui.Btn("Skills disponibles…", (_, _) => new SkillsWindow(main).ShowDialog())); break;
