@@ -340,7 +340,7 @@ test('vue partagée : envoi groupé mis en file quand les sessions affichées tr
     await win.press('#sbText', 'Enter');
     for (const id of ids) await win.waitForFunction(([id, t]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(t)) return true; return false; }, [id, 'echo: apres-groupe'], { timeout: 30000 });
   } catch (e) {
-    const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 10); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
+    const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 10); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { cols: terms.get(id).term.cols, px: Math.round(terms.get(id).el.getBoundingClientRect().width), name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
     throw new Error(e.message + ' — ' + JSON.stringify(diag));
   } finally { await win.click('[data-layout="1"]'); }
 });
@@ -490,8 +490,8 @@ test('synchro : créer un code l’affiche en clair, prêt à copier', async () 
 
 test('réglages : mémoire au choix, demandes programmées, fichiers reçus', async () => {
   try {
-    await win.evaluate(() => window.csmFeatures.openSettings('memory')); // mémoire IA : page Mémoire (3.98)
-    await win.waitForSelector('[data-set=memoryAI]');
+    await win.evaluate(() => window.csmFeatures.openSettings('general'));
+    await win.waitForSelector('[data-set=memoryAI]', { state: 'attached' }); // page Mémoire depuis la 3.98
     assert.equal(await win.isChecked('[data-set=memoryAI]'), true, 'mémoire IA cochée par défaut');
     assert.equal(await win.isChecked('[data-set=queueQuotaPause]'), true);
     await win.click('.setNav [data-grp=library]'); // Bibliothèque › Tâches programmées (sous-onglet, 3.98)
