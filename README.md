@@ -6,6 +6,10 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ![Claude Sessions : sessions par groupe avec leur état, terminal de la session active, quotas en bas de la barre latérale](docs/img/app-dark.png)
 
+### Nouveautés (3.97.0)
+
+- **Envoyer un fichier à un contact** (Réglages › Collaboration, bouton 📎 ou glisser-déposer sur sa fiche) : chiffré de bout en bout, déposé sur le serveur de synchro (24 h au plus, 100 Mo par fichier), proposé à ton contact qui l'**enregistre** (dans le dossier de sa session liée, ses Téléchargements ou ailleurs) ou le **refuse** ; rien n'arrive chez lui sans son accord, et l'empreinte du fichier est vérifiée. Claude peut aussi joindre un fichier de son projet à un message (« envoie le schéma à Karim ») ; un fichier hors du projet ou de secrets attend ton accord.
+
 ### Nouveautés (3.96.0)
 
 - **Collaboration repensée** : contacts ajoutés par un **code court** et acceptés des deux côtés ; **Partager avec…** et **Demander de l'aide…** dans le menu de chaque session ; « demande à la session Front de Karim… » ; les sessions discutent seules et **seul le dangereux te revient** (messages et actions contrôlés) ; une session partagée n'accède jamais au coffre, à la mémoire de CSM ni à tes autres projets.
@@ -452,6 +456,7 @@ Claude Code sait rendre une session locale pilotable depuis l'**app Claude** (iO
     - **message envoyé** qui contient un secret, un chemin hors du dossier de la session ou le nom d'une autre de tes sessions : retenu jusqu'à ton accord ;
     - **actions** de ta session pendant qu'elle traite la demande d'un contact (garde-fou à chaque outil) : effacement, `git push` ou réécriture d'historique, déploiement, commande système, fichier hors du dossier du projet ou fichier de secrets → Claude Code te demande ;
     - **jamais, même avec ton accord** : une session partagée ne reçoit ni le coffre (PAT, variables) ni la mémoire de CSM, ne voit pas tes autres sessions, et ne peut pas appeler CSM ni lire ses données ou les secrets de la machine (clés SSH…). Partager ou retirer une session la relance à son prochain repos, et aucun message de contact ne lui est livré avant.
+  - **Fichiers** (3.97) : **📎 Envoyer un fichier…** sur la fiche d'un contact (ou glisser-déposer), 100 Mo au plus. Le fichier est chiffré par morceaux (AES-256-GCM, clé tirée au hasard, transmise dans l'annonce chiffrée et signée), déposé sur le serveur de synchro (24 h au plus, effacé dès qu'il est enregistré ou refusé). Ton contact le voit dans **Fichiers reçus** : **Enregistrer** (dossier de sa session liée, sinon Téléchargements), **Ailleurs…** ou **Refuser** ; son nom est nettoyé (aucun chemin), il n'écrase jamais un fichier existant, et son empreinte est vérifiée avant l'enregistrement. Claude peut joindre un fichier de son projet (paramètre `fichier` de l'outil `ami`) ; un fichier hors du dossier de la session ou de secrets (`.env`, clés) attend ton accord.
   - **Travail à deux** : les consignes données aux sessions : chacune ne modifie que sa partie ; proposer avant de toucher ce qui concerne l'autre (route, format, table, fichier commun) et attendre son accord ; ne jamais casser l'autre en premier ; annoncer ce qui est fait.
   - **Fiche d'un contact** : en ligne ou non, vérifié ou non (après comparaison des empreintes), **Échanges** (les sessions des deux côtés, ce que chacune fait, le fil des messages), **⋯** : réglage des questions, pause, retirer le contact.
   - **Sécurité inchangée** : messages et activité chiffrés de bout en bout (AES-256-GCM) et signés (Ed25519), usurpation refusée, 30 messages par heure au plus dans chaque sens ; un message d'un contact arrive comme la demande d'un collaborateur, jamais comme ton ordre.
