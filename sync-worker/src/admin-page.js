@@ -2,7 +2,7 @@
 // texte venu du serveur est échappé. Connexion (mot de passe + code TOTP en 6 cases), puis tableau de bord : chiffres
 // clés (filtres), recherche, espaces en cartes (machines en ligne / hors ligne, ordres d'effacement), actions avec
 // fenêtres de confirmation, notifications, durée de session restante. Thème clair ou sombre selon le système.
-export const ADMIN_PAGE = configured => String.raw`<!doctype html>
+export const ADMIN_PAGE = (configured, withPassword = true) => String.raw`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Administration · Claude Sessions Manager</title>
 <style>
@@ -78,8 +78,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <form class="card" id="loginForm" novalidate>
     <div class="brand"><div class="logo" aria-hidden="true">CS</div><div><h1>Administration</h1><p>Serveur de synchro · Claude Sessions Manager</p></div></div>
     <div class="stack">
-      <div class="field"><label for="pw">Mot de passe</label>
-        <div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password" required><button type="button" class="eye" id="eye" aria-label="Afficher le mot de passe">Afficher</button></div></div>
+      <div class="field" id="pwField"${withPassword ? '' : ' hidden'}><label for="pw">Mot de passe</label>
+        <div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password"${withPassword ? ' required' : ''}><button type="button" class="eye" id="eye" aria-label="Afficher le mot de passe">Afficher</button></div></div>
       <div class="field"><label id="otpL">Code à 6 chiffres <span class="muted small">(application d'authentification)</span></label>
         <div class="otp" role="group" aria-labelledby="otpL"></div></div>
       <button class="btn pri" id="go" type="submit" style="justify-content:center">Se connecter</button>
@@ -108,7 +108,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-var CONFIGURED = ${configured ? 'true' : 'false'};
+var CONFIGURED = ${configured ? 'true' : 'false'}, WITH_PASSWORD = ${withPassword ? 'true' : 'false'};
 var $ = function (s) { return document.querySelector(s); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var ONLINE = 5 * 60e3, DAY = 864e5;
@@ -142,19 +142,19 @@ function showLogin(msg) {
   $('#app').hidden = true; $('#login').hidden = false;
   var e = $('#err'); e.textContent = msg || ''; e.classList.toggle('on', !!msg);
   cells.forEach(function (c) { c.value = ''; });
-  setTimeout(function () { ($('#pw').value ? cells[0] : $('#pw')).focus(); }, 30);
+  setTimeout(function () { (!WITH_PASSWORD || $('#pw').value ? cells[0] : $('#pw')).focus(); }, 30);
 }
 $('#loginForm').addEventListener('submit', async function (e) {
   e.preventDefault();
   var err = $('#err'), go = $('#go');
-  if (!$('#pw').value) { err.textContent = 'Saisis ton mot de passe.'; err.classList.add('on'); $('#pw').focus(); return; }
+  if (WITH_PASSWORD && !$('#pw').value) { err.textContent = 'Saisis ton mot de passe.'; err.classList.add('on'); $('#pw').focus(); return; }
   if (code().length !== 6) { err.textContent = 'Saisis les 6 chiffres affichés par ton application.'; err.classList.add('on'); (cells.find(function (c) { return !c.value; }) || cells[0]).focus(); return; }
   go.disabled = true; go.textContent = 'Connexion…'; err.classList.remove('on');
   try {
-    await api('login', { password: $('#pw').value, code: code() });
+    await api('login', WITH_PASSWORD ? { password: $('#pw').value, code: code() } : { code: code() });
     $('#pw').value = ''; expires = Date.now() + 30 * 60e3; enter();
   } catch (x) {
-    err.textContent = x.status === 429 ? 'Trop d’essais : attends un quart d’heure avant de réessayer.' : x.status === 401 ? 'Mot de passe ou code incorrect. Le code change toutes les 30 secondes.' : x.status === 503 ? 'Backoffice pas encore configuré sur ce serveur.' : 'Connexion impossible : ' + x.message;
+    err.textContent = x.status === 429 ? 'Trop d’essais : attends un quart d’heure avant de réessayer.' : x.status === 401 ? (WITH_PASSWORD ? 'Mot de passe ou code incorrect.' : 'Code incorrect.') + ' Le code change toutes les 30 secondes.' : x.status === 503 ? 'Backoffice pas encore configuré sur ce serveur.' : 'Connexion impossible : ' + x.message;
     err.classList.add('on'); cells.forEach(function (c) { c.value = ''; }); cells[0].focus();
   } finally { go.disabled = false; go.textContent = 'Se connecter'; }
 });

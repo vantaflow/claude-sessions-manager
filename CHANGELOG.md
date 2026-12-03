@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.93.4] — 2026-12-03
+### Ajouté
+- Serveur de synchro : connexion au backoffice avec le seul code TOTP. Sans le secret `ADMIN_PASSWORD_HASH`, la page ne demande plus de mot de passe ; `node scripts/admin-setup.mjs --totp-seul` le retire en gardant le secret TOTP (l'application d'authentification continue de marcher). Les limites d'essais sont inchangées.
+
 ## [3.93.3] — 2026-12-02
 ### Corrigé
 - Derniers points de fiabilité relevés par SonarCloud : traductions anglaises en double retirées (mêmes textes affichés), rafraîchissements de la palette de commandes dont l'échec n'était pas géré, titre de la vue d'un salon lisible par les lecteurs d'écran avant le chargement.
