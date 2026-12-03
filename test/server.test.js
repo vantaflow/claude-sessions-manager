@@ -4250,7 +4250,7 @@ test('collaboration : code court, demande dangereuse retenue puis autorisée, en
   try {
     await idle(S.id);
     await api('PUT', '/api/settings', { friendMessages: true, syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc' });
-    await B.call('PUT', '/api/settings', { friendMessages: true, syncServer: fake.url });
+    await B.call('PUT', '/api/settings', { friendMessages: true, syncCode: '', syncServer: fake.url }); // Karim : sans synchro, même serveur
     await api('PUT', '/api/salons/identity', { name: 'Khalil' });
     await B.call('PUT', '/api/salons/identity', { name: 'Karim Benali' });
     const inv = await api('POST', '/api/salons', { name: 'Contact', sessionIds: [S.id] });

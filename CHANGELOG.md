@@ -2,6 +2,20 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.96.0] — 2026-12-03
+### Ajouté
+- Collaboration repensée (Réglages › Collaboration) : profil (nom, empreinte, lien **Mon compte**), contacts mutuels ajoutés par un code court (`K7QM-4XPA`, usage unique, 24 h, invitation chiffrée sur le serveur de synchro) et acceptés des deux côtés, fiches de contact (ce que tu partages, ce qu'il partage, en ligne, vérifié), messages à valider, demandes de contact.
+- Menu d'une session : **Partager avec…** (partage par contact, cloisonné : tes contacts ne se voient pas entre eux) et **Demander de l'aide…** (choisir la session d'un contact, la réponse revient dans ta session) ; 🤝 sur les sessions partagées.
+- Outil `ami` : destinataire désigné par personne et session (« la session Front de Karim »), consignes de travail à deux (chacun sa partie, proposer avant de toucher ce qui concerne l'autre, ne jamais casser l'autre en premier).
+- Garde-fous : message reçu dangereux retenu jusqu'à ton accord (ou chaque message, au choix par contact) ; message envoyé contenant un secret, un chemin hors du projet ou le nom d'une autre session retenu ; actions de la session pendant une demande d'un contact contrôlées (Claude Code te demande pour effacer, pousser, déployer, commande système, fichier hors du projet ou de secrets) ; une session partagée ne reçoit jamais le coffre ni la mémoire de CSM, ne voit pas tes autres sessions et ne peut pas appeler CSM.
+- Serveur de synchro : codes de contact courts (`/invites`, usage unique, essais limités).
+
+### Modifié
+- Pastille Sonar affichée sous le statut de la session.
+
+### Corrigé
+- Tests : le faux Claude lisait mal un message collé arrivé en plusieurs morceaux (test des salons instable, vu sur la CI Windows).
+
 ## [3.95.2] — 2026-12-03
 ### Corrigé
 - Windows : CSM se refermait tout seul au démarrage, plusieurs fois de suite, quand l'installation silencieuse d'une mise à jour n'avait pas pris (relancée dans l'ancienne version, l'app réinstallait aussitôt au lancement). Chaque installation est désormais notée : si l'app redémarre encore dans l'ancienne version, l'échec est écrit dans update.log et la même version n'est plus installée au lancement ; l'installation automatique (fenêtre cachée, aucune session au travail) la retente une fois au plus, puis seul le bouton « Redémarrer pour mettre à jour » l'installe. Une installation réussie est notée elle aussi.

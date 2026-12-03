@@ -1636,6 +1636,8 @@ const ctx = {
 // dans sa conversation à la fin de son prochain tour
 ctx.appendNote = (s, text) => appendOut(s, `\r\n\x1b[90m${text}\x1b[0m\r\n`);
 ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle = true; };
+// session lancée avec d'autres réglages que ceux qu'elle doit avoir maintenant (ex. garde-fous de collaboration, lib/salons.js)
+ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
 for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe']) {
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }

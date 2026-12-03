@@ -524,42 +524,42 @@
         <ul id="tplList" class="results"></ul>
       </section>
       <section data-st="friends" hidden>
-        <details class="frGuide" id="frGuide">
-          <summary>Mode d'emploi : faire discuter tes sessions avec celles d'un ami</summary>
-          <ol>
-            <li><b>Choisis ton nom</b> (ci-dessous, « Ton nom affiché ») : c'est lui que ton ami voit dans le salon et dans ses sessions.</li>
-            <li><b>Coche « Accepter les messages d'autres utilisateurs »</b>. Ton ami fait de même chez lui. La synchronisation doit être active (elle porte les salons).</li>
-            <li><b>L'un de vous invite</b> : « Inviter un ami », un nom de salon (le projet commun), puis cherche et ajoute les sessions du projet. Envoie-lui le code affiché (WhatsApp, mail…). Un code ne sert qu'à un seul ami.</li>
-            <li><b>L'autre rejoint</b> : « Rejoindre avec un code reçu », colle le code, cherche et ajoute ses propres sessions du projet.</li>
-            <li><b>Vérifiez-vous</b> : comparez vos empreintes de vive voix (téléphone), puis « Vérifié ». Clique « Autoriser » sur ton ami : avant ça, ses messages sont mis de côté, jamais livrés.</li>
-            <li><b>Faites discuter vos Claude</b> : dans une session partagée, demande par exemple « écris à Karim que l'API renvoie maintenant 404 sur /users et demande-lui de corriger son appel ». Claude utilise l'outil <code>ami</code> ; le message arrive dans la session partagée de ton ami, qui peut répondre de la même façon. Plus de copier-coller.</li>
-            <li><b>Suis les échanges</b> : « Voir le salon » montre tes sessions et les siennes côte à côte, ce que chacune fait, et le fil des messages.</li>
-            <li><b>Arrêter</b> : « Pause » coupe le salon un moment ; « Quitter » (ou « Fermer » pour qui l'a créé) le termine ; « Retirer » une personne bloque ses messages.</li>
-          </ol>
-          <p class="hint">Sécurité : messages chiffrés de bout en bout et signés ; seules les sessions que tu ajoutes au salon reçoivent et envoient ; un message d'ami arrive comme la demande d'un collaborateur, jamais comme ton ordre ; 30 messages par heure au plus dans chaque sens.</p>
-        </details>
-        <p class="hint">Un salon par projet commun avec un ami (un autre utilisateur de CSM) : tu y partages seulement les quelques sessions du projet, qui ont déjà le contexte, et vos Claude s'écrivent directement, session à session (outil <code>ami</code>), sans copier-coller. Les messages sont chiffrés de bout en bout et signés ; ceux de ton ami arrivent dans la session liée comme les demandes d'un collaborateur, jamais comme tes ordres. 30 messages par heure au plus dans chaque sens.</p>
-        <label class="check"><input type="checkbox" data-set="friendMessages"> <span>Accepter les messages d'autres utilisateurs</span></label>
-        <p class="hint">Décoché (par défaut) : aucun salon n'est connecté, rien n'est reçu ni envoyé. Coché : seuls les messages des personnes autorisées ci-dessous arrivent dans tes sessions ; ceux d'une personne pas encore autorisée sont mis de côté, jamais livrés. Réglable seulement sur cette machine.</p>
-        <div id="frPeople"></div>
-        <div class="friendId">
-          <label>Ton nom affiché <input id="frName" maxlength="60"></label>
-          <span>Ton empreinte : <code id="frFp"></code></span>
+        <div class="coProfile">
+          <div class="coMe">
+            <label>Ton nom <input id="frName" maxlength="60" autocomplete="nickname"></label>
+            <small>Empreinte : <code id="frFp"></code></small>
+          </div>
+          <a id="coAccount" class="coAccount" target="_blank" rel="noopener" hidden>Mon compte ↗</a>
         </div>
-        <p class="hint">Compare vos empreintes de vive voix (téléphone, WhatsApp) : c'est ce qui garantit que tu parles bien à ton ami.</p>
-        <ul id="frList" class="results"></ul>
-        <form id="frInvite" class="schForm">
-          <b>Inviter un ami</b>
-          <label>Nom du salon <input name="name" maxlength="60" placeholder="Projet commun"></label>
-          <div class="field"><span>Sessions du projet à partager</span><div class="sessPick" data-pick="new"></div></div>
-          <button type="submit">Créer le code d'invitation</button>
-        </form>
-        <form id="frJoin" class="schForm">
-          <b>Rejoindre avec un code reçu</b>
-          <label>Code <textarea name="code" rows="2" placeholder="csm-ami:…"></textarea></label>
-          <div class="field"><span>Sessions du projet à partager</span><div class="sessPick" data-pick="new"></div></div>
-          <button type="submit">Rejoindre</button>
-        </form>
+        <label class="check"><input type="checkbox" data-set="friendMessages"> <span>Collaborer avec d'autres utilisateurs de CSM</span></label>
+        <p class="hint" id="coOffHint">Coché, tu peux ajouter des contacts et partager des sessions avec eux. Personne ne peut t'écrire sans que vous vous soyez acceptés tous les deux.</p>
+        <div id="coReview"></div>
+        <div id="coRequests"></div>
+        <div class="coHead"><b>Mes contacts</b><button type="button" id="coAdd" class="primary">+ Ajouter un contact</button></div>
+        <div id="coAddBox" class="coAddBox" hidden>
+          <div class="coAddCol">
+            <b>Je donne mon code</b>
+            <p class="hint">Crée un code et envoie-le (WhatsApp, mail…). Il sert une fois, pendant 24 h.</p>
+            <button type="button" id="coMakeCode">Créer mon code</button>
+            <div id="coMyCode" hidden><span class="coCode"></span><button type="button" id="coCopyCode">Copier</button><small class="hint">Ton contact le saisit dans « J'ai reçu un code ». Tu acceptes ensuite sa demande ici.</small></div>
+          </div>
+          <form class="coAddCol" id="coJoin">
+            <b>J'ai reçu un code</b>
+            <p class="hint">Saisis le code reçu de ton contact (ex. K7QM-4XPA).</p>
+            <input name="code" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false">
+            <button type="submit">Ajouter</button>
+          </form>
+        </div>
+        <ul id="coList" class="coList"></ul>
+        <details class="frGuide">
+          <summary>Comment ça marche</summary>
+          <ol>
+            <li><b>Ajoutez-vous</b> : l'un donne son code, l'autre le saisit, puis le premier accepte la demande. Personne ne peut écrire à quelqu'un qu'il n'a pas accepté.</li>
+            <li><b>Partagez une session</b> avec un contact : clic droit sur la session › <i>Partager avec…</i>. Il ne voit que les sessions que tu lui partages, et tes contacts ne se voient pas entre eux.</li>
+            <li><b>Demandez de l'aide</b> : clic droit › <i>Demander de l'aide…</i>, ou dans la session : « demande à la session Front de Karim son avis sur… ». Les sessions discutent seules.</li>
+            <li><b>Tu restes maître de ta machine</b> : ce qui est dangereux (effacer, pousser, déployer, secrets, tes autres projets) attend ton accord ; le coffre, la mémoire de CSM et tes autres sessions restent inaccessibles à une session partagée.</li>
+          </ol>
+        </details>
       </section>
       <section data-st="schedules" hidden>
         <p class="hint">Envoyer un prompt à une session, ou lancer un modèle de session, à une heure donnée. Session occupée ou en pause de quota : le prompt attend dans sa file. L'app doit être ouverte (une échéance manquée depuis moins de 2 h est rattrapée au démarrage).</p>
@@ -823,6 +823,24 @@
   </div>
   <div id="svLog" class="svLog"></div>
   <footer><label class="check"><input type="checkbox" id="svShare"> <span>Partager l'activité de mes sessions partagées (statut et action en cours, secrets masqués)</span></label></footer>
+</dialog>
+<dialog id="dlgCoShare" class="coDlg">
+  <form method="dialog">
+    <h3 id="coShareTitle">Partager avec…</h3>
+    <p class="hint">Ces contacts verront le nom de cette session et pourront lui écrire. Les autres ne verront rien.</p>
+    <ul id="coShareList" class="coPick"></ul>
+    <menu><button value="cancel">Fermer</button></menu>
+  </form>
+</dialog>
+<dialog id="dlgCoAsk" class="coDlg">
+  <form method="dialog" id="coAskForm">
+    <h3>Demander de l'aide</h3>
+    <p class="hint" id="coAskFrom"></p>
+    <ul id="coAskList" class="coPick"></ul>
+    <label>Ta demande <textarea id="coAskText" rows="4" placeholder="ex. Ton avis sur le nouveau format des événements ?"></textarea></label>
+    <p class="hint">Ta session envoie la demande et reçoit la réponse ; le fil reste visible dans Réglages › Collaboration.</p>
+    <menu><button value="cancel" formnovalidate>Annuler</button><button value="ok" class="primary" id="coAskSend">Envoyer</button></menu>
+  </form>
 </dialog>
 <dialog id="dlgName" class="nameAsk">
   <form method="dialog">
