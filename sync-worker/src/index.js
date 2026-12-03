@@ -473,7 +473,7 @@ export default {
     if (adm) return adm;
     // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
     const openSpace = async (r, e) => { const sp = await spaceOf(r, e); return sp && !(await gate(r, e, sp, ctx)) ? sp : null; };
-    if (url.pathname === '/salons' || url.pathname === '/salon' || url.pathname.startsWith('/salon/')) return salonRoutes(req, env, url, openSpace, sha256);
+    if (url.pathname === '/salons' || url.pathname === '/invites' || url.pathname === '/salon' || url.pathname.startsWith('/salon/')) return salonRoutes(req, env, url, openSpace, sha256);
     const tx = url.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32}))?$/);
     const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);

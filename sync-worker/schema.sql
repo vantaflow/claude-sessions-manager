@@ -161,3 +161,17 @@ CREATE TABLE IF NOT EXISTS csm_device_labels (
   PRIMARY KEY (space, dev)
 );
 CREATE INDEX IF NOT EXISTS csm_salons_space ON csm_salons(space);
+-- 3.96 : codes de contact courts (Collaboration). Le serveur ne garde que l'empreinte du code et l'invitation chiffrée
+-- avec une clé tirée du code (il ne peut pas la lire) ; usage unique, 24 h au plus ; essais limités par adresse.
+CREATE TABLE IF NOT EXISTS csm_invites (
+  h     TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  blob  TEXT NOT NULL,
+  exp   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS csm_invites_space ON csm_invites(space);
+CREATE TABLE IF NOT EXISTS csm_invite_tries (
+  ip TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS csm_invite_tries_at ON csm_invite_tries(at);
