@@ -10,6 +10,8 @@
 // POST /salon/send?id=&m=&e=1 { d } -> { ok }  trame éphémère (activité) : relayée aux autres connectés, jamais stockée
 //      ({ t: 'eph', at, m, d }), 4 Ko au plus, 1500 par heure (compteur en mémoire de l'objet)
 // DELETE /salon?id=  (Bearer clé du salon) -> { ok }  ferme le salon pour tous (messages effacés)
+// Backoffice (3.94, appels internes du Worker, jamais transmis depuis l'extérieur) : /stats (messages, dernier,
+// connectés, fermé) et /admin-close (ferme le salon pour tous).
 // Limites : 500 messages gardés (30 jours), 48 Ko par message, 300 messages par heure et par salon, 8 connexions.
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -46,17 +48,17 @@ export class Salon {
       this.sql.exec('INSERT INTO meta (k, v) VALUES (?, ?), (?, ?)', 'auth', auth, 'at', String(Date.now()));
       return json({ ok: true });
     }
+    if (url.pathname === '/stats') {
+      const r = this.sql.exec('SELECT COUNT(*) AS n, MAX(at) AS last FROM msgs').toArray()[0];
+      return json({ messages: r.n, last: r.last || null, sockets: this.state.getWebSockets().length, closed: !!this.meta('closed'), exists: !!this.meta('auth') });
+    }
+    if (url.pathname === '/admin-close') return this.close();
     // accès : empreinte de la clé du salon (calculée par le Worker, la clé ne reste pas)
     const auth = this.meta('auth');
     if (!auth || this.meta('closed')) return json({ error: 'salon inconnu ou fermé' }, 404);
     if (!sameString(url.searchParams.get('h') || '', auth)) return json({ error: 'unauthorized' }, 401);
     const m = url.searchParams.get('m') || '';
-    if (url.pathname === '/close') {
-      this.sql.exec('DELETE FROM msgs');
-      this.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', 'closed', String(Date.now()));
-      for (const ws of this.state.getWebSockets()) try { ws.close(4410, 'salon fermé'); } catch { }
-      return json({ ok: true });
-    }
+    if (url.pathname === '/close') return this.close();
     if (!MEMBER.test(m)) return json({ error: 'membre invalide' }, 400);
     if (url.pathname === '/send') return this.send(req, m);
     if (url.pathname !== '/live') return json({ error: 'not found' }, 404);
@@ -70,6 +72,13 @@ export class Salon {
       try { server.send(JSON.stringify({ t: 'msg', ...r })); } catch { }
     }
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  close() {
+    this.sql.exec('DELETE FROM msgs');
+    this.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', 'closed', String(Date.now()));
+    for (const ws of this.state.getWebSockets()) try { ws.close(4410, 'salon fermé'); } catch { }
+    return json({ ok: true });
   }
 
   async send(req, m) {
@@ -106,12 +115,15 @@ export async function salonRoutes(req, env, url, spaceOf, sha256) {
   if (!env.SALON) return json({ error: 'salons indisponibles sur ce serveur' }, 501);
   if (url.pathname === '/salons') {
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-    if (!(await spaceOf(req, env))) return json({ error: 'unauthorized' }, 401);
+    const space = await spaceOf(req, env);
+    if (!space) return json({ error: 'unauthorized' }, 401);
     const { auth } = await req.json().catch(() => ({}));
     if (!HEX64.test(String(auth || ''))) return json({ error: 'auth invalide' }, 400);
     const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
     const r = await env.SALON.get(env.SALON.idFromName(id)).fetch('https://salon/create', { method: 'POST', body: JSON.stringify({ auth }) });
-    return r.ok ? json({ id }) : r;
+    if (!r.ok) return r;
+    await env.DB.prepare('INSERT OR IGNORE INTO csm_salons (id, space, at) VALUES (?, ?, ?)').bind(id, space, Date.now()).run().catch(() => { }); // liste du backoffice
+    return json({ id });
   }
   const id = url.searchParams.get('id') || '';
   if (!SALON_ID.test(id)) return json({ error: 'salon invalide' }, 400);
