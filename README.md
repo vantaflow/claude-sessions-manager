@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.98.0)
 
 - **Réglages refaits** : 4 groupes dans la barre latérale (Préférences, Données et partage, Outils, Aide), des cartes avec une aide sous chaque réglage, les options rares repliées sous « Avancé », et une **recherche** en haut (« veille », « quota »…). Nouvelles pages **Sessions**, **Quotas**, **Qualité du code** ; **Bibliothèque** (modèles, prompts, extensions, tâches programmées) et **Maintenance** (export / import, diagnostic, journaux) en sous-onglets.
+- **3.98.4** : pastille Sonar en icône radar (avec ✓ ou le nombre de problèmes).
 - **3.98.3** : la pastille Sonar n'est plus rognée dans une fenêtre étroite.
 - **3.98.2** : la fenêtre des réglages s'adapte à la hauteur de l'écran, la barre latérale s'affiche en entier sans défilement.
 - **3.98.1** : un message tapé ou envoyé par la file d'attente juste à la fin d'un tour n'est plus perdu quand la session se relance pour appliquer un réglage.

@@ -1023,7 +1023,11 @@ test('en-tête : chemin complet du dossier et état en pastille', async () => {
 
 test('en-tête étroit : la pastille Sonar reste entière (les libellés des boutons partent d’abord)', async () => {
   try {
-    await win.evaluate(() => { const b = document.querySelector('#curSonar'); b.hidden = false; b.className = 'sonarBadge ok'; b.textContent = 'Sonar ✓'; });
+    await win.evaluate(() => renderSonarBadge({ sonar: true, sonarState: { state: 'issues', n: 12 } }));
+    const badge = await win.evaluate(() => { const b = document.querySelector('#curSonar'); return { svg: !!b.querySelector('svg.sonarIc'), text: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), msgH: Math.round(document.querySelector('#curMsg').getBoundingClientRect().height), msg: !!document.querySelector('#curMsg').textContent.trim() }; });
+    assert.deepEqual([badge.svg, badge.text], [true, '12'], 'icône radar suivie du nombre de problèmes, sans le mot « Sonar »');
+    if (badge.msg) assert.ok(Math.abs(badge.h - badge.msgH) <= 1, 'même hauteur que la pastille du statut : ' + JSON.stringify(badge));
+    if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-sonar.png'), clip: { x: 0, y: 0, width: 1280, height: 60 } });
     for (const width of [1100, 1000, 900]) {
       await win.setViewportSize({ width, height: 800 });
       await win.waitForTimeout(250);
@@ -1031,7 +1035,7 @@ test('en-tête étroit : la pastille Sonar reste entière (les libellés des bou
       assert.ok(r.right <= r.limit + 1, `largeur ${width} : pastille rognée ${JSON.stringify(r)}`);
     }
   } finally {
-    await win.evaluate(() => { document.querySelector('#curSonar').hidden = true; });
+    await win.evaluate(() => renderSonarBadge({ sonar: false }));
     await win.setViewportSize({ width: 1280, height: 800 });
   }
 });
