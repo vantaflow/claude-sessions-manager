@@ -142,8 +142,8 @@ Tu peux fermer la fenêtre à tout moment : les sessions continuent en arrière-
 
 ```
 ┌─ barre latérale ──────┬─ barre de la session active ────────────────────────────────────────┐
-│ + Nouvelle            │ ● nom ✎  ⎇ branche  dossier  état   ▢◫⊟⊞  ± Modifications  ↗ Ouvrir │
-│ Rechercher…   Ctrl+K  │                                    Joindre  Relancer  ⋯  Fermer     │
+│ + Nouvelle            │ ● nom  ⎇ branche  ~/dossier     [✓ ◎]  [▢▾]  [± ↗ 📎 ↻ ⋯]  ⏸  ✕   │
+│ Rechercher…   Ctrl+K  │                                  état   dispo.   outils          │
 │ ─ ÉPINGLÉES ─     1   ├──────────────────────────────────────────────────┬──────────────────┤
 │ ● session A           │                                                  │ panneau latéral  │
 │ ─ PROJET X ─      2   │   terminal de la session (ou 2 / 4 panneaux)     │  Modifications   │
@@ -157,7 +157,7 @@ Tu peux fermer la fenêtre à tout moment : les sessions continuent en arrière-
 ```
 
 - **Barre latérale** : tes sessions, rangées par groupe, avec leur état en direct. Au-dessus de la liste, les filtres **En cours · En veille · Travaillent · Attendent** (avec leur nombre, sur deux lignes) ne montrent que les sessions lancées, celles qui ne tournent pas (arrêtées, en pause ou endormies), au travail ou qui attendent ta réponse ; un clic sur le filtre actif le retire et réaffiche toutes les sessions ; il est gardé d'une ouverture à l'autre. En bas : l'historique des conversations, les réglages (⚙) et le mode compact (⇤).
-- **Barre de la session active** : nom (✎ renommer), branche si c'est un worktree, dossier, état ; à droite la disposition (1, 2 ou 4 panneaux), le panneau Modifications, « Ouvrir dans… », joindre un fichier (📎), relancer, le menu **⋯** (toutes les actions de la session) et Fermer.
+- **Barre de la session active** : nom, branche si c'est un worktree, et le dossier à droite du nom, sur une ligne centrée (renommer : ✎ dans la liste, double-clic sur le nom ou <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>). À droite, en icônes (libellés au survol) : l'état de la session et la pastille Sonar, la disposition (une icône qui ouvre les choix 1, 2 ou 4 panneaux), les outils (Modifications, « Ouvrir dans… », joindre un fichier, reprendre, le menu **⋯** avec toutes les actions de la session), puis Pause et Fermer.
 - **Clic droit** partout : menu adapté (session, terminal, champ de saisie, historique, icône de la zone de notification).
 - **Liens** : un clic sur une adresse web du terminal l'ouvre dans ton navigateur, qu'elle soit écrite en clair ou affichée comme lien par Claude Code (OSC 8, 3.82.1).
 - **Copier depuis le terminal** (3.67) : Claude Code coupe lui-même ses lignes à la largeur de la fenêtre. Le texte copié est remis en forme : lignes d'un même paragraphe recollées, retrait et espaces de fin retirés (le code et les listes gardent leurs lignes). Clic droit › *Copier tel quel* pour la sélection brute. Windows : <kbd>Ctrl</kbd>+<kbd>C</kbd> (avec une sélection), <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd> ou <kbd>Ctrl</kbd>+<kbd>Inser</kbd> pour copier ; <kbd>Ctrl</kbd>+<kbd>V</kbd>, <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>V</kbd> ou <kbd>Maj</kbd>+<kbd>Inser</kbd> pour coller.
@@ -232,9 +232,9 @@ Un **groupe** est une étiquette libre qui sert à **ranger tes sessions par pro
 
 ## 6. Vue partagée
 
-La **barre du haut** ne coupe jamais un bouton : quand la place manque (fenêtre étroite, type de session, vue partagée), les libellés laissent place aux icônes (survol = nom du bouton), puis le message d'état se masque, et en dernier recours les boutons passent sur une seconde ligne.
+La **barre du haut** ne coupe jamais un bouton : ses boutons sont des icônes (survol = nom du bouton) ; quand la place manque (fenêtre étroite, type de session, vue partagée), le dossier se raccourcit d'abord, puis le nom, et en dernier recours les boutons passent sur une seconde ligne.
 
-Pour **suivre plusieurs sessions en même temps** : boutons de disposition dans la barre (▢ une, ◫ deux colonnes, ⊟ deux lignes, ⊞ grille 2×2) ou palette.
+Pour **suivre plusieurs sessions en même temps** : bouton de disposition dans la barre (son icône montre la vue en cours ; il ouvre ▢ une, ◫ deux côte à côte, ⊟ deux l'une sous l'autre, ⊞ grille 2×2) ou palette.
 
 - **Placer une session** : glisse-la depuis la barre latérale sur un panneau, ou clique-la (elle va dans le panneau actif, surligné en orange).
 - **Changer de panneau** : clic dans le panneau ou <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ; ✕ en haut d'un panneau le vide.
