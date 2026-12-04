@@ -52,6 +52,10 @@
   window.csmFeatures.collabOf = id => contacts().filter(s => s.sessionIds.includes(id)).map(contactOf);
   const patch = (id, b) => api('PATCH', `/api/salons/${id}`, b);
 
+  $('#coAdmin').onclick = async e => {
+    e.preventDefault();
+    try { const r = await api('POST', '/api/vault/admin-link'); window.open(r.url, '_blank', 'noopener'); } catch (x) { toast(t(x.message), true); }
+  };
   async function load() {
     try { D = await api('GET', '/api/salons'); } catch (e) { $('#coList').innerHTML = `<li class="empty"><small>${esc(e.message)}</small></li>`; return null; }
     // liste des sessions redessinée seulement si les partages ont changé (l'activité arrive toutes les quelques secondes)
@@ -66,6 +70,9 @@
     if (document.activeElement !== name) name.value = d.identity.name;
     $('#frFp').textContent = d.identity.fp;
     $('#coAccount').hidden = !d.account; if (d.account) $('#coAccount').href = d.account;
+    // raccourci vers le back-office (3.99.8) : seulement si son secret TOTP est dans le coffre (type « Code du back-office »)
+    if (d.account) api('GET', '/api/vault').then(v => { $('#coAdmin').hidden = !v.items?.some(x => x.name === 'CSM_ADMIN_TOTP' && x.hasValue); }).catch(() => { });
+    else $('#coAdmin').hidden = true;
     $('#coAdd').disabled = !d.on;
     $('#coOffHint').hidden = d.on;
     if (!d.on) $('#coAddBox').hidden = true;
@@ -96,7 +103,7 @@
       el.querySelector('[data-a=no]').onclick = () => go(false);
       el.querySelector('[data-a=elsewhere]').onclick = async () => {
         const dir = window.csmNative ? await window.csmNative.pickFolder('') : (await api('POST', '/api/pick-folder', { initial: '' }).catch(() => ({}))).path;
-        if (dir) go(true, dir);
+        if (dir) void go(true, dir);
       };
     });
     // demandes de contact reçues
@@ -131,7 +138,7 @@
         ${s.short ? `<span class="coCode">${esc(s.short)}</span><button type="button" data-copy="${esc(s.short)}">${t('Copier')}</button>` : `<button type="button" data-copy="${esc(s.code)}">${t('Copier le code long')}</button>`}
         <span class="grow"></span><button type="button" data-a="del" class="danger">${t('Annuler')}</button></div><small class="hint">${t('Ton contact le saisit dans « J\'ai reçu un code ».')}</small></li>`);
     $('#coList').innerHTML = cards.length || waiting.length ? [...cards, ...waiting].join('') : `<li class="empty"><small>${d.on ? t('Aucun contact pour l\'instant : « + Ajouter un contact ».') : t('Coche « Collaborer avec d\'autres utilisateurs de CSM » pour commencer.')}</small></li>`;
-    $('#coList').querySelectorAll('[data-copy]').forEach(b => { b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); toast(t('Code copié')); }; });
+    $('#coList').querySelectorAll('[data-copy]').forEach(b => { b.onclick = () => { void navigator.clipboard.writeText(b.dataset.copy); toast(t('Code copié')); }; });
     $('#coList').querySelectorAll('.coCard').forEach(li => {
       const id = li.dataset.id, s = d.list.find(x => x.id === id);
       const act = (sel, fn) => li.querySelector(sel)?.addEventListener('click', fn);
@@ -139,7 +146,7 @@
       act('[data-a=send]', () => { pickFor = id; $('#coFilePick').value = ''; $('#coFilePick').click(); });
       li.addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); li.classList.add('drop'); } });
       li.addEventListener('dragleave', () => li.classList.remove('drop'));
-      li.addEventListener('drop', e => { li.classList.remove('drop'); const fl = [...(e.dataTransfer?.files || [])]; if (!fl.length) return; e.preventDefault(); sendFiles(id, fl); });
+      li.addEventListener('drop', e => { li.classList.remove('drop'); const fl = [...(e.dataTransfer?.files || [])]; if (!fl.length) return; e.preventDefault(); void sendFiles(id, fl); });
       act('[data-a=ack]', () => patch(id, { alert: false }).then(render));
       act('[data-a=verify]', () => { if (confirm(t('As-tu comparé les empreintes avec ton ami (de vive voix) et sont-elles identiques ?'))) patch(id, { verified: true }).then(render).catch(() => { }); });
       act('[data-a=del]', async () => { await api('DELETE', `/api/salons/${id}`).catch(e => alert(e.message)); render().catch(() => { }); });
@@ -175,14 +182,14 @@
     }
     render().catch(() => { });
   }
-  $('#coFilePick').onchange = e => { if (pickFor) sendFiles(pickFor, [...e.target.files]); };
+  $('#coFilePick').onchange = e => { if (pickFor) void sendFiles(pickFor, [...e.target.files]); };
   $('#frName').addEventListener('change', e => api('PUT', '/api/salons/identity', { name: e.target.value }).then(render).catch(err => alert(err.message)));
   $('#coAdd').onclick = () => { $('#coAddBox').hidden = !$('#coAddBox').hidden; };
   $('#coMakeCode').onclick = async () => {
     try {
       const r = await api('POST', '/api/salons', { name: 'Contact' });
       const code = r.short || r.code;
-      $('#coMyCode').hidden = false; $('#coMyCode .coCode').textContent = code; $('#coCopyCode').onclick = () => { navigator.clipboard.writeText(code); toast(t('Code copié')); };
+      $('#coMyCode').hidden = false; $('#coMyCode .coCode').textContent = code; $('#coCopyCode').onclick = () => { void navigator.clipboard.writeText(code); toast(t('Code copié')); };
     } catch (e) { alert(e.message); }
     render().catch(() => { });
   };

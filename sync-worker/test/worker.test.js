@@ -632,3 +632,20 @@ test('Mon compte : accès web demandé pour une machine, prévenue en direct, r�
   assert.deepEqual([q.state, q.error], ['refused', 'pilotage à distance désactivé']);
   assert.equal((await s.j('POST', '/web-request/done', { dev: A, ok: true })).status, 404, 'pas de seconde réponse');
 });
+
+// ---- 3.99.2 : « Ouvrir » depuis Mon compte sans mot de passe (clé web chiffrée par le code, déposée par la machine)
+test('accès web : enveloppe « code » déposée par la machine, ouverture par l’espace seulement, retirée à la révocation', async () => {
+  const s = await space(), other = await space();
+  const w = crypto.randomBytes(16).toString('hex'), dev = 'abababababab', verifier = 'a'.repeat(64);
+  assert.equal((await s.j('PUT', '/web-access', { w, dev, salt: 'c2Vs', iter: 600000, verifier, envelope: 'ZW52' })).status, 200);
+  assert.equal((await s.j('POST', `/web-access/${w}/open`)).status, 409, 'pas encore d’enveloppe : mot de passe');
+  const envelope = crypto.randomBytes(60).toString('base64');
+  assert.equal((await other.j('POST', `/web-access/${w}/code`, { envelope })).status, 404, 'lien d’un autre espace');
+  assert.equal((await s.j('POST', `/web-access/${w}/code`, { envelope: 'court' })).status, 400);
+  assert.equal((await s.j('POST', `/web-access/${w}/code`, { envelope })).status, 200);
+  assert.equal((await other.j('POST', `/web-access/${w}/open`)).status, 404, 'autre espace : refusé');
+  const o = (await s.j('POST', `/web-access/${w}/open`)).body;
+  assert.equal(o.envelope, envelope); assert.equal(o.dev, dev); assert.match(o.ticket, /^[0-9a-f]{48}$/);
+  assert.equal((await s.j('DELETE', `/web-access/${w}`)).status, 200);
+  assert.equal((await s.j('POST', `/web-access/${w}/open`)).status, 404, 'lien révoqué');
+});

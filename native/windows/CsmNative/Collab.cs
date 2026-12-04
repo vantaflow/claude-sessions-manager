@@ -135,6 +135,23 @@ public static class Collab
             {
                 var a = Ui.Btn("Mon compte ↗", (_, _) => Process.Start(new ProcessStartInfo(acc) { UseShellExecute = true }));
                 a.VerticalAlignment = VerticalAlignment.Bottom; DockPanel.SetDock(a, Dock.Right); profile.Children.Add(a);
+                // Back-office ↗ (3.99.8) : seulement si le secret TOTP du back-office est dans le coffre ; le code du moment
+                // est calculé par le serveur et passe après le # de /admin (jamais envoyé au serveur de synchro)
+                try
+                {
+                    var v = await main.server.Api(HttpMethod.Get, "/api/vault");
+                    if ((v?["items"] as JsonArray ?? []).OfType<JsonObject>().Any(x => (string?)x["name"] == "CSM_ADMIN_TOTP" && (bool?)x["hasValue"] == true))
+                    {
+                        var bo = Ui.Btn("Back-office ↗", async (_, _) => await main.Try(async () =>
+                        {
+                            var r = await main.server.Api(HttpMethod.Post, "/api/vault/admin-link", new { });
+                            if ((string?)r?["url"] is { Length: > 0 } u) Process.Start(new ProcessStartInfo(u) { UseShellExecute = true });
+                        }));
+                        bo.VerticalAlignment = VerticalAlignment.Bottom; bo.Margin = new Thickness(0, 0, 8, 0); bo.ToolTip = "Ouvre le back-office avec le code du moment déjà saisi";
+                        DockPanel.SetDock(bo, Dock.Right); profile.Children.Add(bo);
+                    }
+                }
+                catch { /* coffre indisponible : pas de raccourci */ }
             }
             profile.Children.Add(me);
             root.Children.Add(Card(profile));

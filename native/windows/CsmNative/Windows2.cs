@@ -11,12 +11,14 @@ public sealed class VaultWindow : Screen
 {
     readonly StackPanel list = new();
     readonly TextBlock sync = Ui.Hint("");
-    readonly ComboBox kind = Ui.Combo(["PAT Azure DevOps", "Token d'un service (Turso, GitHub, Cloudflare…)", "Autre secret"]);
-    readonly ComboBox service = new();
-    readonly TextBox name = Ui.Box(), env = Ui.Box();
+    // Types (3.99.8, comme public/vault.js) : une seule liste avec recherche ; le nom est aussi la variable (sans espace)
+    sealed record VType(string Label, string Kind, string Env = "", bool NoEnv = false) { public override string ToString() => Label; }
+    const string PatT = "PAT Azure DevOps", OtherT = "Autre secret", AdminT = "Back-office CSM (secret TOTP)";
+    readonly ComboBox kind = new() { IsEditable = true, IsTextSearchEnabled = false, StaysOpenOnEdit = true };
+    readonly TextBox name = Ui.Box();
     readonly PasswordBox value = new();
-    readonly StackPanel serviceRow = new() { Visibility = Visibility.Collapsed };
-    JsonArray services = [];
+    List<VType> types = [new(PatT, "azure-pat"), new(AdminT, "secret", "CSM_ADMIN_TOTP", true), new(OtherT, "secret")];
+    string lastAuto = "";
 
     readonly Border syncBadge = new() { CornerRadius = new CornerRadius(999), Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
     readonly TextBlock syncText = new() { FontSize = 12 };
@@ -26,8 +28,9 @@ public sealed class VaultWindow : Screen
     public VaultWindow(MainWindow owner) : base(owner, "Coffre", 860, 820)
     {
         sync.Visibility = Visibility.Collapsed;
-        value.Height = 34; env.Height = 34; env.FontSize = 12; env.SetResourceReference(Control.FontFamilyProperty, "MonoFont"); name.Height = 34; kind.Height = 34; service.Height = 34;
-        foreach (var c in new Control[] { value, env, name, kind, service }) c.Padding = c is ComboBox ? c.Padding : new Thickness(10, 0, 10, 0);
+        value.Height = 34; name.Height = 34; kind.Height = 34;
+        name.SetResourceReference(Control.FontFamilyProperty, "MonoFont");
+        foreach (var c in new Control[] { value, name }) c.Padding = new Thickness(10, 0, 10, 0);
         syncBadge.Child = syncText;
         var title = new TextBlock { Text = "Coffre", FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         var close = new Button { Content = new TextBlock { Text = "\uE711", FontFamily = PaletteWindow.Icons, FontSize = 12 }, Width = 30, Height = 30, Padding = new Thickness(0), Style = Ui.S("Ghost"), ToolTip = "Fermer" };
@@ -37,28 +40,37 @@ public sealed class VaultWindow : Screen
         var headBand = new Border { Padding = new Thickness(22, 18, 22, 18), BorderThickness = new Thickness(0, 0, 0, 1), Child = head };
         headBand.SetResourceReference(Border.BorderBrushProperty, "Line");
 
-        // formulaire : Type | Service (ou Nom) ; Valeur | Variable
-        var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) }); grid.ColumnDefinitions.Add(new ColumnDefinition());
-        for (var i = 0; i < 4; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        StackPanel F(string l, UIElement c, int row, int col, int span = 1) { var f = new StackPanel { Margin = new Thickness(0, row == 0 ? 0 : 12, 0, 0) }; f.Children.Add(Ui.Label(l, 6)); f.Children.Add(c); Grid.SetRow(f, row); Grid.SetColumn(f, col); Grid.SetColumnSpan(f, span); grid.Children.Add(f); return f; }
+        // formulaire : Type | Nom | Valeur, sur une ligne
+        var grid = new Grid();
+        foreach (var w in new[] { 1.2, 0, 1, 0, 1 }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = w == 0 ? new GridLength(12) : new GridLength(w, GridUnitType.Star) });
+        for (var i = 0; i < 3; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        void F(string l, UIElement c, int col) { var f = new StackPanel(); f.Children.Add(Ui.Label(l, 6)); f.Children.Add(c); Grid.SetColumn(f, col); grid.Children.Add(f); }
         var ttl = new TextBlock { Text = "Ajouter", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) };
-        serviceRow.Children.Add(Ui.Label("Service", 6)); serviceRow.Children.Add(service);
-        var nameF = new StackPanel(); nameF.Children.Add(Ui.Label("Nom", 6)); nameF.Children.Add(name);
-        var slot = new Grid(); slot.Children.Add(serviceRow); slot.Children.Add(nameF);
-        Grid.SetRow(slot, 0); Grid.SetColumn(slot, 2); grid.Children.Add(slot);
-        F("Type", kind, 0, 0); F("Valeur", value, 1, 0); F("Variable donnée aux sessions", env, 1, 2);
-        var hint = Ui.Hint("Les sessions de l'app (et, sous Windows, les nouveaux terminaux) la reçoivent : Claude et les outils du service (CLI, SDK) l'utilisent sans la voir écrite nulle part. Sans variable, le secret reste seulement copiable.");
-        hint.Margin = new Thickness(0, 10, 0, 0); Grid.SetRow(hint, 2); Grid.SetColumnSpan(hint, 3); grid.Children.Add(hint);
+        F("Type", kind, 0); F("Nom (variable donnée aux sessions)", name, 2); F("Valeur", value, 4);
+        var hint = Ui.Hint("Le nom est la variable d'environnement que reçoivent les sessions : lettres, chiffres et _, sans espace. Claude et les outils du service l'utilisent sans la voir écrite nulle part. Un PAT Azure DevOps et le secret du back-office ne sont pas donnés en variable.");
+        hint.Margin = new Thickness(0, 10, 0, 0); Grid.SetRow(hint, 1); Grid.SetColumnSpan(hint, 5); grid.Children.Add(hint);
         var add = Ui.Btn("Ajouter au coffre", async (_, _) => await Add(), "Primary"); add.Height = 36; add.Padding = new Thickness(18, 0, 18, 0); add.HorizontalAlignment = HorizontalAlignment.Right; add.Margin = new Thickness(0, 12, 0, 0);
-        Grid.SetRow(add, 3); Grid.SetColumnSpan(add, 3); grid.Children.Add(add);
+        Grid.SetRow(add, 2); Grid.SetColumnSpan(add, 5); grid.Children.Add(add);
         var form = new StackPanel(); form.Children.Add(ttl); form.Children.Add(grid);
         var formCard = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(16), Margin = new Thickness(22, 8, 22, 22), Child = form };
         formCard.SetResourceReference(Border.BackgroundProperty, "Bar"); formCard.SetResourceReference(Border.BorderBrushProperty, "Line");
         nameBox = null!;
-        void Vis() { var svc = kind.SelectedIndex == 1; serviceRow.Visibility = svc ? Visibility.Visible : Visibility.Collapsed; nameF.Visibility = !svc || service.SelectedIndex >= services.Count ? Visibility.Visible : Visibility.Collapsed; }
-        Vis();
-        kind.SelectionChanged += (_, _) => { Vis(); if (kind.SelectedIndex == 1) Pick(); };
-        service.SelectionChanged += (_, _) => { Pick(); Vis(); };
+        kind.ItemsSource = types; kind.Text = PatT;
+        // recherche : la liste se réduit aux types qui contiennent le texte tapé
+        kind.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) =>
+        {
+            var q = kind.Text.Trim();
+            var exact = TypeOf(q);
+            kind.Items.Filter = exact != null || q.Length == 0 ? null : o => ((VType)o).Label.Contains(q, StringComparison.OrdinalIgnoreCase);
+            if (exact != null) SyncType(exact); else if (kind.IsKeyboardFocusWithin) kind.IsDropDownOpen = true;
+        }));
+        kind.SelectionChanged += (_, _) => { if (kind.SelectedItem is VType t) SyncType(t); };
+        // nom = variable : majuscules, lettres, chiffres et _
+        name.TextChanged += (_, _) =>
+        {
+            var v = new string(name.Text.ToUpperInvariant().Select(ch => ch is >= 'A' and <= 'Z' or >= '0' and <= '9' or '_' ? ch : '_').ToArray());
+            if (v != name.Text) { var at = name.CaretIndex; name.Text = v; name.CaretIndex = Math.Min(at, v.Length); }
+        };
         list.Margin = new Thickness(12, 8, 12, 0);
         var stack = new StackPanel(); stack.Children.Add(list); stack.Children.Add(formCard);
         var rootDock = new DockPanel(); DockPanel.SetDock(headBand, Dock.Top); rootDock.Children.Add(headBand);
@@ -66,12 +78,18 @@ public sealed class VaultWindow : Screen
         Content = rootDock;
         Loaded += async (_, _) => await Load();
     }
-    void Pick()
+    VType? TypeOf(string v) => types.FirstOrDefault(t => string.Equals(t.Label, v.Trim(), StringComparison.OrdinalIgnoreCase));
+    void SyncType(VType t)
     {
-        if (service.SelectedIndex < 0) return;
-        if (service.SelectedIndex >= services.Count) { env.Clear(); env.Focus(); return; }
-        var s = services[service.SelectedIndex] as JsonArray;
-        name.Text = (string?)s?[0] ?? ""; env.Text = (string?)s?[1] ?? "";
+        // nom rempli par un type précédent : remplacé ; nom tapé à la main : gardé
+        if (name.Text.Length == 0 || name.Text == lastAuto) { name.Text = t.Env; lastAuto = t.Env; }
+    }
+    // même règle que varName (public/vault.js)
+    static string VarName(string v)
+    {
+        var s = System.Text.RegularExpressions.Regex.Replace(v.Trim().ToUpperInvariant(), "[^A-Z0-9_]+", "_");
+        s = System.Text.RegularExpressions.Regex.Replace(s, "^[^A-Z]+", "").TrimEnd('_');
+        return s.Length > 64 ? s[..64] : s;
     }
     async Task Load()
     {
@@ -83,13 +101,18 @@ public sealed class VaultWindow : Screen
             syncBadge.SetResourceReference(Border.BackgroundProperty, shared ? "Bar" : "Bar");
             syncText.SetResourceReference(TextBlock.ForegroundProperty, shared ? "Ok" : "Muted");
             if (shared) { syncBadge.Background = Ui.R("Ok").Clone(); syncBadge.Background.Opacity = 0.14; }
-            services = d?["services"] as JsonArray ?? [];
-            if (service.Items.Count == 0) service.ItemsSource = services.Select(s => $"{(string?)s?[0]} · {(string?)s?[1]}").Append("Autre service…").ToList();
+            if (types.Count == 3 && d?["services"] is JsonArray sv && sv.Count > 0)
+            {
+                var txt = kind.Text;
+                types = [types[0], .. sv.OfType<JsonArray>().Select(x => new VType($"{(string?)x[0]} · {(string?)x[1]}", "secret", (string?)x[1] ?? "")), types[1], types[2]];
+                kind.ItemsSource = types; kind.Text = txt;
+            }
             list.Children.Clear();
             foreach (var it in (d?["items"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 var id = (string?)it["id"];
-                var kindLabel = (string?)it["kind"] == "azure-pat" ? "PAT Azure DevOps" : "Secret";
+                var isPat = (bool?)it["pat"] == true || (string?)it["kind"] == "azure-pat"; // 3.99.8 : un secret AZURE_DEVOPS_PAT est un PAT
+                var kindLabel = isPat ? "PAT Azure DevOps" : "Secret";
                 var target = (string?)it["targets"]?["env"] is { Length: > 0 } e ? $"variable {e}" : "";
                 var sp = new StackPanel();
                 var nm = (bool?)it["isDefault"] == true ? "★ " + (string?)it["name"] : (string?)it["name"];
@@ -118,7 +141,7 @@ public sealed class VaultWindow : Screen
                 del.Content = new TextBlock { Text = "\uE711", FontFamily = PaletteWindow.Icons, FontSize = 12 }; del.Width = 30; del.Padding = new Thickness(0); del.ToolTip = "Supprimer";
                 foreach (var bt in new[] { copy, repl, del }) { bt.Height = 30; bt.Margin = new Thickness(8, 0, 0, 0); if (bt != del) bt.Padding = new Thickness(12, 0, 12, 0); }
                 var right = Ui.Row(copy, repl, del);
-                if ((string?)it["kind"] == "azure-pat")
+                if (isPat)
                 {
                     var ver = Ui.Btn("Vérifier", async (_, _) => await main.Try(async () => { var r = await main.server.Api(HttpMethod.Post, $"/api/vault/{id}/check", new { }); MessageBox.Show(this, (r?["results"] as JsonObject)?.Select(kv => $"{kv.Key} : {((string?)kv.Value == "ok" ? "accepté" : (string?)kv.Value == "refused" ? "refusé" : "injoignable")}").DefaultIfEmpty("Aucune organisation connue : ouvre une session dans un dépôt Azure DevOps.").Aggregate((a, b) => a + "\n" + b), "Vérifier"); }));
                     ver.Height = 30; ver.Padding = new Thickness(12, 0, 12, 0); right.Children.Insert(0, ver);
@@ -138,15 +161,19 @@ public sealed class VaultWindow : Screen
     }
     async Task Add()
     {
-        var body = new { name = name.Text, kind = kind.SelectedIndex == 0 ? "azure-pat" : "secret", value = value.Password, targets = new { env = env.Text.Trim(), keychain = "" } };
+        var ty = TypeOf(kind.Text) ?? new VType(OtherT, "secret");
+        var nm = VarName(name.Text);
+        if (nm.Length == 0) { MessageBox.Show(this, "Nom manquant : lettres, chiffres et _, sans espace", "Coffre"); name.Focus(); return; }
+        object targets = ty.Kind == "azure-pat" || ty.NoEnv ? new { } : new { env = nm };
+        var body = new { name = nm, kind = ty.Kind, value = value.Password, targets };
         try { await main.server.Api(HttpMethod.Post, "/api/vault", body); }
         catch (Exception e) when (e.Message.Contains("déjà une autre valeur"))
         {
-            if (MessageBox.Show(this, "Cette cible (trousseau ou variable) contient déjà une autre valeur, posée par un autre outil. La remplacer ?", "Coffre", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "Cette variable contient déjà une autre valeur, posée par un autre outil. La remplacer ?", "Coffre", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             await main.Try(() => main.server.Api(HttpMethod.Post, "/api/vault", new { body.name, body.kind, body.value, body.targets, overwrite = true }));
         }
         catch (Exception e) { MessageBox.Show(this, e.Message, "Coffre"); return; }
-        value.Clear(); name.Clear(); env.Clear();
+        value.Clear(); name.Clear(); lastAuto = "";
         await Load();
     }
 }

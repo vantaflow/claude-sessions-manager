@@ -221,7 +221,7 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.equal((await answer(1)).result.serverInfo.name, 'csm-memoire');
   rpc(2, 'tools/list', {});
-  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'amis']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
+  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'coffre', 'amis']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
   rpc(3, 'tools/call', { name: 'chercher', arguments: { q: 'choix' } });
   const found = (await answer(3)).result.content[0].text;
   const id = (found.match(/^([\w-]+:\d+)/m) || [])[1];
@@ -396,20 +396,28 @@ test('coffre : ajout sans valeur renvoyée, copier, PAT choisi selon l’organis
     const w = await waitFor(async () => (await api('GET', '/api/vault')).warnings.find(x => x.org === 'AutreOrg'), 10000, 'avertissement');
     assert.match(w.url, /dev\.azure\.com\/AutreOrg\/_usersSettings\/tokens/);
     await api('DELETE', `/api/sessions/${C.id}`);
-    // hors d'un dépôt Azure DevOps : aucun PAT, sauf choisi pour ce dossier
+    // PAT global : hors d'un dépôt Azure DevOps aussi, le PAT par défaut est donné
     const gh = path.join(TMP, 'depot-github'); fs.mkdirSync(path.join(gh, '.git'), { recursive: true });
     fs.writeFileSync(path.join(gh, '.git', 'config'), '[remote "origin"]\n\turl = https://github.com/x/y.git\n');
     const G = await api('POST', '/api/sessions', { cwd: gh, name: 'github' });
-    assert.equal((await envOf(G.id)).AZURE_DEVOPS_PAT, undefined, 'dépôt GitHub : pas de PAT');
+    assert.equal((await envOf(G.id)).AZURE_DEVOPS_PAT, 'mauvais-pat-azure', 'dépôt GitHub : PAT par défaut (global)');
     await api('DELETE', `/api/sessions/${G.id}`);
-    await api('PUT', '/api/vault/folder', { cwd: gh, id: bad.id });
-    const G2 = await api('POST', '/api/sessions', { cwd: gh, name: 'github-2' });
-    assert.equal((await envOf(G2.id)).AZURE_DEVOPS_PAT, 'mauvais-pat-azure', 'PAT choisi pour ce dossier');
-    await api('DELETE', `/api/sessions/${G2.id}`);
   } finally {
     for (const id of ids) await req('DELETE', `/api/vault/${id}`);
     az.srv.close();
   }
+});
+
+test('coffre : raccourci du back-office (code TOTP), sans secret ni synchro refusé, jamais avec le jeton des sessions', async () => {
+  assert.equal((await req('POST', '/api/vault/admin-link', {})).status, 404, 'sans secret');
+  const it = await api('POST', '/api/vault', { name: 'CSM_ADMIN_TOTP', kind: 'secret', value: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', targets: {} });
+  try {
+    const r = await req('POST', '/api/vault/admin-link', {});
+    assert.equal(r.status, 409, 'sans synchro : adresse du serveur inconnue');
+    assert.ok(!r.text.includes('GEZDGNBV'), 'jamais le secret');
+    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    assert.equal((await req('POST', '/api/vault/admin-link', {}, { headers: { 'X-CSM-Token': hook } })).status, 401, 'jeton des sessions');
+  } finally { await req('DELETE', `/api/vault/${it.id}`); }
 });
 
 test('coffre : cibles écrites et relues, valeur changée hors de l’app reprise, import proposé', async () => {
@@ -3324,13 +3332,17 @@ test('synchro : sauvegardes bornées (pas de recopie d’une conversation trop g
   let S;
   try {
     // au démarrage : plus que la plus récente de chaque conversation et quelques autres sous le plafond (4000 octets)
-    await waitFor(() => fs.readdirSync(day).filter(n => n.includes(A)).length <= 3, 5000, 'nettoyage au démarrage');
+    // les suppressions se font une à une : attendre la fin du nettoyage (plafond par conversation ET plafond total),
+    // pas seulement le premier (Windows : le test lisait le dossier entre deux suppressions)
+    const ours = () => fs.readdirSync(day).filter(n => n.includes(A) || n.includes(B));
+    const size = l => l.reduce((n, f) => { try { return n + fs.statSync(path.join(day, f)).size; } catch { return n; } }, 0);
+    await waitFor(() => fs.readdirSync(day).filter(n => n.includes(A)).length <= 3 && size(ours()) <= 4000 + 1500, 5000, 'nettoyage au démarrage');
     const left = fs.readdirSync(day);
     assert.ok(left.some(n => n.startsWith('050000') && n.includes(A)), 'copie la plus récente de A gardée');
     assert.ok(left.some(n => n.startsWith('110000') && n.includes(B)), 'copie la plus récente de B gardée');
     assert.ok(left.filter(n => n.includes(A)).length <= 3);
     // (seulement les copies de ce test : celles d'autres tests, plus récentes, sont aussi comptées dans le plafond)
-    assert.ok(left.filter(n => n.includes(A) || n.includes(B)).reduce((n, f) => { try { return n + fs.statSync(path.join(day, f)).size; } catch { return n; } }, 0) <= 4000 + 1500, 'plafond total (les plus récentes gardées)');
+    assert.ok(size(left.filter(n => n.includes(A) || n.includes(B))) <= 4000 + 1500, 'plafond total (les plus récentes gardées)');
 
     // conversation devenue trop grosse pour partir d'ici : plus aucune copie à chaque synchro
     await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-test' });
@@ -4112,6 +4124,53 @@ test('sessions entre elles : une session voit les autres et réveille une sessio
     try { mcp?.kill(); } catch { }
     c.ws.close();
     for (const x of [A, B]) await api('DELETE', `/api/sessions/${x.id}`);
+  }
+});
+
+test('coffre depuis une session : l’outil coffre range un secret donné par l’utilisateur (ajout seul, jamais relu), donné aux sessions suivantes', async () => {
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'range-secret' });
+  let mcp; const ids = [];
+  try {
+    await idle(A.id);
+    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    mcp = require('child_process').spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: A.id } });
+    let out = ''; mcp.stdout.on('data', d => { out += d; });
+    let rid = 0;
+    const rpc = async (method, params) => {
+      const id = ++rid; mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+      return waitFor(() => out.split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).find(m => m && m.id === id), 10000, method);
+    };
+    await rpc('initialize', {});
+    assert.ok((await rpc('tools/list', {})).result.tools.some(x => x.name === 'coffre'));
+    const call = async a => (await rpc('tools/call', { name: 'coffre', arguments: a })).result;
+    const r = await call({ nom: 'Jeton Sonar test', valeur: 'sonar-jeton-session-1', variable: 'SONAR_TOKEN' }); // nom ramené à la variable
+    assert.ok(!r.isError, r.content[0].text);
+    assert.match(r.content[0].text, /Rangé dans le coffre sous « SONAR_TOKEN » \(variable `SONAR_TOKEN`/);
+    const it = (await api('GET', '/api/vault')).items.find(x => x.name === 'SONAR_TOKEN'); ids.push(it.id);
+    assert.equal(it.applied, true);
+    assert.match((await call({ nom: 'Autre nom', valeur: 'sonar-jeton-session-1' })).content[0].text, /Déjà dans le coffre sous « SONAR_TOKEN »/);
+    assert.ok((await call({ nom: 'sonar token', valeur: 'autre-valeur-xyz' })).isError, 'nom déjà pris (même variable) : rien remplacé');
+    assert.ok((await call({ nom: 'Piège', valeur: 'valeur-piege-1', variable: 'NODE_OPTIONS' })).isError, 'variable dangereuse refusée');
+    const pat = await call({ nom: 'PAT donné en session', valeur: 'pat-session-azure', variable: 'AZURE_DEVOPS_PAT' }); // nom : PAT_DONNÉ… sans espace
+    const p = (await api('GET', '/api/vault')).items.find(x => x.name === 'PAT_DONN_EN_SESSION'); ids.push(p.id);
+    assert.equal(p.kind, 'azure-pat', pat.content[0].text);
+    // le jeton des hooks n'ouvre ni la liste ni la lecture du coffre
+    assert.equal((await req('GET', '/api/vault', undefined, { headers: { 'X-CSM-Token': hook } })).status, 401);
+    assert.equal((await req('POST', `/api/vault/${it.id}/reveal`, {}, { headers: { 'X-CSM-Token': hook } })).status, 401);
+    // session suivante : la variable est dans son environnement et son contexte la cite (sans la valeur)
+    const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'utilise-secret' });
+    try {
+      assert.equal((await envOf(B.id)).SONAR_TOKEN, 'sonar-jeton-session-1');
+      const ctxB = (await api('POST', '/api/hook', { csm: B.id, event: 'start', data: { source: 'startup' } })).context;
+      assert.match(ctxB, /« SONAR_TOKEN » → `SONAR_TOKEN`/);
+      assert.match(ctxB, /mcp__csm-memoire__coffre/);
+      assert.ok(!ctxB.includes('sonar-jeton-session-1'), 'aucune valeur dans le contexte');
+    } finally { await api('DELETE', `/api/sessions/${B.id}`); }
+  } finally {
+    try { mcp?.kill(); } catch { }
+    for (const id of ids) await api('DELETE', `/api/vault/${id}`);
+    delete ENV.SONAR_TOKEN;
+    await api('DELETE', `/api/sessions/${A.id}`);
   }
 });
 

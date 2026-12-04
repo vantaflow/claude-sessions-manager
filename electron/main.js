@@ -43,6 +43,9 @@ let attention = 0;
 let updates = null; // electron/updater.js
 // Journal des mises à jour (DATA/update.log, 256 Ko max) : dit pourquoi une installation automatique attend.
 let lastWhy = null;
+// Erreur imprévue du processus principal : écrite dans le journal, l'app continue (sinon Electron ouvre une fenêtre
+// d'erreur bloquante, vue sur un événement tardif d'une fenêtre détruite)
+process.on('uncaughtException', e => updLog(`[erreur] ${e?.stack || e}`));
 function updLog(m) {
   try { console.log(m); } catch { } // EPIPE possible, levé tout de suite sous Windows
   try {
@@ -269,12 +272,13 @@ function createWindow({ hidden = false } = {}) {
   // Réduire : dans la barre des tâches / le Dock, comme toute fenêtre ; la zone de notification se choisit dans
   // un menu (⋯, palette, icône de la zone de notification, Fenêtre sur macOS).
   for (const ev of ['resize', 'move']) win.on(ev, debounce(saveState, 500));
-  win.on('focus', () => { win.flashFrame(false); updates?.onFocus?.(); });
+  // fenêtre détruite (recréée par recoverWindow) : un événement tardif ne touche plus l'objet détruit
+  win.on('focus', () => { if (!win || win.isDestroyed()) return; win.flashFrame(false); updates?.onFocus?.(); });
   // F5 recharge la fenêtre (Windows n'a pas de barre de menus ; Ctrl+R reste à Claude : recherche dans l'historique)
   win.webContents.on('before-input-event', (e, i) => {
     if (i.type === 'keyDown' && i.key === 'F5' && !i.control && !i.alt && !i.meta) { e.preventDefault(); reloadWindow(); }
   });
-  win.on('show', () => updates?.onFocus?.());
+  win.on('show', () => { if (win && !win.isDestroyed()) updates?.onFocus?.(); });
   // fermeture de la session Windows ou extinction : synchro tout de suite (le serveur s'arrête avec)
   win.on('query-session-end', () => { serverPost('/api/sync/now').catch(() => { }); });
 

@@ -156,6 +156,10 @@ var otpBox = document.querySelector('.otp');
 for (var i = 0; i < 6; i++) { var inp = document.createElement('input'); inp.inputMode = 'numeric'; inp.maxLength = 1; inp.autocomplete = i ? 'off' : 'one-time-code'; inp.setAttribute('aria-label', 'Chiffre ' + (i + 1)); otpBox.append(inp); }
 var cells = Array.prototype.slice.call(otpBox.querySelectorAll('input'));
 function code() { return cells.map(function (c) { return c.value; }).join(''); }
+// code présaisi par Claude Sessions (raccourci « Back-office ↗ », 3.99.8) : passé après le # (jamais envoyé au
+// serveur), effacé de l'adresse aussitôt, valable le temps du code TOTP (30 s)
+var preset = (/^#code=(\d{6})$/.exec(location.hash) || [])[1] || '';
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 cells.forEach(function (c, i) {
   c.addEventListener('input', function () { c.value = c.value.replace(/\D/g, '').slice(-1); if (c.value && i < 5) cells[i + 1].focus(); if (code().length === 6) $('#loginForm').requestSubmit(); });
   c.addEventListener('keydown', function (e) { if (e.key === 'Backspace' && !c.value && i) { cells[i - 1].focus(); cells[i - 1].value = ''; } if (e.key === 'ArrowLeft' && i) cells[i - 1].focus(); if (e.key === 'ArrowRight' && i < 5) cells[i + 1].focus(); });
@@ -165,8 +169,10 @@ $('#eye').onclick = function () { var p = $('#pw'), show = p.type === 'password'
 function showLogin(msg) {
   $('#app').hidden = true; $('#login').hidden = false;
   var e = $('#err'); e.textContent = msg || ''; e.classList.toggle('on', !!msg);
-  cells.forEach(function (c) { c.value = ''; });
-  setTimeout(function () { (!WITH_PASSWORD || $('#pw').value ? cells[0] : $('#pw')).focus(); }, 30);
+  cells.forEach(function (c, k) { c.value = preset ? preset[k] : ''; });
+  var auto = preset && !msg; preset = '';
+  if (auto && !WITH_PASSWORD) { setTimeout(function () { $('#loginForm').requestSubmit(); }, 30); return; }
+  setTimeout(function () { (!WITH_PASSWORD || $('#pw').value ? cells[auto ? 5 : 0] : $('#pw')).focus(); }, 30);
 }
 $('#loginForm').addEventListener('submit', async function (e) {
   e.preventDefault();
