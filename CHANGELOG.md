@@ -4,7 +4,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [3.98.6] — 2026-12-04
 ### Corrigé
-- Pastille Sonar rognée dans un en-tête étroit sous Windows : la ligne du nom est maintenant contrôlée par la position réelle de ses éléments (la mesure précédente ne la voyait pas toujours rognée). Publie aussi la 3.98.3 et la 3.98.4 (icône radar), restées bloquées par ce test.
+- Pastille Sonar dans un en-tête étroit : la ligne du nom est contrôlée par la position réelle de ses éléments. Le test échouait sous Windows parce que la fenêtre de test, cachée, n'est ajustée que par le filet de 3 s ; il attend maintenant cet ajustement. Publie aussi la 3.98.3 et la 3.98.4 (icône radar), restées bloquées par ce test.
 
 ## [3.98.5] — 2026-12-04
 ### Corrigé
