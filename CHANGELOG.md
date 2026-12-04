@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.5] — 2026-12-04
+### Corrigé
+- Coffre : les sessions ne savaient pas ce qu'il contenait. Le contexte donné à chaque session liste maintenant les secrets qu'elle a (nom et variable d'environnement, jamais la valeur) et cite les autres, avec la marche à suivre pour un accès qui manque, au lieu de ne parler que du PAT Azure DevOps.
+- Coffre : un PAT Azure DevOps rangé comme secret libre (variable `AZURE_DEVOPS_PAT`) n'était jamais donné aux sessions ; il est maintenant traité comme un PAT, choisi selon l'organisation du dossier, même quand la variable de Windows contient une ancienne valeur.
+- Coffre : une variable posée par le coffre est donnée aux sessions même si CSM a été lancé avant sa pose.
+
 ## [3.99.4] — 2026-12-04
 ### Modifié
 - Barre d'une session compacte : la disposition des panneaux tient en une seule icône (celle de la vue en cours), qui ouvre les 4 choix ; Modifications (nombre de fichiers en pastille), Ouvrir, Joindre, Relancer et ⋯ regroupés en un bloc d'icônes ; Pause et Fermer en icônes ; libellés en infobulle. Statut et Sonar : deux pastilles de la même famille (fond teinté de leur couleur, même hauteur).
