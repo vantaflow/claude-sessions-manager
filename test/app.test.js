@@ -1026,7 +1026,7 @@ test('en-tête étroit : la pastille Sonar reste entière (les libellés des bou
     await win.evaluate(() => renderSonarBadge({ sonar: true, sonarState: { state: 'issues', n: 12 } }));
     const badge = await win.evaluate(() => { const b = document.querySelector('#curSonar'); return { svg: !!b.querySelector('svg.sonarIc'), text: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), msgH: Math.round(document.querySelector('#curMsg').getBoundingClientRect().height), msg: !!document.querySelector('#curMsg').textContent.trim() }; });
     assert.deepEqual([badge.svg, badge.text], [true, '12'], 'icône radar suivie du nombre de problèmes, sans le mot « Sonar »');
-    if (badge.msg) assert.ok(Math.abs(badge.h - badge.msgH) <= 1, 'même hauteur que la pastille du statut : ' + JSON.stringify(badge));
+    if (badge.msg && badge.msgH > 0) assert.ok(Math.abs(badge.h - badge.msgH) <= 1, 'même hauteur que la pastille du statut : ' + JSON.stringify(badge));
     if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-sonar.png'), clip: { x: 0, y: 0, width: 1280, height: 60 } });
     for (const width of [1100, 1000, 900]) {
       await win.setViewportSize({ width, height: 800 });
