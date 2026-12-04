@@ -105,3 +105,12 @@ test('sessions : secrets du coffre donnés par variable (PAT rangé en « secret
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('back-office : code TOTP du moment (RFC 6238) calculé avec le secret du coffre, jamais le secret', () => {
+  const { totp } = require('../lib/vault/totp');
+  const S = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // « 12345678901234567890 » en base32 (vecteurs de la RFC 6238, SHA-1)
+  assert.equal(totp(S, 59000), '287082');
+  assert.equal(totp(S, 1111111109000), '081804');
+  assert.equal(totp(S, 2000000000000), '279037');
+  assert.equal(totp('abc', 59000), '', 'secret trop court : rien');
+});

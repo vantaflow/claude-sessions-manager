@@ -125,3 +125,9 @@ body.compact #btnCompact svg path:last-child { transform: scaleX(-1); }
 #bar .stateGrp .sonarBadge.ok .tail { background: var(--ok); }
 #bar .stateGrp .sonarBadge.issues .tail, #bar .stateGrp .sonarBadge.error .tail { background: var(--warn); }
 #bar .stateGrp .sonarBadge.running .tail { background: var(--work); }
+
+/* Nom et chemin sur une seule ligne, centrés (3.99.8) : le chemin (et le type de session) à droite du nom ; le chemin
+   rétrécit (ellipse au début) avant le nom */
+#bar .curId { flex-direction: row; align-items: center; gap: 12px; }
+#bar .curId .idRow { flex: 0 1 auto; min-width: 0; }
+#bar .curId .subRow { flex: 1 1 auto; min-width: 0; }

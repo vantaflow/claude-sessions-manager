@@ -396,20 +396,28 @@ test('coffre : ajout sans valeur renvoyée, copier, PAT choisi selon l’organis
     const w = await waitFor(async () => (await api('GET', '/api/vault')).warnings.find(x => x.org === 'AutreOrg'), 10000, 'avertissement');
     assert.match(w.url, /dev\.azure\.com\/AutreOrg\/_usersSettings\/tokens/);
     await api('DELETE', `/api/sessions/${C.id}`);
-    // hors d'un dépôt Azure DevOps : aucun PAT, sauf choisi pour ce dossier
+    // PAT global : hors d'un dépôt Azure DevOps aussi, le PAT par défaut est donné
     const gh = path.join(TMP, 'depot-github'); fs.mkdirSync(path.join(gh, '.git'), { recursive: true });
     fs.writeFileSync(path.join(gh, '.git', 'config'), '[remote "origin"]\n\turl = https://github.com/x/y.git\n');
     const G = await api('POST', '/api/sessions', { cwd: gh, name: 'github' });
-    assert.equal((await envOf(G.id)).AZURE_DEVOPS_PAT, undefined, 'dépôt GitHub : pas de PAT');
+    assert.equal((await envOf(G.id)).AZURE_DEVOPS_PAT, 'mauvais-pat-azure', 'dépôt GitHub : PAT par défaut (global)');
     await api('DELETE', `/api/sessions/${G.id}`);
-    await api('PUT', '/api/vault/folder', { cwd: gh, id: bad.id });
-    const G2 = await api('POST', '/api/sessions', { cwd: gh, name: 'github-2' });
-    assert.equal((await envOf(G2.id)).AZURE_DEVOPS_PAT, 'mauvais-pat-azure', 'PAT choisi pour ce dossier');
-    await api('DELETE', `/api/sessions/${G2.id}`);
   } finally {
     for (const id of ids) await req('DELETE', `/api/vault/${id}`);
     az.srv.close();
   }
+});
+
+test('coffre : raccourci du back-office (code TOTP), sans secret ni synchro refusé, jamais avec le jeton des sessions', async () => {
+  assert.equal((await req('POST', '/api/vault/admin-link', {})).status, 404, 'sans secret');
+  const it = await api('POST', '/api/vault', { name: 'CSM_ADMIN_TOTP', kind: 'secret', value: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', targets: {} });
+  try {
+    const r = await req('POST', '/api/vault/admin-link', {});
+    assert.equal(r.status, 409, 'sans synchro : adresse du serveur inconnue');
+    assert.ok(!r.text.includes('GEZDGNBV'), 'jamais le secret');
+    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    assert.equal((await req('POST', '/api/vault/admin-link', {}, { headers: { 'X-CSM-Token': hook } })).status, 401, 'jeton des sessions');
+  } finally { await req('DELETE', `/api/vault/${it.id}`); }
 });
 
 test('coffre : cibles écrites et relues, valeur changée hors de l’app reprise, import proposé', async () => {
@@ -4131,16 +4139,16 @@ test('coffre depuis une session : l’outil coffre range un secret donné par l�
     await rpc('initialize', {});
     assert.ok((await rpc('tools/list', {})).result.tools.some(x => x.name === 'coffre'));
     const call = async a => (await rpc('tools/call', { name: 'coffre', arguments: a })).result;
-    const r = await call({ nom: 'Jeton Sonar test', valeur: 'sonar-jeton-session-1', variable: 'SONAR_TOKEN' });
+    const r = await call({ nom: 'Jeton Sonar test', valeur: 'sonar-jeton-session-1', variable: 'SONAR_TOKEN' }); // nom ramené à la variable
     assert.ok(!r.isError, r.content[0].text);
-    assert.match(r.content[0].text, /Rangé dans le coffre sous « Jeton Sonar test » \(variable `SONAR_TOKEN`/);
-    const it = (await api('GET', '/api/vault')).items.find(x => x.name === 'Jeton Sonar test'); ids.push(it.id);
+    assert.match(r.content[0].text, /Rangé dans le coffre sous « SONAR_TOKEN » \(variable `SONAR_TOKEN`/);
+    const it = (await api('GET', '/api/vault')).items.find(x => x.name === 'SONAR_TOKEN'); ids.push(it.id);
     assert.equal(it.applied, true);
-    assert.match((await call({ nom: 'Autre nom', valeur: 'sonar-jeton-session-1' })).content[0].text, /Déjà dans le coffre sous « Jeton Sonar test »/);
-    assert.ok((await call({ nom: 'Jeton Sonar test', valeur: 'autre-valeur-xyz' })).isError, 'nom déjà pris : rien remplacé');
+    assert.match((await call({ nom: 'Autre nom', valeur: 'sonar-jeton-session-1' })).content[0].text, /Déjà dans le coffre sous « SONAR_TOKEN »/);
+    assert.ok((await call({ nom: 'sonar token', valeur: 'autre-valeur-xyz' })).isError, 'nom déjà pris (même variable) : rien remplacé');
     assert.ok((await call({ nom: 'Piège', valeur: 'valeur-piege-1', variable: 'NODE_OPTIONS' })).isError, 'variable dangereuse refusée');
-    const pat = await call({ nom: 'PAT donné en session', valeur: 'pat-session-azure', variable: 'AZURE_DEVOPS_PAT' });
-    const p = (await api('GET', '/api/vault')).items.find(x => x.name === 'PAT donné en session'); ids.push(p.id);
+    const pat = await call({ nom: 'PAT donné en session', valeur: 'pat-session-azure', variable: 'AZURE_DEVOPS_PAT' }); // nom : PAT_DONNÉ… sans espace
+    const p = (await api('GET', '/api/vault')).items.find(x => x.name === 'PAT_DONN_EN_SESSION'); ids.push(p.id);
     assert.equal(p.kind, 'azure-pat', pat.content[0].text);
     // le jeton des hooks n'ouvre ni la liste ni la lecture du coffre
     assert.equal((await req('GET', '/api/vault', undefined, { headers: { 'X-CSM-Token': hook } })).status, 401);
@@ -4150,7 +4158,7 @@ test('coffre depuis une session : l’outil coffre range un secret donné par l�
     try {
       assert.equal((await envOf(B.id)).SONAR_TOKEN, 'sonar-jeton-session-1');
       const ctxB = (await api('POST', '/api/hook', { csm: B.id, event: 'start', data: { source: 'startup' } })).context;
-      assert.match(ctxB, /« Jeton Sonar test » → `SONAR_TOKEN`/);
+      assert.match(ctxB, /« SONAR_TOKEN » → `SONAR_TOKEN`/);
       assert.match(ctxB, /mcp__csm-memoire__coffre/);
       assert.ok(!ctxB.includes('sonar-jeton-session-1'), 'aucune valeur dans le contexte');
     } finally { await api('DELETE', `/api/sessions/${B.id}`); }

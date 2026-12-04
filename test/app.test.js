@@ -1067,6 +1067,7 @@ test('barre : statut et Sonar en icônes à gauche de la disposition, jamais rog
     if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-sonar.png'), clip: { x: 0, y: 0, width: 1280, height: 60 } });
     for (const width of [1100, 900, 760, 700]) {
       await win.setViewportSize({ width, height: 800 });
+      await win.evaluate(() => renderSonarBadge({ sonar: true, sonarState: { state: 'issues', n: 12 } })); // la barre se redessine avec la session (Sonar coupé)
       // fenêtre de test cachée (CI Windows) : pas de notification de taille, le filet de 3 s ajuste la barre
       await win.waitForFunction(() => { const bar = document.querySelector('#bar').getBoundingClientRect(), b = document.querySelector('#curSonar').getBoundingClientRect(); return b.width > 0 && b.left >= bar.left - 1 && b.right <= bar.right + 1; }, null, { timeout: 5000, polling: 100 }).catch(() => { });
       const r = await win.evaluate(() => { const bar = document.querySelector('#bar').getBoundingClientRect(), b = document.querySelector('#curSonar').getBoundingClientRect(), m = document.querySelector('#curMsg').getBoundingClientRect(); return { w: Math.round(b.width), mw: Math.round(m.width), l: Math.round(Math.min(b.left, m.left)), r: Math.round(b.right), barL: Math.round(bar.left), barR: Math.round(bar.right), fit: document.querySelector('#bar').className }; });
@@ -1076,6 +1077,24 @@ test('barre : statut et Sonar en icônes à gauche de la disposition, jamais rog
     await win.evaluate(() => renderSonarBadge({ sonar: false }));
     await win.setViewportSize({ width: 1280, height: 800 });
   }
+});
+
+test('coffre : ajout en 3 champs (type cherché dans une liste, nom = variable sans espace, valeur)', async () => {
+  await win.evaluate(() => window.csmFeatures.openVault());
+  try {
+    await win.waitForFunction(() => document.querySelectorAll('#vaultTypes option').length > 20, null, { timeout: 5000, polling: 100 });
+    const f = await win.evaluate(() => ({ fields: [...document.querySelectorAll('#dlgVault .vaultForm label')].filter(l => l.offsetParent).length, type: document.querySelector('#vaultType').value,
+      kc: !!document.querySelector('#vaultKeychain'), env: !!document.querySelector('#vaultEnv'), folder: !!document.querySelector('#vaultFolder') }));
+    assert.deepEqual(f, { fields: 3, type: 'PAT Azure DevOps', kc: false, env: false, folder: false }, JSON.stringify(f));
+    // un service choisi dans la liste : le nom prend sa variable ; un autre type le remplace ; un nom tapé perd ses espaces
+    await win.fill('#vaultType', 'GitHub · GH_TOKEN'); await win.dispatchEvent('#vaultType', 'change');
+    assert.equal(await win.inputValue('#vaultName'), 'GH_TOKEN');
+    await win.fill('#vaultType', 'Autre secret'); await win.dispatchEvent('#vaultType', 'change');
+    assert.equal(await win.inputValue('#vaultName'), '');
+    await win.locator('#vaultName').pressSequentially('mon jeton');
+    assert.equal(await win.inputValue('#vaultName'), 'MON_JETON');
+    if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-coffre.png') });
+  } finally { await win.evaluate(() => document.querySelector('#dlgVault').close()); }
 });
 
 test('vue partagée : bandeau d’aide masquable et mémorisé', async () => {

@@ -2,6 +2,16 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.8] — 2026-12-04
+### Modifié
+- Barre de la session : le statut (prêt, travaille, attend…) et l'analyse Sonar passent à droite, juste avant la disposition, en icônes du même format que les outils (état Sonar en petite pastille dans le coin, libellés en infobulle) ; le chemin du dossier est à droite du nom, sur une seule ligne centrée.
+- Coffre : le PAT par défaut (★) est donné à toutes les sessions (global), plus seulement aux dépôts de son organisation ; l'encart « PAT d'un dossier » est retiré (les choix déjà faits restent respectés).
+- Coffre : ajout en trois champs. Type cherché dans une seule liste (PAT, tokens des services, autre secret), Nom qui est aussi la variable d'environnement (sans espace), Valeur ; les champs trousseau et variable sont retirés. Un secret rangé par une session (outil `coffre`) prend aussi un nom de variable.
+- Coffre : un secret dont la variable est `AZURE_DEVOPS_PAT` s'affiche comme un PAT, avec **Vérifier** et **Par défaut**.
+
+### Ajouté
+- Raccourci **Back-office ↗** (panneau Contacts) : ouvre le back-office avec le code TOTP du moment déjà saisi, calculé avec le secret rangé dans le coffre (type « Back-office CSM (secret TOTP) »). Le code passe après le # de l'adresse, jamais au serveur ; le secret ne quitte pas le coffre.
+
 ## [3.99.7] — 2026-12-04
 ### Corrigé
 - Fenêtre « A JavaScript error occurred in the main process — Object has been destroyed » (vue sur Mac) : quand la fenêtre est recréée (serveur local injoignable, affichage figé), un événement tardif de l'ancienne fenêtre détruite ne la touche plus. Une erreur imprévue du processus principal est écrite dans le journal (`update.log`) au lieu d'ouvrir une fenêtre d'erreur bloquante.

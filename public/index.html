@@ -400,19 +400,11 @@
     <div id="vaultBody"></div>
     <fieldset class="syncWhat vaultForm">
       <legend>Ajouter</legend>
-      <label>Type <select id="vaultKind"><option value="azure-pat">PAT Azure DevOps</option><option value="service">Token d'un service (Turso, GitHub, Cloudflare…)</option><option value="secret">Autre secret</option></select></label>
-      <label id="vaultServiceRow" hidden>Service <select id="vaultService"></select></label>
-      <label>Nom <input id="vaultName" maxlength="80" placeholder="PAT de mon organisation" spellcheck="false"></label>
+      <label>Type <input id="vaultType" list="vaultTypes" value="PAT Azure DevOps" placeholder="Chercher un type : PAT, GitHub, Cloudflare, autre secret…" autocomplete="off" spellcheck="false"><datalist id="vaultTypes"></datalist></label>
+      <label>Nom <input id="vaultName" maxlength="64" placeholder="PAT_MON_ORGANISATION" spellcheck="false" autocapitalize="characters" pattern="[A-Z][A-Z0-9_]*"></label>
       <label>Valeur <input id="vaultValue" type="password" autocomplete="off" spellcheck="false"></label>
-      <label id="vaultMacOnly">Aussi dans le trousseau macOS (service, facultatif) <input id="vaultKeychain" maxlength="100" placeholder="mon-service" spellcheck="false"></label>
-      <label>Variable d'environnement donnée aux sessions <input id="vaultEnv" maxlength="64" placeholder="MON_OUTIL_TOKEN" spellcheck="false"></label>
-      <p class="hint" id="vaultEnvHint">Les sessions de l'app (et, sous Windows, les nouveaux terminaux) la reçoivent : Claude et les outils du service (CLI, SDK) l'utilisent sans la voir écrite nulle part. Sans variable, le secret reste seulement copiable.</p>
+      <p class="hint" id="vaultEnvHint">Le nom est celui de la variable d'environnement donnée aux sessions : lettres, chiffres et _, sans espace. Claude et les outils du service (CLI, SDK) l'utilisent sans la voir écrite nulle part. Un PAT Azure DevOps est donné, lui, dans <code>AZURE_DEVOPS_PAT</code> et <code>AZURE_DEVOPS_EXT_PAT</code>.</p>
       <div class="acts"><button type="button" class="primary" id="vaultAdd">Ajouter au coffre</button></div>
-    </fieldset>
-    <fieldset class="syncWhat vaultForm">
-      <legend>PAT d'un dossier</legend>
-      <p class="hint">Pour un dossier sans dépôt Azure DevOps reconnaissable : le PAT à lui donner.</p>
-      <div class="row"><input id="vaultFolder" aria-label="Dossier" placeholder="Dossier" spellcheck="false"><button type="button" id="vaultFolderBrowse">Parcourir…</button><select id="vaultFolderId" aria-label="Identifiant du PAT"></select><button type="button" id="vaultFolderSet">Associer</button></div>
     </fieldset>
   </form>
 </dialog>
@@ -595,6 +587,7 @@
             <small>Empreinte : <code id="frFp"></code></small>
           </div>
           <a id="coAccount" class="coAccount" target="_blank" rel="noopener" hidden>Mon compte ↗</a>
+          <a id="coAdmin" class="coAccount" href="#" hidden title="Ouvre le back-office avec le code à 6 chiffres déjà saisi (secret TOTP rangé dans le Coffre) ; le mot de passe reste à taper">Back-office ↗</a>
         </div>
         <label class="check"><input type="checkbox" data-set="friendMessages"> <span>Collaborer avec d'autres utilisateurs de CSM</span></label>
         <p class="hint" id="coOffHint">Coché, tu peux ajouter des contacts et partager des sessions avec eux. Personne ne peut t'écrire sans que vous vous soyez acceptés tous les deux.</p>
