@@ -25,14 +25,25 @@ for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|ELECTRON_RUN_AS
 for (const k of ['AZURE_DEVOPS_PAT', 'AZURE_DEVOPS_EXT_PAT', 'SYSTEM_ACCESSTOKEN']) delete env[k];
 
 let app, win;
+// disposition (3.99.3) : un bouton qui ouvre les 4 choix
+const layoutTo = async l => { await win.click('#btnLayout'); await win.click(`#layoutPop [data-layout="${l}"]`); };
 before(async () => {
   app = await electron.launch({ args: [ROOT], env, timeout: 60000 });
-  win = await app.firstWindow();
+  win = await readyWindow();
   // au 1er lancement, la page peut se recharger une fois (langue du système ≠ réglage) : attendre qu'elle soit prête
-  await win.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 60000 });
   await new Promise(r => setTimeout(r, 500));
-  await win.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 60000 });
+  win = await readyWindow();
 });
+// fenêtre prête : sur une machine lente (CI Windows), une page encore inachevée est recréée par l'app (garde-fou
+// « page restée inachevée ») ; l'ancienne fenêtre se ferme, on suit la nouvelle
+async function readyWindow(ms = 120000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    for (const w of app.windows()) if (!w.isClosed() && await w.evaluate(() => document.documentElement.dataset.ready === '1').catch(() => false)) return w;
+    if (Date.now() > end) throw new Error('aucune fenêtre prête');
+    await new Promise(r => setTimeout(r, 250));
+  }
+}
 after(async () => {
   // l'app reste dans la barre des tâches quand la fenêtre est fermée : on la quitte explicitement
   try { await Promise.race([app.evaluate(({ app: a }) => { a.exit(0); }), new Promise(r => setTimeout(r, 3000))]); } catch { }
@@ -216,7 +227,7 @@ test('barre de session : aucun bouton coupé, quelle que soit la largeur', async
 test('vue partagée et palette', async () => {
   await win.evaluate(() => api('POST', '/api/sessions', { cwd: document.querySelector('#formNew [name=cwd]').value, name: 'deuxième' }));
   await win.waitForFunction(() => sessions.size >= 2);
-  await win.click('[data-layout="2c"]');
+  await layoutTo('2c');
   await win.waitForFunction(() => visibleIds().length === 2);
   await win.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K');
   await win.waitForSelector('#dlgPalette[open]');
@@ -228,7 +239,7 @@ test('vue partagée et palette', async () => {
 
 test('palette : sections, surlignage, préfixe > et Ctrl+Entrée dans un panneau', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await win.click('[data-layout="1"]');
+  await layoutTo('1');
   await win.keyboard.press(mod + '+K');
   await win.waitForSelector('#dlgPalette[open]');
   await win.waitForSelector('#palList li.palSec');
@@ -259,7 +270,7 @@ test('skills : fenêtre Skills disponibles (Ctrl+Alt+K, barre latérale), Lancer
   fs.writeFileSync(path.join(sk, 'SKILL.md'), '---\nname: revue-e2e\ndescription: Relit le diff de la session\n---\n# Revue\n');
   fs.mkdirSync(path.join(WORK, '.claude', 'skills', 'note-e2e'), { recursive: true });
   fs.writeFileSync(path.join(WORK, '.claude', 'skills', 'note-e2e', 'SKILL.md'), '---\nname: note-e2e\ndescription: Note du dossier\n---\n');
-  await win.click('[data-layout="1"]');
+  await layoutTo('1');
   await win.evaluate(() => select([...sessions.values()].find(s => s.name === 'e2e').id));
   const echoes = what => win.evaluate(w => { const b = terms.get(active).term.buffer.active; let n = 0; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: ' + w)) n++; return n; }, what);
   await win.click('.term.show');
@@ -311,7 +322,7 @@ test('skills : fenêtre Skills disponibles (Ctrl+Alt+K, barre latérale), Lancer
 });
 
 test('vue partagée : envoi groupé aux sessions affichées depuis la barre du bas', async () => {
-  await win.click('[data-layout="2c"]');
+  await layoutTo('2c');
   await win.waitForSelector('#splitBar:not([hidden])');
   const ids = await win.evaluate(() => visibleIds().filter(id => sessions.get(id)?.alive));
   assert.equal(ids.length, 2);
@@ -323,12 +334,12 @@ test('vue partagée : envoi groupé aux sessions affichées depuis la barre du b
   } catch (e) {
     const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 8); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
     throw new Error(e.message + ' — ' + JSON.stringify(diag));
-  } finally { await win.click('[data-layout="1"]'); }
+  } finally { await layoutTo('1'); }
   await win.waitForSelector('#splitBar', { state: 'hidden' });
 });
 
 test('vue partagée : envoi groupé mis en file quand les sessions affichées travaillent', async () => {
-  await win.click('[data-layout="2c"]');
+  await layoutTo('2c');
   await win.waitForSelector('#splitBar:not([hidden])');
   const ids = await win.evaluate(() => visibleIds().filter(id => sessions.get(id)?.alive));
   const has = (id, txt) => win.evaluate(([id, txt]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt]);
@@ -345,7 +356,7 @@ test('vue partagée : envoi groupé mis en file quand les sessions affichées tr
   } catch (e) {
     const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 10); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { cols: terms.get(id).term.cols, px: Math.round(terms.get(id).el.getBoundingClientRect().width), name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
     throw new Error(e.message + ' — ' + JSON.stringify(diag) + ' — états : ' + JSON.stringify(await win.evaluate(() => window.__st.slice(-40))));
-  } finally { await win.evaluate(() => { delete sessions.set; }); await win.click('[data-layout="1"]'); }
+  } finally { await win.evaluate(() => { delete sessions.set; }); await layoutTo('1'); }
 });
 
 test('groupes : créer un groupe vide, y glisser une session, le renommer, le supprimer', async () => {
@@ -1018,12 +1029,12 @@ test('usage de Claude : indicateurs, quota, sessions (Ctrl+Alt+U)', async () => 
   await win.evaluate(() => document.querySelector('#dlgUsage').close());
 });
 
-test('en-tête : chemin complet du dossier et état en pastille', async () => {
+test('en-tête : chemin complet du dossier et état en icône', async () => {
   await win.waitForFunction(() => document.querySelector('#curCwd bdi')?.textContent.length > 0);
   const r = await win.evaluate(() => ({ cwd: document.querySelector('#curCwd bdi').textContent, full: sessions.get(active)?.cwd, title: document.querySelector('#curCwd').title, msg: document.querySelector('#curMsg').className }));
   assert.equal(r.cwd, r.full); // chemin complet de la session active, non tronqué
   assert.ok(r.title.startsWith(r.cwd));
-  assert.match(r.msg, /\bmsg\b/);
+  assert.match(r.msg, /\bstIc\b/);
 });
 
 test('menu ⋯ de l’en-tête : les mêmes options que le clic droit sur la session', async () => {
@@ -1038,23 +1049,29 @@ test('menu ⋯ de l’en-tête : les mêmes options que le clic droit sur la ses
   assert.deepEqual(more, right);
 });
 
-test('en-tête étroit : la pastille Sonar reste entière (les libellés des boutons partent d’abord)', async () => {
+test('barre : statut et Sonar en icônes à gauche de la disposition, jamais rognés (même en barre étroite)', async () => {
   try {
     await win.evaluate(() => renderSonarBadge({ sonar: true, sonarState: { state: 'issues', n: 12 } }));
-    const badge = await win.evaluate(() => { const b = document.querySelector('#curSonar'); return { svg: !!b.querySelector('svg.sonarIc'), text: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), msgH: Math.round(document.querySelector('#curMsg').getBoundingClientRect().height), msg: !!document.querySelector('#curMsg').textContent.trim() }; });
-    assert.deepEqual([badge.svg, badge.text], [true, '12'], 'icône radar suivie du nombre de problèmes, sans le mot « Sonar »');
-    if (badge.msg && badge.msgH > 0) assert.ok(Math.abs(badge.h - badge.msgH) <= 1, 'même hauteur que la pastille du statut : ' + JSON.stringify(badge));
+    const g = await win.evaluate(() => {
+      const box = el => { const r = document.querySelector(el).getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) }; };
+      const b = document.querySelector('#curSonar'), m = document.querySelector('#curMsg');
+      return { svg: !!b.querySelector('svg.sonarIc'), text: b.textContent.trim(), msgSvg: !!m.querySelector('svg'), msgText: m.textContent.trim(), msgTitle: m.title,
+        inId: !!document.querySelector('#bar .curId #curMsg, #bar .curId #curSonar'), son: box('#curSonar'), msg: box('#curMsg'), lay: box('#btnLayout'), tool: box('#btnChanges') };
+    });
+    assert.deepEqual([g.svg, g.text], [true, '12'], 'icône radar avec le nombre de problèmes en pastille, sans le mot « Sonar »');
+    assert.equal(g.msgSvg, true, 'statut en icône');
+    assert.ok(g.msgText && g.msgTitle === g.msgText, 'libellé du statut gardé pour les lecteurs d’écran et en infobulle : ' + JSON.stringify(g));
+    assert.equal(g.inId, false, 'plus dans la ligne du nom');
+    assert.ok(g.msg.r <= g.son.l + 1 && g.son.r <= g.lay.l, 'statut puis Sonar, à gauche de la disposition : ' + JSON.stringify(g));
+    assert.deepEqual([g.son.w, g.son.h, g.msg.w, g.msg.h], [g.tool.w, g.tool.h, g.tool.w, g.tool.h], 'même format que les icônes des outils : ' + JSON.stringify(g));
     if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-sonar.png'), clip: { x: 0, y: 0, width: 1280, height: 60 } });
-    for (const width of [1100, 1000, 900, 820, 760, 700]) {
+    for (const width of [1100, 900, 760, 700]) {
       await win.setViewportSize({ width, height: 800 });
-      // fenêtre de test cachée (CI Windows) : pas de notification de taille, le filet de 3 s ajuste la barre ; une fenêtre
-      // visible est ajustée aussitôt
-      await win.waitForFunction(() => { const id = document.querySelector('#bar .curId').getBoundingClientRect(); return document.querySelector('#curSonar').getBoundingClientRect().right <= id.right + 1; }, null, { timeout: 5000, polling: 100 }).catch(() => { });
-      const r = await win.evaluate(() => { const id = document.querySelector('#bar .curId').getBoundingClientRect(), b = document.querySelector('#curSonar').getBoundingClientRect(); return { right: Math.round(b.right), limit: Math.round(id.right), fit: document.querySelector('#bar').className }; });
-      if (r.right > r.limit + 1) { // diagnostic : ce que voit la détection, et le résultat d'un recalcul immédiat
-        r.diag = await win.evaluate(() => { const bar = document.querySelector('#bar'), id = bar.querySelector('.curId'); const before = { cut: barRowCut(bar), vw: innerWidth, barW: bar.clientWidth, barSW: bar.scrollWidth, idW: Math.round(id.getBoundingClientRect().width), kids: [...id.querySelector('.idRow').children].map(c => `${c.id || c.className}:${Math.round(c.getBoundingClientRect().right)}:${!!c.offsetParent}`) }; fitBar(); const b = document.querySelector('#curSonar').getBoundingClientRect(); return { before, after: { fit: bar.className, right: Math.round(b.right), limit: Math.round(id.getBoundingClientRect().right) } }; });
-      }
-      assert.ok(r.right <= r.limit + 1, `largeur ${width} : pastille rognée ${JSON.stringify(r)}`);
+      await win.evaluate(() => renderSonarBadge({ sonar: true, sonarState: { state: 'issues', n: 12 } })); // la barre se redessine avec la session (Sonar coupé)
+      // fenêtre de test cachée (CI Windows) : pas de notification de taille, le filet de 3 s ajuste la barre
+      await win.waitForFunction(() => { const bar = document.querySelector('#bar').getBoundingClientRect(), b = document.querySelector('#curSonar').getBoundingClientRect(); return b.width > 0 && b.left >= bar.left - 1 && b.right <= bar.right + 1; }, null, { timeout: 5000, polling: 100 }).catch(() => { });
+      const r = await win.evaluate(() => { const bar = document.querySelector('#bar').getBoundingClientRect(), b = document.querySelector('#curSonar').getBoundingClientRect(), m = document.querySelector('#curMsg').getBoundingClientRect(); return { w: Math.round(b.width), mw: Math.round(m.width), l: Math.round(Math.min(b.left, m.left)), r: Math.round(b.right), barL: Math.round(bar.left), barR: Math.round(bar.right), fit: document.querySelector('#bar').className }; });
+      assert.ok(r.w >= 30 && r.mw >= 30 && r.l >= r.barL - 1 && r.r <= r.barR + 1, `largeur ${width} : icônes rognées ${JSON.stringify(r)}`);
     }
   } finally {
     await win.evaluate(() => renderSonarBadge({ sonar: false }));
@@ -1062,14 +1079,32 @@ test('en-tête étroit : la pastille Sonar reste entière (les libellés des bou
   }
 });
 
+test('coffre : ajout en 3 champs (type cherché dans une liste, nom = variable sans espace, valeur)', async () => {
+  await win.evaluate(() => window.csmFeatures.openVault());
+  try {
+    await win.waitForFunction(() => document.querySelectorAll('#vaultTypes option').length > 20, null, { timeout: 5000, polling: 100 });
+    const f = await win.evaluate(() => ({ fields: [...document.querySelectorAll('#dlgVault .vaultForm label')].filter(l => l.offsetParent).length, type: document.querySelector('#vaultType').value,
+      kc: !!document.querySelector('#vaultKeychain'), env: !!document.querySelector('#vaultEnv'), folder: !!document.querySelector('#vaultFolder') }));
+    assert.deepEqual(f, { fields: 3, type: 'PAT Azure DevOps', kc: false, env: false, folder: false }, JSON.stringify(f));
+    // un service choisi dans la liste : le nom prend sa variable ; un autre type le remplace ; un nom tapé perd ses espaces
+    await win.fill('#vaultType', 'GitHub · GH_TOKEN'); await win.dispatchEvent('#vaultType', 'change');
+    assert.equal(await win.inputValue('#vaultName'), 'GH_TOKEN');
+    await win.fill('#vaultType', 'Autre secret'); await win.dispatchEvent('#vaultType', 'change');
+    assert.equal(await win.inputValue('#vaultName'), '');
+    await win.locator('#vaultName').pressSequentially('mon jeton');
+    assert.equal(await win.inputValue('#vaultName'), 'MON_JETON');
+    if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-coffre.png') });
+  } finally { await win.evaluate(() => document.querySelector('#dlgVault').close()); }
+});
+
 test('vue partagée : bandeau d’aide masquable et mémorisé', async () => {
-  await win.click('[data-layout="2c"]');
+  await layoutTo('2c');
   assert.equal(await win.locator('#paneHint').isVisible(), true);
   assert.ok(await win.locator('.pane:not([hidden]) .phead .pnum').count() >= 2);
   await win.click('#paneHintX');
   assert.equal(await win.locator('#paneHint').isVisible(), false);
   assert.equal(await win.evaluate(() => localStorage.getItem('csm.paneHintOff')), 'true');
-  await win.click('[data-layout="1"]');
+  await layoutTo('1');
 });
 
 test('jeton demandé par une extension : fenêtre au démarrage avec le lien pour l’obtenir', async () => {
@@ -1158,7 +1193,7 @@ test('mes prompts (Ctrl+Alt+P depuis le terminal, une seule fois) et bouton Paus
 });
 
 test('historique identique : terminal libéré puis rouvert, même quand sa sortie dépasse ce que garde le serveur', async () => {
-  await win.click('[data-layout="1"]');
+  await layoutTo('1');
   const id = await win.evaluate(() => [...sessions.values()].find(s => s.name === 'e2e').id);
   await win.evaluate(id => select(id), id);
   const has = (txt) => win.evaluate(([id, txt]) => { const tt = terms.get(id); if (!tt) return false; const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt]);

@@ -57,10 +57,10 @@
 
   // ---------------------------------------------------------------- qui a tapé en dernier
   window.addEventListener('csm:active', e => {
-    const s = e.detail, msg = $('#curMsg');
-    if (!msg) return;
+    const s = e.detail, at = $('#curQueue');
+    if (!at) return;
     let tag = $('#curTyped');
-    if (!tag) { tag = document.createElement('span'); tag.id = 'curTyped'; tag.className = 'typedBy'; msg.after(tag); }
+    if (!tag) { tag = document.createElement('span'); tag.id = 'curTyped'; tag.className = 'typedBy'; at.before(tag); }
     tag.hidden = !s.typedBy;
     tag.textContent = s.typedBy ? `⌨ ${s.typedBy}` : '';
     tag.title = s.typedBy ? `${t('Dernière saisie depuis')} ${s.typedBy}` : '';

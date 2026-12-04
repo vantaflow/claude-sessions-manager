@@ -11,7 +11,7 @@ body.mobile #bar #btnSide { display: inline-flex; font-size: 18px; width: 38px; 
 
 /* barre de la session : icônes seulement, sans dossier ni disposition */
 body.mobile #bar { padding: 6px 8px; gap: 6px; min-height: 48px; }
-body.mobile #bar .cwd, body.mobile #bar .layouts, body.mobile #bar .branch, body.mobile #btnOpen, body.mobile #btnView, body.mobile #bar .typeBadge { display: none !important; }
+body.mobile #bar .cwd, body.mobile #bar .layoutPick, body.mobile #bar .branch, body.mobile #btnOpen, body.mobile #btnView, body.mobile #bar .typeBadge { display: none !important; }
 body.mobile #bar .name { font-size: 15px; max-width: 34vw; }
 body.mobile #bar #btnRename { display: none; }
 body.mobile #bar button:not(.atBtn):not(#btnSide) { font-size: 0; gap: 0; padding: 0 9px; min-width: 36px; justify-content: center; }

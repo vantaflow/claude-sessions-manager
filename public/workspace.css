@@ -66,8 +66,68 @@ body.compact #btnCompact svg path:last-child { transform: scaleX(-1); }
 /* nom toujours lisible ; en barre très étroite, les boutons texte ne gardent que leur icône */
 #bar .curId { min-width: 130px; overflow: hidden; padding-left: 5px; margin-left: -5px; } /* place pour le halo de la pastille (box-shadow 4px), sinon rogné */
 #bar button .lbl:empty { display: none; }
+/* 3.99.3 : le nom d'abord. Type de session sous le nom (à côté du dossier), file d'attente à côté du statut, crayon
+   de renommage visible au survol : la ligne du nom n'est plus mangée par des badges. */
+#bar .curId .subRow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#bar .curId .subRow .cwd { flex: 1 1 auto; width: auto; min-width: 0; }
+#bar .subRow .typeBadge { flex: none; font-size: 10px; line-height: 15px; padding: 0 6px; border-radius: 4px; }
+#bar .idRow .qbadge { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+#bar .idRow .name { max-width: none; } /* plus de plafond à 260 px : le nom prend la place libre, puis rétrécit avant les boutons */
+#bar .ren { opacity: 0; transition: opacity .15s; }
+#bar .idRow:hover .ren, #bar .ren:focus-visible, #bar .ren:focus { opacity: 1; }
+@media (hover: none) { #bar .ren { opacity: 1; } }
+#bar.fit1 #btnAttention { gap: 5px; }
 /* pastille Sonar jamais rognée : le nom et le statut se réduisent avant elle (3.98.3) */
 #bar .idRow .sonarBadge { flex: none; }
 /* pastille Sonar : icône radar + état (3.98.4) */
 #bar .sonarBadge { display: inline-flex; align-items: center; gap: 4px; }
 #bar .sonarBadge .sonarIc { flex: none; display: block; }
+
+/* ---------------------------------------------------------------- Barre de session compacte (3.99.3)
+   disposition en une icône qui ouvre les 4 choix ; outils regroupés en icônes (libellés en infobulle) ; Pause et
+   Fermer en icônes ; statut et Sonar en pastilles de la même famille */
+#bar .toolGrp { display: inline-flex; flex: none; border: 1px solid var(--line2, var(--line)); border-radius: 8px; overflow: hidden; }
+#bar .toolGrp > button { border: 0; border-radius: 0; height: 32px; width: 34px; padding: 0; justify-content: center; background: none; color: var(--dim); position: relative; }
+#bar .toolGrp > button + button, #bar .toolGrp > input + button { border-left: 1px solid var(--line2, var(--line)); }
+#bar .toolGrp > button:hover, #btnLayout:hover, #btnPause:hover, #btnClose:hover { background: var(--line); color: var(--fg); }
+#bar .toolGrp .lbl, #bar #changesCount, #btnPause .lbl, #btnClose .lbl { display: none; }
+#btnPause, #btnClose { width: 34px; height: 32px; padding: 0; justify-content: center; flex: none; }
+#bar #btnChanges[data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; top: 3px; right: 2px; margin: 0; width: auto; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 9.5px; font-weight: 700; line-height: 14px; text-align: center; }
+.layoutPick { flex: none; }
+#btnLayout { display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 7px 0 9px; color: var(--fg); }
+#btnLayout .lyIc { display: inline-flex; }
+#btnLayout .chev { opacity: .55; }
+.layoutPop { position: fixed; inset: auto; right: auto; bottom: auto; width: 240px; margin: 0; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); box-shadow: 0 10px 30px #0003; min-width: 210px; }
+.layoutPop button { display: flex; width: 100%; align-items: center; gap: 10px; border: 0; background: none; padding: 7px 10px; border-radius: 6px; text-align: left; color: var(--fg); height: auto; }
+.layoutPop button:hover { background: var(--panel2); }
+.layoutPop button.on { background: var(--panel2); font-weight: 600; }
+#bar button.sonarBadge { border: 0 !important; padding-top: 2px; padding-bottom: 2px; background: color-mix(in srgb, currentColor 15%, transparent); }
+
+/* ---------------------------------------------------------------- Statut et Sonar en icônes (3.99.8)
+   à droite, juste avant la disposition, dans le même format que les outils (cases de 34 × 32 bordées) ; l'état de
+   l'analyse Sonar en petite pastille dans le coin ; libellés en infobulle */
+#bar .stateGrp { display: inline-flex; flex: none; border: 1px solid var(--line2, var(--line)); border-radius: 8px; overflow: hidden; }
+#bar .stateGrp > .stIc, #bar .stateGrp > button.sonarBadge { display: inline-flex; align-items: center; justify-content: center; flex: none; position: relative;
+  width: 34px; height: 32px; padding: 0; margin: 0; border: 0 !important; border-radius: 0; background: none; font-size: 12px; line-height: 1; }
+#bar .stateGrp > button.sonarBadge:not([hidden]) { border-left: 1px solid var(--line2, var(--line)) !important; }
+#bar .stateGrp > button.sonarBadge[hidden] { display: none; }
+#bar .stateGrp > button.sonarBadge:hover { background: var(--line); }
+#bar .stIc { color: var(--dim); }
+#bar .stIc.idle { color: var(--ok); }
+#bar .stIc.working { color: var(--work); }
+#bar .stIc.working svg { animation: stSpin 1s linear infinite; }
+#bar .stIc.attention { color: var(--warn); }
+@keyframes stSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #bar .stIc.working svg { animation: none; } }
+#bar .stateGrp .sonarBadge .sonarIc { width: 16px; height: 16px; }
+#bar .stateGrp .sonarBadge .tail { position: absolute; top: 3px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px;
+  font-size: 9.5px; font-weight: 700; line-height: 14px; text-align: center; color: #fff; background: var(--dim); }
+#bar .stateGrp .sonarBadge.ok .tail { background: var(--ok); }
+#bar .stateGrp .sonarBadge.issues .tail, #bar .stateGrp .sonarBadge.error .tail { background: var(--warn); }
+#bar .stateGrp .sonarBadge.running .tail { background: var(--work); }
+
+/* Nom et chemin sur une seule ligne, centrés (3.99.8) : le chemin (et le type de session) à droite du nom ; le chemin
+   rétrécit (ellipse au début) avant le nom */
+#bar .curId { flex-direction: row; align-items: center; gap: 12px; }
+#bar .curId .idRow { flex: 0 1 auto; min-width: 0; }
+#bar .curId .subRow { flex: 1 1 auto; min-width: 0; }

@@ -133,6 +133,14 @@ export class Hub {
     }
     // 3.99 : accès web créé depuis la page Mon compte. La demande est chiffrée par le code de synchro (le serveur ne
     // la lit pas) et attend ici que la machine la prenne ; son résultat reste visible une heure pour la page.
+    // 3.99.2 : clé d'accès web chiffrée par le code de synchro (déposée par la machine), pour « Ouvrir » depuis la
+    // page Mon compte sans mot de passe ; le serveur ne peut pas la lire
+    if (url.pathname === '/webcode') {
+      const k = 'webcode:' + (url.searchParams.get('w') || '');
+      if (req.method === 'PUT') { await this.state.storage.put(k, await req.text()); return json({ ok: true }); }
+      if (req.method === 'DELETE') { await this.state.storage.delete(k); return json({ ok: true }); }
+      return json({ envelope: (await this.state.storage.get(k)) || '' });
+    }
     if (url.pathname === '/webreq') {
       const st = this.state.storage, dev = url.searchParams.get('dev') || '';
       if (req.method === 'PUT') {
@@ -400,6 +408,7 @@ async function revokeWeb(env, space, w) {
   const row = await env.DB.prepare('SELECT dev FROM csm_web WHERE w = ? AND space = ?').bind(w, space).first();
   await env.DB.prepare('DELETE FROM csm_web WHERE w = ? AND space = ?').bind(w, space).run();
   if (row && env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/webgen?dev=${row.dev}&gen=0`);
+  if (row && env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/webcode?w=${w}`, { method: 'DELETE' });
   return !!row;
 }
 
@@ -421,8 +430,27 @@ async function webRequest(req, env, url, space, ctx) {
   if (typeof b.box !== 'string' || b.box.length < 40 || b.box.length > 4000 || !/^[A-Za-z0-9+/=]+$/.test(b.box)) return json({ error: 'demande invalide' }, 400);
   const known = await env.DB.prepare('SELECT 1 FROM csm_devices WHERE space = ? AND dev = ?').bind(space, b.dev).first();
   if (!known) return json({ error: 'machine inconnue de cet espace' }, 404);
-  audit(env, ctx, req, 'compte', 'accès web demandé', { space, dev: b.dev });
+  void audit(env, ctx, req, 'compte', 'accès web demandé', { space, dev: b.dev });
   return hub.fetch('https://hub/webreq', { method: 'PUT', body: JSON.stringify({ dev: b.dev, box: b.box }) });
+}
+
+// 3.99.2 : POST /web-access/<w>/code { envelope } (la machine dépose sa clé chiffrée par le code) ;
+// POST /web-access/<w>/open (page Mon compte, authentifiée par le code) → { ticket, dev, envelope } sans mot de passe
+async function webAccessCode(req, env, space, w, what, ctx) {
+  if (req.method !== 'POST' || !env.HUB) return json({ error: 'method not allowed' }, 405);
+  const row = await env.DB.prepare('SELECT space, dev, gen FROM csm_web WHERE w = ?').bind(w).first();
+  if (!row || row.space !== space) return json({ error: 'lien inconnu' }, 404);
+  const hub = env.HUB.get(env.HUB.idFromName(space));
+  if (what === 'code') {
+    const b = await req.json().catch(() => ({}));
+    if (typeof b.envelope !== 'string' || b.envelope.length < 40 || b.envelope.length > 200 || !/^[A-Za-z0-9+/=]+$/.test(b.envelope)) return json({ error: 'enveloppe invalide' }, 400);
+    return hub.fetch(`https://hub/webcode?w=${w}`, { method: 'PUT', body: b.envelope });
+  }
+  const { envelope } = await (await hub.fetch(`https://hub/webcode?w=${w}`)).json();
+  if (!envelope) return json({ error: 'machine à mettre à jour : ouvre avec le mot de passe' }, 409);
+  const t = await (await hub.fetch(`https://hub/ticket?dev=${row.dev}&gen=${row.gen}`)).json();
+  void audit(env, ctx, req, 'compte', 'pilotage web ouvert depuis Mon compte', { space, dev: row.dev });
+  return json({ ticket: t.ticket, dev: row.dev, envelope });
 }
 
 async function webAccess(req, env, space, w) {
@@ -515,14 +543,14 @@ export default {
     const adm = await adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit: spaceMax, ctx });
     // page Mon compte (3.94) : chaque utilisateur gère son espace avec son code de synchro (src/account-page.js)
     if (url.pathname === '/compte' || url.pathname === '/compte/') {
-      return new Response(ACCOUNT_PAGE.replace('/*REMOTE_CRYPTO*/', () => REMOTE_CRYPTO), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'" } });
+      return new Response(ACCOUNT_PAGE.replace('/*REMOTE_CRYPTO*/', () => REMOTE_CRYPTO), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", 'cross-origin-opener-policy': 'same-origin' } }); // même politique que /web : l'onglet de pilotage ouvert d'ici garde le lien (clé remise sans mot de passe)
     }
     if (adm) return adm;
     // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
     const openSpace = async (r, e) => { const sp = await spaceOf(r, e); return sp && !(await gate(r, e, sp, ctx)) ? sp : null; };
     if (url.pathname === '/salons' || url.pathname === '/invites' || url.pathname === '/salon' || url.pathname.startsWith('/salon/')) return salonRoutes(req, env, url, openSpace, sha256);
     const tx = url.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
-    const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32}))?$/);
+    const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32})(?:\/(code|open))?)?$/);
     const wr = /^\/web-request(\/done)?$/.test(url.pathname);
     const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
     const acc = /^\/account(\/(block|device|wipe|web|device-name|forget|salons|salon-close|log|delete-space))?$/.test(url.pathname);
@@ -536,7 +564,7 @@ export default {
     if (acc) return accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace });
     if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live', req)) : json({ error: 'not found' }, 404);
     if (url.pathname === '/relay') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/relay' + url.search, req)) : json({ error: 'not found' }, 404);
-    if (wa) return webAccess(req, env, space, wa[1]);
+    if (wa) return wa[2] ? webAccessCode(req, env, space, wa[1], wa[2], ctx) : webAccess(req, env, space, wa[1]);
     if (wr) return webRequest(req, env, url, space, ctx);
     if (tx) return transcripts(req, env, space, tx.slice(1).filter(x => x !== undefined), ctx);
     if (url.pathname === '/usage') {

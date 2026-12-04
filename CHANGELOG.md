@@ -2,6 +2,51 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.8] — 2026-12-04
+### Modifié
+- Barre de la session : le statut (prêt, travaille, attend…) et l'analyse Sonar passent à droite, juste avant la disposition, en icônes du même format que les outils (état Sonar en petite pastille dans le coin, libellés en infobulle) ; le chemin du dossier est à droite du nom, sur une seule ligne centrée.
+- Coffre : le PAT par défaut (★) est donné à toutes les sessions (global), plus seulement aux dépôts de son organisation ; l'encart « PAT d'un dossier » est retiré (les choix déjà faits restent respectés).
+- Coffre : ajout en trois champs. Type cherché dans une seule liste (PAT, tokens des services, autre secret), Nom qui est aussi la variable d'environnement (sans espace), Valeur ; les champs trousseau et variable sont retirés. Un secret rangé par une session (outil `coffre`) prend aussi un nom de variable.
+- Coffre : un secret dont la variable est `AZURE_DEVOPS_PAT` s'affiche comme un PAT, avec **Vérifier** et **Par défaut**.
+
+### Ajouté
+- Raccourci **Back-office ↗** (panneau Contacts) : ouvre le back-office avec le code TOTP du moment déjà saisi, calculé avec le secret rangé dans le coffre (type « Back-office CSM (secret TOTP) »). Le code passe après le # de l'adresse, jamais au serveur ; le secret ne quitte pas le coffre.
+
+## [3.99.7] — 2026-12-04
+### Corrigé
+- Fenêtre « A JavaScript error occurred in the main process — Object has been destroyed » (vue sur Mac) : quand la fenêtre est recréée (serveur local injoignable, affichage figé), un événement tardif de l'ancienne fenêtre détruite ne la touche plus. Une erreur imprévue du processus principal est écrite dans le journal (`update.log`) au lieu d'ouvrir une fenêtre d'erreur bloquante.
+
+## [3.99.6] — 2026-12-04
+### Corrigé
+- Coffre : hors macOS, un secret reçu avec une cible trousseau macOS et la variable d'un service (`SONAR_TOKEN` venu du Mac) n'attend plus « Utiliser ici aussi » : le trousseau est sans effet ailleurs, la variable est posée et donnée aux sessions.
+- Qualité (SonarCloud) : promesses volontairement non attendues marquées comme telles (journal d'audit du Worker, presse-papiers, envois de fichiers), champs du panneau Contacts associés à un libellé. Aucun changement de comportement.
+- La 3.99.5 n'a pas été publiée (un test listait les outils des sessions sans le nouvel outil `coffre`) : elle est incluse ici.
+
+## [3.99.5] — 2026-12-04 (non publiée)
+### Ajouté
+- Outil `coffre` des sessions (serveur MCP `csm-memoire`) : un secret que tu donnes dans une session (PAT, jeton, clé d'API) est rangé dans le coffre par la session elle-même, chiffré, synchronisé avec tes autres machines et donné aux sessions suivantes par sa variable. Ajout seulement (aucune lecture, rien de remplacé), variables dangereuses refusées, indisponible dans une session partagée avec un contact.
+- Coffre : SonarQube / SonarCloud (`SONAR_TOKEN`) parmi les tokens de services.
+
+### Corrigé
+- Coffre : les sessions ne savaient pas ce qu'il contenait. Le contexte donné à chaque session liste maintenant les secrets qu'elle a (nom et variable d'environnement, jamais la valeur) et cite les autres, avec la marche à suivre pour un accès qui manque, au lieu de ne parler que du PAT Azure DevOps.
+- Coffre : un PAT Azure DevOps rangé comme secret libre (variable `AZURE_DEVOPS_PAT`) n'était jamais donné aux sessions ; il est maintenant traité comme un PAT, choisi selon l'organisation du dossier, même quand la variable de Windows contient une ancienne valeur.
+- Coffre : une variable posée par le coffre est donnée aux sessions même si CSM a été lancé avant sa pose.
+
+## [3.99.4] — 2026-12-04
+### Modifié
+- Barre d'une session compacte : la disposition des panneaux tient en une seule icône (celle de la vue en cours), qui ouvre les 4 choix ; Modifications (nombre de fichiers en pastille), Ouvrir, Joindre, Relancer et ⋯ regroupés en un bloc d'icônes ; Pause et Fermer en icônes ; libellés en infobulle. Statut et Sonar : deux pastilles de la même famille (fond teinté de leur couleur, même hauteur).
+
+### Corrigé
+- Tests de l'app sous Windows : au démarrage, la fenêtre recréée par le garde-fou « page restée inachevée » (machine lente) est suivie ; la 3.99.3 n'avait pas été publiée pour cette raison (elle est incluse ici).
+
+## [3.99.3] — 2026-12-04
+### Modifié
+- Barre de la session : le nom passe en premier. Il n'est plus plafonné à 260 px et s'affiche en entier quand la place le permet ; s'il est coupé, les libellés des boutons partent d'abord (icônes avec infobulles). Le type de session (ex. « TICKET WFC ») est passé sous le nom, à côté du dossier ; la file d'attente à côté du statut ; le crayon de renommage n'apparaît qu'au survol ; « À traiter » garde une icône quand son libellé disparaît. Le nom complet s'affiche en infobulle.
+ — 2026-12-04
+### Modifié
+- Page Mon compte : « Ouvrir » pilote la machine **sans mot de passe** (tu es déjà connecté avec ton code). La machine dépose sur le serveur sa clé d'accès web chiffrée par une clé tirée du code de synchro (le serveur ne la lit pas) ; la page la déchiffre et la remet à l'onglet de pilotage. Le lien seul (favori, autre appareil) demande toujours le mot de passe. Les accès déjà créés en profitent dès que la machine est à jour.
+- Page Mon compte servie avec la même politique d'isolement que la page de pilotage (`Cross-Origin-Opener-Policy: same-origin`).
+
 ## [3.99.1] — 2026-12-04
 ### Ajouté
 - **Version native Windows** (aperçu) publiée avec chaque release : `CSM-natif-Windows-x64-v….exe`, un seul exécutable (runtime .NET, serveur CSM et Node compris, rien à installer), mis à jour par un manifeste signé. Écrite en WPF avec le terminal de Windows Terminal ; mêmes réglages, sessions et synchro que l'app (même serveur). Une version macOS native suivra, dans son propre langage.
