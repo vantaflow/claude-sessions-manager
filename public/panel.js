@@ -29,7 +29,7 @@
 
   function refresh() {
     if (F.isLockedHere?.(active)) {
-      $('#changesCount').textContent = t('Modifications'); $('#btnChanges').classList.remove('has');
+      $('#changesCount').textContent = t('Modifications'); $('#btnChanges').classList.remove('has'); $('#btnChanges').dataset.n = '';
       for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory']) $(`#tab-${n}`).innerHTML = `<p class="hint">🔒 ${t('Session verrouillée')}</p>`;
       return;
     }
@@ -48,6 +48,8 @@
     if (id !== active) return;
     const n = gitState?.files?.length || 0;
     $('#changesCount').textContent = gitState?.repo ? (n ? `${n} ${t(n > 1 ? 'modifications' : 'modification')}` : t('Aucune modification')) : t('Modifications');
+    $('#btnChanges').dataset.n = gitState?.repo && n ? (n > 99 ? '99+' : String(n)) : ''; // pastille sur l'icône (3.99.3)
+    $('#btnChanges').title = $('#changesCount').textContent + ' (Ctrl+Alt+G)';
     $('#btnChanges').classList.toggle('has', n > 0);
     if (open && tab === 'changes') renderChanges();
   }

@@ -25,14 +25,25 @@ for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|ELECTRON_RUN_AS
 for (const k of ['AZURE_DEVOPS_PAT', 'AZURE_DEVOPS_EXT_PAT', 'SYSTEM_ACCESSTOKEN']) delete env[k];
 
 let app, win;
+// disposition (3.99.3) : un bouton qui ouvre les 4 choix
+const layoutTo = async l => { await win.click('#btnLayout'); await win.click(`#layoutPop [data-layout="${l}"]`); };
 before(async () => {
   app = await electron.launch({ args: [ROOT], env, timeout: 60000 });
-  win = await app.firstWindow();
+  win = await readyWindow();
   // au 1er lancement, la page peut se recharger une fois (langue du système ≠ réglage) : attendre qu'elle soit prête
-  await win.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 60000 });
   await new Promise(r => setTimeout(r, 500));
-  await win.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { timeout: 60000 });
+  win = await readyWindow();
 });
+// fenêtre prête : sur une machine lente (CI Windows), une page encore inachevée est recréée par l'app (garde-fou
+// « page restée inachevée ») ; l'ancienne fenêtre se ferme, on suit la nouvelle
+async function readyWindow(ms = 120000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    for (const w of app.windows()) if (!w.isClosed() && await w.evaluate(() => document.documentElement.dataset.ready === '1').catch(() => false)) return w;
+    if (Date.now() > end) throw new Error('aucune fenêtre prête');
+    await new Promise(r => setTimeout(r, 250));
+  }
+}
 after(async () => {
   // l'app reste dans la barre des tâches quand la fenêtre est fermée : on la quitte explicitement
   try { await Promise.race([app.evaluate(({ app: a }) => { a.exit(0); }), new Promise(r => setTimeout(r, 3000))]); } catch { }
@@ -216,7 +227,7 @@ test('barre de session : aucun bouton coupé, quelle que soit la largeur', async
 test('vue partagée et palette', async () => {
   await win.evaluate(() => api('POST', '/api/sessions', { cwd: document.querySelector('#formNew [name=cwd]').value, name: 'deuxième' }));
   await win.waitForFunction(() => sessions.size >= 2);
-  await win.click('[data-layout="2c"]');
+  await layoutTo('2c');
   await win.waitForFunction(() => visibleIds().length === 2);
   await win.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K');
   await win.waitForSelector('#dlgPalette[open]');
@@ -228,7 +239,7 @@ test('vue partagée et palette', async () => {
 
 test('palette : sections, surlignage, préfixe > et Ctrl+Entrée dans un panneau', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await win.click('[data-layout="1"]');
+  await layoutTo('1');
   await win.keyboard.press(mod + '+K');
   await win.waitForSelector('#dlgPalette[open]');
   await win.waitForSelector('#palList li.palSec');
@@ -259,7 +270,7 @@ test('skills : fenêtre Skills disponibles (Ctrl+Alt+K, barre latérale), Lancer
   fs.writeFileSync(path.join(sk, 'SKILL.md'), '---\nname: revue-e2e\ndescription: Relit le diff de la session\n---\n# Revue\n');
   fs.mkdirSync(path.join(WORK, '.claude', 'skills', 'note-e2e'), { recursive: true });
   fs.writeFileSync(path.join(WORK, '.claude', 'skills', 'note-e2e', 'SKILL.md'), '---\nname: note-e2e\ndescription: Note du dossier\n---\n');
-  await win.click('[data-layout="1"]');
+  await layoutTo('1');
   await win.evaluate(() => select([...sessions.values()].find(s => s.name === 'e2e').id));
   const echoes = what => win.evaluate(w => { const b = terms.get(active).term.buffer.active; let n = 0; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: ' + w)) n++; return n; }, what);
   await win.click('.term.show');
@@ -311,7 +322,7 @@ test('skills : fenêtre Skills disponibles (Ctrl+Alt+K, barre latérale), Lancer
 });
 
 test('vue partagée : envoi groupé aux sessions affichées depuis la barre du bas', async () => {
-  await win.click('[data-layout="2c"]');
+  await layoutTo('2c');
   await win.waitForSelector('#splitBar:not([hidden])');
   const ids = await win.evaluate(() => visibleIds().filter(id => sessions.get(id)?.alive));
   assert.equal(ids.length, 2);
@@ -323,12 +334,12 @@ test('vue partagée : envoi groupé aux sessions affichées depuis la barre du b
   } catch (e) {
     const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 8); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
     throw new Error(e.message + ' — ' + JSON.stringify(diag));
-  } finally { await win.click('[data-layout="1"]'); }
+  } finally { await layoutTo('1'); }
   await win.waitForSelector('#splitBar', { state: 'hidden' });
 });
 
 test('vue partagée : envoi groupé mis en file quand les sessions affichées travaillent', async () => {
-  await win.click('[data-layout="2c"]');
+  await layoutTo('2c');
   await win.waitForSelector('#splitBar:not([hidden])');
   const ids = await win.evaluate(() => visibleIds().filter(id => sessions.get(id)?.alive));
   const has = (id, txt) => win.evaluate(([id, txt]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt]);
@@ -345,7 +356,7 @@ test('vue partagée : envoi groupé mis en file quand les sessions affichées tr
   } catch (e) {
     const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 10); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { cols: terms.get(id).term.cols, px: Math.round(terms.get(id).el.getBoundingClientRect().width), name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
     throw new Error(e.message + ' — ' + JSON.stringify(diag) + ' — états : ' + JSON.stringify(await win.evaluate(() => window.__st.slice(-40))));
-  } finally { await win.evaluate(() => { delete sessions.set; }); await win.click('[data-layout="1"]'); }
+  } finally { await win.evaluate(() => { delete sessions.set; }); await layoutTo('1'); }
 });
 
 test('groupes : créer un groupe vide, y glisser une session, le renommer, le supprimer', async () => {
@@ -1063,13 +1074,13 @@ test('en-tête étroit : la pastille Sonar reste entière (les libellés des bou
 });
 
 test('vue partagée : bandeau d’aide masquable et mémorisé', async () => {
-  await win.click('[data-layout="2c"]');
+  await layoutTo('2c');
   assert.equal(await win.locator('#paneHint').isVisible(), true);
   assert.ok(await win.locator('.pane:not([hidden]) .phead .pnum').count() >= 2);
   await win.click('#paneHintX');
   assert.equal(await win.locator('#paneHint').isVisible(), false);
   assert.equal(await win.evaluate(() => localStorage.getItem('csm.paneHintOff')), 'true');
-  await win.click('[data-layout="1"]');
+  await layoutTo('1');
 });
 
 test('jeton demandé par une extension : fenêtre au démarrage avec le lien pour l’obtenir', async () => {
@@ -1158,7 +1169,7 @@ test('mes prompts (Ctrl+Alt+P depuis le terminal, une seule fois) et bouton Paus
 });
 
 test('historique identique : terminal libéré puis rouvert, même quand sa sortie dépasse ce que garde le serveur', async () => {
-  await win.click('[data-layout="1"]');
+  await layoutTo('1');
   const id = await win.evaluate(() => [...sessions.values()].find(s => s.name === 'e2e').id);
   await win.evaluate(id => select(id), id);
   const has = (txt) => win.evaluate(([id, txt]) => { const tt = terms.get(id); if (!tt) return false; const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt]);
