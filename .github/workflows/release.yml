@@ -9,6 +9,55 @@ permissions:
   contents: read
 
 jobs:
+  # Tests en jobs parallèles (serveur et app Electron, sur chaque OS) à côté de l'empaquetage : le chemin le plus long
+  # passe de « tests serveur + tests app + empaquetage » à « tests app » seuls, et un test instable se relance sans
+  # tout refaire (Re-run failed jobs). La publication attend que tous les tests et l'empaquetage soient verts.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+        suite: [server, app]
+    name: test (${{ matrix.suite }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Cache d'Electron
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      # téléchargement d'Electron raté en silence (réseau du runner) : nouvel essai, sinon échec net ici
+      - name: Electron installé
+        if: matrix.suite == 'app'
+        shell: bash
+        run: |
+          for i in 1 2 3; do
+            node -e "require('fs').accessSync(require('electron'))" 2>/dev/null && exit 0
+            echo "Electron absent, essai $i"; rm -rf node_modules/electron/dist node_modules/electron/path.txt
+            node node_modules/electron/install.js || sleep 10
+          done
+          node -e "require('fs').accessSync(require('electron'))"
+      - name: Vérifications
+        if: matrix.suite == 'server'
+        run: |
+          node --check server.js
+          node --check electron/main.js
+          node --check public/app.js
+      - name: Tests de bout en bout du serveur (faux claude)
+        if: matrix.suite == 'server'
+        run: npm test
+      - name: Tests de l'application Electron (Playwright)
+        if: matrix.suite == 'app'
+        run: npm run test:app
+
   build:
     strategy:
       fail-fast: false
@@ -27,26 +76,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Caches d'Electron et d'electron-builder
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: eb-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
-      # téléchargement d'Electron raté en silence (réseau du runner) : nouvel essai, sinon échec net ici
-      - name: Electron installé
-        shell: bash
-        run: |
-          for i in 1 2 3; do
-            node -e "require('fs').accessSync(require('electron'))" 2>/dev/null && exit 0
-            echo "Electron absent, essai $i"; rm -rf node_modules/electron/dist node_modules/electron/path.txt
-            node node_modules/electron/install.js || sleep 10
-          done
-          node -e "require('fs').accessSync(require('electron'))"
-      - name: Vérifications
-        run: |
-          node --check server.js
-          node --check electron/main.js
-          node --check public/app.js
-      - name: Tests de bout en bout du serveur (faux claude)
-        run: npm test
-      - name: Tests de l'application Electron (Playwright)
-        run: npm run test:app
       # macOS : hdiutil refuse parfois d'éjecter l'image du .dmg (« Resource busy ») : nouvel essai
       - name: Empaquetage
         shell: bash
@@ -142,10 +181,10 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [build, native-windows]
+    needs: [test, build, native-windows]
     permissions:
       contents: write
-    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success'
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' && needs.test.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
