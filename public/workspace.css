@@ -102,3 +102,26 @@ body.compact #btnCompact svg path:last-child { transform: scaleX(-1); }
 .layoutPop button:hover { background: var(--panel2); }
 .layoutPop button.on { background: var(--panel2); font-weight: 600; }
 #bar button.sonarBadge { border: 0 !important; padding-top: 2px; padding-bottom: 2px; background: color-mix(in srgb, currentColor 15%, transparent); }
+
+/* ---------------------------------------------------------------- Statut et Sonar en icônes (3.99.8)
+   à droite, juste avant la disposition, dans le même format que les outils (cases de 34 × 32 bordées) ; l'état de
+   l'analyse Sonar en petite pastille dans le coin ; libellés en infobulle */
+#bar .stateGrp { display: inline-flex; flex: none; border: 1px solid var(--line2, var(--line)); border-radius: 8px; overflow: hidden; }
+#bar .stateGrp > .stIc, #bar .stateGrp > button.sonarBadge { display: inline-flex; align-items: center; justify-content: center; flex: none; position: relative;
+  width: 34px; height: 32px; padding: 0; margin: 0; border: 0 !important; border-radius: 0; background: none; font-size: 12px; line-height: 1; }
+#bar .stateGrp > button.sonarBadge:not([hidden]) { border-left: 1px solid var(--line2, var(--line)) !important; }
+#bar .stateGrp > button.sonarBadge[hidden] { display: none; }
+#bar .stateGrp > button.sonarBadge:hover { background: var(--line); }
+#bar .stIc { color: var(--dim); }
+#bar .stIc.idle { color: var(--ok); }
+#bar .stIc.working { color: var(--work); }
+#bar .stIc.working svg { animation: stSpin 1s linear infinite; }
+#bar .stIc.attention { color: var(--warn); }
+@keyframes stSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #bar .stIc.working svg { animation: none; } }
+#bar .stateGrp .sonarBadge .sonarIc { width: 16px; height: 16px; }
+#bar .stateGrp .sonarBadge .tail { position: absolute; top: 3px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px;
+  font-size: 9.5px; font-weight: 700; line-height: 14px; text-align: center; color: #fff; background: var(--dim); }
+#bar .stateGrp .sonarBadge.ok .tail { background: var(--ok); }
+#bar .stateGrp .sonarBadge.issues .tail, #bar .stateGrp .sonarBadge.error .tail { background: var(--warn); }
+#bar .stateGrp .sonarBadge.running .tail { background: var(--work); }
