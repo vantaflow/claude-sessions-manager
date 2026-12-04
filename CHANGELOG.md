@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.98.4] — 2026-12-04
+### Modifié
+- Pastille Sonar : une icône radar à la place du mot « Sonar », suivie de l'état (… en cours, ✓, nombre de problèmes, ! en erreur), dans la couleur de l'état. Le détail reste dans l'infobulle.
+
 ## [3.98.3] — 2026-12-04
 ### Corrigé
 - En-tête d'une session dans une fenêtre étroite : la pastille Sonar n'est plus rognée. Les libellés des boutons se retirent d'abord, et la pastille garde toujours sa taille.

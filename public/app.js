@@ -860,12 +860,19 @@ function stateText(s, sep) {
 }
 // Analyse Sonar (lib/sonar.js) : activée pour la session (choix de la session, sinon réglage général)
 const sonarOn = s => (s.sonar === true || s.sonar === false ? s.sonar : !!SETTINGS.sonar);
+const SONAR_ICON = '<svg class="sonarIc" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">'
+  + '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="3"/>'
+  + '<path d="M12 2v10l8.7 5"/><path d="M12 2a10 10 0 0 1 8.7 15L12 12Z" fill="currentColor" fill-opacity=".18" stroke="none"/>'
+  + '<circle cx="7" cy="7.5" r="1.3" fill="currentColor"/><circle cx="15.6" cy="8.8" r="1.3" fill="currentColor"/><circle cx="8.2" cy="15.6" r="1.3" fill="currentColor"/></svg>';
 function renderSonarBadge(s) {
   const b = $('#curSonar'), st = s.sonarState || {};
   b.hidden = !sonarOn(s);
   if (b.hidden) return;
   b.className = `sonarBadge ${st.state || ''}`;
-  b.textContent = st.state === 'running' ? t('Sonar…') : st.state === 'ok' ? t('Sonar ✓') : st.state === 'issues' ? `Sonar · ${st.n}` : st.state === 'error' ? t('Sonar : erreur') : 'Sonar';
+  // icône radar (dessinée ici, couleur de l'état) suivie de l'état : … en cours, ✓, nombre de problèmes, ! en erreur
+  const tail = st.state === 'running' ? '…' : st.state === 'ok' ? '✓' : st.state === 'issues' ? String(st.n) : st.state === 'error' ? '!' : '';
+  b.innerHTML = SONAR_ICON + (tail ? `<span>${tail}</span>` : '');
+  b.setAttribute('aria-label', 'Sonar ' + tail);
   b.title = st.state === 'issues' ? (st.issues || []).map(i => `${i.f}:${i.l} [${i.r}] ${i.m}`).join('\n') + (st.n > (st.issues || []).length ? `\n… (${st.n})` : '') + '\n\n' + t('Cliquer pour relancer l’analyse')
     : st.state === 'error' ? `${st.message || ''}\n\n${t('Cliquer pour relancer l’analyse')}`
     : t('Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour analyser maintenant les fichiers modifiés.');

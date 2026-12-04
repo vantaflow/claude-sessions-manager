@@ -68,3 +68,6 @@ body.compact #btnCompact svg path:last-child { transform: scaleX(-1); }
 #bar button .lbl:empty { display: none; }
 /* pastille Sonar jamais rognée : le nom et le statut se réduisent avant elle (3.98.3) */
 #bar .idRow .sonarBadge { flex: none; }
+/* pastille Sonar : icône radar + état (3.98.4) */
+#bar .sonarBadge { display: inline-flex; align-items: center; gap: 4px; }
+#bar .sonarBadge .sonarIc { flex: none; display: block; }
