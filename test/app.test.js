@@ -319,7 +319,7 @@ test('vue partagée : envoi groupé aux sessions affichées depuis la barre du b
   await win.fill('#sbText', 'groupe-e2e');
   await win.click('#splitBar button[type=submit]');
   try {
-    for (const id of ids) await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: groupe-e2e')) return true; return false; }, id, { timeout: 30000 });
+    for (const id of ids) await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: groupe-e2e')) return true; return false; }, id, { timeout: 30000, polling: 100 });
   } catch (e) {
     const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 8); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
     throw new Error(e.message + ' — ' + JSON.stringify(diag));
@@ -332,17 +332,20 @@ test('vue partagée : envoi groupé mis en file quand les sessions affichées tr
   await win.waitForSelector('#splitBar:not([hidden])');
   const ids = await win.evaluate(() => visibleIds().filter(id => sessions.get(id)?.alive));
   const has = (id, txt) => win.evaluate(([id, txt]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt]);
+  // historique des états reçus par la fenêtre (diagnostic en cas d'échec)
+  await win.evaluate(() => { window.__st = []; const t0 = Date.now(), set = sessions.set.bind(sessions); sessions.set = (id, v) => { window.__st.push(`${Date.now() - t0}ms ${v?.name}:${v?.status}`); return set(id, v); }; });
   try {
     await win.fill('#sbText', 'travail-long-groupe');
     await win.click('#splitBar button[type=submit]');
-    for (const id of ids) await win.waitForFunction(id => sessions.get(id)?.status === 'working', id, { timeout: 10000 });
+    // les deux à la fois, sondées toutes les 100 ms (le sondage par image s'arrête quand la fenêtre de test est cachée)
+    await win.waitForFunction(ids => ids.every(id => sessions.get(id)?.status === 'working'), ids, { timeout: 10000, polling: 100 });
     await win.fill('#sbText', 'apres-groupe');
     await win.press('#sbText', 'Enter');
-    for (const id of ids) await win.waitForFunction(([id, t]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(t)) return true; return false; }, [id, 'echo: apres-groupe'], { timeout: 30000 });
+    for (const id of ids) await win.waitForFunction(([id, t]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(t)) return true; return false; }, [id, 'echo: apres-groupe'], { timeout: 30000, polling: 100 });
   } catch (e) {
-    const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 10); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
-    throw new Error(e.message + ' — ' + JSON.stringify(diag));
-  } finally { await win.click('[data-layout="1"]'); }
+    const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 10); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { cols: terms.get(id).term.cols, px: Math.round(terms.get(id).el.getBoundingClientRect().width), name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
+    throw new Error(e.message + ' — ' + JSON.stringify(diag) + ' — états : ' + JSON.stringify(await win.evaluate(() => window.__st.slice(-40))));
+  } finally { await win.evaluate(() => { delete sessions.set; }); await win.click('[data-layout="1"]'); }
 });
 
 test('groupes : créer un groupe vide, y glisser une session, le renommer, le supprimer', async () => {
@@ -491,10 +494,11 @@ test('synchro : créer un code l’affiche en clair, prêt à copier', async () 
 test('réglages : mémoire au choix, demandes programmées, fichiers reçus', async () => {
   try {
     await win.evaluate(() => window.csmFeatures.openSettings('general'));
-    await win.waitForSelector('[data-set=memoryAI]');
+    await win.waitForSelector('[data-set=memoryAI]', { state: 'attached' }); // page Mémoire depuis la 3.98
     assert.equal(await win.isChecked('[data-set=memoryAI]'), true, 'mémoire IA cochée par défaut');
     assert.equal(await win.isChecked('[data-set=queueQuotaPause]'), true);
-    await win.click('.setNav [data-st=schedules]');
+    await win.click('.setNav [data-grp=library]'); // Bibliothèque › Tâches programmées (sous-onglet, 3.98)
+    await win.click('.setSubTabs [data-sub=schedules]');
     await win.waitForSelector('#schForm');
     await win.fill('#schForm [name=name]', 'Revue du matin');
     await win.fill('#schForm [name=text]', 'relis le dépôt');
@@ -619,7 +623,7 @@ test('collage d’un long texte (20 000 caractères) : reçu en entier et dans l
   await win.click('.term.show');
   await win.evaluate(() => terms.get(active).term.paste('COLLAGE-LONG ' + 'abcdefghij'.repeat(2000) + ' FIN'));
   await win.keyboard.press('Enter');
-  await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('LONGUEUR:')) return true; return false; }, null, { timeout: 60000 });
+  await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('LONGUEUR:')) return true; return false; }, null, { timeout: 60000, polling: 200 });
   const line = await win.evaluate(() => { const b = terms.get(active).term.buffer.active; for (let y = b.length - 1; y >= 0; y--) { const l = b.getLine(y).translateToString(true); if (l.includes('LONGUEUR:')) return l; } return ''; });
   assert.match(line, /INTACT:oui/, 'texte collé intact : ' + line);
 });
@@ -1015,6 +1019,25 @@ test('en-tête : chemin complet du dossier et état en pastille', async () => {
   assert.equal(r.cwd, r.full); // chemin complet de la session active, non tronqué
   assert.ok(r.title.startsWith(r.cwd));
   assert.match(r.msg, /\bmsg\b/);
+});
+
+test('en-tête étroit : la pastille Sonar reste entière (les libellés des boutons partent d’abord)', async () => {
+  try {
+    await win.evaluate(() => renderSonarBadge({ sonar: true, sonarState: { state: 'issues', n: 12 } }));
+    const badge = await win.evaluate(() => { const b = document.querySelector('#curSonar'); return { svg: !!b.querySelector('svg.sonarIc'), text: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), msgH: Math.round(document.querySelector('#curMsg').getBoundingClientRect().height), msg: !!document.querySelector('#curMsg').textContent.trim() }; });
+    assert.deepEqual([badge.svg, badge.text], [true, '12'], 'icône radar suivie du nombre de problèmes, sans le mot « Sonar »');
+    if (badge.msg) assert.ok(Math.abs(badge.h - badge.msgH) <= 1, 'même hauteur que la pastille du statut : ' + JSON.stringify(badge));
+    if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-sonar.png'), clip: { x: 0, y: 0, width: 1280, height: 60 } });
+    for (const width of [1100, 1000, 900]) {
+      await win.setViewportSize({ width, height: 800 });
+      await win.waitForTimeout(250);
+      const r = await win.evaluate(() => { const id = document.querySelector('#bar .curId').getBoundingClientRect(), b = document.querySelector('#curSonar').getBoundingClientRect(); return { right: Math.round(b.right), limit: Math.round(id.right), fit: document.querySelector('#bar').className }; });
+      assert.ok(r.right <= r.limit + 1, `largeur ${width} : pastille rognée ${JSON.stringify(r)}`);
+    }
+  } finally {
+    await win.evaluate(() => renderSonarBadge({ sonar: false }));
+    await win.setViewportSize({ width: 1280, height: 800 });
+  }
 });
 
 test('vue partagée : bandeau d’aide masquable et mémorisé', async () => {

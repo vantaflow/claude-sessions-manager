@@ -127,7 +127,9 @@ async function prompt(text) {
   if (/longue/.test(k)) { pending = 'long'; out('\r\n✻ réfléchit…'); return; }
   if (/travail-long/.test(k)) { // long tour qui se termine seul ; les messages reçus entre-temps partent ensuite
     pending = 'busy'; out('\r\n✻ travaille…');
-    for (let k = 0; k < 6; k++) { await new Promise(r => setTimeout(r, 400)); await hook('PreToolUse', { tool_name: 'Bash' }); }
+    // « travail-long-groupe » (vue partagée) : 9 s, pour que le test voie à coup sûr les deux sessions travailler
+    const step = /groupe/.test(k) ? 1500 : 400;
+    for (let k = 0; k < 6; k++) { await new Promise(r => setTimeout(r, step)); await hook('PreToolUse', { tool_name: 'Bash' }); }
     out(`\r\n● echo: ${text}\r\n`); await hook('Stop'); out('\r\n❯ ');
     pending = null;
     for (const l of queued.splice(0)) await prompt(l);

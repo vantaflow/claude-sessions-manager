@@ -202,7 +202,7 @@
     catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     if (id !== active) return;
     const fmt = ts => ts ? new Date(ts).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-    if (d && !d.enabled) { el.innerHTML = `<p class="hint">${t('Mémoire IA coupée (Réglages › Général).')}</p>`; return; }
+    if (d && !d.enabled) { el.innerHTML = `<p class="hint">${t('Mémoire IA coupée (Réglages › Mémoire).')}</p>`; return; }
     const a = d?.analysis || {};
     const state = !d ? t('Pas encore de conversation dans cette session.')
       : a.running ? '⏳ ' + t('Analyse en cours…')

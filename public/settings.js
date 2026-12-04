@@ -5,20 +5,95 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const dlg = $('#dlgSettings');
 
+  // Pages regroupées (3.98) : Bibliothèque (modèles, prompts, extensions, tâches programmées) et Maintenance (export,
+  // diagnostic, journaux) : une entrée dans la barre latérale, des sous-onglets en tête de page
+  const GROUPS = {
+    library: { title: 'Bibliothèque', lead: 'Modèles de session, prompts, extensions et tâches programmées.', pages: [['templates', 'Modèles de session'], ['prompts', 'Prompts'], ['extensions', 'Extensions'], ['schedules', 'Tâches programmées']] },
+    maint: { title: 'Maintenance', lead: 'Changer d’ordinateur sans synchronisation, diagnostiquer un problème.', pages: [['transfer', 'Export / import'], ['diag', 'Diagnostic'], ['logs', 'Journaux']] },
+  };
+  // titre de chaque page (et sous-onglets des pages regroupées), posés une fois
+  dlg.querySelectorAll('.setPages > section').forEach(sec => {
+    const g = GROUPS[sec.dataset.grp];
+    const navB = dlg.querySelector(`.setNav [data-st="${sec.dataset.st}"]`);
+    const h = document.createElement('h2'); h.className = 'setTitle';
+    h.textContent = g ? t(g.title) : (navB?.lastChild?.textContent || '').trim();
+    const head = [h];
+    if (g) {
+      const lead = document.createElement('p'); lead.className = 'setLead'; lead.textContent = t(g.lead);
+      const tabs = document.createElement('div'); tabs.className = 'setSubTabs'; tabs.setAttribute('role', 'tablist');
+      for (const [st, label] of g.pages) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = t(label); b.dataset.sub = st;
+        b.classList.toggle('on', st === sec.dataset.st); b.onclick = () => page(st);
+        tabs.append(b);
+      }
+      head.push(lead, tabs);
+    }
+    sec.prepend(...head);
+  });
+  // libellés longs (« Titre : explication » ou « Titre (précision) ») : titre en gras, le reste en aide grise dessous,
+  // après la traduction de la page ; seulement les libellés faits de texte simple
+  function shortLabels() {
+    dlg.querySelectorAll('.setCard label.check > span').forEach(sp => {
+      if (sp.dataset.split || sp.children.length || sp.textContent.length < 55) return;
+      const txt = sp.textContent.trim(), m = txt.match(/^(.{8,70}?)(?:\s?:\s|\s\()(.+)$/);
+      if (!m) return;
+      const rest = txt.slice(m[1].length).replace(/^\s?:\s/, '').replace(/^\s\((.*)\)$/, '$1').replace(/^\s\(/, '');
+      sp.dataset.split = '1';
+      sp.textContent = '';
+      const b = document.createElement('b'); b.textContent = m[1];
+      const sm = document.createElement('small'); sm.className = 'setHint'; sm.textContent = rest.charAt(0).toUpperCase() + rest.slice(1);
+      sp.append(b, sm);
+    });
+  }
+  let current = 'general';
   function page(name) {
-    dlg.querySelectorAll('.setNav [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === name));
+    current = name;
+    const sec = dlg.querySelector(`.setPages > section[data-st="${name}"]`), grp = sec?.dataset.grp;
+    dlg.querySelectorAll('.setNav [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === name || (!!grp && b.dataset.grp === grp)));
     dlg.querySelectorAll('.setPages > section').forEach(s => { s.hidden = s.dataset.st !== name; });
     if (name === 'diag') loadDiag().catch(() => { });
     if (name === 'logs') loadLogs().catch(() => { });
     if (name === 'templates') renderTemplates().catch(() => { });
     if (name === 'schedules') renderSchedules().catch(() => { });
-    if (name === 'memory') renderMemory().catch(() => { });
+    if (name === 'memory') { renderMemory().catch(() => { }); api('GET', '/api/sync').then(renderEngine).catch(() => { }); }
     if (name === 'about') renderAbout();
     if (name === 'sync') loadSync().catch(() => { });
-    if (name === 'general') api('GET', '/api/sync').then(renderEngine).catch(() => { });
     window.dispatchEvent(new CustomEvent('csm:settings-page', { detail: name })); // modules (collaboration…)
   }
-  dlg.querySelectorAll('.setNav [data-st]').forEach(b => { b.onclick = () => page(b.dataset.st); });
+  dlg.querySelectorAll('.setNav [data-st]').forEach(b => { b.onclick = () => { clearSearch(); page(b.dataset.st); }; });
+
+  // Recherche (3.98) : n'affiche que les réglages dont le libellé ou l'aide contient les mots tapés, toutes pages
+  // confondues ; chaque réglage = son libellé et les lignes d'aide qui le suivent
+  const fold = v => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  let rows = null;
+  function indexRows() {
+    rows = [...dlg.querySelectorAll('.setPages [data-set]')].map(el => {
+      const row = el.closest('label') || el, hints = [];
+      for (let n = row.nextElementSibling; n && n.matches('p.hint'); n = n.nextElementSibling) hints.push(n);
+      return { row, hints, text: fold([row.textContent, ...hints.map(h => h.textContent)].join(' ')) };
+    });
+  }
+  function search(v) {
+    const words = fold(v).split(/\s+/).filter(Boolean);
+    const on = fold(v).trim().length >= 2;
+    dlg.classList.toggle('searching', on);
+    dlg.querySelectorAll('.srOn, .srKeep').forEach(el => el.classList.remove('srOn', 'srKeep'));
+    if (!on) { page(current); return; }
+    if (!rows) indexRows();
+    const hit = new Set();
+    for (const r of rows) if (words.every(w => r.text.includes(w))) {
+      for (const el of [r.row, ...r.hints]) el.classList.add('srOn');
+      hit.add(r.row.closest('section'));
+      // conteneurs à garder visibles : jusqu'à la section
+      for (let p = r.row; p && !p.matches('section'); p = p.parentElement) { p.classList.add('srKeep'); if (p.matches('details')) p.open = true; }
+    }
+    dlg.querySelectorAll('.setPages > section').forEach(sec => { sec.hidden = !hit.has(sec); });
+    $('#setNoHit').hidden = hit.size > 0;
+  }
+  function clearSearch() { if ($('#setSearch').value) { $('#setSearch').value = ''; search(''); } }
+  $('#setSearch').addEventListener('input', e => search(e.target.value));
+  $('#setSearch').addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.stopPropagation(); clearSearch(); } });
+  { const p = document.createElement('p'); p.id = 'setNoHit'; p.className = 'setEmpty'; p.hidden = true; p.textContent = t('Aucun réglage ne correspond.'); dlg.querySelector('.setPages').append(p); }
   $('#setClose').onclick = () => dlg.close();
   dlg.addEventListener('close', () => terms.get(active)?.term.focus());
 
@@ -120,6 +195,8 @@
       sel.value = SETTINGS.editor || 'auto';
     } catch { }
     if (!dlg.open) dlg.showModal();
+    clearSearch();
+    shortLabels();
     page(which);
   };
   $('#btnSettings').onclick = () => F.openSettings();
@@ -426,13 +503,13 @@
         const d = await api('GET', `/api/memory/ai/cards?q=${q}&project=${encodeURIComponent($('#memProject').value)}`);
         keep('#memProject', d.projects, 'Tous les dossiers');
         ul.innerHTML = d.items.length ? d.items.map(e => `<li data-id="${esc(e.id)}"><div><b>${esc(e.title)}</b><small>${esc(e.state.slice(0, 160))}</small><small>${esc(e.project || '?')} · ${esc(e.machine || '?')} · ${esc(when(e.updated))} · ${e.obs} ${t('observations')}</small></div></li>`).join('')
-          : `<li class="empty"><small>${d.enabled ? t('Aucune session analysée pour l’instant : la fiche est écrite 3 minutes après une réponse de Claude (20 minutes au plus si la session travaille sans arrêt).') : t('Mémoire IA coupée (Réglages › Général).')}</small></li>`;
+          : `<li class="empty"><small>${d.enabled ? t('Aucune session analysée pour l’instant : la fiche est écrite 3 minutes après une réponse de Claude (20 minutes au plus si la session travaille sans arrêt).') : t('Mémoire IA coupée (Réglages › Mémoire).')}</small></li>`;
         ul.querySelectorAll('li[data-id]').forEach(li => { li.onclick = () => editAi(li.dataset.id); });
       } else if (src === 'cards') {
         const d = await api('GET', `/api/memory/cards?q=${q}&project=${encodeURIComponent($('#memProject').value)}&machine=${encodeURIComponent($('#memMachine').value)}`);
         keep('#memProject', d.projects, 'Tous les dossiers'); keep('#memMachine', d.machines, 'Toutes les machines');
         ul.innerHTML = d.items.length ? d.items.map(e => `<li data-id="${esc(e.id)}"><div><b>${esc(e.title)}</b><small>${e.note ? '📌 ' + esc(e.note.slice(0, 80)) + ' · ' : ''}${esc(e.project || '?')} · ${esc(e.machine || '?')} · ${esc(when(e.updated))} · ${e.prompts} ${t('demandes')}</small></div></li>`).join('')
-          : `<li class="empty"><small>${d.enabled ? t('Aucune fiche.') : t('La mémoire intégrée n’est pas la mémoire choisie (Réglages › Général).')}</small></li>`;
+          : `<li class="empty"><small>${d.enabled ? t('Aucune fiche.') : t('La mémoire intégrée n’est pas la mémoire choisie (Réglages › Mémoire).')}</small></li>`;
         ul.querySelectorAll('li[data-id]').forEach(li => { li.onclick = () => editCard(li.dataset.id); });
       } else if (src === 'notes') {
         const d = await api('GET', `/api/memory/notes?q=${q}`);
@@ -629,7 +706,7 @@
       <div class="acts"><button type="button" data-a="off">${t('Couper')}</button><button type="button" class="primary" data-a="ok">${t('Compris')}</button></div>`;
     const close = patch => { saveSettings({ memoryAIWelcomed: true, ...patch }).catch(() => { }); b.remove(); };
     b.querySelector('[data-a=ok]').onclick = () => close({});
-    b.querySelector('[data-a=off]').onclick = () => { close({ memoryAI: false }); toast(t('Mémoire IA coupée : Réglages › Général pour la remettre')); };
+    b.querySelector('[data-a=off]').onclick = () => { close({ memoryAI: false }); toast(t('Mémoire IA coupée : Réglages › Mémoire pour la remettre')); };
     document.body.appendChild(b);
   }
   window.addEventListener('csm:ready', () => setTimeout(aiWelcome, 2500));

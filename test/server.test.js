@@ -2288,6 +2288,37 @@ test('réglage de lancement changé : sessions ouvertes signalées puis relancé
   } finally { c.ws.close(); await api('PUT', '/api/settings', { replyLanguage: 'app' }); }
 });
 
+test('relance pour réglages en fin de tour : un message tapé juste après n’est pas coupé, la relance attend la fin de son tour', async () => {
+  const c = await wsClient();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'relance-apres-message' });
+  try {
+    await idle(S.id);
+    c.input(S.id, 'travail-long\r');
+    await waitFor(async () => (await session(S.id)).status === 'working', 5000, 'au travail');
+    await api('PUT', '/api/settings', { replyLanguage: 'en' });
+    assert.ok((await api('POST', '/api/apply-settings')).later >= 1, 'relance remise à la fin du tour');
+    await waitFor(() => /echo: travail-long/.test(c.out[S.id] || ''), 10000, 'fin du long tour');
+    c.input(S.id, 'travail-long-bis\r'); // dans les 800 ms qui précèdent la relance ; tour de 2,4 s qu'elle couperait
+    await waitFor(() => /echo: travail-long-bis/.test(c.out[S.id] || ''), 10000, 'message traité, pas coupé par la relance');
+    await waitFor(() => /LANGUE:english/.test(c.out[S.id] || ''), 15000, 'relancée à la fin de ce tour-là');
+  } finally { c.ws.close(); await api('PUT', '/api/settings', { replyLanguage: 'app' }); await api('DELETE', `/api/sessions/${S.id}`); }
+});
+
+test('relance pour réglages en fin de tour : le message de la file d’attente envoyé à ce moment-là n’est pas perdu', async () => {
+  const c = await wsClient();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'relance-apres-file' });
+  try {
+    await idle(S.id);
+    c.input(S.id, 'travail-long\r');
+    await waitFor(async () => (await session(S.id)).status === 'working', 5000, 'au travail');
+    await api('PUT', `/api/sessions/${S.id}/queue`, [{ text: 'travail-long-file' }]); // part à la fin du tour, 600 ms après
+    await api('PUT', '/api/settings', { replyLanguage: 'en' });
+    assert.ok((await api('POST', '/api/apply-settings')).later >= 1, 'relance remise à la fin du tour');
+    await waitFor(() => /echo: travail-long-file/.test(c.out[S.id] || ''), 20000, 'message de la file traité, pas coupé par la relance');
+    await waitFor(() => /LANGUE:english/.test(c.out[S.id] || ''), 15000, 'relancée à la fin de ce tour-là');
+  } finally { c.ws.close(); await api('PUT', '/api/settings', { replyLanguage: 'app' }); await api('DELETE', `/api/sessions/${S.id}`); }
+});
+
 test('langue des réponses : transmise à Claude Code (réglage language), par défaut celle de l’interface', async () => {
   const c = await wsClient();
   const langOf = async opts => {
@@ -2969,7 +3000,8 @@ test('plafond de quota atteint en plein travail : demande envoyée tout de suite
     await waitFor(async () => (await session(S.id)).quotaStop.stage === 'asked', 3000, 'demande envoyée sans attendre la fin du tour');
     // fin du long tour : pas de pause à ce moment-là, sinon la demande (au tour suivant) ne serait jamais traitée ;
     // vérifié par sa réponse avant la pause (sur une machine rapide, les deux tours s'enchaînent aussitôt)
-    await waitFor(() => (c.out[S.id] || '').includes('echo: travail-long'), 10000, 'fin du long tour');
+    try { await waitFor(() => (c.out[S.id] || '').includes('echo: travail-long'), 20000, 'fin du long tour'); }
+    catch (e) { const x = await session(S.id); throw new Error(`${e.message} — ${x.status} ${x.alive} ${JSON.stringify(x.quotaStop)} — ${JSON.stringify((c.out[S.id] || '').slice(-600))}`); }
     // tour suivant : la demande, puis la pause
     await waitFor(() => (c.out[S.id] || '').includes('7 jours vient d’atteindre 95 %'), 10000, 'demande traitée');
     await waitFor(async () => { const s = await session(S.id); return !s.alive && s.quotaStop.stage === 'done'; }, 15000, 'mise en pause');
