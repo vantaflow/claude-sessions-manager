@@ -489,6 +489,7 @@ public partial class MainWindow : Window
     {
         layout = n;
         L1.IsChecked = n == 1; L2.IsChecked = n == 2; L4.IsChecked = n == 4;
+        LayoutIc.Text = n == 1 ? "▢" : n == 2 ? "◫" : "⊞"; // icône de la vue en cours (3.99.3)
         Panes.RowDefinitions.Clear(); Panes.ColumnDefinitions.Clear();
         var cols = n == 1 ? 1 : 2; var rows = n == 4 ? 2 : 1;
         for (var c = 0; c < cols; c++) Panes.ColumnDefinitions.Add(new ColumnDefinition());
@@ -504,6 +505,12 @@ public partial class MainWindow : Window
         RenderPanes();
     }
     void OnLayout(object sender, RoutedEventArgs e) => SetLayout(int.Parse((string)((FrameworkElement)sender).Tag));
+    // disposition (3.99.3) : le bouton ouvre ses choix sous lui, aligné à droite
+    void OnLayoutMenu(object sender, RoutedEventArgs e)
+    {
+        var m = BtnLayout.ContextMenu; m.PlacementTarget = BtnLayout; m.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        m.HorizontalOffset = BtnLayout.ActualWidth - 200; m.MinWidth = 200; m.IsOpen = true;
+    }
 
     void RenderPanes()
     {
@@ -608,7 +615,8 @@ public partial class MainWindow : Window
         BtnView.Visibility = it?.Data["typeInfo"] is JsonObject ? Visibility.Visible : Visibility.Collapsed;
         BtnView.IsChecked = it != null && viewMode.Contains(it.Id);
         BtnView.Content = BtnView.IsChecked == true ? "Terminal" : "Affichage";
-        BtnRestart.Content = it?.Alive == true ? "Relancer" : "Reprendre";
+        BtnRestart.ToolTip = it?.Alive == true ? "Relancer la conversation" : "Reprendre la conversation";
+        System.Windows.Automation.AutomationProperties.SetName(BtnRestart, it?.Alive == true ? "Relancer" : "Reprendre");
     }
 
     async Task LoadQuota()
