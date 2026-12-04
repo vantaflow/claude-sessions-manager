@@ -1021,6 +1021,18 @@ test('en-tête : chemin complet du dossier et état en pastille', async () => {
   assert.match(r.msg, /\bmsg\b/);
 });
 
+test('menu ⋯ de l’en-tête : les mêmes options que le clic droit sur la session', async () => {
+  const labels = () => win.evaluate(() => [...document.querySelectorAll('#ctx button span')].map(x => x.textContent));
+  await win.click('#btnMore');
+  const more = await labels();
+  await win.keyboard.press('Escape');
+  await win.click(`#list li[data-id="${await win.evaluate(() => active)}"]`, { button: 'right' });
+  const right = await labels();
+  await win.keyboard.press('Escape');
+  assert.ok(more.length > 10, 'menu ⋯ rempli');
+  assert.deepEqual(more, right);
+});
+
 test('en-tête étroit : la pastille Sonar reste entière (les libellés des boutons partent d’abord)', async () => {
   try {
     await win.evaluate(() => renderSonarBadge({ sonar: true, sonarState: { state: 'issues', n: 12 } }));
@@ -1189,7 +1201,7 @@ test('Fermer retire la session de la liste', async () => {
 
 test('zone de notification : choisie depuis un menu, plus d’option « réduire »', async () => {
   assert.equal(await win.evaluate(() => !!document.querySelector('[data-set=minimizeToTray]')), false);
-  const labels = await win.evaluate(() => moreItems([...sessions.keys()][0]).filter(Array.isArray).map(x => x[0]));
+  const labels = await win.evaluate(() => sessionItems([...sessions.keys()][0]).filter(Array.isArray).map(x => x[0]));
   assert.ok(labels.includes('Réduire dans la zone de notification') || labels.includes('Réduire dans la barre des menus'), labels.join(' | '));
 });
 
