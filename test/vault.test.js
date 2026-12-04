@@ -74,27 +74,30 @@ test('sessions : secrets du coffre donnés par variable (PAT rangé en « secret
     await b.put('aaaaaaaaaaaa', 'jeton-turso-123');
     await b.put('bbbbbbbbbbbb', 'pat-azure-456');
     await b.put('cccccccccccc', 'sonar-789');
+    await b.put('dddddddddddd', 'sonar-recu-012');
     const ok = { 'Org-Une': { ok: true, at: Date.now() } };
     fs.writeFileSync(path.join(dir, 'vault.json'), JSON.stringify({ items: [
       { id: 'aaaaaaaaaaaa', name: 'Turso R/W', kind: 'secret', targets: { env: 'TURSO_AUTH_TOKEN' }, applied: true, orgs: {} },
       // PAT rangé en secret libre, variable déjà prise sur la machine par une autre valeur (cible en attente)
       { id: 'bbbbbbbbbbbb', name: 'PAT Azure DevOps', kind: 'secret', targets: { env: 'AZURE_DEVOPS_PAT' }, applied: false, targetBlocked: true, orgs: ok },
       { id: 'cccccccccccc', name: 'SONAR', kind: 'secret', targets: { keychain: 'sonar' }, applied: false, orgs: {} },
+      // reçu d'un Mac avec trousseau + variable d'un service : hors macOS le trousseau est sans effet, la variable est posée seule
+      { id: 'dddddddddddd', name: 'Sonar du Mac', kind: 'secret', targets: { keychain: 'sonar-mac', env: 'SONAR_TOKEN' }, applied: false, orgs: {} },
     ], map: { orgs: { 'Org-Une': 'bbbbbbbbbbbb' }, folders: {}, def: '', updated: 1 } }));
     const ctx = { route() { }, json() { }, readBody() { }, DATA: dir, IS_MAC: false, IS_WIN: false, getSettings: () => ({}) };
     require('../lib/vault')(ctx);
     require('../lib/csmcontext')(ctx);
-    await ctx.vault.ready;
+    await ctx.vault.ready; await new Promise(r => setTimeout(r, 200));
     const repo = path.join(dir, 'depot'); fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
     fs.writeFileSync(path.join(repo, '.git', 'config'), '[remote "origin"]\n\turl = https://dev.azure.com/Org-Une/P/_git/D\n');
     const az = { id: 's1', name: 'az', cwd: repo }, perso = { id: 's2', name: 'perso', cwd: dir };
-    assert.deepEqual(ctx.vaultEnv(az), { TURSO_AUTH_TOKEN: 'jeton-turso-123', AZURE_DEVOPS_PAT: 'pat-azure-456', AZURE_DEVOPS_EXT_PAT: 'pat-azure-456' });
-    assert.deepEqual(ctx.vaultEnv(perso), { TURSO_AUTH_TOKEN: 'jeton-turso-123' });
+    assert.deepEqual(ctx.vaultEnv(az), { TURSO_AUTH_TOKEN: 'jeton-turso-123', SONAR_TOKEN: 'sonar-recu-012', AZURE_DEVOPS_PAT: 'pat-azure-456', AZURE_DEVOPS_EXT_PAT: 'pat-azure-456' });
+    assert.deepEqual(ctx.vaultEnv(perso), { TURSO_AUTH_TOKEN: 'jeton-turso-123', SONAR_TOKEN: 'sonar-recu-012' });
     const cAz = ctx.csmContext(az), cPerso = ctx.csmContext(perso);
-    assert.match(cAz, /« Turso R\/W » → `TURSO_AUTH_TOKEN` ; « PAT Azure DevOps » → `AZURE_DEVOPS_PAT` et `AZURE_DEVOPS_EXT_PAT`/);
+    assert.match(cAz, /« Turso R\/W » → `TURSO_AUTH_TOKEN` ; « Sonar du Mac » → `SONAR_TOKEN` ; « PAT Azure DevOps » → `AZURE_DEVOPS_PAT` et `AZURE_DEVOPS_EXT_PAT`/);
     assert.match(cAz, /pas donnés à cette session : « SONAR »/);
     assert.match(cPerso, /pas donnés à cette session : « PAT Azure DevOps », « SONAR »/);
-    for (const c of [cAz, cPerso]) assert.doesNotMatch(c, /jeton-turso|pat-azure|sonar-789/, 'aucune valeur dans le contexte');
+    for (const c of [cAz, cPerso]) assert.doesNotMatch(c, /jeton-turso|pat-azure|sonar-789|sonar-recu/, 'aucune valeur dans le contexte');
     ctx.salonsOf = () => [{ name: 'salon' }];
     assert.match(ctx.csmContext(az), /partagée avec un autre utilisateur, le coffre de CSM ne lui est pas donné/);
   } finally {
