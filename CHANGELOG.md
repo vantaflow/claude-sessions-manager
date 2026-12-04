@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.98.2] — 2026-12-04
+### Corrigé
+- Réglages : la fenêtre prend la hauteur de l'écran, et la barre latérale se resserre sur un écran bas pour tout afficher sans barre de défilement. Seule la page de droite défile, et seulement si son contenu dépasse.
+
 ## [3.98.1] — 2026-12-03
 ### Corrigé
 - Un message pouvait être perdu quand un réglage de lancement venait de changer (langue des réponses, RTK…) : la session, relancée 800 ms après la fin de son tour pour prendre le réglage, coupait le message tapé ou envoyé par la file d'attente (envoi groupé compris) entre-temps. La relance attend maintenant la fin de ce nouveau tour.

@@ -979,3 +979,18 @@ details.setAdv > fieldset { margin: 0 10px 10px; }
 dialog.settings { height: min(720px, 90vh); overflow: hidden; }
 .setNav { overflow-y: auto; flex: none; min-height: 0; }
 .setNav button { padding-top: 6px; padding-bottom: 6px; }
+/* hauteur adaptée à l'écran (3.98.2) : la fenêtre prend la place disponible ; la barre latérale se resserre quand
+   l'écran est bas, pour tout afficher sans barre de défilement (défilement gardé en dernier recours, sans barre visible) */
+dialog.settings { height: min(760px, calc(100vh - 32px)); max-height: none; }
+.setNav { scrollbar-width: none; }
+.setNav::-webkit-scrollbar { display: none; }
+@media (max-height: 820px) {
+  .setNav { padding-top: 8px; padding-bottom: 8px; gap: 1px; }
+  .setNav h6 { margin: 8px 10px 2px; }
+  .setNav button { padding-top: 4px; padding-bottom: 4px; }
+}
+@media (max-height: 680px) {
+  .setNav { padding-top: 4px; padding-bottom: 4px; gap: 0; }
+  .setNav h6 { margin: 5px 10px 1px; font-size: 10px; }
+  .setNav button { padding-top: 2px; padding-bottom: 2px; font-size: 13px; min-height: 0; }
+}
