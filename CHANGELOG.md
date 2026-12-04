@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.98.6] — 2026-12-04
+### Corrigé
+- Pastille Sonar rognée dans un en-tête étroit sous Windows : la ligne du nom est maintenant contrôlée par la position réelle de ses éléments (la mesure précédente ne la voyait pas toujours rognée). Publie aussi la 3.98.3 et la 3.98.4 (icône radar), restées bloquées par ce test.
+
 ## [3.98.5] — 2026-12-04
 ### Corrigé
 - Publication de la 3.98.4 (pastille Sonar en icône radar) : un test comparait la pastille au statut même quand celui-ci est masqué dans une fenêtre étroite.
