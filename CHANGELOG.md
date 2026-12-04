@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.2] — 2026-12-04
+### Modifié
+- Page Mon compte : « Ouvrir » pilote la machine **sans mot de passe** (tu es déjà connecté avec ton code). La machine dépose sur le serveur sa clé d'accès web chiffrée par une clé tirée du code de synchro (le serveur ne la lit pas) ; la page la déchiffre et la remet à l'onglet de pilotage. Le lien seul (favori, autre appareil) demande toujours le mot de passe. Les accès déjà créés en profitent dès que la machine est à jour.
+- Page Mon compte servie avec la même politique d'isolement que la page de pilotage (`Cross-Origin-Opener-Policy: same-origin`).
+
 ## [3.99.1] — 2026-12-04
 ### Ajouté
 - **Version native Windows** (aperçu) publiée avec chaque release : `CSM-natif-Windows-x64-v….exe`, un seul exécutable (runtime .NET, serveur CSM et Node compris, rien à installer), mis à jour par un manifeste signé. Écrite en WPF avec le terminal de Windows Terminal ; mêmes réglages, sessions et synchro que l'app (même serveur). Une version macOS native suivra, dans son propre langage.

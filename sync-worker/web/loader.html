@@ -53,6 +53,13 @@
     return { u };
   }
   async function ticket() {
+    // ouvert depuis la page Mon compte (3.99.2) : ticket demandé avec la clé d'accès de l'espace, sans mot de passe
+    if (secret.auth) {
+      const r = await fetch(`/web-access/${w}/open`, { method: 'POST', headers: { authorization: 'Bearer ' + secret.auth } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'refusé');
+      return j.ticket;
+    }
     const r = await fetch('/web/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w, proof: secret.u.proof }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'refusé');
@@ -161,23 +168,43 @@ W.prototype.send=function(d){this._c&&this._c.send(d)};W.prototype.close=functio
     f.srcdoc = html; f.style.display = 'block';
   }
 
+  async function start() {
+    T = window.csmTunnel = tunnel();
+    // machine pas encore joignable (redémarrage, réseau du téléphone) : nouvel essai toutes les 5 s pendant 2 minutes
+    for (let i = 0; ; i++) {
+      try { await T.open(); T.live = true; break; } catch (err) {
+        if (T.stopped || err.code === undefined || i >= 24) throw err;
+        msg(err.message + ' Nouvel essai dans 5 s…', true); await new Promise(r => setTimeout(r, 5000));
+      }
+    }
+    $('#pw').value = ''; $('#gate').style.display = 'none'; bar('');
+    await loadApp();
+  }
   $('#gate').onsubmit = async e => {
     e.preventDefault();
     $('#go').disabled = true; msg('Ouverture… (le mot de passe est vérifié dans ce navigateur, quelques secondes)');
     try {
       secret = await unlock($('#pw').value);
-      T = window.csmTunnel = tunnel();
-      // machine pas encore joignable (redémarrage, réseau du téléphone) : nouvel essai toutes les 5 s pendant 2 minutes
-      for (let i = 0; ; i++) {
-        try { await T.open(); T.live = true; break; } catch (err) {
-          if (T.stopped || err.code === undefined || i >= 24) throw err;
-          msg(err.message + ' Nouvel essai dans 5 s…', true); await new Promise(r => setTimeout(r, 5000));
-        }
-      }
-      $('#pw').value = ''; $('#gate').style.display = 'none'; bar('');
-      await loadApp();
+      await start();
     } catch (err) { secret = null; msg(err.message === 'refusé' ? 'Refusé.' : err.message, true); $('#go').disabled = false; }
   };
+  // 3.99.2 : ouvert depuis la page Mon compte (même origine, fenêtre qui nous a ouverts) : elle remet la clé web,
+  // déchiffrée avec le code de synchro, et la clé d'accès de l'espace pour les tickets ; pas de mot de passe
+  if (window.opener) {
+    window.addEventListener('message', async e => {
+      const d = e.data || {};
+      if (e.origin !== location.origin || e.source !== window.opener || d.w !== w || secret) return;
+      if (d.t === 'csm-web-password') { msg(d.text || 'Saisis le mot de passe d’accès web.', true); return; }
+      if (d.t !== 'csm-web-open' || typeof d.key !== 'string' || typeof d.auth !== 'string') return;
+      $('#go').disabled = true; msg('Ouverture depuis la page Mon compte…');
+      try {
+        const key = R.unb64(d.key); if (key.length !== 32) throw new Error('clé invalide');
+        secret = { key, auth: d.auth };
+        await start();
+      } catch (err) { secret = null; msg(err.message + ' Saisis le mot de passe d’accès web.', true); $('#go').disabled = false; }
+    });
+    try { window.opener.postMessage({ t: 'csm-web-ready', w }, location.origin); } catch { }
+  }
   // téléphone : navigateur revenu au premier plan (connexion souvent coupée en arrière-plan) → reconnexion tout de suite
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && T && !T.conn && !T.stopped && secret) { T.retry = 2000; T.open().then(() => bar('')).catch(() => { }); } });
   // « oublier » : rien n'est gardé, sauf ce que l'interface de la machine a pu écrire dans ce navigateur (préférences)

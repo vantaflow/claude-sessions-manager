@@ -64,7 +64,7 @@ const procs = [];
     await until(async () => (await api('GET', '/api/remote/status')).host.connected, 20000, 'hôte reconnecté');
     await create('mot-de-passe-du-compte-1');
     const url = await until(async () => (await api('GET', '/api/remote/status')).web.url, 30000, 'accès web installé sur la machine');
-    await until(() => page.isVisible('#web a[href^="/web#"]'), 20000, 'lien « Ouvrir » sur la page');
+    await until(() => page.isVisible('#web button[data-a=webopen]'), 20000, 'bouton « Ouvrir » sur la page');
     console.log('accès web créé depuis la page Mon compte, OK');
     // le mot de passe choisi sur la page ouvre bien la machine
     const p2 = await browser.newPage();
@@ -73,6 +73,15 @@ const procs = [];
     await p2.click('#go');
     await until(async () => { const f = p2.frames().find(x => x !== p2.mainFrame()); return f && await f.evaluate(() => document.documentElement.dataset.ready === '1').catch(() => false); }, 60000, 'interface de la machine chargée');
     console.log('pilotage avec le mot de passe choisi sur la page, OK');
+    // 3.99.2 : « Ouvrir » depuis la page Mon compte : interface de la machine sans mot de passe
+    await page.reload(); await page.fill('#code', key); await page.click('#go'); // page rechargée : nouvelle ouverture
+    await page.waitForSelector('#web button[data-a=webopen]', { timeout: 20000 });
+    await sleep(4000); // enveloppe « code » déposée par la machine juste après l'installation
+    const [pop] = await Promise.all([page.waitForEvent('popup'), page.click('#web button[data-a=webopen]')]);
+    pop.on('console', m => console.log('[onglet]', m.text())); pop.on('pageerror', e => console.log('[onglet erreur]', e.message));
+    try { await until(async () => { const f = pop.frames().find(x => x !== pop.mainFrame()); return f && await f.evaluate(() => document.documentElement.dataset.ready === '1').catch(() => false); }, 60000, 'interface ouverte sans mot de passe'); } catch (e) { throw new Error(e.message + ' — message : ' + await pop.textContent('#msg').catch(() => '?') + ' — opener : ' + await pop.evaluate(() => !!window.opener).catch(() => '?') + ' — page : ' + await page.evaluate(() => document.querySelector('#toasts').textContent)); }
+    if (await pop.inputValue('#pw')) throw new Error('mot de passe saisi ?');
+    console.log('« Ouvrir » depuis Mon compte sans mot de passe, OK');
   } finally {
     await browser.close();
   }
