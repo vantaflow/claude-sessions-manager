@@ -600,3 +600,35 @@ test('salons : fichiers chiffrés déposés, lus par l’autre membre, protégé
   assert.equal((await fetch(`${U}/salon/file?id=${id}&m=${B}&f=${f}`, { method: 'DELETE', headers: auth })).status, 200);
   assert.equal((await fetch(url(B, 1), { headers: auth })).status, 404, 'effacé');
 });
+
+// ---- 3.99 : accès web créé depuis la page Mon compte (demande chiffrée par le code, prise par la machine)
+test('Mon compte : accès web demandé pour une machine, prévenue en direct, résultat visible, espaces isolés', async () => {
+  const s = await space(), other = await space();
+  const A = 'eeeeeeeeeeee';
+  assert.equal((await fetch(U + '/sessions', { headers: { ...s.H, 'x-csm-dev': A } })).status, 200);
+  await new Promise(r => setTimeout(r, 300)); // machine notée après la réponse
+  const page = await (await fetch(U + '/compte')).text();
+  assert.match(page, /csmRemoteCrypto/, 'chiffrement de l’accès web intégré à la page (CSP : pas de script externe)');
+  assert.doesNotMatch(page, /\/\*REMOTE_CRYPTO\*\//);
+  const ws = await new Promise((res, rej) => {
+    const w = new WebSocket(U.replace('http', 'ws') + '/live', { headers: { ...s.H, 'x-csm-client': 'c'.repeat(16) } });
+    w.got = []; w.onmessage = e => w.got.push(e.data); w.onopen = () => res(w); w.onerror = () => rej(new Error('live refusé'));
+  });
+  const box = Buffer.from(crypto.randomBytes(80)).toString('base64');
+  assert.equal((await s.j('POST', '/web-request', { dev: 'zz', box })).status, 400, 'machine invalide');
+  assert.equal((await s.j('POST', '/web-request', { dev: 'ffffffffffff', box })).status, 404, 'machine inconnue de l’espace');
+  assert.equal((await s.j('POST', '/web-request', { dev: A, box: 'pas du base64 !' })).status, 400);
+  assert.equal((await other.j('POST', '/web-request', { dev: A, box })).status, 404, 'machine d’un autre espace');
+  assert.equal((await s.j('POST', '/web-request', { dev: A, box })).status, 200);
+  for (let i = 0; i < 30 && !ws.got.includes('webreq'); i++) await new Promise(r => setTimeout(r, 100));
+  assert.ok(ws.got.includes('webreq'), 'machine prévenue en direct');
+  ws.close();
+  assert.deepEqual((await s.j('GET', '/web-request?dev=' + A)).body, { state: 'pending', box });
+  assert.deepEqual((await s.j('GET', '/web-request')).body.requests.map(q => [q.dev, q.state]), [[A, 'pending']]);
+  assert.deepEqual((await other.j('GET', '/web-request')).body.requests, [], 'autre espace : rien');
+  assert.equal((await s.j('POST', '/web-request/done', { dev: A, ok: false, error: 'pilotage à distance désactivé' })).status, 200);
+  assert.deepEqual((await s.j('GET', '/web-request?dev=' + A)).body, { state: 'refused' }, 'demande retirée une fois prise');
+  const q = (await s.j('GET', '/web-request')).body.requests[0];
+  assert.deepEqual([q.state, q.error], ['refused', 'pilotage à distance désactivé']);
+  assert.equal((await s.j('POST', '/web-request/done', { dev: A, ok: true })).status, 404, 'pas de seconde réponse');
+});
