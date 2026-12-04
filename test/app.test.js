@@ -1035,6 +1035,14 @@ test('en-tête : chemin complet du dossier et état en icône', async () => {
   assert.equal(r.cwd, r.full); // chemin complet de la session active, non tronqué
   assert.ok(r.title.startsWith(r.cwd));
   assert.match(r.msg, /\bstIc\b/);
+  // nom court (« CSM ») : le chemin suit le texte du nom, sans trou (3.99.10 : plus de largeur minimale de 60 px)
+  const gap = await win.evaluate(() => {
+    const n = document.querySelector('#curName'), keep = n.textContent; n.textContent = 'CSM';
+    const range = document.createRange(); range.selectNodeContents(n);
+    const g = document.querySelector('#curCwd').getBoundingClientRect().left - range.getBoundingClientRect().right;
+    n.textContent = keep; return g;
+  });
+  assert.ok(gap <= 24, `écart entre le nom et le chemin : ${Math.round(gap)} px`);
 });
 
 test('menu ⋯ de l’en-tête : les mêmes options que le clic droit sur la session', async () => {
