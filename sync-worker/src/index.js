@@ -430,7 +430,7 @@ async function webRequest(req, env, url, space, ctx) {
   if (typeof b.box !== 'string' || b.box.length < 40 || b.box.length > 4000 || !/^[A-Za-z0-9+/=]+$/.test(b.box)) return json({ error: 'demande invalide' }, 400);
   const known = await env.DB.prepare('SELECT 1 FROM csm_devices WHERE space = ? AND dev = ?').bind(space, b.dev).first();
   if (!known) return json({ error: 'machine inconnue de cet espace' }, 404);
-  audit(env, ctx, req, 'compte', 'accès web demandé', { space, dev: b.dev });
+  void audit(env, ctx, req, 'compte', 'accès web demandé', { space, dev: b.dev });
   return hub.fetch('https://hub/webreq', { method: 'PUT', body: JSON.stringify({ dev: b.dev, box: b.box }) });
 }
 
@@ -449,7 +449,7 @@ async function webAccessCode(req, env, space, w, what, ctx) {
   const { envelope } = await (await hub.fetch(`https://hub/webcode?w=${w}`)).json();
   if (!envelope) return json({ error: 'machine à mettre à jour : ouvre avec le mot de passe' }, 409);
   const t = await (await hub.fetch(`https://hub/ticket?dev=${row.dev}&gen=${row.gen}`)).json();
-  audit(env, ctx, req, 'compte', 'pilotage web ouvert depuis Mon compte', { space, dev: row.dev });
+  void audit(env, ctx, req, 'compte', 'pilotage web ouvert depuis Mon compte', { space, dev: row.dev });
   return json({ ticket: t.ticket, dev: row.dev, envelope });
 }
 

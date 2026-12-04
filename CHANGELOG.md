@@ -2,7 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.99.5] — 2026-12-04
+## [3.99.6] — 2026-12-04
+### Corrigé
+- Coffre : hors macOS, un secret reçu avec une cible trousseau macOS et la variable d'un service (`SONAR_TOKEN` venu du Mac) n'attend plus « Utiliser ici aussi » : le trousseau est sans effet ailleurs, la variable est posée et donnée aux sessions.
+- Qualité (SonarCloud) : promesses volontairement non attendues marquées comme telles (journal d'audit du Worker, presse-papiers, envois de fichiers), champs du panneau Contacts associés à un libellé. Aucun changement de comportement.
+- La 3.99.5 n'a pas été publiée (un test listait les outils des sessions sans le nouvel outil `coffre`) : elle est incluse ici.
+
+## [3.99.5] — 2026-12-04 (non publiée)
 ### Ajouté
 - Outil `coffre` des sessions (serveur MCP `csm-memoire`) : un secret que tu donnes dans une session (PAT, jeton, clé d'API) est rangé dans le coffre par la session elle-même, chiffré, synchronisé avec tes autres machines et donné aux sessions suivantes par sa variable. Ajout seulement (aucune lecture, rien de remplacé), variables dangereuses refusées, indisponible dans une session partagée avec un contact.
 - Coffre : SonarQube / SonarCloud (`SONAR_TOKEN`) parmi les tokens de services.

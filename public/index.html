@@ -599,7 +599,7 @@
         <div id="coReview"></div>
         <div id="coFiles"></div>
         <div id="coRequests"></div>
-        <input type="file" id="coFilePick" multiple hidden>
+        <label for="coFilePick" class="srOnly">Fichiers à envoyer</label><input type="file" id="coFilePick" multiple hidden>
         <div class="coHead"><b>Mes contacts</b><button type="button" id="coAdd" class="primary">+ Ajouter un contact</button></div>
         <div id="coAddBox" class="coAddBox" hidden>
           <div class="coAddCol">
@@ -611,7 +611,7 @@
           <form class="coAddCol" id="coJoin">
             <b>J'ai reçu un code</b>
             <p class="hint">Saisis le code reçu de ton contact (ex. K7QM-4XPA).</p>
-            <input name="code" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false">
+            <label for="coCodeIn" class="srOnly">Code reçu de ton contact</label><input name="code" id="coCodeIn" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false">
             <button type="submit">Ajouter</button>
           </form>
         </div>
