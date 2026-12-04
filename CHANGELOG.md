@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.98.7] — 2026-12-04
+### Corrigé
+- Réglages › Mémoire : la carte Mémoire IA n'est plus recouverte en bas par la zone de recherche ; son libellé passe en titre court avec l'aide en gris dessous.
+
 ## [3.98.6] — 2026-12-04
 ### Corrigé
 - Pastille Sonar dans un en-tête étroit : la ligne du nom est contrôlée par la position réelle de ses éléments. Le test échouait sous Windows parce que la fenêtre de test, cachée, n'est ajustée que par le filet de 3 s ; il attend maintenant cet ajustement. Publie aussi la 3.98.3 et la 3.98.4 (icône radar), restées bloquées par ce test.
