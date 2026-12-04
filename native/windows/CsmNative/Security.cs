@@ -53,8 +53,9 @@ public static class Security
         root.Children.Add(Title("Ordinateur perdu ou volé"));
         root.Children.Add(Ui.Hint("Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de CSM et conversations de ses sessions), les autres ne sont pas touchées."));
         root.Children.Add(machines);
-        root.Children.Add(Title("Tout effacer sur cette machine"));
-        root.Children.Add(Ui.Hint("Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que CSM a rangés dans les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de ~/.claude ne sont pas touchés. Irréversible."));
+        // « Tout effacer » replié (3.98), comme dans l'interface web
+        var wipe = new StackPanel();
+        wipe.Children.Add(Ui.Hint("Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que CSM a rangés dans les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de ~/.claude ne sont pas touchés. Irréversible."));
         var online = new CheckBox { Content = "Effacer aussi mes données en ligne (toutes mes machines perdent alors la synchronisation de ces données)", Margin = new Thickness(0, 4, 0, 6) };
         var confirm = Ui.Box(); confirm.Width = 160;
         var go = Ui.Btn("Tout effacer sur cette machine", async (_, _) =>
@@ -64,8 +65,9 @@ public static class Security
         }, "Danger");
         go.IsEnabled = false;
         confirm.TextChanged += (_, _) => go.IsEnabled = confirm.Text.Trim() == "EFFACER";
-        root.Children.Add(online);
-        root.Children.Add(Ui.Row(Ui.Placeholder(confirm, "Tape EFFACER"), go));
+        wipe.Children.Add(online);
+        wipe.Children.Add(Ui.Row(Ui.Placeholder(confirm, "Tape EFFACER"), go));
+        root.Children.Add(SettingsWindow.Folded("Tout effacer sur cette machine", wipe));
         root.Loaded += async (_, _) => await Load();
         return root;
     }

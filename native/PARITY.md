@@ -14,7 +14,7 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Thème Système / Clair / Sombre, police et taille du terminal, barre latérale compacte | app.js, style.css | ✅ | ⬜ |
 | Mises à jour automatiques et redémarrage tout seul | electron/updates.js | ✅ | ⬜ |
 | Serveur fourni sans l'app Electron (embarqué dans l'exécutable) | electron/main.js | ✅ | ⬜ |
-| Analyse Sonar en fin de tour (3.85.0) : réglage, choix par session, pastille Sonar à droite du statut, même taille (3.96.2) | app.js, settings.js | ✅ | ⬜ |
+| Analyse Sonar en fin de tour (3.85.0) : réglage, choix par session, pastille Sonar à droite du statut, même taille (3.96.2), icône radar (3.98.4) | app.js, settings.js | ✅ | ⬜ |
 | Recherche dans la liste (Ctrl+K) | app.js | ✅ | ⬜ |
 | Terminal d'une session (sortie, saisie, redimensionnement, contenu d'avant) | app.js | ✅ | ⬜ |
 | Terminaux à la demande (3.84) : seuls les terminaux utiles gardés entiers, copie compacte des autres, `/ws?lazy=1` + messages `sub` (avec `from`), `act`, positions `p` | app.js | 🟡 abonnement aux terminaux ouverts, affichés et « À traiter » ; recherche des autres par `/api/search` (sans `from` ni copie compacte) | ⬜ |
@@ -38,7 +38,7 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Joindre un fichier, image collée | app.js | ✅ | ⬜ |
 | Coffre | vault.js | ✅ | ⬜ |
 | Mémoire (recherche, fiches, mémoire IA) | settings.js | ✅ | ⬜ |
-| Réglages (14 onglets) | settings.js | ✅ | ⬜ |
+| Réglages réorganisés (3.98) : 4 groupes, cartes avec aide, Avancé replié, Bibliothèque et Maintenance en sous-onglets, recherche, hauteur adaptée à l'écran | settings.js | ✅ | ⬜ |
 | Synchronisation (code, machines, ce qui est partagé) | settings.js | ✅ | ⬜ |
 | Verrou par mot de passe | lock.js | ✅ | ⬜ |
 | Skills et plugins | skills.js | ✅ | ⬜ |

@@ -1,3 +1,4 @@
+using Shape = System.Windows.Shapes.Shape;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Net.Http;
@@ -88,13 +89,36 @@ public partial class MainWindow : Window
         if (it is null || !SonarOn(it)) { BtnSonar.Visibility = Visibility.Collapsed; return; }
         var st = it.Data["sonarState"] as JsonObject; var state = (string?)st?["state"] ?? "";
         BtnSonar.Visibility = Visibility.Visible;
-        BtnSonar.Content = state switch { "running" => "Sonar…", "ok" => "Sonar ✓", "issues" => $"Sonar · {(int?)st?["n"] ?? 0}", "error" => "Sonar : erreur", _ => "Sonar" };
-        BtnSonar.SetResourceReference(ForegroundProperty, state switch { "ok" => "Ok", "issues" or "error" => "Warn", "running" => "Work", _ => "Muted" });
+        // icône radar suivie de l'état (3.98.4) : … en cours, ✓, nombre de problèmes, ! en erreur ; couleur de l'état
+        var tail = state switch { "running" => "…", "ok" => "✓", "issues" => $"{(int?)st?["n"] ?? 0}", "error" => "!", _ => "" };
+        var color = state switch { "ok" => "Ok", "issues" or "error" => "Warn", "running" => "Work", _ => "Muted" };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(SonarIcon(color));
+        if (tail.Length > 0) row.Children.Add(new TextBlock { Text = tail, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        BtnSonar.Content = row;
+        BtnSonar.SetResourceReference(ForegroundProperty, color);
+        System.Windows.Automation.AutomationProperties.SetName(BtnSonar, "Sonar " + tail);
         BtnSonar.ToolTip = state == "issues"
             ? string.Join("\n", (st?["issues"] as JsonArray ?? []).Select(i => $"{(string?)i?["f"]}:{(int?)i?["l"]} [{(string?)i?["r"]}] {(string?)i?["m"]}")) + "\n\nCliquer pour relancer l'analyse"
             : state == "error" ? $"{(string?)st?["message"]}\n\nCliquer pour relancer l'analyse"
             : "Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour analyser maintenant les fichiers modifiés.";
     }
+    // radar dessiné (24×24 ramené à 13 px) : 3 cercles, balayage, 3 points ; trait et remplissage de la couleur de l'état
+    static Viewbox SonarIcon(string brushKey)
+    {
+        var c = new Canvas { Width = 24, Height = 24 };
+        Shape Ring(double r) { var e = new System.Windows.Shapes.Ellipse { Width = 2 * r, Height = 2 * r, StrokeThickness = 1.8 }; Canvas.SetLeft(e, 12 - r); Canvas.SetTop(e, 12 - r); return e; }
+        Shape Dot(double x, double y) { var e = new System.Windows.Shapes.Ellipse { Width = 2.6, Height = 2.6 }; Canvas.SetLeft(e, x - 1.3); Canvas.SetTop(e, y - 1.3); return e; }
+        var sweep = new System.Windows.Shapes.Path { Data = Geometry.Parse("M12,2 A10,10 0 0 1 20.7,17 L12,12 Z"), Opacity = 0.18 };
+        var hand = new System.Windows.Shapes.Path { Data = Geometry.Parse("M12,2 V12 L20.7,17"), StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+        foreach (var sh in new Shape[] { sweep, Ring(10), Ring(6.5), Ring(3), hand, Dot(7, 7.5), Dot(15.6, 8.8), Dot(8.2, 15.6) })
+        {
+            if (sh == sweep || sh.Width == 2.6) sh.SetResourceReference(Shape.FillProperty, brushKey); else sh.SetResourceReference(Shape.StrokeProperty, brushKey);
+            c.Children.Add(sh);
+        }
+        return new Viewbox { Width = 13, Height = 13, Child = c, VerticalAlignment = VerticalAlignment.Center };
+    }
+
     async void OnSonar(object sender, RoutedEventArgs e)
     {
         if (Current is not { } it || (string?)it.Data["sonarState"]?["state"] == "running") return;
