@@ -8,6 +8,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ### Nouveautés (3.99.0)
 
+- **3.99.1 : version native Windows (aperçu)**, publiée avec chaque release (`CSM-natif-Windows-x64-v….exe`) : un seul exécutable, rien à installer, mêmes sessions, réglages et synchro que l'app.
 - **Accès web créé depuis la page Mon compte** : pour chaque machine, « Créer l’accès web… » choisit le mot de passe depuis n’importe quel navigateur (il ne quitte pas la page, la clé part chiffrée par ton code de synchro). La machine l’installe si le pilotage à distance y est autorisé, et CSM le signale.
 
 ### Nouveautés (3.98.0)
