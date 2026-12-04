@@ -32,13 +32,11 @@
       const orgs = Object.entries(it.orgs).map(([o, r]) => `<span class="vOrg ${r.ok ? 'ok' : 'bad'}" title="${esc(when(r.at))}">${r.ok ? '✓' : '✗'} ${esc(o)}</span>`).join(' ');
       const tg = [it.targets.keychain && `${t('trousseau')} « ${esc(it.targets.keychain)} »`, it.targets.env && `${t('variable')} ${esc(it.targets.env)}`].filter(Boolean).join(' · ');
       const pend = it.pendingTargets ? `<small class="vPend">${t('Reçu avec une cible à poser sur cette machine')} (${tg}) : ${t('pas posée sans ton accord.')} <button type="button" data-a="apply">${t('Utiliser ici aussi')}</button></small>` : '';
-      return `<li data-id="${esc(it.id)}"><div><b>${it.isDefault ? '★ ' : ''}${esc(it.name)}</b><small>${esc(t(KIND[it.kind]))}${tg ? ' · ' + tg : ''}${it.folders.length ? ' · ' + t('dossiers') + ' : ' + it.folders.map(esc).join(', ') : ''} · ${esc(it.origin || '')} · ${esc(when(it.updated))}</small>${orgs ? `<small>${orgs}</small>` : ''}${pend}<span class="vEdit" hidden><input type="password" autocomplete="off" spellcheck="false" placeholder="${t('Nouvelle valeur')}"><button type="button" data-a="editOk" class="primary">${t('Remplacer')}</button><button type="button" data-a="editNo">${t('Annuler')}</button></span></div>
-        <span class="acts">${it.kind === 'azure-pat' ? `<button type="button" data-a="check">${t('Vérifier')}</button>${it.isDefault ? '' : `<button type="button" data-a="def">${t('Par défaut')}</button>`}` : ''}<button type="button" data-a="copy">${t('Copier')}</button><button type="button" data-a="edit">${t('Remplacer')}</button><button type="button" data-a="del" class="danger">${t('Supprimer')}</button></span></li>`;
+      return `<li data-id="${esc(it.id)}"><div><b>${it.isDefault ? '★ ' : ''}${esc(it.name)}</b><small>${esc(t(KIND[it.pat ? "azure-pat" : it.kind]))}${tg ? ' · ' + tg : ''}${it.folders.length ? ' · ' + t('dossiers') + ' : ' + it.folders.map(esc).join(', ') : ''} · ${esc(it.origin || '')} · ${esc(when(it.updated))}</small>${orgs ? `<small>${orgs}</small>` : ''}${pend}<span class="vEdit" hidden><input type="password" autocomplete="off" spellcheck="false" placeholder="${t('Nouvelle valeur')}"><button type="button" data-a="editOk" class="primary">${t('Remplacer')}</button><button type="button" data-a="editNo">${t('Annuler')}</button></span></div>
+        <span class="acts">${it.pat ? `<button type="button" data-a="check">${t('Vérifier')}</button>${it.isDefault ? '' : `<button type="button" data-a="def">${t('Par défaut')}</button>`}` : ''}<button type="button" data-a="copy">${t('Copier')}</button><button type="button" data-a="edit">${t('Remplacer')}</button><button type="button" data-a="del" class="danger">${t('Supprimer')}</button></span></li>`;
     }).join('')}</ul>` : `<p class="hint">${t('Le coffre est vide.')}</p>`);
     if (D.declared.length) parts.push(`<b>${t('Demandés par les extensions')}</b><ul class="results">${D.declared.map((x, i) => `<li><div><b>${esc(x.name)}</b><small>${esc(x.extName)}${x.description ? ' · ' + esc(x.description) : ''}</small></div><span class="acts"><button type="button" data-decl="${i}">${t('Ajouter au coffre')}</button></span></li>`).join('')}</ul>`);
     box.innerHTML = parts.join('');
-    $('#vaultFolderId').innerHTML = `<option value="">${t('PAT par défaut')}</option>` + D.items.filter(x => x.kind === 'azure-pat').map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
-    $('#vaultMacOnly').hidden = D.platform !== 'mac';
     wire(box);
   }
 
@@ -85,47 +83,47 @@
       return call({ overwrite: true });
     }
   }
-  const fillForm = o => {
-    $('#vaultName').value = o.name || ''; $('#vaultKind').value = o.kind || 'azure-pat'; syncKind(false);
-    $('#vaultKeychain').value = o.keychain || ''; $('#vaultEnv').value = o.env || ''; $('#vaultValue').focus();
-  };
-  // Tokens de services courants (liste du serveur, lib/vault) : nom et variable d'environnement préremplis (celle que
-  // lisent leur CLI et leurs SDK) ; partagés, ils sont posés sur les autres machines sans demander.
+  // Types (3.99.8) : une seule liste avec recherche (PAT Azure DevOps, tokens des services courants, autre secret).
+  // Tokens de services (liste du serveur, lib/vault) : le nom prend la variable que lisent leur CLI et leurs SDK ;
+  // partagés, ils sont posés sur les autres machines sans demander.
   let SERVICES = [];
+  const PAT_T = 'PAT Azure DevOps', OTHER_T = 'Autre secret';
+  // secret TOTP du back-office : jamais donné aux sessions, sert au raccourci « Back-office ↗ » (Contacts)
+  const ADMIN_T = 'Back-office CSM (secret TOTP)';
+  const types = () => [{ label: t(PAT_T), kind: 'azure-pat' }, ...SERVICES.map(([n, v]) => ({ label: `${n} · ${v}`, kind: 'secret', env: v })), { label: t(ADMIN_T), kind: 'secret', env: 'CSM_ADMIN_TOTP', noEnv: true }, { label: t(OTHER_T), kind: 'secret' }];
+  const typeOf = v => types().find(x => x.label.toLowerCase() === String(v).trim().toLowerCase());
   const fillServices = list => {
     if (!Array.isArray(list) || SERVICES.length) return;
     SERVICES = list;
-    $('#vaultService').innerHTML = SERVICES.map(([n, v], i) => `<option value="${i}">${esc(n)} · ${esc(v)}</option>`).join('') + `<option value="">${t('Autre service…')}</option>`;
+    $('#vaultTypes').innerHTML = types().map(x => `<option value="${esc(x.label)}"></option>`).join('');
+    if (!typeOf($('#vaultType').value)) $('#vaultType').value = t(PAT_T); // valeur de départ dans la langue de l'app
   };
-  const PLACEHOLDER = { 'azure-pat': 'PAT de mon organisation', service: 'Turso', secret: 'Mon secret' };
-  function syncKind(fill = true) {
-    const k = $('#vaultKind').value;
-    $('#vaultServiceRow').hidden = k !== 'service';
-    $('#vaultName').placeholder = t(PLACEHOLDER[k] || '');
-    if (fill && k === 'service') pickService();
+  // Nom = variable d'environnement : sans espace, en majuscules (lettres, chiffres, _)
+  const varName = v => String(v).trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_').replace(/^[^A-Z]+/, '').replace(/_+$/, '').slice(0, 64);
+  let lastAuto = '';
+  function syncType() {
+    const ty = typeOf($('#vaultType').value);
+    if (!ty) return;
+    $('#vaultName').placeholder = ty.kind === 'azure-pat' ? 'PAT_MON_ORGANISATION' : 'MON_SECRET';
+    // nom rempli par un type précédent : remplacé ; nom tapé à la main : gardé
+    if (!$('#vaultName').value || $('#vaultName').value === lastAuto) { $('#vaultName').value = ty.env || ''; lastAuto = ty.env || ''; }
   }
-  function pickService() {
-    const s = SERVICES[+$('#vaultService').value];
-    if (!s || $('#vaultService').value === '') { $('#vaultEnv').value = ''; $('#vaultEnv').focus(); return; }
-    $('#vaultName').value = s[0]; $('#vaultEnv').value = s[1];
-  }
-  $('#vaultKind').onchange = () => syncKind();
-  $('#vaultService').onchange = pickService;
+  const fillForm = o => {
+    const svc = types().find(x => x.env && x.env === o.env);
+    $('#vaultType').value = svc ? svc.label : o.kind === 'azure-pat' ? t(PAT_T) : t(OTHER_T);
+    $('#vaultName').value = varName(o.env || o.name || ''); lastAuto = ''; $('#vaultValue').focus();
+  };
+  $('#vaultType').addEventListener('change', syncType);
+  $('#vaultType').addEventListener('input', syncType);
+  $('#vaultType').addEventListener('focus', e => e.target.select());
+  $('#vaultName').oninput = e => { const el = e.target, v = el.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'); if (v !== el.value) el.value = v; };
   $('#vaultAdd').onclick = async () => {
-    const kind = $('#vaultKind').value === 'azure-pat' ? 'azure-pat' : 'secret'; // token de service = secret avec sa variable
-    const body = { name: $('#vaultName').value, kind, value: $('#vaultValue').value, targets: { keychain: $('#vaultKeychain').value.trim(), env: $('#vaultEnv').value.trim() } };
+    const ty = typeOf($('#vaultType').value) || { kind: 'secret' }, kind = ty.kind; // token de service = secret avec sa variable
+    const name = varName($('#vaultName').value);
+    if (!name) { $('#vaultName').focus(); return err(new Error(t('Nom manquant : lettres, chiffres et _, sans espace'))); }
+    const body = { name, kind, value: $('#vaultValue').value, targets: kind === 'azure-pat' || ty.noEnv ? {} : { env: name } };
     try { await withOverwrite(o => api('POST', '/api/vault', { ...body, ...o })); $('#vaultValue').value = ''; $('#vaultName').value = ''; toast(t('Ajouté au coffre')); } catch (e) { return err(e); }
     load().catch(() => { });
-  };
-  $('#vaultFolderSet').onclick = async () => {
-    const cwd = $('#vaultFolder').value.trim();
-    if (!cwd) return;
-    try { const r = await api('PUT', '/api/vault/folder', { cwd, id: $('#vaultFolderId').value }); toast(r.org ? `${t('Dossier de l’organisation')} ${r.org} : ${t('le PAT qui marche y est choisi tout seul')}` : t('Enregistré')); } catch (e) { return err(e); }
-    load().catch(() => { });
-  };
-  $('#vaultFolderBrowse').onclick = async () => {
-    const p = window.csmNative ? await window.csmNative.pickFolder('') : (await api('POST', '/api/pick-folder', { initial: '' }).catch(() => ({}))).path;
-    if (p) $('#vaultFolder').value = p;
   };
   const F = window.csmFeatures || (window.csmFeatures = {});
   F.openVault = () => { if (!dlg.open) dlg.showModal(); load().catch(() => { }); };

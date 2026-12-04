@@ -52,6 +52,10 @@
   window.csmFeatures.collabOf = id => contacts().filter(s => s.sessionIds.includes(id)).map(contactOf);
   const patch = (id, b) => api('PATCH', `/api/salons/${id}`, b);
 
+  $('#coAdmin').onclick = async e => {
+    e.preventDefault();
+    try { const r = await api('POST', '/api/vault/admin-link'); window.open(r.url, '_blank', 'noopener'); } catch (x) { toast(t(x.message), true); }
+  };
   async function load() {
     try { D = await api('GET', '/api/salons'); } catch (e) { $('#coList').innerHTML = `<li class="empty"><small>${esc(e.message)}</small></li>`; return null; }
     // liste des sessions redessinée seulement si les partages ont changé (l'activité arrive toutes les quelques secondes)
@@ -66,6 +70,9 @@
     if (document.activeElement !== name) name.value = d.identity.name;
     $('#frFp').textContent = d.identity.fp;
     $('#coAccount').hidden = !d.account; if (d.account) $('#coAccount').href = d.account;
+    // raccourci vers le back-office (3.99.8) : seulement si son secret TOTP est dans le coffre (type « Code du back-office »)
+    if (d.account) api('GET', '/api/vault').then(v => { $('#coAdmin').hidden = !v.items?.some(x => x.name === 'CSM_ADMIN_TOTP' && x.hasValue); }).catch(() => { });
+    else $('#coAdmin').hidden = true;
     $('#coAdd').disabled = !d.on;
     $('#coOffHint').hidden = d.on;
     if (!d.on) $('#coAddBox').hidden = true;
