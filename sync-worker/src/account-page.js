@@ -89,7 +89,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div id="banner"></div>
     <div class="stats" id="stats"></div>
     <section class="box"><h2><span class="grow">Mes machines</span></h2><div id="devs"></div></section>
-    <section class="box"><h2><span class="grow">Piloter une machine depuis ce navigateur</span></h2><div id="web"></div><p class="pad muted small" style="margin:0">« Ouvrir » affiche le CSM de cette machine ici (sessions, terminaux), chiffré de bout en bout ; son mot de passe d’accès web est demandé. « Créer l’accès web » choisit ici le mot de passe d’une machine : il ne quitte pas ce navigateur, et la machine reçoit sa clé chiffrée par ton code de synchro (le serveur ne la lit pas). Elle doit avoir « Autoriser le contrôle à distance » coché dans son CSM (Réglages › Synchronisation › Avancé), être allumée et CSM ouvert.</p></section>
+    <section class="box"><h2><span class="grow">Piloter une machine depuis ce navigateur</span></h2><div id="web"></div><p class="pad muted small" style="margin:0">« Ouvrir » affiche le CSM de cette machine dans un nouvel onglet (sessions, terminaux), chiffré de bout en bout, sans mot de passe : tu es déjà connecté avec ton code. « Créer l’accès web » choisit ici le mot de passe d’une machine : il ne quitte pas ce navigateur, et la machine reçoit sa clé chiffrée par ton code de synchro (le serveur ne la lit pas). Elle doit avoir « Autoriser le contrôle à distance » coché dans son CSM (Réglages › Synchronisation › Avancé), être allumée et CSM ouvert.</p></section>
     <section class="box"><h2><span class="grow">Mes salons</span><button class="btn sm" id="salonsLoad">Afficher</button></h2><div id="salons"><div class="empty" id="salonsNote"></div></div></section>
     <section class="box"><h2><span class="grow">Mon espace</span></h2><div class="pad stack">
       <p class="muted" style="margin:0">Une machine volée ou perdue ? <b>Coupe son accès</b> (réversible), puis <b>efface-la</b> : elle supprime les données de CSM à sa prochaine connexion. Tout perdu ? Bloque tout ton espace, le temps de reprendre la main.</p>
@@ -132,7 +132,33 @@ async function accessKey(code) {
   return Array.prototype.map.call(new Uint8Array(bits), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
 }
 
-var key = '', data = null, wkey = null, webreqs = {};
+var key = '', data = null, wkey = null, ckey = null, webreqs = {};
+/* ---- 3.99.2 : « Ouvrir » sans mot de passe. La machine dépose sa clé web chiffrée par une clé tirée du code (sel
+   « csm-webcode », info « v1 ») ; la page la déchiffre et la remet à l'onglet de pilotage (même origine) ---- */
+async function codeKey(code) {
+  var te = new TextEncoder();
+  var base = await crypto.subtle.importKey('raw', te.encode(code), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('csm-webcode'), info: te.encode('v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+}
+function openWeb(w) {
+  var win = window.open('/web#' + w, '_blank'); // dans le clic (sinon bloqué) ; pas de noopener : la clé lui est remise
+  if (!win) { toast('Fenêtre bloquée par le navigateur : autorise les fenêtres de cette page.', 'bad'); return; }
+  var ready = false, payload = null;
+  var send = function () { if (ready && payload) { win.postMessage(payload, location.origin); window.removeEventListener('message', onMsg); } };
+  var onMsg = function (e) { if (e.origin === location.origin && e.source === win && e.data && e.data.t === 'csm-web-ready' && e.data.w === w) { ready = true; send(); } };
+  window.addEventListener('message', onMsg);
+  (async function () {
+    try {
+      var r = await fetch('/web-access/' + w + '/open', { method: 'POST', headers: { authorization: 'Bearer ' + key } });
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || ('Erreur ' + r.status));
+      var R = window.csmRemoteCrypto, e = R.unb64(j.envelope);
+      var k = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: e.subarray(0, 12), additionalData: new TextEncoder().encode('csm-webcode|' + w) }, ckey, e.subarray(12)));
+      payload = { t: 'csm-web-open', w: w, key: R.b64(k), auth: key };
+    } catch (x) { payload = { t: 'csm-web-password', w: w, text: x.message + ' Saisis le mot de passe d’accès web.' }; }
+    send();
+  })();
+}
 /* ---- 3.99 : accès web créé d'ici. Clé tirée du code (sel « csm-webreq », info « v1 ») : chiffre la demande pour la
    machine (lib/remote/host.js), le serveur ne la lit pas ---- */
 async function reqKey(code) {
@@ -198,6 +224,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
   try {
     key = await accessKey(code);
     wkey = await reqKey(code);
+    ckey = await codeKey(code);
     data = await api('');
     await loadReqs();
     $('#code').value = ''; $('#login').hidden = true; $('#app').hidden = false; render();
@@ -209,7 +236,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
 });
 async function load() { try { data = await api(''); await loadReqs(); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
-$('#logout').onclick = function () { key = ''; data = null; wkey = null; webreqs = {}; $('#app').hidden = true; $('#login').hidden = false; $('#code').focus(); };
+$('#logout').onclick = function () { key = ''; data = null; wkey = null; ckey = null; webreqs = {}; $('#app').hidden = true; $('#login').hidden = false; $('#code').focus(); };
 setInterval(function () { if (key && !document.hidden && !$('#dlg').open) load(); }, 60e3);
 
 var ACTOR = { admin: 'Administrateur', compte: 'Page Mon compte', machine: 'Une machine', serveur: 'Serveur' };
@@ -243,7 +270,7 @@ function render() {
     if (!l) return '<div class="row"><div class="grow"><b>' + esc(label(x)) + '</b><div class="muted small">Pas d’accès web</div>' + st + '</div>'
       + '<button class="btn sm" data-a="webnew" data-dev="' + esc(x.dev) + '"' + (q && q.state === 'pending' ? ' disabled' : '') + '>Créer l’accès web…</button></div>';
     return '<div class="row"><div class="grow"><b>' + esc(label(x)) + '</b> <span class="code">' + esc(l.w.slice(0, 8)) + '…</span><div class="muted small">Mot de passe posé ' + ago(l.updatedAt) + (l.failsRecent ? ' · <b>' + l.failsRecent + ' mauvais mot(s) de passe dans l’heure</b>' : '') + '</div>' + st + '</div>'
-      + '<a class="btn pri sm" href="/web#' + esc(l.w) + '" target="_blank" rel="noopener" title="Piloter cette machine depuis ce navigateur (mot de passe d’accès web demandé)">Ouvrir</a>'
+      + '<button class="btn pri sm" data-a="webopen" data-w="' + esc(l.w) + '" data-dev="' + esc(x.dev) + '" title="Piloter cette machine depuis ce navigateur, sans mot de passe (tu es déjà connecté avec ton code)">Ouvrir</button>'
       + '<button class="btn sm" data-a="webnew" data-dev="' + esc(x.dev) + '"' + (q && q.state === 'pending' ? ' disabled' : '') + '>Changer le mot de passe…</button>'
       + '<button class="btn bad sm" data-a="revoke" data-w="' + esc(l.w) + '">Révoquer</button></div>';
   }).join('') || '<div class="empty">Aucune machine vue récemment.</div>';
@@ -312,6 +339,7 @@ document.addEventListener('click', async function (e) {
     if (a === 'rename') { var nn = await askText('Renommer « ' + name + ' »', 'Visible ici, dans CSM (Réglages › Sécurité) et pour l’administrateur. Vide : nom d’origine.', (x && x.label) || ''); if (nn === null) return; await api('/device-name', { dev: dev, name: nn }); toast('Machine renommée'); }
     if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour une machine qui n’existe plus. Si elle se reconnecte, elle réapparaît (et tu seras prévenu) ; pour l’en empêcher, coupe plutôt son accès.', ok: 'Retirer' }))) return; await api('/forget', { dev: dev }); toast('Machine retirée'); }
     if (a === 'webnew') { await createWeb(dev, name); return; }
+    if (a === 'webopen') { openWeb(b.dataset.w); return; }
     if (a === 'revoke') { if (!(await ask({ title: 'Révoquer ce lien ?', text: 'Plus personne ne pourra piloter cette machine par ce lien, même avec le mot de passe ; ceux qui l’utilisent sont déconnectés. Tu pourras en recréer un depuis CSM.', ok: 'Révoquer', danger: true }))) return; await api('/web', { w: b.dataset.w }); toast('Lien révoqué'); }
     if (a === 'closesalon') { if (!(await ask({ title: 'Fermer ce salon ?', text: 'Ses messages sont effacés et les deux personnes sont déconnectées. Irréversible.', ok: 'Fermer', danger: true }))) return; await api('/salon-close', { id: b.dataset.id }); toast('Salon fermé'); loadSalons(); }
     if (a === 'delspace') {
