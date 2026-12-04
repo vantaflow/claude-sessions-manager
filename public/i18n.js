@@ -606,6 +606,7 @@ const EN = {
   // Collaboration 2 (3.96)
   "Empreinte :": "Fingerprint:",
   "Mon compte ↗": "My account ↗",
+  'État de la session': 'Session state',
   "Collaborer avec d'autres utilisateurs de CSM": "Collaborate with other CSM users",
   "Coché, tu peux ajouter des contacts et partager des sessions avec eux. Personne ne peut t'écrire sans que vous vous soyez acceptés tous les deux.": "When checked, you can add contacts and share sessions with them. Nobody can write to you unless you have both accepted each other.",
   "Mes contacts": "My contacts",

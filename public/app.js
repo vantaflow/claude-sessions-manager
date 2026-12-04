@@ -876,6 +876,25 @@ const SONAR_ICON = '<svg class="sonarIc" viewBox="0 0 24 24" width="14" height="
   + '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="3"/>'
   + '<path d="M12 2v10l8.7 5"/><path d="M12 2a10 10 0 0 1 8.7 15L12 12Z" fill="currentColor" fill-opacity=".18" stroke="none"/>'
   + '<circle cx="7" cy="7.5" r="1.3" fill="currentColor"/><circle cx="15.6" cy="8.8" r="1.3" fill="currentColor"/><circle cx="8.2" cy="15.6" r="1.3" fill="currentColor"/></svg>';
+// statut de la session en icône (barre compacte, 3.99.8) : couleur et dessin selon l'état, libellé en infobulle et
+// pour les lecteurs d'écran (texte masqué gardé dans l'élément)
+const ST_ICONS = {
+  idle: '<path d="M20 6 9 17l-5-5"/>',
+  working: '<path d="M21 12a9 9 0 1 1-6.2-8.56"/>',
+  attention: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5"/><path d="M12 16.2h.01"/>',
+  starting: '<path d="M5 3h14M5 21h14M7 3c0 4 5 5 5 9s-5 5-5 9M17 3c0 4-5 5-5 9s5 5 5 9"/>',
+  exited: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  paused: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+  sleeping: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>',
+};
+function renderStateIcon(s) {
+  const el = $('#curMsg'), label = stateText(s, ' — ');
+  const k = !s.alive && s.sleeping ? 'sleeping' : !s.alive && s.paused ? 'paused' : s.status;
+  el.className = `stIc ${k}`;
+  el.innerHTML = `<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ST_ICONS[k] || ST_ICONS.idle}</svg><span class="srOnly"></span>`;
+  el.querySelector('.srOnly').textContent = label;
+  el.title = label;
+}
 function renderSonarBadge(s) {
   const b = $('#curSonar'), st = s.sonarState || {};
   b.hidden = !sonarOn(s);
@@ -883,7 +902,7 @@ function renderSonarBadge(s) {
   b.className = `sonarBadge ${st.state || ''}`;
   // icône radar (dessinée ici, couleur de l'état) suivie de l'état : … en cours, ✓, nombre de problèmes, ! en erreur
   const tail = st.state === 'running' ? '…' : st.state === 'ok' ? '✓' : st.state === 'issues' ? String(st.n) : st.state === 'error' ? '!' : '';
-  b.innerHTML = SONAR_ICON + (tail ? `<span>${tail}</span>` : '');
+  b.innerHTML = SONAR_ICON + (tail ? `<span class="tail">${tail}</span>` : '');
   b.setAttribute('aria-label', 'Sonar ' + tail);
   b.title = st.state === 'issues' ? (st.issues || []).map(i => `${i.f}:${i.l} [${i.r}] ${i.m}`).join('\n') + (st.n > (st.issues || []).length ? `\n… (${st.n})` : '') + '\n\n' + t('Cliquer pour relancer l’analyse')
     : st.state === 'error' ? `${st.message || ''}\n\n${t('Cliquer pour relancer l’analyse')}`
@@ -904,8 +923,7 @@ function renderBar() {
   $('#curName').title = `${s.name} — ${t('Double-clic pour renommer')}`;
   $('#curCwd bdi').textContent = s.cwd; // <bdi> : le chemin garde son sens de lecture, l'ellipse reste au début
   $('#curCwd').title = s.cwd + (s.claudeSessionId ? `\nsession ${s.claudeSessionId}` : '');
-  $('#curMsg').textContent = `${stateText(s, ' — ')}`;
-  $('#curMsg').className = `msg ${s.status}`;
+  renderStateIcon(s);
   $('#btnKill').disabled = !s.alive;
   $('#btnPause').hidden = !s.alive; // en pause / arrêtée : « Reprendre » à la place
   $('#btnRestart .lbl').textContent = s.alive ? t('Relancer') : (s.claudeSessionId ? t('Reprendre') : t('Relancer'));
