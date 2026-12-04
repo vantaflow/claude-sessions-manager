@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.4] — 2026-12-04
+### Modifié
+- Barre d'une session compacte : la disposition des panneaux tient en une seule icône (celle de la vue en cours), qui ouvre les 4 choix ; Modifications (nombre de fichiers en pastille), Ouvrir, Joindre, Relancer et ⋯ regroupés en un bloc d'icônes ; Pause et Fermer en icônes ; libellés en infobulle. Statut et Sonar : deux pastilles de la même famille (fond teinté de leur couleur, même hauteur).
+
+### Corrigé
+- Tests de l'app sous Windows : au démarrage, la fenêtre recréée par le garde-fou « page restée inachevée » (machine lente) est suivie ; la 3.99.3 n'avait pas été publiée pour cette raison (elle est incluse ici).
+
 ## [3.99.3] — 2026-12-04
 ### Modifié
 - Barre de la session : le nom passe en premier. Il n'est plus plafonné à 260 px et s'affiche en entier quand la place le permet ; s'il est coupé, les libellés des boutons partent d'abord (icônes avec infobulles). Le type de session (ex. « TICKET WFC ») est passé sous le nom, à côté du dossier ; la file d'attente à côté du statut ; le crayon de renommage n'apparaît qu'au survol ; « À traiter » garde une icône quand son libellé disparaît. Le nom complet s'affiche en infobulle.
