@@ -623,7 +623,12 @@ test('collage d’un long texte (20 000 caractères) : reçu en entier et dans l
   await win.click('.term.show');
   await win.evaluate(() => terms.get(active).term.paste('COLLAGE-LONG ' + 'abcdefghij'.repeat(2000) + ' FIN'));
   await win.keyboard.press('Enter');
-  await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('LONGUEUR:')) return true; return false; }, null, { timeout: 60000, polling: 200 });
+  try {
+    await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('LONGUEUR:')) return true; return false; }, null, { timeout: 60000, polling: 200 });
+  } catch (e) { // diagnostic : état de la session et fin du terminal
+    const d = await win.evaluate(() => { const s = sessions.get(active), b = terms.get(active).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 12); y < b.length; y++) l.push(b.getLine(y).translateToString(true).slice(0, 120)); return { status: s?.status, msg: s?.message, alive: s?.alive, tail: l.filter(Boolean) }; });
+    throw new Error(e.message + ' — ' + JSON.stringify(d));
+  }
   const line = await win.evaluate(() => { const b = terms.get(active).term.buffer.active; for (let y = b.length - 1; y >= 0; y--) { const l = b.getLine(y).translateToString(true); if (l.includes('LONGUEUR:')) return l; } return ''; });
   assert.match(line, /INTACT:oui/, 'texte collé intact : ' + line);
 });
