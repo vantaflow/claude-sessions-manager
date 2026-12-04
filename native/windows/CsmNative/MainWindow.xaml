@@ -205,7 +205,6 @@
             <!-- nom puis chemin à sa droite, sur une ligne, centrés (3.99.8) -->
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
               <TextBlock x:Name="Title" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <Button Style="{StaticResource Ghost}" Content="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Width="24" Height="22" Padding="0" Click="OnRenameBtn" ToolTip="Renommer (Ctrl+Alt+R)" VerticalAlignment="Center"/>
               <Border x:Name="BranchBadge" Background="{DynamicResource AccentSoft}" CornerRadius="4" Padding="7,1" Margin="6,0,0,0" Visibility="Collapsed" VerticalAlignment="Center">
                 <TextBlock x:Name="BranchText" Foreground="{DynamicResource Branch}" FontSize="11" FontFamily="{StaticResource MonoFont}"/>
               </Border>

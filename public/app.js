@@ -981,7 +981,7 @@ async function renameSession(id) {
 }
 function startRename() { if (active) renameSession(active).catch(() => { }); }
 $('#curName').ondblclick = startRename;
-$('#btnRename').onclick = startRename;
+// crayon de la barre retiré (3.99.9) : celui de la liste suffit ; double-clic sur le nom ou Ctrl+Alt+R
 
 // ------------------------------------------------------------------ menu clic droit
 // Menu propre à l'application partout : le menu du navigateur n'apparaît jamais.

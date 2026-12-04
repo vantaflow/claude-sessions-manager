@@ -73,9 +73,6 @@ body.compact #btnCompact svg path:last-child { transform: scaleX(-1); }
 #bar .subRow .typeBadge { flex: none; font-size: 10px; line-height: 15px; padding: 0 6px; border-radius: 4px; }
 #bar .idRow .qbadge { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 #bar .idRow .name { max-width: none; } /* plus de plafond à 260 px : le nom prend la place libre, puis rétrécit avant les boutons */
-#bar .ren { opacity: 0; transition: opacity .15s; }
-#bar .idRow:hover .ren, #bar .ren:focus-visible, #bar .ren:focus { opacity: 1; }
-@media (hover: none) { #bar .ren { opacity: 1; } }
 #bar.fit1 #btnAttention { gap: 5px; }
 /* pastille Sonar jamais rognée : le nom et le statut se réduisent avant elle (3.98.3) */
 #bar .idRow .sonarBadge { flex: none; }

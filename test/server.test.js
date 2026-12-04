@@ -376,7 +376,9 @@ test('coffre : ajout sans valeur renvoyée, copier, PAT choisi selon l’organis
     assert.equal((await req('POST', `/api/vault/${good.id}/reveal`, {}, { headers: { 'X-CSM-Token': 'mauvais' } })).status, 401);
     // première session du dépôt : les PAT sont essayés avant le lancement, celui qui marche est donné et gardé
     const A = await api('POST', '/api/sessions', { cwd: repo, name: 'azure-1' });
-    assert.equal((await envOf(A.id)).AZURE_DEVOPS_PAT, 'bon-pat-azure');
+    const envA = await envOf(A.id);
+    assert.equal(envA.AZURE_DEVOPS_PAT, 'bon-pat-azure');
+    assert.equal(envA.CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK, '1', 'message signalé : pas de bascule automatique vers un autre modèle');
     const v = await waitFor(async () => { const r = await api('GET', '/api/vault'); return r.items.find(x => x.id === good.id).mappedOrgs.includes('OrgTest') ? r : null; }, 10000, 'PAT retenu pour OrgTest');
     assert.equal(v.items.find(x => x.id === bad.id).orgs.OrgTest.ok, false, 'mauvais PAT marqué refusé');
     assert.ok(az.seen.every(x => x.url === '/OrgTest/_apis/connectionData'));

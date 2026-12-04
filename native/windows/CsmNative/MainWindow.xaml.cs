@@ -725,7 +725,6 @@ public partial class MainWindow : Window
     async void OnRestart(object sender, RoutedEventArgs e) { if (Current is { } it) await Post(it.Id, "restart"); }
     async void OnPause(object sender, RoutedEventArgs e) { if (Current is { } it) await Pause(it); }
     async void OnClose(object sender, RoutedEventArgs e) { if (Current is { } it) await CloseSession(it); }
-    async void OnRenameBtn(object sender, RoutedEventArgs e) { if (Current is { } it) await Rename(it); }
 
     async Task Pause(SessionItem it)
     {

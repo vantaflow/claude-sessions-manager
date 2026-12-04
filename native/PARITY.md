@@ -66,3 +66,4 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Barre (3.99.8) : statut et Sonar en icônes à droite, avant la disposition (état Sonar en pastille de coin) ; chemin à droite du nom, une seule ligne | app.js, workspace.css | ✅ | ⬜ |
 | Coffre (3.99.8) : PAT par défaut global ; ajout en 3 champs (type cherché, nom = variable sans espace, valeur) ; « Vérifier » pour un secret AZURE_DEVOPS_PAT ; encart « PAT d'un dossier » retiré | vault.js | ✅ | ⬜ |
 | Raccourci Back-office ↗ (3.99.8) : code TOTP du moment calculé avec le secret du coffre, ouvert après le # de /admin | salons.js, lib/vault | ✅ | ⬜ |
+| Barre (3.99.9) : crayon « Renommer » retiré (celui de la liste, le double-clic sur le nom et Ctrl+Alt+R restent) | index.html, app.js | ✅ | ⬜ |
