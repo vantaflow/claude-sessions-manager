@@ -88,14 +88,19 @@ const DEMO = {
     await win.evaluate(id => select(id), ids['api-paiements']);
     await win.evaluate(() => fitAll(true)); await new Promise(r => setTimeout(r, 1500));
     // terminaux : contenu de démonstration
+    // les terminaux non affichés sont libérés puis recréés à la demande (3.84) : démo posée à chaque création
     await win.evaluate(demo => {
-      for (const s of sessions.values()) {
-        const lines = demo[s.name]; if (!lines) continue;
-        ensureTerm(s.id); const tt = terms.get(s.id);
+      const apply = tt => {
+        const s = [...sessions.values()].find(x => terms.get(x.id) === tt), lines = s && demo[s.name];
+        if (!lines || tt.demo) return; tt.demo = true;
         const w = tt.term.write.bind(tt.term); tt.term.write = () => { }; // fige la démo : la sortie réelle est ignorée
-        tt.redraw = () => { const f = tt.term.options.fontSize; tt.term.options.fontSize = f + 1; tt.term.options.fontSize = f; fitAll(true); tt.term.reset(); w(lines.join('\r\n') + '\r\n'); }; // réécrite une fois affichée (taille et rendu justes)
+        tt.redraw = () => { const f = tt.term.options.fontSize; tt.term.options.fontSize = f + 1; tt.term.options.fontSize = f; fitAll(true); tt.term.reset(); w(lines.join('\r\n') + '\r\n'); try { tt.term.clearTextureAtlas(); } catch { } tt.term.refresh(0, tt.term.rows - 1); }; // réécrite une fois affichée (taille et rendu justes)
         tt.redraw();
-      }
+      };
+      const orig = ensureTerm;
+      ensureTerm = id => { const tt = orig(id); apply(tt); return tt; }; // eslint-disable-line no-global-assign
+      for (const s of sessions.values()) ensureTerm(s.id);
+      window.redrawDemo = () => { for (const s of sessions.values()) terms.get(s.id)?.redraw?.(); };
     }, DEMO);
     await win.evaluate(id => select(id), ids['api-paiements']);
     await win.evaluate(() => fitAll(true));
@@ -103,7 +108,8 @@ const DEMO = {
     await win.evaluate(() => saveSettings({ theme: 'dark' })); await shot1('app-dark');
     // vue partagée 2×2 avec la barre d'envoi groupé
     await win.evaluate(() => { setLayout('4'); document.querySelector('#sbText').value = 'Lance les tests et résume les échecs'; });
-    await win.evaluate(() => fitAll(true)); await shot('split');
+    await new Promise(r => setTimeout(r, 800));
+    await win.evaluate(() => { fitAll(true); redrawDemo(); }); await new Promise(r => setTimeout(r, 600)); await shot('split');
     await win.evaluate(() => setLayout('1'));
     // centre d'attention
     await win.evaluate(() => window.csmFeatures.openAttention()); await shot('attention');
@@ -144,17 +150,17 @@ const DEMO = {
     await win.evaluate(id => select(id), ids.docs);
     await win.evaluate(() => window.csmFeatures.showPanel('memory'));
     await new Promise(r => setTimeout(r, 800));
-    await win.evaluate(id => { fitAll(true); terms.get(id).redraw(); }, ids.docs);
+    await win.evaluate(id => { fitAll(true); terms.get(id)?.redraw?.(); }, ids.docs);
     await shot('memory');
     await win.evaluate(() => document.querySelector('#panelClose').click());
     // version mobile (pilotage depuis le navigateur d'un téléphone)
     await win.setViewportSize({ width: 390, height: 844 });
     await win.evaluate(id => select(id), ids['api-paiements']);
     await new Promise(r => setTimeout(r, 800));
-    await win.evaluate(id => { fitAll(true); terms.get(id).redraw(); }, ids['api-paiements']);
+    await win.evaluate(id => { fitAll(true); terms.get(id)?.redraw?.(); }, ids['api-paiements']);
     await shot('mobile');
     await win.setViewportSize({ width: 1440, height: 900 });
-    await win.evaluate(id => { fitAll(true); terms.get(id).redraw(); }, ids['api-paiements']);
+    await win.evaluate(id => { fitAll(true); terms.get(id)?.redraw?.(); }, ids['api-paiements']);
     // extension : session « Revue de code » avec son affichage dédié
     const rev = (await win.evaluate(cwd => api('POST', '/api/sessions', { cwd, name: 'Revue · PR 42', group: 'Travail', type: 'revue-de-code/revue' }), path.join(WORK, 'api-paiements'))).id;
     fs.mkdirSync(path.join(DATA, 'views'), { recursive: true });
