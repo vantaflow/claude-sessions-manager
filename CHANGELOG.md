@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.10] — 2026-12-04
+### Corrigé
+- Barre de la session : plus de trou entre un nom court (« CSM », « docs ») et le chemin ; le nom n'a plus de largeur minimale, le chemin se raccourcit avant lui quand la place manque.
+- README et captures du site à jour (barre compacte, sans crayon).
+
 ## [3.99.9] — 2026-12-04
 ### Modifié
 - Sessions : quand les garde-fous du modèle signalent un message, Claude Code ne bascule plus tout seul vers un autre modèle ; le refus s'affiche et la session reste sur le modèle choisi (`CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK` donné à chaque session).

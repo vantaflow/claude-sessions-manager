@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.10** : plus de trou entre un nom court et le chemin dans la barre ; captures à jour.
 - **3.99.9** : message signalé par les garde-fous du modèle : plus de bascule automatique vers un autre modèle dans les sessions CSM ; crayon retiré de la barre (celui de la liste suffit) ; CI deux fois plus rapide ; app native Windows à jour (barre compacte, 3.99.8).
 - **3.99.8** : statut et Sonar en icônes à droite de la barre (avant la disposition), chemin à droite du nom ; PAT par défaut donné à toutes les sessions (global) ; coffre : ajout en 3 champs (type cherché dans une liste, nom = variable sans espace, valeur) ; raccourci **Back-office ↗** avec le code TOTP déjà saisi.
 - **3.99.7** : plus de fenêtre d'erreur « Object has been destroyed » quand la fenêtre est recréée.
