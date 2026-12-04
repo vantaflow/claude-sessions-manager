@@ -1028,7 +1028,7 @@ test('en-tête étroit : la pastille Sonar reste entière (les libellés des bou
     assert.deepEqual([badge.svg, badge.text], [true, '12'], 'icône radar suivie du nombre de problèmes, sans le mot « Sonar »');
     if (badge.msg && badge.msgH > 0) assert.ok(Math.abs(badge.h - badge.msgH) <= 1, 'même hauteur que la pastille du statut : ' + JSON.stringify(badge));
     if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-sonar.png'), clip: { x: 0, y: 0, width: 1280, height: 60 } });
-    for (const width of [1100, 1000, 900]) {
+    for (const width of [1100, 1000, 900, 820, 760, 700]) {
       await win.setViewportSize({ width, height: 800 });
       await win.waitForTimeout(250);
       const r = await win.evaluate(() => { const id = document.querySelector('#bar .curId').getBoundingClientRect(), b = document.querySelector('#curSonar').getBoundingClientRect(); return { right: Math.round(b.right), limit: Math.round(id.right), fit: document.querySelector('#bar').className }; });
