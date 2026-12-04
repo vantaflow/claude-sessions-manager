@@ -2,6 +2,32 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.98.4] — 2026-12-04
+### Modifié
+- Pastille Sonar : une icône radar à la place du mot « Sonar », suivie de l'état (… en cours, ✓, nombre de problèmes, ! en erreur), dans la couleur de l'état. Le détail reste dans l'infobulle.
+
+## [3.98.3] — 2026-12-04
+### Corrigé
+- En-tête d'une session dans une fenêtre étroite : la pastille Sonar n'est plus rognée. Les libellés des boutons se retirent d'abord, et la pastille garde toujours sa taille.
+
+## [3.98.2] — 2026-12-04
+### Corrigé
+- Réglages : la fenêtre prend la hauteur de l'écran, et la barre latérale se resserre sur un écran bas pour tout afficher sans barre de défilement. Seule la page de droite défile, et seulement si son contenu dépasse.
+
+## [3.98.1] — 2026-12-03
+### Corrigé
+- Un message pouvait être perdu quand un réglage de lancement venait de changer (langue des réponses, RTK…) : la session, relancée 800 ms après la fin de son tour pour prendre le réglage, coupait le message tapé ou envoyé par la file d'attente (envoi groupé compris) entre-temps. La relance attend maintenant la fin de ce nouveau tour.
+- Tests de l'app fiabilisés (vue partagée, collage d'un long texte) : conditions vérifiées à intervalle fixe, même quand la fenêtre de test est cachée.
+
+## [3.98.0] — 2026-12-03
+### Modifié
+- Réglages refaits : barre latérale en 4 groupes (Préférences, Données et partage, Outils, Aide), chaque page en cartes avec un titre et une ligne d'aide grise sous chaque réglage, interrupteurs à droite, options rarement touchées repliées sous « Avancé ».
+- Pages nouvelles ou regroupées : **Sessions** (nouvelle session, veille, Claude Code), **Quotas** (affichage, file d'attente, connexion à Claude), **Qualité du code** (Sonar), **Bibliothèque** (modèles de session, prompts, extensions, tâches programmées, en sous-onglets), **Maintenance** (export / import, diagnostic, journaux). La mémoire IA passe dans la page **Mémoire**.
+- Synchronisation : état et machines en haut, « Quoi synchroniser » en une liste, fréquence, nom de la machine, racines, serveur, changement de code et pilotage à distance sous « Avancé ». Sécurité : « Tout effacer sur cette machine » replié.
+
+### Ajouté
+- Recherche dans les réglages (en haut de la fenêtre) : n'affiche que les réglages dont le libellé ou l'aide contient les mots tapés, toutes pages confondues ; Échap pour revenir.
+
 ## [3.97.0] — 2026-12-03
 ### Ajouté
 - Envoyer un fichier à un contact (Réglages › Collaboration : 📎 sur sa fiche, ou glisser-déposer) : chiffré par morceaux de bout en bout, déposé sur le serveur de synchro 24 h au plus (100 Mo par fichier, 300 Mo en attente par contact), proposé au destinataire (Enregistrer, Ailleurs…, Refuser), empreinte vérifiée, nom nettoyé, jamais d'écrasement, accusé de réception.

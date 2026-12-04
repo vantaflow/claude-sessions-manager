@@ -910,3 +910,87 @@ button.coBadge { cursor: pointer; color: var(--work); border-color: color-mix(in
 .coPick { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
 .collabIc { margin-left: 4px; font-size: 11px; flex: none; }
 .coCard.drop { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+
+/* ---------------------------------------------------------------- Réglages réorganisés (3.98) */
+.setNav h6 { margin: 14px 10px 4px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+.setNav h6:first-child { margin-top: 2px; }
+.setNav button { display: flex; align-items: center; gap: 10px; }
+.setNav button .ic { width: 18px; text-align: center; opacity: .85; flex: none; }
+.setNav button.on { color: var(--fg); font-weight: 600; }
+.setSearch { position: relative; flex: 1; max-width: 440px; margin-left: 20px; }
+.setSearch span { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--dim); pointer-events: none; }
+.setSearch input { width: 100%; padding: 8px 12px 8px 32px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); }
+.setTitle { margin: 0 0 2px; font-size: 20px; }
+.setLead { margin: 0 0 16px; color: var(--dim); }
+.setCard { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); margin: 0 0 14px; overflow: hidden; max-width: 760px; }
+.setCard > h3 { margin: 0; padding: 10px 16px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line); }
+/* une ligne par réglage : libellé à gauche, commande à droite */
+.setCard > label, .setCard > p { max-width: none; margin: 0; }
+#dlgSettings .setCard > label { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 16px; margin: 0; border-top: 1px solid var(--line); font-weight: 600; font-size: 13px; color: var(--fg); text-align: left; }
+#dlgSettings .setCard > .setRowBtn { padding: 0 16px 11px; margin: -4px 0 0; align-items: center; }
+#dlgSettings .setCard > .setRowBtn button { flex: none; }
+#dlgSettings .setCard > h3 + label { border-top: 0; }
+#dlgSettings .setCard > label > select, #dlgSettings .setCard > label > input:not([type=checkbox]) { flex: 0 0 auto; width: 240px; max-width: 50%; font-weight: 400; }
+#dlgSettings .setCard > label > input[type=number] { width: 90px; }
+#dlgSettings .setCard > label[data-sub] { padding-left: 34px; font-weight: 500; }
+#dlgSettings .setCard > label.check > span { flex: 1; font-weight: 600; }
+.setCard > label.check > span b { font-weight: 600; }
+.setCard > p.hint { padding: 0 16px 11px; margin-top: -6px; font-size: 12px; color: var(--dim); }
+.setCard > p.hint:empty { display: none; }
+.setCard > label[data-sub] + p.hint { padding-left: 34px; }
+/* cases à cocher des réglages : interrupteurs, à droite */
+#dlgSettings label.check { display: flex; align-items: center; gap: 12px; }
+#dlgSettings label.check > input[type=checkbox] { order: 2; margin-left: auto; }
+#dlgSettings label.check > input[type=checkbox], .setCard input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 23px; border-radius: 99px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; border: 0; margin: 0; }
+#dlgSettings label.check > input[type=checkbox]::after { content: ""; position: absolute; width: 17px; height: 17px; left: 3px; top: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0003; transition: transform .15s; }
+#dlgSettings label.check > input[type=checkbox]:checked { background: var(--accent); }
+#dlgSettings label.check > input[type=checkbox]:checked::after { transform: translateX(17px); }
+#dlgSettings label.check > input[type=checkbox]:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+/* options rarement touchées */
+details.setAdv { border: 1px dashed var(--line); border-radius: 12px; margin: 0 0 14px; max-width: 760px; }
+details.setAdv > summary { padding: 11px 16px; cursor: pointer; color: var(--dim); font-weight: 600; }
+details.setAdv > .setCard { margin: 0 10px 10px; }
+/* sous-onglets (Bibliothèque, Maintenance) */
+.setSubTabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 16px; flex-wrap: wrap; }
+.setSubTabs button { border: 0; background: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--dim); }
+.setSubTabs button.on { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+/* recherche : seuls les réglages trouvés, avec leur page */
+#dlgSettings.searching .setSubTabs, #dlgSettings.searching .setLead { display: none; }
+#dlgSettings.searching .setPages > section > *:not(.srKeep):not(.srOn):not(.setTitle) { display: none !important; }
+#dlgSettings.searching .setCard > :not(h3):not(.srOn):not(.srKeep) { display: none !important; }
+#dlgSettings.searching .setPages > section { margin-bottom: 22px; }
+#dlgSettings.searching .setPages > section .setTitle { font-size: 15px; color: var(--dim); }
+#dlgSettings.searching .setNav button.on { background: none; border-color: transparent; font-weight: 400; color: var(--dim); }
+.setEmpty { color: var(--dim); padding: 30px; text-align: center; }
+
+#dlgSettings .setCard label.check .setHint { display: block; font-weight: 400; font-size: 12px; color: var(--dim); margin-top: 2px; }
+#dlgSettings .syncWhat h4.setSub { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); font-weight: 600; }
+details.setAdv.danger > summary { color: var(--bad, #e5534b); }
+details.setAdv > fieldset { margin: 0 10px 10px; }
+.setCard > h3 + p.hint, .setCard > p.hint:first-child { margin-top: 0; padding-top: 11px; }
+.setCard > ul.results { margin: 0 16px 11px; }
+.setCard > .row { padding: 0 16px 12px; margin: 0; }
+/* Synchronisation : interrupteurs de la configuration de Claude alignés sur ceux du dessus (à gauche) */
+#dlgSettings .syncWhat label.check { padding: 8px 0; }
+#dlgSettings .syncWhat label.check > input[type=checkbox] { order: 0; margin-left: 0; }
+#dlgSettings .syncWhat label.check > span { flex: 1; }
+/* un seul défilement : la fenêtre ne défile jamais, la page (et la barre latérale si l'écran est bas) seulement */
+dialog.settings { height: min(720px, 90vh); overflow: hidden; }
+.setNav { overflow-y: auto; flex: none; min-height: 0; }
+.setNav button { padding-top: 6px; padding-bottom: 6px; }
+/* hauteur adaptée à l'écran (3.98.2) : la fenêtre prend la place disponible ; la barre latérale se resserre quand
+   l'écran est bas, pour tout afficher sans barre de défilement (défilement gardé en dernier recours, sans barre visible) */
+dialog.settings { height: min(760px, calc(100vh - 32px)); max-height: none; }
+.setNav { scrollbar-width: none; }
+.setNav::-webkit-scrollbar { display: none; }
+@media (max-height: 820px) {
+  .setNav { padding-top: 8px; padding-bottom: 8px; gap: 1px; }
+  .setNav h6 { margin: 8px 10px 2px; }
+  .setNav button { padding-top: 4px; padding-bottom: 4px; }
+}
+@media (max-height: 680px) {
+  .setNav { padding-top: 4px; padding-bottom: 4px; gap: 0; }
+  .setNav h6 { margin: 5px 10px 1px; font-size: 10px; }
+  .setNav button { padding-top: 2px; padding-bottom: 2px; font-size: 13px; min-height: 0; }
+}
