@@ -74,7 +74,7 @@
   zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('dropping'); });
   zone.addEventListener('drop', e => { zone.classList.remove('dropping'); const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) { e.preventDefault(); e.stopPropagation(); importFiles(fs).catch(() => { }); } });
   // page Extensions (sous-onglet de la Bibliothèque depuis la 3.98) : liste relue à chaque affichage
-  window.addEventListener('csm:settings-page', e => { if (e.detail === 'extensions') renderList(); });
+  window.addEventListener('csm:settings-page', e => { if (e.detail === 'extensions') void renderList(); });
   // ouverture directe sur la page Extensions (palette, lien) : la liste se charge aussi
   const open0 = F.openSettings;
   if (open0) F.openSettings = async (which, ...rest) => { const r = await open0(which, ...rest); if (which === 'extensions') renderList().catch(() => { }); return r; };
