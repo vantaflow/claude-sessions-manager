@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.7] — 2026-12-04
+### Corrigé
+- Fenêtre « A JavaScript error occurred in the main process — Object has been destroyed » (vue sur Mac) : quand la fenêtre est recréée (serveur local injoignable, affichage figé), un événement tardif de l'ancienne fenêtre détruite ne la touche plus. Une erreur imprévue du processus principal est écrite dans le journal (`update.log`) au lieu d'ouvrir une fenêtre d'erreur bloquante.
+
 ## [3.99.6] — 2026-12-04
 ### Corrigé
 - Coffre : hors macOS, un secret reçu avec une cible trousseau macOS et la variable d'un service (`SONAR_TOKEN` venu du Mac) n'attend plus « Utiliser ici aussi » : le trousseau est sans effet ailleurs, la variable est posée et donnée aux sessions.

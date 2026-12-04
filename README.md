@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.7** : plus de fenêtre d'erreur « Object has been destroyed » quand la fenêtre est recréée.
 - **3.99.6** : SONAR_TOKEN reçu du Mac posé sous Windows sans accord à donner (trousseau sans effet hors macOS), corrections SonarCloud ; inclut la 3.99.5, non publiée.
 - **3.99.5** (non publiée) : coffre mieux connu des sessions (liste des secrets qu'elles ont, sans valeur), outil `coffre` pour ranger un secret donné dans une session (synchronisé), Sonar (`SONAR_TOKEN`) dans les services.
 - **3.99.4** : barre d'une session compacte (disposition en une icône qui ouvre les 4 choix, outils en icônes, statut et Sonar en pastilles de la même famille).
