@@ -740,6 +740,10 @@ const EN = {
   "Verrouillage des sessions et que faire si un ordinateur est perdu.": "Session locking, and what to do if a computer is lost.",
   "Tout effacer sur cette machine": "Erase everything on this machine",
   "Ordinateur perdu ou volé": "Lost or stolen computer",
+  "Mémoire IA (recommandé)": "AI memory (recommended)",
+  "À la fin de chaque session, Haiku écrit un résumé fiable (sujet, état réel, prochaine étape) et retient les décisions, corrections et choses à faire. La session suivante du dossier le reçoit, et Claude peut chercher dans toute la mémoire. Coût : une petite part de ton quota, une fois par session.": "When a session ends, Haiku writes a reliable summary (topic, actual state, next step) and keeps decisions, fixes and to-dos. The next session in the folder receives it, and Claude can search the whole memory. Cost: a small share of your quota, once per session.",
+  "Accès web créé depuis la page Mon compte": "Web access created from the My account page",
+  "Cette machine peut être pilotée depuis un navigateur avec le mot de passe choisi. Si ce n’est pas toi : Réglages › Synchronisation › Avancé › Pilotage à distance › Couper l’accès web, puis change de code.": "This machine can be controlled from a browser with the chosen password. If it wasn't you: Settings › Sync › Advanced › Remote control › Cut web access, then change your code.",
 };
 
 let LANG = 'fr';

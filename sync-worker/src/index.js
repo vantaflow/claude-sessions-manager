@@ -41,7 +41,7 @@ import LOADER from '../web/loader.html';
 import REMOTE_CRYPTO from '../web/remote-crypto.txt';
 import { store, storeKind, LIMITS, blobHandler } from './store.js';
 import { salonRoutes } from './salon.js';
-import { gate, wipeRoutes, adminRoutes, accountRoutes } from './security.js';
+import { gate, wipeRoutes, adminRoutes, accountRoutes, audit } from './security.js';
 import { ACCOUNT_PAGE } from './account-page.js';
 export { Salon } from './salon.js';
 
@@ -130,6 +130,31 @@ export class Hub {
       const msg = 'newdev:' + JSON.stringify({ dev: url.searchParams.get('dev') || '', name: (url.searchParams.get('name') || '').slice(0, 80) });
       for (const ws of this.state.getWebSockets()) { if (this.state.getTags(ws).includes('relay')) continue; try { ws.send(msg); } catch { } }
       return new Response('ok');
+    }
+    // 3.99 : accès web créé depuis la page Mon compte. La demande est chiffrée par le code de synchro (le serveur ne
+    // la lit pas) et attend ici que la machine la prenne ; son résultat reste visible une heure pour la page.
+    if (url.pathname === '/webreq') {
+      const st = this.state.storage, dev = url.searchParams.get('dev') || '';
+      if (req.method === 'PUT') {
+        const b = await req.json().catch(() => ({}));
+        await st.put('webreq:' + b.dev, { box: b.box, at: Date.now(), state: 'pending' });
+        for (const ws of this.state.getWebSockets()) { if (this.state.getTags(ws).includes('relay')) continue; try { ws.send('webreq'); } catch { } }
+        return json({ ok: true });
+      }
+      if (req.method === 'POST') { // résultat donné par la machine ; la demande (chiffrée) est retirée
+        const b = await req.json().catch(() => ({}));
+        const cur = await st.get('webreq:' + dev);
+        if (!cur || cur.state !== 'pending') return json({ error: 'aucune demande' }, 404);
+        await st.put('webreq:' + dev, { at: Date.now(), state: b.ok ? 'done' : 'refused', error: String(b.error || '').slice(0, 300) });
+        return json({ ok: true });
+      }
+      if (dev) { const r = await st.get('webreq:' + dev); return json(r && r.state === 'pending' ? { state: 'pending', box: r.box } : { state: r?.state || 'none' }); }
+      const out = [];
+      for (const [k, v] of await st.list({ prefix: 'webreq:' })) {
+        if (v.state !== 'pending' && Date.now() - v.at > 3600e3) { await st.delete(k); continue; }
+        out.push({ dev: k.slice(7), state: v.state, at: v.at, error: v.error || '' });
+      }
+      return json({ requests: out });
     }
     if (url.pathname === '/ticket') {
       const t = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -378,6 +403,28 @@ async function revokeWeb(env, space, w) {
   return !!row;
 }
 
+// 3.99 : accès web demandé depuis la page Mon compte (POST { dev, box }), pris par la machine (GET ?dev=, puis
+// POST /web-request/done { dev, ok, error }) ; GET sans dev : états des demandes, pour la page
+async function webRequest(req, env, url, space, ctx) {
+  if (!env.HUB) return json({ error: 'not found' }, 404);
+  const hub = env.HUB.get(env.HUB.idFromName(space));
+  const okDev = d => /^[0-9a-f]{12}$/.test(String(d || ''));
+  if (req.method === 'GET') {
+    const dev = url.searchParams.get('dev');
+    if (dev && !okDev(dev)) return json({ error: 'machine invalide' }, 400);
+    return hub.fetch('https://hub/webreq' + (dev ? '?dev=' + dev : ''));
+  }
+  if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  const b = await req.json().catch(() => ({}));
+  if (!okDev(b.dev)) return json({ error: 'machine invalide' }, 400);
+  if (url.pathname.endsWith('/done')) return hub.fetch('https://hub/webreq?dev=' + b.dev, { method: 'POST', body: JSON.stringify({ ok: !!b.ok, error: b.error }) });
+  if (typeof b.box !== 'string' || b.box.length < 40 || b.box.length > 4000 || !/^[A-Za-z0-9+/=]+$/.test(b.box)) return json({ error: 'demande invalide' }, 400);
+  const known = await env.DB.prepare('SELECT 1 FROM csm_devices WHERE space = ? AND dev = ?').bind(space, b.dev).first();
+  if (!known) return json({ error: 'machine inconnue de cet espace' }, 404);
+  audit(env, ctx, req, 'compte', 'accès web demandé', { space, dev: b.dev });
+  return hub.fetch('https://hub/webreq', { method: 'PUT', body: JSON.stringify({ dev: b.dev, box: b.box }) });
+}
+
 async function webAccess(req, env, space, w) {
   if (req.method === 'DELETE') {
     if (!w) return json({ error: 'lien manquant' }, 400);
@@ -468,7 +515,7 @@ export default {
     const adm = await adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit: spaceMax, ctx });
     // page Mon compte (3.94) : chaque utilisateur gère son espace avec son code de synchro (src/account-page.js)
     if (url.pathname === '/compte' || url.pathname === '/compte/') {
-      return new Response(ACCOUNT_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'" } });
+      return new Response(ACCOUNT_PAGE.replace('/*REMOTE_CRYPTO*/', () => REMOTE_CRYPTO), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'" } });
     }
     if (adm) return adm;
     // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
@@ -476,9 +523,10 @@ export default {
     if (url.pathname === '/salons' || url.pathname === '/invites' || url.pathname === '/salon' || url.pathname.startsWith('/salon/')) return salonRoutes(req, env, url, openSpace, sha256);
     const tx = url.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32}))?$/);
+    const wr = /^\/web-request(\/done)?$/.test(url.pathname);
     const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
     const acc = /^\/account(\/(block|device|wipe|web|device-name|forget|salons|salon-close|log|delete-space))?$/.test(url.pathname);
-    if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wp && !acc) return json({ error: 'not found' }, 404);
+    if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wr && !wp && !acc) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
     if (!space) return json({ error: 'unauthorized' }, 401);
     // machine à effacer (410), espace bloqué (403) ; machine vue notée (src/security.js)
@@ -489,6 +537,7 @@ export default {
     if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live', req)) : json({ error: 'not found' }, 404);
     if (url.pathname === '/relay') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/relay' + url.search, req)) : json({ error: 'not found' }, 404);
     if (wa) return webAccess(req, env, space, wa[1]);
+    if (wr) return webRequest(req, env, url, space, ctx);
     if (tx) return transcripts(req, env, space, tx.slice(1).filter(x => x !== undefined), ctx);
     if (url.pathname === '/usage') {
       if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);

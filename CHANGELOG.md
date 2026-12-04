@@ -2,6 +2,19 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.0] — 2026-12-04
+### Ajouté
+- Page **Mon compte** : « Créer l’accès web… » (ou « Changer le mot de passe… ») pour chaque machine, dans « Piloter une machine depuis ce navigateur ». Le mot de passe est choisi sur la page et ne la quitte pas ; la clé d’accès est transmise à la machine chiffrée par le code de synchro (le serveur ne la lit pas). La machine l’installe dès que CSM y est ouvert, seulement si « Autoriser le contrôle à distance » y est coché (réglage modifiable seulement sur la machine) ; sinon la page affiche le refus. CSM signale chaque accès ainsi créé.
+- Serveur de synchro : demandes d’accès web (`/web-request`), gardées chiffrées jusqu’à ce que la machine les prenne, machine prévenue en direct.
+
+## [3.98.8] — 2026-12-04
+### Modifié
+- Le bouton ⋯ de l'en-tête d'une session ouvre le même menu que le clic droit sur la session (Ouvrir dans…, Copier le chemin, Partager avec…, Demander de l'aide…, Copier l'identifiant de session, Fermer… y manquaient).
+
+## [3.98.7] — 2026-12-04
+### Corrigé
+- Réglages › Mémoire : la carte Mémoire IA n'est plus recouverte en bas par la zone de recherche ; son libellé passe en titre court avec l'aide en gris dessous.
+
 ## [3.98.6] — 2026-12-04
 ### Corrigé
 - Pastille Sonar dans un en-tête étroit : la ligne du nom est contrôlée par la position réelle de ses éléments. Le test échouait sous Windows parce que la fenêtre de test, cachée, n'est ajustée que par le filet de 3 s ; il attend maintenant cet ajustement. Publie aussi la 3.98.3 et la 3.98.4 (icône radar), restées bloquées par ce test.
