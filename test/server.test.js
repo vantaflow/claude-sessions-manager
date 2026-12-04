@@ -3332,13 +3332,17 @@ test('synchro : sauvegardes bornées (pas de recopie d’une conversation trop g
   let S;
   try {
     // au démarrage : plus que la plus récente de chaque conversation et quelques autres sous le plafond (4000 octets)
-    await waitFor(() => fs.readdirSync(day).filter(n => n.includes(A)).length <= 3, 5000, 'nettoyage au démarrage');
+    // les suppressions se font une à une : attendre la fin du nettoyage (plafond par conversation ET plafond total),
+    // pas seulement le premier (Windows : le test lisait le dossier entre deux suppressions)
+    const ours = () => fs.readdirSync(day).filter(n => n.includes(A) || n.includes(B));
+    const size = l => l.reduce((n, f) => { try { return n + fs.statSync(path.join(day, f)).size; } catch { return n; } }, 0);
+    await waitFor(() => fs.readdirSync(day).filter(n => n.includes(A)).length <= 3 && size(ours()) <= 4000 + 1500, 5000, 'nettoyage au démarrage');
     const left = fs.readdirSync(day);
     assert.ok(left.some(n => n.startsWith('050000') && n.includes(A)), 'copie la plus récente de A gardée');
     assert.ok(left.some(n => n.startsWith('110000') && n.includes(B)), 'copie la plus récente de B gardée');
     assert.ok(left.filter(n => n.includes(A)).length <= 3);
     // (seulement les copies de ce test : celles d'autres tests, plus récentes, sont aussi comptées dans le plafond)
-    assert.ok(left.filter(n => n.includes(A) || n.includes(B)).reduce((n, f) => { try { return n + fs.statSync(path.join(day, f)).size; } catch { return n; } }, 0) <= 4000 + 1500, 'plafond total (les plus récentes gardées)');
+    assert.ok(size(left.filter(n => n.includes(A) || n.includes(B))) <= 4000 + 1500, 'plafond total (les plus récentes gardées)');
 
     // conversation devenue trop grosse pour partir d'ici : plus aucune copie à chaque synchro
     await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-test' });
