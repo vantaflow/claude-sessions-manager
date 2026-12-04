@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.4** : barre d'une session compacte (disposition en une icône qui ouvre les 4 choix, outils en icônes, statut et Sonar en pastilles de la même famille).
 - **3.99.2** : depuis la page Mon compte, « Ouvrir » pilote la machine sans mot de passe (tu es déjà connecté avec ton code) ; le lien seul le demande toujours.
 - **3.99.1 : version native Windows (aperçu)**, publiée avec chaque release (`CSM-natif-Windows-x64-v….exe`) : un seul exécutable, rien à installer, mêmes sessions, réglages et synchro que l'app.
 - **Accès web créé depuis la page Mon compte** : pour chaque machine, « Créer l’accès web… » choisit le mot de passe depuis n’importe quel navigateur (il ne quitte pas la page, la clé part chiffrée par ton code de synchro). La machine l’installe si le pilotage à distance y est autorisé, et CSM le signale.
