@@ -1115,7 +1115,7 @@ function sessionItems(id) {
     '-',
     ...(window.csmFeatures?.collabItems?.(id) || []), // collaboration (public/salons.js)
     '-',
-    ...moreItems(id, true),
+    ...moreItems(id),
     ...(s.claudeSessionId ? [['Copier l’identifiant de session', () => clip.copy(s.claudeSessionId)]] : []),
     '-',
     ['Fermer', () => closeSession(id), { kbd: id === active ? `${MOD}+Alt+W` : '' }],
@@ -1212,13 +1212,14 @@ function openItems(id) {
 async function openIn(id, target) { try { await api('POST', `/api/sessions/${id}/open`, { target }); } catch (e) { toast(e.message, true); } }
 const at = el => { const r = el.getBoundingClientRect(); return [r.left, r.bottom + 4]; };
 $('#btnOpen').onclick = e => active && showMenu(openItems(active), ...at(e.currentTarget));
-$('#btnMore').onclick = e => active && showMenu(moreItems(active), ...at(e.currentTarget));
+// ⋯ de l'en-tête : le même menu que le clic droit sur la session (3.98.8)
+$('#btnMore').onclick = e => active && showMenu(sessionItems(active), ...at(e.currentTarget));
 $('#emptyNew').onclick = () => openNew();
 $('#btnCompact').onclick = () => saveSettings({ compactSidebar: !SETTINGS.compactSidebar });
 $('#paneHintX').onclick = () => { LS.set('csm.paneHintOff', true); updatePaneHint(); };
 document.querySelectorAll('[data-layout]').forEach(b => { b.onclick = () => setLayout(b.dataset.layout); });
 // forList : menu du clic droit sur une session, qui a déjà « Arrêter » en tête et la zone de notification à la fin
-function moreItems(id, forList = false) {
+function moreItems(id) {
   const s = sessions.get(id); if (!s) return [];
   return [
     [t('File d’attente…'), () => window.csmFeatures.openQueue(id), { kbd: `${MOD}+Alt+Q` }],
@@ -1245,7 +1246,6 @@ function moreItems(id, forList = false) {
     [s.noSleep ? t('Autoriser la mise en veille') : t('Ne jamais mettre en veille'), () => api('POST', `/api/sessions/${id}/meta`, { noSleep: !s.noSleep })],
     [sonarOn(s) ? t('Désactiver l’analyse Sonar pour cette session') : t('Activer l’analyse Sonar pour cette session'), () => api('POST', `/api/sessions/${id}/meta`, { sonar: !sonarOn(s) })],
     [window.csmFeatures.quotaStopLabel?.(s) || t('Plafond de quota…'), () => window.csmFeatures.openQuotaStop(id)],
-    ...(forList ? [] : [[t('Arrêter'), () => api('POST', `/api/sessions/${id}/kill`), { disabled: !s.alive }], ...trayItems()]),
   ];
 }
 // Réduire (bouton de la fenêtre) va dans la barre des tâches ; la zone de notification se choisit ici

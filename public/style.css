@@ -994,3 +994,5 @@ dialog.settings { height: min(760px, calc(100vh - 32px)); max-height: none; }
   .setNav h6 { margin: 5px 10px 1px; font-size: 10px; }
   .setNav button { padding-top: 2px; padding-bottom: 2px; font-size: 13px; min-height: 0; }
 }
+/* Mémoire : la zone de recherche n'est plus en haut de la page ; elle ne remonte plus sur la carte Mémoire IA (3.98.7) */
+#dlgSettings .setCard.memChoice + .memTop { margin-top: 0; padding-top: 6px; }
