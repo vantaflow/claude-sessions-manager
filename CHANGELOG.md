@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.9] — 2026-12-04
+### Modifié
+- Sessions : quand les garde-fous du modèle signalent un message, Claude Code ne bascule plus tout seul vers un autre modèle ; le refus s'affiche et la session reste sur le modèle choisi (`CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK` donné à chaque session).
+- Barre de la session : le crayon « Renommer » est retiré (il laissait un trou entre le nom et le chemin) ; celui de la liste suffit, ainsi que le double-clic sur le nom et <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>.
+- CI : tests du serveur et de l'app Electron en jobs parallèles à côté de l'empaquetage (≈ 8 min au lieu de 14), caches d'Electron ; publication seulement si tout est vert.
+- App native Windows : barre compacte (disposition en une icône, outils regroupés, Pause et Fermer en icônes), statut et Sonar en icônes, chemin à droite du nom, coffre en 3 champs, raccourci Back-office ↗ ; crayon retiré de la barre.
+
 ## [3.99.8] — 2026-12-04
 ### Modifié
 - Barre de la session : le statut (prêt, travaille, attend…) et l'analyse Sonar passent à droite, juste avant la disposition, en icônes du même format que les outils (état Sonar en petite pastille dans le coin, libellés en infobulle) ; le chemin du dossier est à droite du nom, sur une seule ligne centrée.

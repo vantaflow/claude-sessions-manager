@@ -748,6 +748,9 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_PID$|CLAUDE_EFFORT$|AI_AGENT$|ELECTRON_RUN_AS_NODE$)/i.test(k)) delete env[k];
   ptyColors(env);
   if (ctx.getSettings?.().classicTerminal !== false) env.CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN = '1'; // affichage classique (voir sessionSettings)
+  // message signalé par les garde-fous du modèle : pas de bascule automatique vers un autre modèle (Claude Code le fait
+  // sinon en silence, la session continue sur un modèle que l'utilisateur n'a pas choisi) ; le refus s'affiche tel quel
+  env.CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK = '1';
   // session partagée avec un contact (3.96) : ni coffre, ni mémoire des autres projets — même avec l'accord de l'utilisateur
   if (!collabOf(s)) {
     Object.assign(env, ctx.memEnv?.() || {}); // mémoire claude-mem synchronisée, séparée de celle du terminal
