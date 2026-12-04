@@ -274,6 +274,7 @@ function barRowCut(bar) {
   const lim = id.getBoundingClientRect().right;
   return [...row.children].some(c => c.offsetParent && c.getBoundingClientRect().right > lim + 1);
 }
+function nameCut() { const n = $('#curName'); return !!n && n.offsetParent !== null && n.scrollWidth > n.clientWidth + 1; }
 function fitBar() {
   const bar = $('#bar'), id = bar.querySelector('.curId');
   bar.classList.remove('fit1', 'fit2', 'fit3', 'fit4');
@@ -282,7 +283,8 @@ function fitBar() {
   const over = () => bar.scrollWidth > bar.clientWidth + 1 || barRowCut(bar);
   // libellés retirés aussi pour laisser lire le nom ; message masqué et seconde ligne seulement en cas de débordement
   const narrow = () => !!id && id.clientWidth < 200;
-  for (let n = 1; n <= 4 && (over() || (n <= 2 && narrow())); n++) bar.classList.add(`fit${n}`);
+  // 3.99.3 : nom coupé alors que des boutons gardent leur libellé : les libellés partent d'abord (infobulles gardées)
+  for (let n = 1; n <= 4 && (over() || (n <= 2 && (narrow() || nameCut()))); n++) bar.classList.add(`fit${n}`);
 }
 {
   // minuteur plutôt que requestAnimationFrame : une fenêtre masquée ou couverte (Windows) n'en exécute aucun
@@ -293,7 +295,7 @@ function fitBar() {
   for (const el of $('#bar').children) ro.observe(el);
   addEventListener('resize', later);
   // filet : barre qui déborde encore (notification manquée) recalculée
-  setInterval(() => { const b = $('#bar'); if (!b.classList.contains('fit4') && (b.scrollWidth > b.clientWidth + 1 || barRowCut(b))) fitBar(); }, 3000);
+  setInterval(() => { const b = $('#bar'); if (!b.classList.contains('fit4') && (b.scrollWidth > b.clientWidth + 1 || barRowCut(b) || (!b.classList.contains('fit2') && nameCut()))) fitBar(); }, 3000);
 }
 // contrôle régulier (fenêtre visible) : un terminal qui déborde de sa zone est réajusté
 setInterval(() => {
@@ -895,7 +897,8 @@ function renderBar() {
   const s = sessions.get(active);
   if (!s) return;
   $('#curDot').className = `dot ${s.status}`;
-  $('#curName').textContent = s.name;
+  if ($('#curName').textContent !== s.name) { $('#curName').textContent = s.name; setTimeout(fitBar, 0); } // autre nom : la barre se réajuste
+  $('#curName').title = `${s.name} — ${t('Double-clic pour renommer')}`;
   $('#curCwd bdi').textContent = s.cwd; // <bdi> : le chemin garde son sens de lecture, l'ellipse reste au début
   $('#curCwd').title = s.cwd + (s.claudeSessionId ? `\nsession ${s.claudeSessionId}` : '');
   $('#curMsg').textContent = `${stateText(s, ' — ')}`;
