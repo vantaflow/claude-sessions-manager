@@ -4115,6 +4115,53 @@ test('sessions entre elles : une session voit les autres et réveille une sessio
   }
 });
 
+test('coffre depuis une session : l’outil coffre range un secret donné par l’utilisateur (ajout seul, jamais relu), donné aux sessions suivantes', async () => {
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'range-secret' });
+  let mcp; const ids = [];
+  try {
+    await idle(A.id);
+    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    mcp = require('child_process').spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: A.id } });
+    let out = ''; mcp.stdout.on('data', d => { out += d; });
+    let rid = 0;
+    const rpc = async (method, params) => {
+      const id = ++rid; mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+      return waitFor(() => out.split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).find(m => m && m.id === id), 10000, method);
+    };
+    await rpc('initialize', {});
+    assert.ok((await rpc('tools/list', {})).result.tools.some(x => x.name === 'coffre'));
+    const call = async a => (await rpc('tools/call', { name: 'coffre', arguments: a })).result;
+    const r = await call({ nom: 'Jeton Sonar test', valeur: 'sonar-jeton-session-1', variable: 'SONAR_TOKEN' });
+    assert.ok(!r.isError, r.content[0].text);
+    assert.match(r.content[0].text, /Rangé dans le coffre sous « Jeton Sonar test » \(variable `SONAR_TOKEN`/);
+    const it = (await api('GET', '/api/vault')).items.find(x => x.name === 'Jeton Sonar test'); ids.push(it.id);
+    assert.equal(it.applied, true);
+    assert.match((await call({ nom: 'Autre nom', valeur: 'sonar-jeton-session-1' })).content[0].text, /Déjà dans le coffre sous « Jeton Sonar test »/);
+    assert.ok((await call({ nom: 'Jeton Sonar test', valeur: 'autre-valeur-xyz' })).isError, 'nom déjà pris : rien remplacé');
+    assert.ok((await call({ nom: 'Piège', valeur: 'valeur-piege-1', variable: 'NODE_OPTIONS' })).isError, 'variable dangereuse refusée');
+    const pat = await call({ nom: 'PAT donné en session', valeur: 'pat-session-azure', variable: 'AZURE_DEVOPS_PAT' });
+    const p = (await api('GET', '/api/vault')).items.find(x => x.name === 'PAT donné en session'); ids.push(p.id);
+    assert.equal(p.kind, 'azure-pat', pat.content[0].text);
+    // le jeton des hooks n'ouvre ni la liste ni la lecture du coffre
+    assert.equal((await req('GET', '/api/vault', undefined, { headers: { 'X-CSM-Token': hook } })).status, 401);
+    assert.equal((await req('POST', `/api/vault/${it.id}/reveal`, {}, { headers: { 'X-CSM-Token': hook } })).status, 401);
+    // session suivante : la variable est dans son environnement et son contexte la cite (sans la valeur)
+    const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'utilise-secret' });
+    try {
+      assert.equal((await envOf(B.id)).SONAR_TOKEN, 'sonar-jeton-session-1');
+      const ctxB = (await api('POST', '/api/hook', { csm: B.id, event: 'start', data: { source: 'startup' } })).context;
+      assert.match(ctxB, /« Jeton Sonar test » → `SONAR_TOKEN`/);
+      assert.match(ctxB, /mcp__csm-memoire__coffre/);
+      assert.ok(!ctxB.includes('sonar-jeton-session-1'), 'aucune valeur dans le contexte');
+    } finally { await api('DELETE', `/api/sessions/${B.id}`); }
+  } finally {
+    try { mcp?.kill(); } catch { }
+    for (const id of ids) await api('DELETE', `/api/vault/${id}`);
+    delete ENV.SONAR_TOKEN;
+    await api('DELETE', `/api/sessions/${A.id}`);
+  }
+});
+
 test('sessions entre machines : une session d’une machine réveille une session en veille d’une autre, par le relais (accès limité)', async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 'm'.repeat(32);

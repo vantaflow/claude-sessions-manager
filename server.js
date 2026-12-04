@@ -1261,6 +1261,7 @@ const server = http.createServer(async (req, res) => {
   const hookOk = p === '/api/hook' || (req.method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p))
     || (req.method === 'GET' && p === '/api/peers') || (req.method === 'POST' && p === '/api/peers/wake')
     || (req.method === 'GET' && p === '/api/salons/mine') || (req.method === 'POST' && p === '/api/salons/send') // salons entre utilisateurs (lib/salons.js); // sessions entre elles (lib/peers.js)
+    || (req.method === 'POST' && p === '/api/vault/from-session') // outil `coffre` : ajout d'un secret donné dans la session, jamais de lecture (lib/vault)
   if (!(tk === TOKEN || (hookOk && tk === HOOK_TOKEN))) return json(res, 401, { error: 'token' });
   // pilotage à distance (lib/remote/host.js) : ce qui reste réservé à la machine elle-même
   if (req.headers['x-csm-remote']) {

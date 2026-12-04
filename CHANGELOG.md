@@ -3,6 +3,10 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [3.99.5] — 2026-12-04
+### Ajouté
+- Outil `coffre` des sessions (serveur MCP `csm-memoire`) : un secret que tu donnes dans une session (PAT, jeton, clé d'API) est rangé dans le coffre par la session elle-même, chiffré, synchronisé avec tes autres machines et donné aux sessions suivantes par sa variable. Ajout seulement (aucune lecture, rien de remplacé), variables dangereuses refusées, indisponible dans une session partagée avec un contact.
+- Coffre : SonarQube / SonarCloud (`SONAR_TOKEN`) parmi les tokens de services.
+
 ### Corrigé
 - Coffre : les sessions ne savaient pas ce qu'il contenait. Le contexte donné à chaque session liste maintenant les secrets qu'elle a (nom et variable d'environnement, jamais la valeur) et cite les autres, avec la marche à suivre pour un accès qui manque, au lieu de ne parler que du PAT Azure DevOps.
 - Coffre : un PAT Azure DevOps rangé comme secret libre (variable `AZURE_DEVOPS_PAT`) n'était jamais donné aux sessions ; il est maintenant traité comme un PAT, choisi selon l'organisation du dossier, même quand la variable de Windows contient une ancienne valeur.
