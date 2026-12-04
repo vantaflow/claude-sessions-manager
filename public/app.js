@@ -328,7 +328,10 @@ function setLayout(l) {
   panes = panes.slice(0, n);
   focusedPane = Math.max(0, panes.indexOf(active));
   renderPanes();
-  document.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('on', b.dataset.layout === l));
+  document.querySelectorAll('[data-layout]').forEach(b => { b.classList.toggle('on', b.dataset.layout === l); b.setAttribute('aria-checked', String(b.dataset.layout === l)); });
+  // bouton de disposition : icône de la vue en cours (3.99.3)
+  const cur = document.querySelector(`#layoutPop [data-layout="${l}"] svg`), ic = $('#btnLayout .lyIc');
+  if (cur && ic) ic.replaceChildren(cur.cloneNode(true));
 }
 
 // petite icône SVG à traits ; `d` = tracés séparés par « | »
@@ -906,6 +909,7 @@ function renderBar() {
   $('#btnKill').disabled = !s.alive;
   $('#btnPause').hidden = !s.alive; // en pause / arrêtée : « Reprendre » à la place
   $('#btnRestart .lbl').textContent = s.alive ? t('Relancer') : (s.claudeSessionId ? t('Reprendre') : t('Relancer'));
+  $('#btnRestart').title = $('#btnRestart .lbl').textContent + ' : ' + t('relancer / reprendre la conversation');
   window.csmFeatures?.renderTypeBar?.(s); // type de session d'une extension (public/extensions.js)
   renderSonarBadge(s);
   $('#curBranch').hidden = !s.worktree;
@@ -1220,7 +1224,15 @@ $('#btnMore').onclick = e => active && showMenu(sessionItems(active), ...at(e.cu
 $('#emptyNew').onclick = () => openNew();
 $('#btnCompact').onclick = () => saveSettings({ compactSidebar: !SETTINGS.compactSidebar });
 $('#paneHintX').onclick = () => { LS.set('csm.paneHintOff', true); updatePaneHint(); };
-document.querySelectorAll('[data-layout]').forEach(b => { b.onclick = () => setLayout(b.dataset.layout); });
+document.querySelectorAll('[data-layout]').forEach(b => { b.onclick = () => { setLayout(b.dataset.layout); try { $('#layoutPop').hidePopover(); } catch { } }; });
+// disposition (3.99.3) : une icône qui ouvre les 4 choix, sous le bouton
+$('#btnLayout').onclick = () => {
+  const pop = $('#layoutPop');
+  if (pop.matches(':popover-open')) { pop.hidePopover(); return; }
+  pop.showPopover();
+  const r = $('#btnLayout').getBoundingClientRect(), w = pop.getBoundingClientRect().width;
+  pop.style.left = `${Math.max(6, Math.min(r.right - w, innerWidth - w - 6))}px`; pop.style.top = `${r.bottom + 6}px`; // aligné sur le bord droit du bouton
+};
 // forList : menu du clic droit sur une session, qui a déjà « Arrêter » en tête et la zone de notification à la fin
 function moreItems(id) {
   const s = sessions.get(id); if (!s) return [];
