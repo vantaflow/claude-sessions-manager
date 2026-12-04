@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.98.8] — 2026-12-04
+### Modifié
+- Le bouton ⋯ de l'en-tête d'une session ouvre le même menu que le clic droit sur la session (Ouvrir dans…, Copier le chemin, Partager avec…, Demander de l'aide…, Copier l'identifiant de session, Fermer… y manquaient).
+
 ## [3.98.7] — 2026-12-04
 ### Corrigé
 - Réglages › Mémoire : la carte Mémoire IA n'est plus recouverte en bas par la zone de recherche ; son libellé passe en titre court avec l'aide en gris dessous.
