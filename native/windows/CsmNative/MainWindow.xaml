@@ -168,23 +168,38 @@
                   </Button>
                 </StackPanel>
               </Border>
-              <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,8,0">
+              <!-- disposition (3.99.3) : une icône, la vue en cours, qui ouvre les choix -->
+              <Button x:Name="BtnLayout" Style="{StaticResource BarIcon}" Width="44" Margin="0,0,8,0" Click="OnLayoutMenu" ToolTip="Disposition des panneaux"
+                      AutomationProperties.Name="Disposition des panneaux">
+                <Button.ContextMenu>
+                  <ContextMenu Placement="Bottom">
+                    <MenuItem x:Name="L1" Header="Une session" Tag="1" Click="OnLayout" IsCheckable="False"/>
+                    <MenuItem x:Name="L2" Header="Deux côte à côte" Tag="2" Click="OnLayout" IsCheckable="False"/>
+                    <MenuItem x:Name="L4" Header="Quatre (2×2)" Tag="4" Click="OnLayout" IsCheckable="False"/>
+                  </ContextMenu>
+                </Button.ContextMenu>
                 <StackPanel Orientation="Horizontal">
-                  <ToggleButton x:Name="L1" Style="{StaticResource Chip}" Content="▢" ToolTip="Une session" IsChecked="True" Click="OnLayout" Tag="1"/>
-                  <ToggleButton x:Name="L2" Style="{StaticResource Chip}" Content="◫" ToolTip="Deux colonnes" Click="OnLayout" Tag="2"/>
-                  <ToggleButton x:Name="L4" Style="{StaticResource Chip}" Content="⊞" ToolTip="Grille 2×2" Click="OnLayout" Tag="4"/>
+                  <TextBlock x:Name="LayoutIc" Text="▢" FontFamily="Segoe UI Symbol" FontSize="14" VerticalAlignment="Center"/>
+                  <TextBlock Text="&#xE70D;" FontSize="8" Opacity="0.55" Margin="4,1,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
-              </Border>
+              </Button>
               <ToggleButton x:Name="BtnView" Style="{StaticResource Chip}" Content="Affichage" Click="OnViewMode" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Session d'une extension : Affichage ou Terminal"/>
               <Button x:Name="BtnDesign" Content="Aperçu design" Click="OnDesign" Margin="0,0,6,0" Visibility="Collapsed" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource AccentLine}" Foreground="{DynamicResource AccentFg}"
                       ToolTip="Le design Claude Design publié par cette session, en direct"/>
-              <Button x:Name="BtnChanges" Click="OnChanges" Margin="0,0,6,0" ToolTip="Panneau Modifications (git), Chronologie, Consommation, Prompts, Mémoire"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8AB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBlock Text="Modifications" VerticalAlignment="Center"/></StackPanel></Button>
-              <Button x:Name="BtnOpen" Content="Ouvrir dans…" Click="OnOpenIn" Margin="0,0,6,0"/>
-              <Button x:Name="BtnAttach" Content="&#xE723;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Width="32" Padding="0" Click="OnAttach" Margin="0,0,6,0" ToolTip="Joindre un fichier"/>
-              <Button x:Name="BtnRestart" Content="Reprendre" Click="OnRestart" Margin="0,0,6,0"/>
-              <Button x:Name="BtnPause" Content="Pause" Click="OnPause" Margin="0,0,6,0"/>
-              <Button x:Name="BtnMore" Content="&#xE712;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Width="32" Padding="0" Click="OnMore" Margin="0,0,6,0" ToolTip="Toutes les actions de la session"/>
-              <Button x:Name="BtnClose" Content="✕ Fermer" Style="{StaticResource Ghost}" BorderBrush="{DynamicResource Ring}" Foreground="{DynamicResource Fg}" Click="OnClose"
+              <!-- outils de la session regroupés en icônes (3.99.3), libellés en infobulle -->
+              <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,8,0" AutomationProperties.Name="Outils de la session">
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="BtnChanges" Style="{StaticResource BarIcon}" Content="&#xE8AB;" Click="OnChanges" ToolTip="Modifications (git), Chronologie, Consommation, Prompts, Mémoire" AutomationProperties.Name="Modifications"/>
+                  <Button x:Name="BtnOpen" Style="{StaticResource BarIcon}" Content="&#xE8A7;" Click="OnOpenIn" ToolTip="Ouvrir le dossier dans…" AutomationProperties.Name="Ouvrir dans"/>
+                  <Button x:Name="BtnAttach" Style="{StaticResource BarIcon}" Content="&#xE723;" Click="OnAttach" ToolTip="Joindre un fichier" AutomationProperties.Name="Joindre un fichier"/>
+                  <Button x:Name="BtnRestart" Style="{StaticResource BarIcon}" Content="&#xE72C;" Click="OnRestart" ToolTip="Reprendre la conversation" AutomationProperties.Name="Reprendre"/>
+                  <Button x:Name="BtnMore" Style="{StaticResource BarIcon}" Content="&#xE712;" Click="OnMore" ToolTip="Toutes les actions de la session" AutomationProperties.Name="Plus d'actions"/>
+                </StackPanel>
+              </Border>
+              <!-- Pause et Fermer en icônes -->
+              <Button x:Name="BtnPause" Style="{StaticResource BarIcon}" Content="&#xE769;" Click="OnPause" Margin="0,0,2,0"
+                      ToolTip="Pause : la session s'arrête mais reste dans la liste, ici et sur tes autres machines ; « Reprendre » continue la conversation" AutomationProperties.Name="Pause"/>
+              <Button x:Name="BtnClose" Style="{StaticResource BarIcon}" Content="&#xE711;" Click="OnClose" AutomationProperties.Name="Fermer"
                       ToolTip="Fermer : retirée de la liste, ici et sur tes autres machines (synchronisée : mémoire et synchro d'abord) ; la conversation reste dans l'Historique (Ctrl+Alt+W)"/>
             </StackPanel>
             <!-- nom puis chemin à sa droite, sur une ligne, centrés (3.99.8) -->
