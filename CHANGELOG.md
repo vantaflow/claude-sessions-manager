@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.1] — 2026-12-04
+### Ajouté
+- **Version native Windows** (aperçu) publiée avec chaque release : `CSM-natif-Windows-x64-v….exe`, un seul exécutable (runtime .NET, serveur CSM et Node compris, rien à installer), mis à jour par un manifeste signé. Écrite en WPF avec le terminal de Windows Terminal ; mêmes réglages, sessions et synchro que l'app (même serveur). Une version macOS native suivra, dans son propre langage.
+
 ## [3.99.0] — 2026-12-04
 ### Ajouté
 - Page **Mon compte** : « Créer l’accès web… » (ou « Changer le mot de passe… ») pour chaque machine, dans « Piloter une machine depuis ce navigateur ». Le mot de passe est choisi sur la page et ne la quitte pas ; la clé d’accès est transmise à la machine chiffrée par le code de synchro (le serveur ne la lit pas). La machine l’installe dès que CSM y est ouvert, seulement si « Autoriser le contrôle à distance » y est coché (réglage modifiable seulement sur la machine) ; sinon la page affiche le refus. CSM signale chaque accès ainsi créé.
