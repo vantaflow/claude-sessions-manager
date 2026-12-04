@@ -266,6 +266,9 @@ public partial class MainWindow : Window
             case "newdev": // une nouvelle machine a rejoint l'espace de synchro (3.95)
                 tray.Toast("Nouvelle machine dans ta synchronisation", $"« {(string?)m["name"] ?? (string?)m["dev"]} » vient de rejoindre ton espace. Si ce n'est pas toi : Réglages › Sécurité, ou la page Mon compte.");
                 break;
+            case "remoteweb": // accès web créé depuis la page Mon compte (3.99) : signalé, même en « ne pas déranger »
+                tray.Toast("Accès web créé depuis la page Mon compte", "Cette machine peut être pilotée depuis un navigateur avec le mot de passe choisi. Si ce n'est pas toi : Réglages › Synchronisation › Avancé › Pilotage à distance › Couper l'accès web, puis change de code.");
+                break;
             case "view":
                 foreach (var h in paneHosts) if (h.Content is ExtensionView ev && ev.Id == (string?)m["id"]) _ = ev.Load();
                 break;

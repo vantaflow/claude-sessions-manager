@@ -61,3 +61,4 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Serveur surveillé (3.94.1) : bandeau « serveur injoignable », reconnexion, relance si plus rien sur le port, sortie d'erreur gardée (`server-stderr.log`) | electron/main.js, app.js | ✅ | ⬜ |
 | Nom demandé au premier lancement (3.93) ; réglages contexte CSM, autres machines, Sonar | salons.js, settings.js | ✅ | ⬜ |
 | Version téléphone | mobile.js | 🌐 | 🌐 |
+| Accès web créé depuis la page Mon compte (3.99) : notification « Accès web créé depuis la page Mon compte » | remote.js | ✅ | ⬜ |
