@@ -92,9 +92,14 @@ public partial class MainWindow : Window
         // icône radar suivie de l'état (3.98.4) : … en cours, ✓, nombre de problèmes, ! en erreur ; couleur de l'état
         var tail = state switch { "running" => "…", "ok" => "✓", "issues" => $"{(int?)st?["n"] ?? 0}", "error" => "!", _ => "" };
         var color = state switch { "ok" => "Ok", "issues" or "error" => "Warn", "running" => "Work", _ => "Muted" };
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(SonarIcon(color));
-        if (tail.Length > 0) row.Children.Add(new TextBlock { Text = tail, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        // icône radar dans une case, l'état en pastille de coin (3.99.8)
+        var row = new Grid { Width = 28, Height = 24 };
+        var ic = SonarIcon(color); ic.HorizontalAlignment = HorizontalAlignment.Center; ic.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(ic);
+        if (tail.Length > 0)
+        {
+            var badge = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(3, 0, 3, 0), MinWidth = 12, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = tail, FontSize = 9, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center } };
+            badge.SetResourceReference(Border.BackgroundProperty, "Panel2"); row.Children.Add(badge);
+        }
         BtnSonar.Content = row;
         BtnSonar.SetResourceReference(ForegroundProperty, color);
         System.Windows.Automation.AutomationProperties.SetName(BtnSonar, "Sonar " + tail);
@@ -577,13 +582,21 @@ public partial class MainWindow : Window
         SplitText.Clear();
     }
 
+    // icône de l'état (3.99.8, comme ST_ICONS de public/app.js) : prête ✓, travaille, attend !, démarre, arrêtée, pause, veille
+    static string StateGlyph(SessionItem it) => it.Locked ? "\uE72E" : it.Sleeping ? "\uE708" : it.Paused ? "\uE769" : it.Status switch
+    {
+        "working" => "\uE895", "attention" => "\uE7BA", "idle" => "\uE73E", "starting" => "\uE823", "exited" => "\uE71A", _ => "\uE9CE",
+    };
+
     void ShowHeader()
     {
         var it = Current;
         Title.Text = it?.Name ?? "Aucune session";
         BranchBadge.Visibility = it?.Branch.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         BranchText.Text = it != null ? $"⎇ {it.Branch}" : "";
-        StateText.Text = it?.StatusLabel ?? "";
+        StateText.Text = it == null ? "" : StateGlyph(it);
+        StateGrp.ToolTip = it == null ? null : (it.Message.Length > 0 && it.Message != it.StatusLabel ? $"{it.StatusLabel} · {it.Message}" : it.StatusLabel);
+        System.Windows.Automation.AutomationProperties.SetName(StateBadge, it?.StatusLabel ?? "");
         RenderSonar(it);
         StateText.Foreground = it?.StateBrush ?? Brushes.Transparent;
         StateBadge.Background = it == null ? Brushes.Transparent : new SolidColorBrush(Color.FromArgb(0x24, ((SolidColorBrush)it.StateBrush).Color.R, ((SolidColorBrush)it.StateBrush).Color.G, ((SolidColorBrush)it.StateBrush).Color.B));
