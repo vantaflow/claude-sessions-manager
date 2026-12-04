@@ -267,12 +267,19 @@ const fitActive = redraw => fitOne(active, redraw);
 new ResizeObserver(() => requestAnimationFrame(() => fitAll(false))).observe($('#terms'));
 // barre de session : on retire les libellés par paliers tant qu'elle déborde ou que le nom n'a plus de place
 // (largeur de fenêtre, police et boutons visibles varient : un seuil fixe en pixels ne suffit pas)
+// ligne du nom rognée dans sa colonne (nom, statut, pastille Sonar)
+function barRowCut(bar) {
+  const id = bar.querySelector('.curId'), row = id?.querySelector('.idRow');
+  if (!row) return false;
+  const lim = id.getBoundingClientRect().right;
+  return [...row.children].some(c => c.offsetParent && c.getBoundingClientRect().right > lim + 1);
+}
 function fitBar() {
   const bar = $('#bar'), id = bar.querySelector('.curId');
   bar.classList.remove('fit1', 'fit2', 'fit3', 'fit4');
-  // la barre déborde, ou la ligne du nom (nom, statut, pastille Sonar) est rognée dans sa colonne
-  const row = id?.querySelector('.idRow');
-  const over = () => bar.scrollWidth > bar.clientWidth + 1 || (!!row && row.scrollWidth > row.clientWidth + 1);
+  // la barre déborde, ou la ligne du nom (nom, statut, pastille Sonar) est rognée dans sa colonne (bords comparés :
+  // scrollWidth de la ligne n'est pas fiable partout, vu sous Windows)
+  const over = () => bar.scrollWidth > bar.clientWidth + 1 || barRowCut(bar);
   // libellés retirés aussi pour laisser lire le nom ; message masqué et seconde ligne seulement en cas de débordement
   const narrow = () => !!id && id.clientWidth < 200;
   for (let n = 1; n <= 4 && (over() || (n <= 2 && narrow())); n++) bar.classList.add(`fit${n}`);
@@ -286,7 +293,7 @@ function fitBar() {
   for (const el of $('#bar').children) ro.observe(el);
   addEventListener('resize', later);
   // filet : barre qui déborde encore (notification manquée) recalculée
-  setInterval(() => { const b = $('#bar'), r = b.querySelector('.idRow'); if ((b.scrollWidth > b.clientWidth + 1 || (r && r.scrollWidth > r.clientWidth + 1)) && !b.classList.contains('fit4')) fitBar(); }, 3000);
+  setInterval(() => { const b = $('#bar'); if (!b.classList.contains('fit4') && (b.scrollWidth > b.clientWidth + 1 || barRowCut(b))) fitBar(); }, 3000);
 }
 // contrôle régulier (fenêtre visible) : un terminal qui déborde de sa zone est réajusté
 setInterval(() => {

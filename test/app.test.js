@@ -1026,12 +1026,17 @@ test('en-tête étroit : la pastille Sonar reste entière (les libellés des bou
     await win.evaluate(() => renderSonarBadge({ sonar: true, sonarState: { state: 'issues', n: 12 } }));
     const badge = await win.evaluate(() => { const b = document.querySelector('#curSonar'); return { svg: !!b.querySelector('svg.sonarIc'), text: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), msgH: Math.round(document.querySelector('#curMsg').getBoundingClientRect().height), msg: !!document.querySelector('#curMsg').textContent.trim() }; });
     assert.deepEqual([badge.svg, badge.text], [true, '12'], 'icône radar suivie du nombre de problèmes, sans le mot « Sonar »');
-    if (badge.msg) assert.ok(Math.abs(badge.h - badge.msgH) <= 1, 'même hauteur que la pastille du statut : ' + JSON.stringify(badge));
+    if (badge.msg && badge.msgH > 0) assert.ok(Math.abs(badge.h - badge.msgH) <= 1, 'même hauteur que la pastille du statut : ' + JSON.stringify(badge));
     if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-sonar.png'), clip: { x: 0, y: 0, width: 1280, height: 60 } });
-    for (const width of [1100, 1000, 900]) {
+    for (const width of [1100, 1000, 900, 820, 760, 700]) {
       await win.setViewportSize({ width, height: 800 });
-      await win.waitForTimeout(250);
+      // fenêtre de test cachée (CI Windows) : pas de notification de taille, le filet de 3 s ajuste la barre ; une fenêtre
+      // visible est ajustée aussitôt
+      await win.waitForFunction(() => { const id = document.querySelector('#bar .curId').getBoundingClientRect(); return document.querySelector('#curSonar').getBoundingClientRect().right <= id.right + 1; }, null, { timeout: 5000, polling: 100 }).catch(() => { });
       const r = await win.evaluate(() => { const id = document.querySelector('#bar .curId').getBoundingClientRect(), b = document.querySelector('#curSonar').getBoundingClientRect(); return { right: Math.round(b.right), limit: Math.round(id.right), fit: document.querySelector('#bar').className }; });
+      if (r.right > r.limit + 1) { // diagnostic : ce que voit la détection, et le résultat d'un recalcul immédiat
+        r.diag = await win.evaluate(() => { const bar = document.querySelector('#bar'), id = bar.querySelector('.curId'); const before = { cut: barRowCut(bar), vw: innerWidth, barW: bar.clientWidth, barSW: bar.scrollWidth, idW: Math.round(id.getBoundingClientRect().width), kids: [...id.querySelector('.idRow').children].map(c => `${c.id || c.className}:${Math.round(c.getBoundingClientRect().right)}:${!!c.offsetParent}`) }; fitBar(); const b = document.querySelector('#curSonar').getBoundingClientRect(); return { before, after: { fit: bar.className, right: Math.round(b.right), limit: Math.round(id.getBoundingClientRect().right) } }; });
+      }
       assert.ok(r.right <= r.limit + 1, `largeur ${width} : pastille rognée ${JSON.stringify(r)}`);
     }
   } finally {
