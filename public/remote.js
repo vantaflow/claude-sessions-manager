@@ -45,6 +45,15 @@
     banner.querySelector('button').onclick = async () => { try { await api('POST', '/api/remote/cut'); } catch (e) { toast(e.message, true); } };
   }
   window.addEventListener('csm:ws', e => { if (e.detail?.t === 'remote') { showPilots(e.detail.pilots); renderState().catch(() => { }); } });
+  // 3.99 : accès web créé depuis la page Mon compte : signalé (sécurité), même en « ne pas déranger »
+  window.addEventListener('csm:ws', e => {
+    if (e.detail?.t !== 'remoteweb') return;
+    renderState().catch(() => { });
+    const title = t('Accès web créé depuis la page Mon compte'), body = t('Cette machine peut être pilotée depuis un navigateur avec le mot de passe choisi. Si ce n’est pas toi : Réglages › Synchronisation › Avancé › Pilotage à distance › Couper l’accès web, puis change de code.');
+    toast(title);
+    if (window.csmNative?.notify) { window.csmNative.notify(title, body, ''); return; }
+    if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, tag: 'csm-remoteweb', icon: 'icon.svg' });
+  });
 
   // ---------------------------------------------------------------- qui a tapé en dernier
   window.addEventListener('csm:active', e => {

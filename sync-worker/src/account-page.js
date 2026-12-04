@@ -89,7 +89,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div id="banner"></div>
     <div class="stats" id="stats"></div>
     <section class="box"><h2><span class="grow">Mes machines</span></h2><div id="devs"></div></section>
-    <section class="box"><h2><span class="grow">Piloter une machine depuis ce navigateur</span></h2><div id="web"></div><p class="pad muted small" style="margin:0">« Ouvrir » affiche le CSM de cette machine ici (sessions, terminaux), chiffré de bout en bout ; son mot de passe d’accès web est demandé. Pour une machine sans lien : dans son CSM, Réglages › Synchronisation › Pilotage à distance, coche « Autoriser le contrôle à distance » et choisis un mot de passe. La machine doit être allumée et CSM ouvert.</p></section>
+    <section class="box"><h2><span class="grow">Piloter une machine depuis ce navigateur</span></h2><div id="web"></div><p class="pad muted small" style="margin:0">« Ouvrir » affiche le CSM de cette machine ici (sessions, terminaux), chiffré de bout en bout ; son mot de passe d’accès web est demandé. « Créer l’accès web » choisit ici le mot de passe d’une machine : il ne quitte pas ce navigateur, et la machine reçoit sa clé chiffrée par ton code de synchro (le serveur ne la lit pas). Elle doit avoir « Autoriser le contrôle à distance » coché dans son CSM (Réglages › Synchronisation › Avancé), être allumée et CSM ouvert.</p></section>
     <section class="box"><h2><span class="grow">Mes salons</span><button class="btn sm" id="salonsLoad">Afficher</button></h2><div id="salons"><div class="empty" id="salonsNote"></div></div></section>
     <section class="box"><h2><span class="grow">Mon espace</span></h2><div class="pad stack">
       <p class="muted" style="margin:0">Une machine volée ou perdue ? <b>Coupe son accès</b> (réversible), puis <b>efface-la</b> : elle supprime les données de CSM à sa prochaine connexion. Tout perdu ? Bloque tout ton espace, le temps de reprendre la main.</p>
@@ -107,6 +107,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <dialog id="dlg"><form class="dlg" method="dialog" id="dlgForm"></form></dialog>
 <div id="toasts" aria-live="polite"></div>
 
+<script>/*REMOTE_CRYPTO*/</script>
 <script>
 var $ = function (s) { return document.querySelector(s); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -131,7 +132,57 @@ async function accessKey(code) {
   return Array.prototype.map.call(new Uint8Array(bits), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
 }
 
-var key = '', data = null;
+var key = '', data = null, wkey = null, webreqs = {};
+/* ---- 3.99 : accès web créé d'ici. Clé tirée du code (sel « csm-webreq », info « v1 ») : chiffre la demande pour la
+   machine (lib/remote/host.js), le serveur ne la lit pas ---- */
+async function reqKey(code) {
+  var te = new TextEncoder();
+  var base = await crypto.subtle.importKey('raw', te.encode(code), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('csm-webreq'), info: te.encode('v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+}
+async function wapi(method, body) {
+  var r = await fetch('/web-request', { method: method, headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  var j = await r.json().catch(function () { return {}; });
+  if (!r.ok) throw new Error(j.error || ('Erreur ' + r.status));
+  return j;
+}
+async function loadReqs() { try { var j = await wapi('GET'); webreqs = {}; (j.requests || []).forEach(function (q) { webreqs[q.dev] = q; }); } catch (x) { } }
+function askPassword(name) {
+  return new Promise(function (resolve) {
+    var dl = $('#dlg'), f = $('#dlgForm');
+    f.innerHTML = '<h2>Accès web à « ' + esc(name) + ' »</h2><p class="muted">Choisis le mot de passe qui sera demandé pour piloter cette machine depuis un navigateur. Il ne quitte pas ce navigateur. Un ancien mot de passe ne marchera plus.</p>'
+      + '<div class="field"><label for="pw1">Mot de passe (12 caractères au moins)</label><input class="inp" id="pw1" type="password" autocomplete="new-password" minlength="12" maxlength="200"></div>'
+      + '<div class="field"><label for="pw2">Encore une fois</label><input class="inp" id="pw2" type="password" autocomplete="new-password" maxlength="200"></div>'
+      + '<div class="row"><button class="btn ghost" value="no">Annuler</button><button class="btn pri" id="dlgOk" value="ok" disabled>Créer l’accès web</button></div>';
+    var a = f.querySelector('#pw1'), b = f.querySelector('#pw2'), ok = f.querySelector('#dlgOk');
+    var check = function () { ok.disabled = a.value.length < 12 || a.value !== b.value; };
+    a.addEventListener('input', check); b.addEventListener('input', check);
+    dl.onclose = function () { var v = dl.returnValue === 'ok' ? a.value : null; a.value = b.value = ''; resolve(v); };
+    dl.returnValue = ''; dl.showModal(); a.focus();
+  });
+}
+async function createWeb(dev, name) {
+  var pw = await askPassword(name); if (!pw) return;
+  var R = window.csmRemoteCrypto, te = new TextEncoder(), link = data.web.find(function (l) { return l.dev === dev; });
+  var K = R.rand(32), env = await R.webEnvelope(pw, K); pw = '';
+  var plain = te.encode(JSON.stringify({ w: link ? link.w : '', key: R.b64(K), salt: env.salt, iter: env.iter, verifier: env.verifier, envelope: env.envelope }));
+  var iv = R.rand(12), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: te.encode('csm-webreq|' + dev) }, wkey, plain));
+  var box = new Uint8Array(iv.length + ct.length); box.set(iv); box.set(ct, iv.length);
+  await wapi('POST', { dev: dev, box: R.b64(box) });
+  webreqs[dev] = { dev: dev, state: 'pending', at: Date.now() }; render();
+  toast('Demande envoyée à « ' + name + ' » : elle l’installe dès que CSM y est ouvert.');
+  watchReq(dev, name, Date.now());
+}
+function watchReq(dev, name, since) {
+  setTimeout(async function () {
+    await loadReqs();
+    var q = webreqs[dev];
+    if (q && q.state === 'done') { toast('Accès web créé sur « ' + name + ' ».'); return load(); }
+    if (q && q.state === 'refused') { render(); return toast('« ' + name + ' » a refusé : ' + (q.error || 'raison inconnue'), 'bad'); }
+    render();
+    if (Date.now() - since < 120e3) watchReq(dev, name, since);
+  }, 3000);
+}
 async function api(p, body) {
   var r = await fetch('/account' + p, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
   var j = await r.json().catch(function () { return {}; });
@@ -146,7 +197,9 @@ $('#loginForm').addEventListener('submit', async function (e) {
   go.disabled = true; go.textContent = 'Ouverture…'; err.classList.remove('on');
   try {
     key = await accessKey(code);
+    wkey = await reqKey(code);
     data = await api('');
+    await loadReqs();
     $('#code').value = ''; $('#login').hidden = true; $('#app').hidden = false; render();
   } catch (x) {
     key = '';
@@ -154,9 +207,9 @@ $('#loginForm').addEventListener('submit', async function (e) {
     err.classList.add('on');
   } finally { go.disabled = false; go.textContent = 'Ouvrir mon espace'; }
 });
-async function load() { try { data = await api(''); render(); } catch (x) { toast(x.message, 'bad'); } }
+async function load() { try { data = await api(''); await loadReqs(); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
-$('#logout').onclick = function () { key = ''; data = null; $('#app').hidden = true; $('#login').hidden = false; $('#code').focus(); };
+$('#logout').onclick = function () { key = ''; data = null; wkey = null; webreqs = {}; $('#app').hidden = true; $('#login').hidden = false; $('#code').focus(); };
 setInterval(function () { if (key && !document.hidden && !$('#dlg').open) load(); }, 60e3);
 
 var ACTOR = { admin: 'Administrateur', compte: 'Page Mon compte', machine: 'Une machine', serveur: 'Serveur' };
@@ -183,11 +236,17 @@ function render() {
       + ' <button class="linkbtn" data-a="rename" data-dev="' + esc(x.dev) + '">Renommer</button>' + (online ? '' : '<button class="linkbtn" data-a="forget" data-dev="' + esc(x.dev) + '">Retirer de la liste</button>') + '</div></div>' + acts + '</div>';
   }).join('') : '<div class="empty">Aucune machine vue récemment.</div>';
   var names = {}; d.devices.forEach(function (x) { names[x.dev] = label(x); });
-  $('#web').innerHTML = d.web.map(function (l) {
-    return '<div class="row"><div class="grow"><b>Lien vers « ' + esc(names[l.dev] || l.dev) + ' »</b> <span class="code">' + esc(l.w.slice(0, 8)) + '…</span><div class="muted small">Mot de passe posé ' + ago(l.updatedAt) + (l.failsRecent ? ' · <b>' + l.failsRecent + ' mauvais mot(s) de passe dans l’heure</b>' : '') + '</div></div>'
+  var REQ = { pending: 'Demande en attente : la machine l’installe dès que CSM y est ouvert', refused: 'Refusée par la machine', done: 'Accès web créé' };
+  $('#web').innerHTML = d.devices.map(function (x) {
+    var l = d.web.find(function (y) { return y.dev === x.dev; }), q = webreqs[x.dev];
+    var st = q && q.state !== 'done' ? '<div class="muted small">' + esc(REQ[q.state] || q.state) + (q.error ? ' : ' + esc(q.error) : '') + ' · ' + ago(q.at) + '</div>' : '';
+    if (!l) return '<div class="row"><div class="grow"><b>' + esc(label(x)) + '</b><div class="muted small">Pas d’accès web</div>' + st + '</div>'
+      + '<button class="btn sm" data-a="webnew" data-dev="' + esc(x.dev) + '"' + (q && q.state === 'pending' ? ' disabled' : '') + '>Créer l’accès web…</button></div>';
+    return '<div class="row"><div class="grow"><b>' + esc(label(x)) + '</b> <span class="code">' + esc(l.w.slice(0, 8)) + '…</span><div class="muted small">Mot de passe posé ' + ago(l.updatedAt) + (l.failsRecent ? ' · <b>' + l.failsRecent + ' mauvais mot(s) de passe dans l’heure</b>' : '') + '</div>' + st + '</div>'
       + '<a class="btn pri sm" href="/web#' + esc(l.w) + '" target="_blank" rel="noopener" title="Piloter cette machine depuis ce navigateur (mot de passe d’accès web demandé)">Ouvrir</a>'
+      + '<button class="btn sm" data-a="webnew" data-dev="' + esc(x.dev) + '"' + (q && q.state === 'pending' ? ' disabled' : '') + '>Changer le mot de passe…</button>'
       + '<button class="btn bad sm" data-a="revoke" data-w="' + esc(l.w) + '">Révoquer</button></div>';
-  }).join('') || '<div class="empty">Aucune machine pilotable depuis un navigateur pour l’instant.</div>';
+  }).join('') || '<div class="empty">Aucune machine vue récemment.</div>';
   $('#salonsNote').textContent = d.salons ? d.salons + ' salon(s) créé(s) depuis cet espace (depuis la 3.94). Le serveur ne lit pas les messages.' : 'Aucun salon créé depuis cet espace (depuis la 3.94).';
   $('#salonsLoad').hidden = !d.salons;
   $('#spaceActs').innerHTML = d.blocked ? (d.blocked.by === 'admin' ? '<span class="tag bad">Bloqué par l’administrateur</span>' : '<button class="btn pri" data-a="unblock">Débloquer mon espace</button>') : '<button class="btn bad" data-a="block">Bloquer tout mon espace</button>';
@@ -252,6 +311,7 @@ document.addEventListener('click', async function (e) {
     if (a === 'unblock') { await api('/block', { blocked: false }); toast('Espace débloqué'); }
     if (a === 'rename') { var nn = await askText('Renommer « ' + name + ' »', 'Visible ici, dans CSM (Réglages › Sécurité) et pour l’administrateur. Vide : nom d’origine.', (x && x.label) || ''); if (nn === null) return; await api('/device-name', { dev: dev, name: nn }); toast('Machine renommée'); }
     if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour une machine qui n’existe plus. Si elle se reconnecte, elle réapparaît (et tu seras prévenu) ; pour l’en empêcher, coupe plutôt son accès.', ok: 'Retirer' }))) return; await api('/forget', { dev: dev }); toast('Machine retirée'); }
+    if (a === 'webnew') { await createWeb(dev, name); return; }
     if (a === 'revoke') { if (!(await ask({ title: 'Révoquer ce lien ?', text: 'Plus personne ne pourra piloter cette machine par ce lien, même avec le mot de passe ; ceux qui l’utilisent sont déconnectés. Tu pourras en recréer un depuis CSM.', ok: 'Révoquer', danger: true }))) return; await api('/web', { w: b.dataset.w }); toast('Lien révoqué'); }
     if (a === 'closesalon') { if (!(await ask({ title: 'Fermer ce salon ?', text: 'Ses messages sont effacés et les deux personnes sont déconnectées. Irréversible.', ok: 'Fermer', danger: true }))) return; await api('/salon-close', { id: b.dataset.id }); toast('Salon fermé'); loadSalons(); }
     if (a === 'delspace') {
