@@ -2,7 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.99.2] — 2026-12-04
+## [3.99.3] — 2026-12-04
+### Modifié
+- Barre de la session : le nom passe en premier. Il n'est plus plafonné à 260 px et s'affiche en entier quand la place le permet ; s'il est coupé, les libellés des boutons partent d'abord (icônes avec infobulles). Le type de session (ex. « TICKET WFC ») est passé sous le nom, à côté du dossier ; la file d'attente à côté du statut ; le crayon de renommage n'apparaît qu'au survol ; « À traiter » garde une icône quand son libellé disparaît. Le nom complet s'affiche en infobulle.
+ — 2026-12-04
 ### Modifié
 - Page Mon compte : « Ouvrir » pilote la machine **sans mot de passe** (tu es déjà connecté avec ton code). La machine dépose sur le serveur sa clé d'accès web chiffrée par une clé tirée du code de synchro (le serveur ne la lit pas) ; la page la déchiffre et la remet à l'onglet de pilotage. Le lien seul (favori, autre appareil) demande toujours le mot de passe. Les accès déjà créés en profitent dès que la machine est à jour.
 - Page Mon compte servie avec la même politique d'isolement que la page de pilotage (`Cross-Origin-Opener-Policy: same-origin`).
