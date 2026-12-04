@@ -126,5 +126,6 @@ body.compact #btnCompact svg path:last-child { transform: scaleX(-1); }
 /* Nom et chemin sur une seule ligne, centrés (3.99.8) : le chemin (et le type de session) à droite du nom ; le chemin
    rétrécit (ellipse au début) avant le nom */
 #bar .curId { flex-direction: row; align-items: center; gap: 12px; }
-#bar .curId .idRow { flex: 0 1 auto; min-width: 0; }
+#bar .curId .idRow { flex: 0 .25 auto; min-width: 0; } /* le chemin rétrécit d'abord, le nom ensuite */
+#bar .curId .name { min-width: 0; } /* plus de case de 60 px : un nom court (« docs ») ne laisse plus de trou avant le chemin */
 #bar .curId .subRow { flex: 1 1 auto; min-width: 0; }
