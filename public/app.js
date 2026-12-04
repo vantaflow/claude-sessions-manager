@@ -270,7 +270,9 @@ new ResizeObserver(() => requestAnimationFrame(() => fitAll(false))).observe($('
 function fitBar() {
   const bar = $('#bar'), id = bar.querySelector('.curId');
   bar.classList.remove('fit1', 'fit2', 'fit3', 'fit4');
-  const over = () => bar.scrollWidth > bar.clientWidth + 1;
+  // la barre déborde, ou la ligne du nom (nom, statut, pastille Sonar) est rognée dans sa colonne
+  const row = id?.querySelector('.idRow');
+  const over = () => bar.scrollWidth > bar.clientWidth + 1 || (!!row && row.scrollWidth > row.clientWidth + 1);
   // libellés retirés aussi pour laisser lire le nom ; message masqué et seconde ligne seulement en cas de débordement
   const narrow = () => !!id && id.clientWidth < 200;
   for (let n = 1; n <= 4 && (over() || (n <= 2 && narrow())); n++) bar.classList.add(`fit${n}`);
@@ -284,7 +286,7 @@ function fitBar() {
   for (const el of $('#bar').children) ro.observe(el);
   addEventListener('resize', later);
   // filet : barre qui déborde encore (notification manquée) recalculée
-  setInterval(() => { const b = $('#bar'); if (b.scrollWidth > b.clientWidth + 1 && !b.classList.contains('fit4')) fitBar(); }, 3000);
+  setInterval(() => { const b = $('#bar'), r = b.querySelector('.idRow'); if ((b.scrollWidth > b.clientWidth + 1 || (r && r.scrollWidth > r.clientWidth + 1)) && !b.classList.contains('fit4')) fitBar(); }, 3000);
 }
 // contrôle régulier (fenêtre visible) : un terminal qui déborde de sa zone est réajusté
 setInterval(() => {

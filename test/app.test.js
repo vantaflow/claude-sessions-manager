@@ -1021,6 +1021,21 @@ test('en-tête : chemin complet du dossier et état en pastille', async () => {
   assert.match(r.msg, /\bmsg\b/);
 });
 
+test('en-tête étroit : la pastille Sonar reste entière (les libellés des boutons partent d’abord)', async () => {
+  try {
+    await win.evaluate(() => { const b = document.querySelector('#curSonar'); b.hidden = false; b.className = 'sonarBadge ok'; b.textContent = 'Sonar ✓'; });
+    for (const width of [1100, 1000, 900]) {
+      await win.setViewportSize({ width, height: 800 });
+      await win.waitForTimeout(250);
+      const r = await win.evaluate(() => { const id = document.querySelector('#bar .curId').getBoundingClientRect(), b = document.querySelector('#curSonar').getBoundingClientRect(); return { right: Math.round(b.right), limit: Math.round(id.right), fit: document.querySelector('#bar').className }; });
+      assert.ok(r.right <= r.limit + 1, `largeur ${width} : pastille rognée ${JSON.stringify(r)}`);
+    }
+  } finally {
+    await win.evaluate(() => { document.querySelector('#curSonar').hidden = true; });
+    await win.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
 test('vue partagée : bandeau d’aide masquable et mémorisé', async () => {
   await win.click('[data-layout="2c"]');
   assert.equal(await win.locator('#paneHint').isVisible(), true);

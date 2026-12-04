@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.98.3] — 2026-12-04
+### Corrigé
+- En-tête d'une session dans une fenêtre étroite : la pastille Sonar n'est plus rognée. Les libellés des boutons se retirent d'abord, et la pastille garde toujours sa taille.
+
 ## [3.98.2] — 2026-12-04
 ### Corrigé
 - Réglages : la fenêtre prend la hauteur de l'écran, et la barre latérale se resserre sur un écran bas pour tout afficher sans barre de défilement. Seule la page de droite défile, et seulement si son contenu dépasse.
