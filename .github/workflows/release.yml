@@ -126,7 +126,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          $name = "CSM-natif-Windows-x64-${{ github.ref_name }}.exe"
+          # nom de branche possible (lancement manuel) : pas de « / » dans le nom du fichier
+          $tag = '${{ github.ref_name }}' -replace '[\\/]', '-'
+          $name = "CSM-natif-Windows-x64-$tag.exe"
           Copy-Item out\native\CSM.exe "dist\$name"
           # manifeste de mise à jour (signé par le job release) : l'app native n'installe que cette empreinte
           $sha = (Get-FileHash "dist\$name" -Algorithm SHA256).Hash.ToLower()
