@@ -121,19 +121,13 @@ public sealed class VaultWindow : Screen
                 var envName = (string?)it["targets"]?["env"] ?? "";
                 if (envName.Length > 0) { var r1 = new System.Windows.Documents.Run(envName); r1.SetResourceReference(System.Windows.Documents.TextElement.FontFamilyProperty, "MonoFont"); sub.Inlines.Add(r1); }
                 sub.Inlines.Add(new System.Windows.Documents.Run((envName.Length > 0 ? " · " : "") + string.Join(" · ", new[] { kindLabel, (string?)it["origin"] }.Where(x => !string.IsNullOrEmpty(x)))));
-                sp.Children.Add(sub);
-                if ((bool?)it["pendingTargets"] == true)
-                {
-                    // texte puis bouton l'un sous l'autre : sur une ligne, le bouton était coupé par ceux de droite
-                    var why = Ui.Hint("Reçu avec une variable à poser sur cette machine : pas posée sans ton accord."); why.TextWrapping = TextWrapping.Wrap; why.Margin = new Thickness(0, 4, 0, 4);
-                    var use = Ui.Btn("Utiliser ici aussi", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Patch, $"/api/vault/{id}", new { applyTargets = true })); await Load(); });
-                    use.HorizontalAlignment = HorizontalAlignment.Left; use.Height = 28; use.Padding = new Thickness(10, 0, 10, 0);
-                    sp.Children.Add(why); sp.Children.Add(use);
-                }
+                // résultat de « Vérifier » dans la ligne (au lieu d'une boîte d'alerte) : ✓ accepté, ✗ refusé, ? injoignable
+                var check = new TextBlock { FontSize = 12, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+                sp.Children.Add(sub); sp.Children.Add(check);
                 var copy = Ui.Btn("Copier", async (_, _) =>
                 {
                     if (MessageBox.Show(this, $"Copier la valeur de « {it["name"]} » dans le presse-papiers ?", "Coffre", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-                    await main.Try(async () => { Clipboard.SetText((string?)(await main.server.Api(HttpMethod.Post, $"/api/vault/{id}/reveal"))?["value"] ?? ""); });
+                    await main.Try(async () => { Clipboard.SetText((string?)(await main.server.Api(HttpMethod.Post, $"/api/vault/{id}/reveal"))?["value"] ?? ""); main.ShowToast("Valeur copiée"); });
                 });
                 var repl = Ui.Btn("Remplacer", async (_, _) =>
                 {
@@ -145,20 +139,57 @@ public sealed class VaultWindow : Screen
                     if (MessageBox.Show(this, $"Supprimer « {it["name"]} » du coffre, ici et sur tes autres machines ?", "Coffre", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                     await main.Try(() => main.server.Api(HttpMethod.Delete, $"/api/vault/{id}")); await Load();
                 }, "Danger");
-                del.Content = new TextBlock { Text = "\uE711", FontFamily = PaletteWindow.Icons, FontSize = 12 }; del.Width = 30; del.Padding = new Thickness(0); del.ToolTip = "Supprimer";
-                foreach (var bt in new[] { copy, repl, del }) { bt.Height = 30; bt.Margin = new Thickness(8, 0, 0, 0); if (bt != del) bt.Padding = new Thickness(12, 0, 12, 0); }
-                var right = Ui.Row(copy, repl, del);
-                if (isPat)
+                del.Content = new TextBlock { Text = "", FontFamily = PaletteWindow.Icons, FontSize = 12 }; del.ToolTip = "Supprimer"; System.Windows.Automation.AutomationProperties.SetName(del, "Supprimer");
+                var ver = Ui.Btn("Vérifier", async (_, _) =>
                 {
-                    var ver = Ui.Btn("Vérifier", async (_, _) => await main.Try(async () => { var r = await main.server.Api(HttpMethod.Post, $"/api/vault/{id}/check", new { }); MessageBox.Show(this, (r?["results"] as JsonObject)?.Select(kv => $"{kv.Key} : {((string?)kv.Value == "ok" ? "accepté" : (string?)kv.Value == "refused" ? "refusé" : "injoignable")}").DefaultIfEmpty("Aucune organisation connue : ouvre une session dans un dépôt Azure DevOps.").Aggregate((a, b) => a + "\n" + b), "Vérifier"); }));
-                    ver.Height = 30; ver.Padding = new Thickness(12, 0, 12, 0); right.Children.Insert(0, ver);
-                    if ((bool?)it["isDefault"] != true) { var def = Ui.Btn("Par défaut", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Patch, $"/api/vault/{id}", new { isDefault = true })); await Load(); }); def.Height = 30; def.Padding = new Thickness(12, 0, 12, 0); right.Children.Insert(1, def); }
+                    check.Visibility = Visibility.Visible; check.Text = "Vérification…"; check.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+                    try
+                    {
+                        var r = await main.server.Api(HttpMethod.Post, $"/api/vault/{id}/check", new { });
+                        var res = (r?["results"] as JsonObject)?.ToList() ?? [];
+                        check.Inlines.Clear();
+                        if (res.Count == 0) { check.Text = "Aucune organisation connue : ouvre une session dans un dépôt Azure DevOps."; return; }
+                        for (var k = 0; k < res.Count; k++)
+                        {
+                            var st = (string?)res[k].Value;
+                            var run = new System.Windows.Documents.Run((k > 0 ? "   " : "") + (st == "ok" ? "✓ " : st == "refused" ? "✗ " : "? ") + res[k].Key + (st == "ok" ? " accepté" : st == "refused" ? " refusé" : " injoignable"));
+                            run.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, st == "ok" ? "Ok" : "Warn");
+                            check.Inlines.Add(run);
+                        }
+                    }
+                    catch (Exception ex) { check.Text = "✗ " + ex.Message; check.SetResourceReference(TextBlock.ForegroundProperty, "Warn"); }
+                });
+                var def = Ui.Btn("Par défaut", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Patch, $"/api/vault/{id}", new { isDefault = true })); await Load(); });
+                def.ToolTip = "PAT donné aux sessions quand aucun autre ne correspond à l'organisation";
+                // boutons en colonnes fixes, alignés d'une ligne à l'autre : Vérifier, Par défaut (PAT), Copier, Remplacer, ✕
+                // Copier, Remplacer, ✕ en colonnes fixes (alignés d'une ligne à l'autre) ; Vérifier et Par défaut (PAT) collés
+                // juste à leur gauche, sans case vide
+                var fixedCols = new Grid();
+                foreach (var w in new[] { 80.0, 102, 36 }) fixedCols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w) });
+                var cells = new Button[] { copy, repl, del };
+                for (var k = 0; k < cells.Length; k++) { var bt = cells[k]; bt.Height = 30; bt.Padding = new Thickness(0); bt.Margin = new Thickness(6, 0, 0, 0); bt.HorizontalAlignment = HorizontalAlignment.Stretch; Grid.SetColumn(bt, k); fixedCols.Children.Add(bt); }
+                var extra = new StackPanel { Orientation = Orientation.Horizontal };
+                foreach (var bt in new[] { ver, def }) { bt.Height = 30; bt.Padding = new Thickness(12, 0, 12, 0); bt.Margin = new Thickness(6, 0, 0, 0); }
+                if (isPat) { extra.Children.Add(ver); if ((bool?)it["isDefault"] != true) extra.Children.Add(def); }
+                var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                right.Children.Add(extra); right.Children.Add(fixedCols);
+                if ((bool?)it["pendingTargets"] == true)
+                {
+                    // variable reçue d'une autre machine : bandeau sous la ligne, bouton à côté du texte
+                    var why = new TextBlock { Text = "Reçu avec une variable à poser sur cette machine : pas posée sans ton accord.", FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+                    why.SetResourceReference(TextBlock.ForegroundProperty, "WarnFg");
+                    var use = Ui.Btn("Utiliser ici aussi", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Patch, $"/api/vault/{id}", new { applyTargets = true })); await Load(); }, "Primary");
+                    use.Height = 28; use.Padding = new Thickness(12, 0, 12, 0); use.Margin = new Thickness(12, 0, 0, 0);
+                    var band = new DockPanel(); DockPanel.SetDock(use, Dock.Right); band.Children.Add(use); band.Children.Add(why);
+                    var bb = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 6, 6, 6), Margin = new Thickness(0, 8, 0, 0), Child = band }; bb.SetResourceReference(Border.BackgroundProperty, "WarnSoft");
+                    sp.Children.Add(bb);
                 }
                 var letter = new TextBlock { Text = ((string?)it["name"] ?? "?").TrimStart('★', ' ').Substring(0, 1).ToUpperInvariant(), FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 letter.SetResourceReference(TextBlock.ForegroundProperty, "Branch");
-                var av = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Child = letter, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+                var av = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Child = letter, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Top };
                 av.SetResourceReference(Border.BackgroundProperty, "Panel2");
-                var row = new DockPanel(); DockPanel.SetDock(right, Dock.Right); right.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(av, Dock.Left); row.Children.Add(right); row.Children.Add(av); sp.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(sp);
+                right.VerticalAlignment = VerticalAlignment.Top; right.Margin = new Thickness(12, 2, 0, 0);
+                var row = new DockPanel(); DockPanel.SetDock(right, Dock.Right); DockPanel.SetDock(av, Dock.Left); row.Children.Add(right); row.Children.Add(av); sp.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(sp);
                 var rowBox = new Border { Padding = new Thickness(10, 12, 10, 12), BorderThickness = new Thickness(0, 0, 0, 1), Child = row }; rowBox.SetResourceReference(Border.BorderBrushProperty, "Hover");
                 list.Children.Add(rowBox);
             }

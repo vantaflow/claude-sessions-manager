@@ -151,49 +151,7 @@ static class SettingsParts
     public static UIElement Schedules(MainWindow main, Window owner) => Sched.Build(main, owner); // Sched.cs
 
     // ---------------------------------------------------------------- mémoire IA : fiches, « À retenir », oublier
-    public static UIElement Memory(MainWindow main, Window owner)
-    {
-        var p = new StackPanel(); var list = new StackPanel(); var q = Ui.Box(); q.ToolTip = "Chercher dans la mémoire…";
-        p.Children.Add(Ui.Hint("Ce que Claude retient d'une session à l'autre. Corrige une fiche fausse, ajoute une note « À retenir » (donnée à Claude en premier dans ce dossier), ou oublie une fiche : les changements suivent la synchro."));
-        p.Children.Add(q); p.Children.Add(list);
-        async Task Load()
-        {
-            list.Children.Clear();
-            try
-            {
-                var path = q.Text.Trim().Length > 0 ? $"/api/memory/ai/search?q={Uri.EscapeDataString(q.Text.Trim())}" : "/api/memory/ai/cards";
-                var r = await main.server.Api(HttpMethod.Get, path);
-                var arr = r as JsonArray ?? r?["cards"] as JsonArray ?? r?["results"] as JsonArray ?? r?["items"] as JsonArray ?? [];
-                foreach (var c in arr.OfType<JsonObject>().Take(100))
-                {
-                    var id = (string?)c["id"] ?? (string?)c["sessionId"];
-                    var open = Ui.Btn("Ouvrir", async (_, _) => await Card(main, owner, id!, Load));
-                    open.IsEnabled = id != null;
-                    list.Children.Add(Card(RowWith(Two((string?)c["title"] ?? (string?)c["subject"] ?? "fiche", string.Join(" · ", new[] { (string?)c["cwd"], (string?)c["machine"], (string?)c["date"] }.Where(x => !string.IsNullOrEmpty(x)))), open)));
-                }
-                if (arr.Count == 0) list.Children.Add(Ui.Hint("Aucune fiche."));
-            }
-            catch (Exception e) { list.Children.Add(Ui.Hint(e.Message)); }
-        }
-        q.TextChanged += async (_, _) => await Load();
-        p.Loaded += async (_, _) => await Load();
-        return p;
-    }
-    static async Task Card(MainWindow main, Window owner, string id, Func<Task> reload)
-    {
-        JsonObject? c;
-        try { c = await main.server.Api(HttpMethod.Get, $"/api/memory/ai/cards/{id}") as JsonObject; } catch (Exception e) { MessageBox.Show(owner, e.Message); return; }
-        if (c == null) return;
-        var w = Ui.Dialog(owner, "Fiche mémoire", 720);
-        var title = Ui.Box((string?)c["title"] ?? ""); var note = Ui.Box((string?)c["note"] ?? "", true, 3);
-        var detail = new TextBox { Text = string.Join("\n\n", c.Where(kv => kv.Value is JsonValue && kv.Key is not ("id" or "title" or "note")).Select(kv => $"{kv.Key} : {kv.Value}")), IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Height = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 12 };
-        var save = Ui.Btn("Enregistrer", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Patch, $"/api/memory/ai/cards/{id}", new { title = title.Text, note = note.Text })); w.DialogResult = true; }, "Primary");
-        var forget = Ui.Btn("Oublier cette fiche", async (_, _) => { if (MessageBox.Show(w, "Oublier cette fiche ?", "Mémoire", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { await main.Try(() => main.server.Api(HttpMethod.Patch, $"/api/memory/ai/cards/{id}", new { forget = true })); w.DialogResult = true; } }, "Danger");
-        var close = Ui.Btn("Fermer"); close.IsCancel = true;
-        var foot = Ui.Footer(close, save); forget.Margin = new Thickness(0); DockPanel.SetDock(forget, Dock.Left); foot.Children.Add(forget);
-        w.Content = Ui.Body(Ui.H2("Fiche mémoire"), Ui.Label("Titre"), title, Ui.Label("À retenir (donné à Claude en premier dans ce dossier)"), note, Ui.Label("Contenu"), detail, foot);
-        if (w.ShowDialog() == true) await reload();
-    }
+    public static UIElement Memory(MainWindow main, Window owner) => Mem.Build(main, owner); // Mem.cs
 
     // ---------------------------------------------------------------- transfert (.csmx)
     public static UIElement Transfer(MainWindow main, Window owner)

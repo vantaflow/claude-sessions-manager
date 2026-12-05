@@ -89,5 +89,15 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
     public int Rows { get; private set; } = 30;
     public int Columns { get; private set; } = 120;
     public void Resize(uint rows, uint columns) { Rows = (int)rows; Columns = (int)columns; _ = server.Resize(id, (int)columns, (int)rows); }
+    // Le serveur garde la taille envoyée en dernier (autre fenêtre, CSM normal, téléphone) : on renvoie la nôtre quand la
+    // session revient à l'écran, avec un aller-retour lignes-1 → lignes pour forcer Claude à tout repeindre (comme
+    // fitOne(id, true) de l'app web) ; sinon il reste dessiné sur moins de lignes et un vide apparaît en bas.
+    public async Task Refit()
+    {
+        if (Rows < 5 || Columns < 10) return;
+        await server.Resize(id, Columns, Rows - 1);
+        await Task.Delay(80);
+        await server.Resize(id, Columns, Rows);
+    }
     public void Close() { }
 }

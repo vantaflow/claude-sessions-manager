@@ -52,7 +52,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 36 | Pilotage dans la fenêtre, bandeau « Pilotée depuis », Couper, accès web | remote.js | ⬜ |
 | 37 | Synchro : code masqué/affiché ✅ 3.99.24, machines, place, Changer de code | settings.js | ⏳ |
 | 38 | Synchro : plugins reçus, fichiers de Claude reçus | settings.js:140-160, 585-608 | ⬜ |
-| 39 | Mémoire (Réglages) complète | settings.js:237-258, 491-580 | ⬜ |
+| 39 | Mémoire (Réglages) complète | settings.js:237-258, 491-580 | ✅ 3.99.36 : état des analyses (Reprendre, anciennes sessions), 4 sources, dossier / machine, fiches modifiables (À retenir, retirer, oublier, Analyser maintenant, Réanalyser par sujets), notes de Claude Code |
 | 40 | Coffre : alertes PAT, conflits, import, secrets d'extension, organisations | vault.js:14-41 | ⬜ |
 | 41 | Fenêtre « Accès à configurer » | extensions.js:84-131 | ⬜ |
 | 42 | Tâches programmées complètes | settings.js:398-440 | ✅ 3.99.36 : prompt ou modèle, jours ou date, nom, prochaine échéance, dernier résultat, mise à jour en direct |
