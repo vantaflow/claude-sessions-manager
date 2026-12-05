@@ -36,7 +36,11 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
     // guillemets seulement si le chemin a une espace : Claude Code reconnaît mieux un chemin d'image nu ([Image #1])
     static string Quote(string f) => f.Contains(' ') ? $"\"{f}\"" : f;
 
-    static string? PasteFromClipboard()
+    static string? PasteFromClipboard() => FilesOrImage(true);
+
+    // Image ou fichiers du presse-papiers → chemins à taper (null s'il n'y en a pas). Appelée aussi par la fenêtre
+    // sur Ctrl+V (MainWindow.OnThreadKey) : le terminal colle lui-même le texte et ne transmet jamais Ctrl+V.
+    internal static string? FilesOrImage(bool withText = false)
     {
         string? Read()
         {
@@ -57,7 +61,7 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
                     using (var fs = File.Create(file)) enc.Save(fs);
                     return Quote(file) + " ";
                 }
-                if (System.Windows.Clipboard.ContainsText())
+                if (withText && System.Windows.Clipboard.ContainsText())
                 {
                     var t = System.Windows.Clipboard.GetText().Replace("\r\n", "\r").Replace('\n', '\r');
                     return t.Length == 0 ? null : $"\x1b[200~{t}\x1b[201~";
