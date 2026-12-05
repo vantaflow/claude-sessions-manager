@@ -68,7 +68,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 52 | Vue d'un salon de collaboration | salons.js:265-295 | ⬜ |
 | 53 | Session d'extension en mode Affichage par défaut | extensions.js:137 | ✅ 3.99.32 : Affichage par défaut, Terminal mémorisé par session |
 | 54 | Modèle › Lancer = Nouvelle session pré-remplie | settings.js:220 | ✅ 3.99.32 : Nouvelle session pré-remplie (aussi depuis la palette), suppression confirmée |
-| 55 | Bandeau « ancienne version du serveur » | app.js:1721-1738 | ⬜ |
+| 55 | Bandeau « ancienne version du serveur » | app.js:1721-1738 | ✅ 3.99.33 : revérifié à chaque (re)connexion ; pas de bouton Redémarrer (le serveur peut être celui de l'app Electron) |
 | 56 | Notification de plafond de quota | quotastop.js:64 | ✅ 3.99.32 |
 | 57 | Recherche : défilement jusqu'à la ligne trouvée | palette.js:270-282 | ⬜ |
 | + | Accessibilité : noms des boutons de la barre latérale et de la navigation des Réglages | — | ⬜ |
