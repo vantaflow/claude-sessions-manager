@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.35] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Réglages › Sessions : liste des éditeurs réellement installés ; « Commande personnalisée » seulement quand elle est choisie ; état de RTK.
+- Réglages › Qualité du code : état du moteur Sonar (installation, version, langages) et « Réessayer ».
+- Après un réglage que Claude Code ne lit qu'au démarrage : proposition de relancer les sessions ouvertes.
+- Diagnostic lisible (Actualiser, Copier le rapport) et Journaux filtrables avec les erreurs en couleur.
 ## [3.99.34] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Fenêtre Skills refaite : recherche par mots, groupes (personnels, plugins, dossier de la session), commandes et arguments, description dépliable, raccourcis ⌨ sur Ctrl+Maj+1…9 ; « Lancer » colle la commande sans l'envoyer.
