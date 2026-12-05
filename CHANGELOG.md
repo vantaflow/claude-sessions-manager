@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.22] — 2026-12-05
+### Corrigé (app native Windows)
+- Un clic sur une adresse web du terminal l'ouvre dans le navigateur (comme l'app web), y compris une adresse coupée en fin de ligne ; glisser pour sélectionner n'ouvre rien.
+
 ## [3.99.21] — 2026-12-05
 ### Corrigé (app native Windows)
 - Copier depuis le terminal : Ctrl+C copie le texte sélectionné à la souris (comme l'app web) ; sans sélection, Ctrl+C reste l'interruption de Claude.

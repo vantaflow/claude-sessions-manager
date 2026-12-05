@@ -469,8 +469,29 @@ public partial class MainWindow : Window
     const int WM_KEYDOWN = 0x0100, VK_V = 0x56, VK_C = 0x43;
     static readonly bool AssumeCtrl = Environment.GetEnvironmentVariable("CSM_TEST_ASSUME_CTRL") == "1";
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetKeyState(int key);
+    // clic simple (sans glisser) dans un terminal : adresse web sous le pointeur ouverte dans le navigateur (TermBox.UrlAt)
+    int downX = -1, downY = -1;
+    void OnTerminalClick(ref System.Windows.Interop.MSG msg)
+    {
+        int x = (short)((long)msg.lParam & 0xFFFF), y = (short)(((long)msg.lParam >> 16) & 0xFFFF);
+        if (msg.message == 0x0201) { downX = x; downY = y; return; }
+        if (Math.Abs(x - downX) > 3 || Math.Abs(y - downY) > 3) return; // sélection à la souris : pas un clic
+        var hwnd = msg.hwnd;
+        var hit = terms.FirstOrDefault(kv => kv.Value.Box.Owns(hwnd));
+        if (hit.Key == null) return;
+        var (box, conn) = (hit.Value.Box, hit.Value.Conn);
+        // après le traitement du clic par le terminal
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (box.UrlAt(hwnd, x, y, conn.Rows, conn.Columns) is { } url)
+                if (Environment.GetEnvironmentVariable("CSM_TEST_URL_LOG") is { Length: > 0 } log) System.IO.File.AppendAllText(log, url + "\n"); // test : rien n'est ouvert
+                else try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+        }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
     void OnThreadKey(ref System.Windows.Interop.MSG msg, ref bool handled)
     {
+        if (!handled && (msg.message == 0x0201 || msg.message == 0x0202)) { OnTerminalClick(ref msg); return; }
         if (handled || msg.message != WM_KEYDOWN || ((int)msg.wParam != VK_V && (int)msg.wParam != VK_C)) return;
         bool Down(int vk) => GetKeyState(vk) < 0 || (vk == 0x11 && AssumeCtrl); // AssumeCtrl : test (touche envoyée par PostMessage)
         if (!Down(0x11) || Down(0x12)) return; // Ctrl sans Alt (Ctrl+Maj+V / Ctrl+Maj+C acceptés aussi)

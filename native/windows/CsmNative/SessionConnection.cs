@@ -76,6 +76,9 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
         var app = System.Windows.Application.Current;
         return app == null || app.Dispatcher.CheckAccess() ? Read() : app.Dispatcher.Invoke(Read);
     }
-    public void Resize(uint rows, uint columns) => _ = server.Resize(id, (int)columns, (int)rows);
+    // taille du terminal en cases (lue par TermBox pour savoir quelle ligne, quelle colonne a été cliquée)
+    public int Rows { get; private set; } = 30;
+    public int Columns { get; private set; } = 120;
+    public void Resize(uint rows, uint columns) { Rows = (int)rows; Columns = (int)columns; _ = server.Resize(id, (int)columns, (int)rows); }
     public void Close() { }
 }

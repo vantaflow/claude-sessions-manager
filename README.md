@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.22** : app native : clic sur une adresse web du terminal = ouverte dans le navigateur.
 - **3.99.21** : app native : Ctrl+C copie la sélection du terminal.
 - **3.99.20** : app native : Ctrl+V colle aussi le texte.
 - **3.99.19** : app native : cartes de modèles sur toute la largeur, jamais une carte seule sur la dernière rangée.
