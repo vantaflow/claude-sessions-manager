@@ -198,7 +198,7 @@ public sealed class SessionPanelWindow : Screen
 
     // Maquette « Changes » : bandeau (session, branche), onglets Modifications / Chronologie / Consommation / Prompts / Mémoire,
     // fichiers avec lettre d'état, diff coloré, message de commit
-    public SessionPanelWindow(MainWindow owner, SessionItem session) : base(owner, $"{session.Name} — Modifications", 760, 860)
+    public SessionPanelWindow(MainWindow owner, SessionItem session, string? tab = null) : base(owner, $"{session.Name} — Modifications", 760, 860)
     {
         s = session; ShowInTaskbar = true; this.SetResourceReference(BackgroundProperty, "Bg");
         info.FontSize = 12; info.FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"); info.SetResourceReference(TextBlock.ForegroundProperty, "Branch"); info.VerticalAlignment = VerticalAlignment.Center;
@@ -221,6 +221,7 @@ public sealed class SessionPanelWindow : Screen
         tabs.Items.Add(new TabItem { Header = "Mémoire", Content = JsonView((string?)s.Data["claudeSessionId"] is { Length: > 0 } cid ? $"/api/memory/ai/session/{cid}" : null) });
         tabs.Template = (ControlTemplate)Application.Current.FindResource("PanelTabs");
         foreach (TabItem ti in tabs.Items) ti.Style = Ui.S("PanelTab");
+        if (tab != null) foreach (TabItem ti in tabs.Items) if ((string?)ti.Header == tab) ti.IsSelected = true; // Ctrl+Alt+G / P : onglet voulu
         var root = new DockPanel(); DockPanel.SetDock(band, Dock.Top); root.Children.Add(band);
         root.Children.Add(new Border { Padding = new Thickness(14, 12, 14, 14), Child = tabs });
         Content = root;

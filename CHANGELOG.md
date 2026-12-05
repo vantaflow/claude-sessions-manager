@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.25] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Raccourcis Ctrl+Alt : H (historique), 1 à 9 (session n), ↑ ↓ (session précédente / suivante), A (prochaine qui attend), G (modifications), P (prompts), K (skills), E (éditeur), I (à traiter), U (usage), F (mode focus), ← → (panneau) ; ils marchent aussi quand le terminal a le focus. AltGr n'est jamais pris pour un raccourci (@ # € …). Ctrl+H n'est plus pris par l'app (Ctrl+Alt+H, comme l'app web).
+- Zoom du terminal : Ctrl+= / Ctrl+− / Ctrl+0.
+- Disposition, panneaux, filtre de la liste et zoom gardés d'une ouverture à l'autre.
+- native/ECARTS.md : inventaire des écarts avec l'app web, tenu à jour.
+
 ## [3.99.24] — 2026-12-05
 ### Corrigé (app native Windows : fonctions cassées)
 - Extensions : la case « Activer » désactivait l'extension (mauvais champ envoyé) ; page refaite comme l'app web (provenance, description ou compteurs, « Mettre à jour » seulement pour une extension importée par lien, « Supprimer » seulement si elle n'est pas fournie par un plugin, erreur affichée).
