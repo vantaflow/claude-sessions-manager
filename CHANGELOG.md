@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.45] — 2026-12-05
+### Modifié (app native Windows)
+- Chaque copie a son propre moteur et ne gêne plus les autres : CSM normal garde le port 7890 et ses données ; le natif installé a ses données dans %APPDATA%\claude-sessions-native ; chaque copie portable a les siennes à côté de l'exe (CSM-natif-data). Au premier lancement, chaque copie prend un port libre et le garde ; s'il est pris par un autre serveur, elle en choisit un autre. Les sessions, réglages, coffre et mémoire sont propres à chaque copie.
+- Option « Compte Claude séparé » (Réglages › Général) : les sessions de la copie utilisent leur propre connexion à Claude, gardée dans ses données.
+- La mise à jour automatique du serveur ne touche plus que le serveur de la copie (en 3.99.43 elle pouvait arrêter celui de CSM normal).
+- Barre latérale compacte : les sessions ouvertes dans un terminal restent visibles et ramenables (Déplacer / Copier).
 ## [3.99.44] — 2026-12-05
 ### Corrigé (app native Windows)
 - Terminal : les flèches et Tab restent dans le terminal (déplacement dans le texte, historique, Maj+Tab pour le mode de Claude) ; la flèche gauche faisait sortir le curseur vers les boutons de la barre latérale.

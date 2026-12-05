@@ -84,7 +84,7 @@
           <Border DockPanel.Dock="Bottom" x:Name="ExtBox" Visibility="Collapsed" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="8,6">
             <StackPanel>
               <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Tout ramener" Height="24" Padding="6,0" FontSize="11" Click="OnImportAll"/>
+                <Button x:Name="ExtAll" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="Tout ramener" Height="24" Padding="6,0" FontSize="11" Click="OnImportAll" ToolTip="Ferme ces sessions dans leur terminal et les reprend ici"/>
                 <TextBlock x:Name="ExtTitle" Style="{StaticResource Section}" Margin="2,4,0,4"/>
               </DockPanel>
               <StackPanel x:Name="ExtList"/>

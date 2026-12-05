@@ -309,6 +309,7 @@ public sealed class SettingsWindow : Screen
                 var ic = new TextBlock { Text = "\uE192", FontFamily = PaletteWindow.Icons, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
                 var login = Ui.Btn("", (_, _) => new AuthWindow(main).ShowDialog()); login.Content = Ui.Row(ic, new TextBlock { Text = "Se connecter à Claude…", VerticalAlignment = VerticalAlignment.Center });
                 login.HorizontalAlignment = HorizontalAlignment.Left; blocks.Add(login); break;
+            case "Général": blocks.Add(NativeEngine()); break;
             case "Sessions": rtkState = Ui.Hint(""); rtkState.Margin = new Thickness(4, 6, 0, 0); blocks.Add(rtkState); _ = RenderRtk(); break;
             case "Qualité du code":
                 sonarState = Ui.Hint(""); sonarState.Margin = new Thickness(4, 6, 0, 0); blocks.Add(sonarState); _ = RenderSonar();
@@ -554,6 +555,26 @@ public sealed class SettingsWindow : Screen
         return two;
     }
 
+    // Moteur de l'app native : séparé de CSM normal (port, données) ; option compte Claude séparé
+    UIElement NativeEngine()
+    {
+        var p = new StackPanel();
+        var title = new TextBlock { Text = "MOTEUR DE L'APP NATIVE", FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) }; title.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        p.Children.Add(title);
+        p.Children.Add(Ui.Hint($"L'app native a son propre serveur (port {main.server.Port}) et ses propres données ({main.server.DataDir}) : sessions, réglages, coffre et mémoire à part. Elle tourne en même temps que CSM normal sans le gêner."));
+        var sep = new CheckBox { IsChecked = NativeConfig.SeparateAccount, Margin = new Thickness(0, 10, 0, 0), Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = $"Compte Claude séparé : les sessions de l'app native utilisent leur propre connexion à Claude ({NativeConfig.ClaudeDir}), indépendante de CSM normal et du terminal." } };
+        var hint = Ui.Hint(""); hint.Margin = new Thickness(0, 6, 0, 0);
+        var restart = Ui.Btn("Redémarrer le moteur du natif", async (_, _) =>
+        {
+            hint.Text = "Redémarrage… les sessions reviennent toutes seules.";
+            await main.Try(async () => { await main.server.UpgradeServer(); main.MarkRestarted(); });
+            hint.Text = NativeConfig.SeparateAccount ? "Moteur relancé avec le compte séparé : connecte-le (Réglages › Quotas › Se connecter à Claude)." : "Moteur relancé.";
+        });
+        restart.HorizontalAlignment = HorizontalAlignment.Left; restart.Margin = new Thickness(0, 10, 0, 0);
+        sep.Click += (_, _) => { NativeConfig.SeparateAccount = sep.IsChecked == true; hint.Text = "Pris en compte au prochain démarrage du moteur : « Redémarrer le moteur du natif »."; };
+        p.Children.Add(sep); p.Children.Add(restart); p.Children.Add(hint);
+        return SettingsParts.CardOf(p);
+    }
     // Diagnostic (loadDiag de l'app web) : rapport lisible, Actualiser, Copier pour une issue GitHub
     UIElement Diag()
     {
