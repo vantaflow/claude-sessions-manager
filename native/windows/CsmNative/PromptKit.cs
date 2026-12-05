@@ -204,7 +204,8 @@ public partial class MainWindow
         StaleBar.Visibility = stale ? Visibility.Visible : Visibility.Collapsed;
         // serveur plus ancien que l'app : c'est souvent celui de Claude Sessions (CSM normal) pas encore mis à jour ; le
         // redémarrer relancerait le même code, il faut d'abord le mettre à jour
-        var older = Version.TryParse(srv, out var sv) && sv < app;
+        // comparaison sur 3 parties : la version de l'app a 4 parties (3.99.46.0) et 3.99.46 < 3.99.46.0 pour .NET
+        var older = Version.TryParse(srv, out var sv) && new Version(sv.Major, sv.Minor, Math.Max(0, sv.Build)) < new Version(app.Major, app.Minor, Math.Max(0, app.Build));
         // l'app contient son propre serveur : elle le met à jour elle-même (une tentative par version du serveur et par
         // lancement : si un CSM normal plus ancien reprend la main, le bandeau dit de le mettre à jour)
         if (older && CsmServer.HasOwnServer && upgradeTried != srv)
