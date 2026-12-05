@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.43] — 2026-12-05
+### Ajouté (app native Windows)
+- Le natif met à jour le serveur lui-même, sans CSM normal : quand le serveur en service est plus ancien que l'app, il l'arrête proprement (sessions mémorisées) et relance le serveur qu'il embarque, de la même version. Jamais pendant qu'une session travaille ou attend une réponse (nouvel essai toutes les 30 s) ; une seule tentative : si un CSM normal plus ancien reprend la main, le bandeau dit de le mettre à jour.
 ## [3.99.42] — 2026-12-05
 ### Corrigé (app native Windows)
 - Bandeau « le serveur tourne une autre version » : quand le serveur est plus ancien que l'app native (Claude Sessions pas encore mis à jour), il indique de mettre Claude Sessions à jour ; sinon, où cliquer pour redémarrer le serveur. Il ne cite plus la commande « csm restart », absente quand Claude Sessions est installé comme app.

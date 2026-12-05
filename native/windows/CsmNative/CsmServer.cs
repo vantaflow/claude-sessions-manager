@@ -164,6 +164,24 @@ public sealed class CsmServer : IAsyncDisposable
         Process.Start(psi);
     }
 
+    // L'app contient-elle son propre serveur (version publiée, pas le serveur du dépôt en développement) ?
+    public static bool HasOwnServer => string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CSM_SERVER_JS")) && typeof(CsmServer).Assembly.GetManifestResourceInfo("server.zip") != null;
+    // Serveur plus ancien que l'app : arrêté proprement (/api/shutdown : sessions ouvertes mémorisées, comme l'app
+    // Electron), puis remplacé par le serveur embarqué de la même version que l'app. Les sessions reviennent seules.
+    public async Task UpgradeServer()
+    {
+        Log($"serveur {Version} plus ancien que l'app : remplacé par le serveur embarqué");
+        try { await Api(HttpMethod.Post, "/api/shutdown"); } catch { /* déjà en train de s'arrêter */ }
+        for (var i = 0; i < 100 && await Alive(); i++) await Task.Delay(200);
+        if (await Alive())
+        {
+            // ne s'arrête pas : processus du serveur (server.pid) arrêté
+            try { if (int.TryParse(File.ReadAllText(Path.Combine(DataDir, "server.pid")).Trim(), out var pid)) Process.GetProcessById(pid).Kill(); } catch { }
+            for (var i = 0; i < 75 && await Alive(); i++) await Task.Delay(200);
+        }
+        await EnsureRunningAsync();
+    }
+
     // Extrait le serveur embarqué (une fois par version de l'app) ; null si l'exécutable n'en contient pas.
     static int CountFiles(string dir) => Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Count(f => !f.EndsWith(".ok", StringComparison.Ordinal));
     static bool forceExtract; // serveur embarqué qui ne démarre pas : extrait de nouveau au second essai
