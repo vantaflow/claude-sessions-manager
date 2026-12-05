@@ -199,7 +199,12 @@ public partial class MainWindow
         string srv; try { srv = (string?)(await server.Api(HttpMethod.Get, "/api/version"))?["version"] ?? ""; } catch { srv = ""; }
         var stale = srv != expected;
         StaleBar.Visibility = stale ? Visibility.Visible : Visibility.Collapsed;
-        if (stale) StaleMsg.Text = $"Le serveur tourne {(srv.Length > 0 ? "la version " + srv : "une ancienne version")} (application : {expected}) : certaines fonctions ne marchent pas. Redémarrer le relance avec le bon code ; les sessions ouvertes reviennent toutes seules : icône de Claude Sessions dans la zone de notification › « Redémarrer le serveur » (ou « csm restart » si le serveur est installé en ligne de commande).";
+        // serveur plus ancien que l'app : c'est souvent celui de Claude Sessions (CSM normal) pas encore mis à jour ; le
+        // redémarrer relancerait le même code, il faut d'abord le mettre à jour
+        var older = Version.TryParse(srv, out var sv) && sv < app;
+        if (stale) StaleMsg.Text = older
+            ? $"Le serveur tourne la version {srv}, plus ancienne que l'app native ({expected}) : certaines fonctions ne marchent pas. C'est en général celui de Claude Sessions (CSM normal) : mets-le à jour (icône dans la zone de notification › « Rechercher des mises à jour », puis « Quitter et installer »). Les sessions reviennent toutes seules."
+            : $"Le serveur tourne {(srv.Length > 0 ? "la version " + srv : "une ancienne version")} (application : {expected}) : certaines fonctions ne marchent pas. Redémarre-le : icône de Claude Sessions dans la zone de notification › « Redémarrer le serveur » ; les sessions ouvertes reviennent toutes seules.";
     }
     // ---- connexion de Claude Code (comme public/auth.js) : bandeau quand elle expire bientôt, notification une fois par jour
     JsonObject? auth;
