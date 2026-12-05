@@ -61,7 +61,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 45 | État RTK / Sonar | settings.js:125-131, 260-270 | ✅ 3.99.35 : état RTK (Sessions) et moteur Sonar (Qualité du code), Réessayer |
 | 46 | Tester notification et son | settings.js:168-186 | ✅ 3.99.24 |
 | 47 | Éditeurs installés (/api/editors) | settings.js:192-196 | ✅ 3.99.35 : liste des éditeurs installés, commande personnalisée seulement si choisie |
-| 48 | Diagnostic et Journaux lisibles | settings.js:349-386 | ⬜ |
+| 48 | Diagnostic et Journaux lisibles | settings.js:349-386 | ✅ 3.99.35 : rapport lisible, Actualiser, Copier le rapport ; journal filtrable, erreurs en couleur |
 | 49 | Usage de Claude (indicateurs, graphiques, prévision) | dashboard.js | ⬜ |
 | 50 | Fenêtre Skills (recherche, groupes, raccourcis, arguments) | skills.js:44-85 | ✅ 3.99.34 : recherche par mots, groupes (personnels, plugins, dossier), raccourcis ⌨ et Ctrl+Maj+1…9, arguments, commande, description dépliable |
 | 51 | Bienvenue (vérification de l'installation), accueil mémoire IA | settings.js:655-712 | ✅ 3.99.34 : Claude Code installé / connecté, git, Copier la commande, Se connecter, Vérifier de nouveau ; annonce de la mémoire IA (Compris / Couper) |
