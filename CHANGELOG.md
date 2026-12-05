@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.24] — 2026-12-05
+### Corrigé (app native Windows : fonctions cassées)
+- Extensions : la case « Activer » désactivait l'extension (mauvais champ envoyé) ; page refaite comme l'app web (provenance, description ou compteurs, « Mettre à jour » seulement pour une extension importée par lien, « Supprimer » seulement si elle n'est pas fournie par un plugin, erreur affichée).
+- Synchronisation : « Créer un code » et « Activer » n'activaient pas la synchro ; refaite comme l'app web (guide de première utilisation, code masqué avec Afficher / Copier, Synchroniser maintenant, Désactiver, état détaillé).
+- Skills : « Lancer » tapait /nom au lieu de la commande exacte (/plugin:nom pour un skill de plugin).
+- Verrouillage : « Verrouiller maintenant » ouvrait la boîte de mot de passe ; le ticket de déverrouillage n'était pas gardé (routes d'une session déverrouillée refusées) ; ajout de Changer / Retirer le mot de passe et du reverrouillage automatique (fenêtre réduite, inactivité).
+- Notifications : « Ne pas déranger », notifications, son et rappels n'étaient pas appliqués ; son synthétisé comme l'app web, boutons Tester le son / Tester la notification.
+
 ## [3.99.23] — 2026-12-05
 ### Corrigé (app native Windows)
 - Mise à jour automatique comme l'app Electron : la nouvelle version est téléchargée et vérifiée dès qu'elle est trouvée, puis installée toute seule dès que la fenêtre est en arrière-plan ou l'ordinateur inactif depuis 5 min (jamais pendant qu'une session travaille), ou en quittant l'app. Le réglage « redémarrer tout seul » est actif par défaut (avant : il fallait qu'il soit explicitement activé, il ne l'était jamais) ; raisons d'attente notées dans update.log.

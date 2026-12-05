@@ -68,6 +68,22 @@ static class SelfTest
             var renamed = (await server.Api(HttpMethod.Get, "/api/sessions"))?.AsArray().FirstOrDefault(x => (string?)x?["id"] == id);
             if ((string?)renamed?["name"] != "natif-renommée") throw new Exception("renommage non appliqué");
             Say("ok : renommage");
+            // verrouillage (comme public/lock.js) : sans ticket, changer le mot de passe exige l'actuel ; avec le ticket
+            // reçu au déverrouillage (en-tête X-CSM-Unlock), c'est permis ; puis mot de passe retiré
+            await server.Api(HttpMethod.Post, $"/api/sessions/{id}/lock", new { password = "abcd" });
+            var refused = false;
+            try { await server.Api(HttpMethod.Post, $"/api/sessions/{id}/lock", new { password = "efgh" }); } catch { refused = true; }
+            if (!refused) throw new Exception("verrouillage : changement sans ticket accepté");
+            var ticket = new TaskCompletionSource<string>();
+            server.Raw += m => { if ((string?)m["t"] == "unlock-result" && (string?)m["id"] == id && (bool?)m["ok"] == true) ticket.TrySetResult((string?)m["ticket"] ?? ""); };
+            await server.SendAsync(new { t = "unlock", id, password = "abcd" });
+            var tk = await ticket.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            lock (server.Tickets) server.Tickets[id] = tk;
+            await server.Api(HttpMethod.Post, $"/api/sessions/{id}/lock", new { password = "efgh" });
+            Say("ok : verrouillage, ticket de déverrouillage accepté (X-CSM-Unlock)");
+            await server.Api(HttpMethod.Post, $"/api/sessions/{id}/unlock-remove", new { password = "efgh" });
+            lock (server.Tickets) server.Tickets.Remove(id);
+            Say("ok : mot de passe retiré");
             await server.Api(HttpMethod.Delete, $"/api/sessions/{id}?here=1");
             var after = (await server.Api(HttpMethod.Get, "/api/sessions"))?.AsArray().Any(x => (string?)x?["id"] == id);
             if (after == true) throw new Exception("session encore là après Fermer");

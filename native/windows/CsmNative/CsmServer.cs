@@ -269,10 +269,19 @@ public sealed class CsmServer : IAsyncDisposable
     public Task Resize(string id, int cols, int rows) => SendAsync(new { t = "resize", id, cols, rows });
     public Task Shown(IEnumerable<string> ids) => SendAsync(new { t = "shown", ids = ids.ToArray() });
 
+    // tickets des sessions déverrouillées dans cette fenêtre (comme public/lock.js) : joints à chaque requête par
+    // X-CSM-Unlock, sinon les routes protégées d'une session verrouillée (git, export, file…) sont refusées
+    public readonly Dictionary<string, string> Tickets = [];
+    void AddUnlock(HttpRequestMessage req)
+    {
+        lock (Tickets) if (Tickets.Count > 0) req.Headers.TryAddWithoutValidation("X-CSM-Unlock", string.Join(",", Tickets.Select(kv => $"{kv.Key}:{kv.Value}")));
+    }
+
     public async Task<JsonNode?> Api(HttpMethod method, string path, object? body = null)
     {
         using var req = new HttpRequestMessage(method, path);
         if (body != null) req.Content = JsonContent.Create(body);
+        AddUnlock(req);
         using var r = await http.SendAsync(req, cts.Token);
         var txt = await r.Content.ReadAsStringAsync();
         JsonNode? j = null;
@@ -284,7 +293,9 @@ public sealed class CsmServer : IAsyncDisposable
     // envoi d'un fichier brut (import .csmx : /api/transfer/upload)
     public async Task Upload(string path, HttpContent content)
     {
-        using var r = await http.PostAsync(path, content, cts.Token);
+        using var req = new HttpRequestMessage(HttpMethod.Post, path) { Content = content };
+        AddUnlock(req);
+        using var r = await http.SendAsync(req, cts.Token);
         if (!r.IsSuccessStatusCode) throw new InvalidOperationException((string?)JsonNode.Parse(await r.Content.ReadAsStringAsync())?["error"] ?? r.ReasonPhrase);
     }
 

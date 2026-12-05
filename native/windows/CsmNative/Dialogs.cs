@@ -224,20 +224,23 @@ static class Dialogs
     // Verrouiller par mot de passe : contenu masqué, saisie bloquée, la session continue de tourner
     public static async Task Lock(MainWindow owner, SessionItem it)
     {
-        var w = Ui.Dialog(owner, "Verrouiller", 480);
+        // comme public/lock.js (setPassword) : actuel demandé seulement si la session n'est pas déverrouillée ici
+        var needCurrent = it.Locked && !owner.HasTicket(it.Id);
+        var title = it.Locked ? $"Changer le mot de passe — {it.Name}" : $"Verrouiller « {it.Name} »";
+        var w = Ui.Dialog(owner, title, 480);
         var current = new PasswordBox(); var pw = new PasswordBox(); var pw2 = new PasswordBox(); var hint = Ui.Box();
-        var body = Ui.Body(Ui.H2("Verrouiller"),
+        var body = Ui.Body(Ui.H2(title),
             Ui.Hint("Le contenu de la session est masqué et sa saisie bloquée tant qu'elle n'est pas déverrouillée. Elle continue de tourner. Attention : le mot de passe ne peut pas être récupéré."));
-        if (it.Locked) { body.Children.Add(Ui.Label("Mot de passe actuel")); body.Children.Add(current); }
+        if (needCurrent) { body.Children.Add(Ui.Label("Mot de passe actuel")); body.Children.Add(current); }
         body.Children.Add(Ui.Label("Mot de passe")); body.Children.Add(pw);
         body.Children.Add(Ui.Label("Confirmer le mot de passe")); body.Children.Add(pw2);
         body.Children.Add(Ui.Label("Indice (facultatif, visible sur l'écran de verrouillage)")); body.Children.Add(hint);
         var err = Ui.Hint(""); err.Foreground = Ui.R("Warn"); body.Children.Add(err);
         var ok = Ui.Btn("Valider", async (_, _) =>
         {
-            if (pw.Password.Length < 4) { err.Text = "mot de passe trop court (4 caractères minimum)"; return; }
+            if (pw.Password.Length < 4) { err.Text = "4 caractères minimum."; return; }
             if (pw.Password != pw2.Password) { err.Text = "Les deux mots de passe ne correspondent pas."; return; }
-            try { await owner.server.Api(HttpMethod.Post, $"/api/sessions/{it.Id}/lock", new { password = pw.Password, current = current.Password, hint = hint.Text }); w.DialogResult = true; }
+            try { await owner.server.Api(HttpMethod.Post, $"/api/sessions/{it.Id}/lock", new { password = pw.Password, current = current.Password, hint = hint.Text.Trim() }); w.DialogResult = true; owner.Purge(it.Id); }
             catch (Exception e) { err.Text = e.Message; }
         }, "Primary");
         ok.IsDefault = true;
@@ -248,6 +251,28 @@ static class Dialogs
         await Task.CompletedTask;
     }
 
+    // Retirer le mot de passe (comme public/lock.js removePassword) : mot de passe actuel, puis /unlock-remove
+    public static async Task RemovePassword(MainWindow owner, SessionItem it)
+    {
+        if (!it.Locked) return;
+        var title = $"Retirer le mot de passe — {it.Name}";
+        var w = Ui.Dialog(owner, title, 480);
+        var current = new PasswordBox();
+        var body = Ui.Body(Ui.H2(title));
+        body.Children.Add(Ui.Label("Mot de passe actuel")); body.Children.Add(current);
+        var err = Ui.Hint(""); err.Foreground = Ui.R("Warn"); body.Children.Add(err);
+        var ok = Ui.Btn("Valider", async (_, _) =>
+        {
+            try { await owner.server.Api(HttpMethod.Post, $"/api/sessions/{it.Id}/unlock-remove", new { password = current.Password }); w.DialogResult = true; }
+            catch (Exception e) { err.Text = e.Message; }
+        }, "Primary");
+        ok.IsDefault = true;
+        var cancel = Ui.Btn("Annuler"); cancel.IsCancel = true;
+        body.Children.Add(Ui.Footer(cancel, ok));
+        w.Content = body; w.Loaded += (_, _) => current.Focus();
+        w.ShowDialog();
+        await Task.CompletedTask;
+    }
     // Ramener dans csm une session ouverte dans un terminal : Déplacer ou Copier
     public static string? ImportMode(Window owner, string title, int busy)
     {

@@ -188,13 +188,15 @@ public sealed class SkillsWindow : Screen
                 foreach (var s in arr.OfType<JsonObject>())
                 {
                     var name = (string?)s["name"] ?? "";
+                    // commande exacte donnée par le serveur (lib/skills.js) : /plugin:nom pour un skill de plugin
+                    var cmd = (string?)s["command"] is { Length: > 0 } c0 ? c0 : "/" + name;
                     var p = new StackPanel();
-                    var nm = new TextBlock { Text = "/" + name, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center }; nm.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+                    var nm = new TextBlock { Text = cmd, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center }; nm.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
                     var src = new TextBlock { Text = "  " + ((string?)s["source"] ?? (string?)s["plugin"] ?? ""), FontSize = 11, VerticalAlignment = VerticalAlignment.Center }; src.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
                     p.Children.Add(Ui.Row(nm, src));
                     var ds = new TextBlock { Text = (string?)s["description"] ?? "", FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) }; ds.SetResourceReference(TextBlock.ForegroundProperty, "Dim");
                     p.Children.Add(ds);
-                    var run = Ui.Btn("Lancer", async (_, _) => { if (main.Current is { } cur) { await main.server.Input(cur.Id, "/" + name + " "); Close(); } }); run.Height = 28; run.Padding = new Thickness(12, 0, 12, 0);
+                    var run = Ui.Btn("Lancer", async (_, _) => { if (main.Current is { } cur) { await main.server.Input(cur.Id, cmd + " "); Close(); } }); run.Height = 28; run.Padding = new Thickness(12, 0, 12, 0);
                     var row = new DockPanel(); DockPanel.SetDock(run, Dock.Right); run.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(run); p.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(p);
                     var card = Card(row, 10); card.Margin = new Thickness(0, 0, 0, 4); card.CornerRadius = new CornerRadius(8); card.Padding = new Thickness(12, 9, 12, 9);
                     list.Children.Add(card);

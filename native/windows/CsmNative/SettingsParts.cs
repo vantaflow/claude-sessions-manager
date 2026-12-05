@@ -69,18 +69,35 @@ static class SettingsParts
             try
             {
                 var r = await main.server.Api(HttpMethod.Get, "/api/extensions");
-                foreach (var e in (r as JsonArray ?? r?["list"] as JsonArray ?? r?["extensions"] as JsonArray ?? []).OfType<JsonObject>())
+                // comme public/extensions.js (renderList) : case = { on } ; provenance ; description ou compteurs ;
+                // « Mettre à jour » seulement si importée par lien (url) ; « Supprimer » seulement si removable
+                foreach (var e in (r as JsonArray ?? []).OfType<JsonObject>())
                 {
-                    var id = (string?)e["id"]; var on = (bool?)e["enabled"] != false;
-                    var what = string.Join(" · ", new[] { (e["templates"] as JsonArray)?.Count > 0 ? $"{(e["templates"] as JsonArray)!.Count} modèle(s)" : "", (e["prompts"] as JsonArray)?.Count > 0 ? $"{(e["prompts"] as JsonArray)!.Count} prompt(s)" : "", (e["types"] as JsonArray)?.Count > 0 ? "type de session" : "", (e["secrets"] as JsonArray)?.Count > 0 ? "secret demandé" : "" }.Where(x => x.Length > 0));
-                    var toggle = new CheckBox { Content = "Activée", IsChecked = on, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-                    toggle.Click += async (_, _) => await main.Try(() => main.server.Api(HttpMethod.Post, $"/api/extensions/{id}/enabled", new { enabled = toggle.IsChecked == true }));
-                    var upd = Ui.Btn("Mettre à jour", async (_, _) => { if ((string?)e["source"] is { Length: > 0 } src) { await main.Try(() => main.server.Api(HttpMethod.Post, "/api/extensions", new { url = src })); await Load(); } });
-                    upd.IsEnabled = !string.IsNullOrEmpty((string?)e["source"]);
-                    var del = Ui.Btn("Supprimer", async (_, _) => { if (MessageBox.Show(owner, $"Supprimer l'extension « {e["name"]} » ?", "Extensions", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { await main.Try(() => main.server.Api(HttpMethod.Delete, $"/api/extensions/{id}")); await Load(); } }, "Danger");
-                    list.Children.Add(Card(RowWith(Two($"{e["name"]}  {e["version"]}", what), toggle, upd, del)));
+                    var id = (string?)e["id"]; var name = (string?)e["name"] ?? id;
+                    var err = (string?)e["error"] ?? ""; var url = (string?)e["url"] ?? ""; var from = (string?)e["from"] ?? "";
+                    var c = e["counts"] as JsonObject;
+                    int N(string k) => (int?)c?[k] ?? 0;
+                    var parts = new[] { N("templates") > 0 ? $"{N("templates")} modèle(s)" : "", N("sessionTypes") > 0 ? $"{N("sessionTypes")} type(s) de session" : "", N("prompts") > 0 ? $"{N("prompts")} prompt(s)" : "" }.Where(x => x.Length > 0).ToList();
+                    var origin = from.Length > 0 ? $"reçue de {from}" : url.Length > 0 ? "importée par lien" : (string?)e["source"] ?? "";
+                    var sub = $"{(string?)e["version"]} · {origin}{((bool?)e["toEnable"] == true ? " · désactivée : coche pour l’activer ici" : "")}";
+                    var desc = err.Length > 0 ? $"Invalide : {err}" : (string?)e["description"] is { Length: > 0 } d ? d : string.Join(" · ", parts);
+                    var toggle = new CheckBox { IsChecked = (bool?)e["enabled"] == true, IsEnabled = err.Length == 0, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 10, 0) };
+                    System.Windows.Automation.AutomationProperties.SetName(toggle, $"Activer {name}");
+                    toggle.Click += async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Post, $"/api/extensions/{id}/enabled", new { on = toggle.IsChecked == true })); await Load(); };
+                    var text = new StackPanel();
+                    var head = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                    head.Inlines.Add(new System.Windows.Documents.Run(name + " ") { FontWeight = FontWeights.SemiBold });
+                    var sr = new System.Windows.Documents.Run(sub); sr.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Muted"); sr.FontSize = 12; head.Inlines.Add(sr);
+                    text.Children.Add(head);
+                    if (desc.Length > 0) text.Children.Add(Ui.Hint(desc));
+                    if ((string?)e["description"] is { Length: > 0 } && parts.Count > 0 && err.Length == 0) text.Children.Add(Ui.Hint(string.Join(" · ", parts)));
+                    var left = new DockPanel(); DockPanel.SetDock(toggle, Dock.Left); left.Children.Add(toggle); left.Children.Add(text);
+                    var btns = new List<UIElement>();
+                    if (url.Length > 0) { var upd = Ui.Btn("Mettre à jour", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Post, "/api/extensions", new { url })); await Load(); }); upd.ToolTip = url; btns.Add(upd); }
+                    if ((bool?)e["removable"] == true) btns.Add(Ui.Btn("Supprimer", async (_, _) => { if (MessageBox.Show(owner, $"Supprimer l’extension « {name} » ?", "Extensions", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { await main.Try(() => main.server.Api(HttpMethod.Delete, $"/api/extensions/{id}")); await Load(); } }, "Danger"));
+                    list.Children.Add(Card(RowWith(left, btns.ToArray())));
                 }
-                if (list.Children.Count == 0) list.Children.Add(Ui.Hint("Aucune extension importée."));
+                if (list.Children.Count == 0) list.Children.Add(Ui.Hint("Aucune extension. Importe un fichier .csm.json reçu ou créé pour toi."));
             }
             catch (Exception ex) { list.Children.Add(Ui.Hint(ex.Message)); }
         }
