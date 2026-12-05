@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.42] — 2026-12-05
+### Corrigé (app native Windows)
+- Bandeau « le serveur tourne une autre version » : quand le serveur est plus ancien que l'app native (Claude Sessions pas encore mis à jour), il indique de mettre Claude Sessions à jour ; sinon, où cliquer pour redémarrer le serveur. Il ne cite plus la commande « csm restart », absente quand Claude Sessions est installé comme app.
 ## [3.99.41] — 2026-12-05
 ### Corrigé
 - Tests : le faux serveur de synchro coupe proprement ses connexions en fin de test (un « ECONNRESET » attendu faisait échouer la publication sous Windows). Reprend les 3.99.39 et 3.99.40 (ouverture sur « En cours », focus du terminal au choix d'une session).
