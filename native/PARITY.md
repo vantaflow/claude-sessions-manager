@@ -67,3 +67,5 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Coffre (3.99.8) : PAT par défaut global ; ajout en 3 champs (type cherché, nom = variable sans espace, valeur) ; « Vérifier » pour un secret AZURE_DEVOPS_PAT ; encart « PAT d'un dossier » retiré | vault.js | ✅ | ⬜ |
 | Raccourci Back-office ↗ (3.99.8) : code TOTP du moment calculé avec le secret du coffre, ouvert après le # de /admin | salons.js, lib/vault | ✅ | ⬜ |
 | Barre (3.99.9) : crayon « Renommer » retiré (celui de la liste, le double-clic sur le nom et Ctrl+Alt+R restent) | index.html, app.js | ✅ | ⬜ |
+| Coller une image (Ctrl+V) dans le terminal : PNG enregistré, chemin tapé ; fichiers copiés = leurs chemins (3.99.11) | app.js | ✅ | ⬜ |
+| Filtres de la liste au format web : boutons de même largeur, nombre en couleur de l'état (3.99.11) | app.js, style.css | ✅ | ⬜ |

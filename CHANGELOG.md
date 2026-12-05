@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.11] — 2026-12-05
+### Corrigé (app native Windows)
+- Plus rapide : les messages du serveur (sortie des terminaux, états) ne bloquent plus la réception jusqu'à leur affichage, la liste n'est plus reconstruite toutes les 30 s, la fin des terminaux n'est plus recopiée à chaque morceau de sortie, liste virtualisée.
+- Ctrl+V dans un terminal : une image du presse-papiers (capture d'écran) est collée (PNG enregistré, chemin tapé : Claude la lit) ; des fichiers copiés donnent leurs chemins ; le texte est collé comme avant.
+- Icône de l'app (fenêtres, barre des tâches, zone de notification).
+- Barre de la session : nom et chemin calés à gauche (plus de grand vide avant le titre).
+- Filtres de la liste au format de l'app web : boutons de même largeur, nombre en gras de la couleur de l'état.
+
 ## [3.99.10] — 2026-12-04
 ### Corrigé
 - Barre de la session : plus de trou entre un nom court (« CSM », « docs ») et le chemin ; le nom n'a plus de largeur minimale, le chemin se raccourcit avant lui quand la place manque.

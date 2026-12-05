@@ -76,5 +76,7 @@ public sealed class SessionItem : INotifyPropertyChanged
     public Brush NameBrush => Alive || Status == "starting" ? FgB : DimB;
     public Brush DetailBrush => Status == "working" ? WorkB : Alive ? MutedB : Dim2B;
     public void Update(JsonObject d) { Data = d; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null)); }
+    // toutes les 30 s : seulement le texte « depuis 4 min » (avant : toute la liste reconstruite, groupes compris)
+    public void Tick() { PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Ago))); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Detail))); }
     public event PropertyChangedEventHandler? PropertyChanged;
 }

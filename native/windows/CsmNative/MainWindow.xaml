@@ -61,10 +61,10 @@
           </DockPanel>
           <!-- 4 filtres de même largeur sur 2 lignes ; un clic sur le filtre actif le retire (toutes les sessions) -->
           <UniformGrid x:Name="SideFilters" DockPanel.Dock="Top" Columns="2" Margin="14,0,14,2">
-            <ToggleButton x:Name="FRun" Style="{StaticResource Chip}" FontSize="12" Padding="6,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="En cours" Click="OnFilter" Margin="0,0,3,6" ToolTip="Seulement les sessions lancées (ni arrêtées, ni en pause, ni en veille)"/>
-            <ToggleButton x:Name="FSleep" Style="{StaticResource Chip}" FontSize="12" Padding="6,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="En veille" Click="OnFilter" Margin="3,0,0,6" ToolTip="Sessions arrêtées, en pause ou endormies"/>
-            <ToggleButton x:Name="FWork" Style="{StaticResource Chip}" FontSize="12" Padding="6,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Travaillent" Click="OnFilter" Margin="0,0,3,6"/>
-            <ToggleButton x:Name="FWait" Style="{StaticResource Chip}" FontSize="12" Padding="6,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Attendent" Click="OnFilter" Margin="3,0,0,6"/>
+            <ToggleButton x:Name="FRun" Style="{StaticResource FilterBtn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="En cours" Click="OnFilter" Margin="0,0,3,6" ToolTip="Seulement les sessions lancées (ni arrêtées, ni en pause, ni en veille)"/>
+            <ToggleButton x:Name="FSleep" Style="{StaticResource FilterBtn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="En veille" Click="OnFilter" Margin="3,0,0,6" ToolTip="Sessions arrêtées, en pause ou endormies"/>
+            <ToggleButton x:Name="FWork" Style="{StaticResource FilterBtn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Travaillent" Click="OnFilter" Margin="0,0,3,6"/>
+            <ToggleButton x:Name="FWait" Style="{StaticResource FilterBtn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Attendent" Click="OnFilter" Margin="3,0,0,6"/>
           </UniformGrid>
           <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
           <UniformGrid x:Name="SideFoot" Columns="4" Margin="8">
@@ -87,6 +87,7 @@
             </StackPanel>
           </Border>
           <ListBox x:Name="List" Background="Transparent" BorderThickness="0" Margin="8,0" SelectionChanged="OnSelect"
+                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled" ContextMenuOpening="OnMenu">
             <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
             <ListBox.ItemContainerStyle>
@@ -202,8 +203,8 @@
               <Button x:Name="BtnClose" Style="{StaticResource BarIcon}" Content="&#xE711;" Click="OnClose" AutomationProperties.Name="Fermer"
                       ToolTip="Fermer : retirée de la liste, ici et sur tes autres machines (synchronisée : mémoire et synchro d'abord) ; la conversation reste dans l'Historique (Ctrl+Alt+W)"/>
             </StackPanel>
-            <!-- nom puis chemin à sa droite, sur une ligne, centrés (3.99.8) -->
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <!-- nom puis chemin à sa droite, sur une ligne, centrés en hauteur, calés à gauche (3.99.8) -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
               <TextBlock x:Name="Title" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
               <Border x:Name="BranchBadge" Background="{DynamicResource AccentSoft}" CornerRadius="4" Padding="7,1" Margin="6,0,0,0" Visibility="Collapsed" VerticalAlignment="Center">
                 <TextBlock x:Name="BranchText" Foreground="{DynamicResource Branch}" FontSize="11" FontFamily="{StaticResource MonoFont}"/>

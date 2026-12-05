@@ -155,7 +155,7 @@ jobs:
           $env:CSM_PORT = '17990'; $env:CSM_DATA = "$t\data"
           $env:CSM_CLAUDE = (Get-Command node).Source; $env:CSM_CLAUDE_ARGS = "`"$pwd\test\fake-claude.js`""
           $env:CSM_SECRETS_FILE_ONLY = '1'; $env:CSM_NO_RTK = '1'; $env:CSM_NO_PLUGIN_INSTALL = '1'; $env:CSM_DEFAULT_SYNC_SERVER = 'http://127.0.0.1:9'
-          $env:USERPROFILE = "$t\home"; $env:HOME = "$t\home"; $env:CSM_SELFTEST_LOG = "$t\selftest.log"
+          $env:USERPROFILE = "$t\home"; $env:HOME = "$t\home"; $env:CSM_SELFTEST_LOG = "$t\selftest.log"; $env:CSM_SELFTEST_CLIPBOARD = '1'
           $p = Start-Process out\native\CSM.exe -ArgumentList '--selftest' -PassThru
           $p.WaitForExit(120000) | Out-Null
           Get-Content "$t\selftest.log"

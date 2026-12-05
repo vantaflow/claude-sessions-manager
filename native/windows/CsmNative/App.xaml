@@ -27,6 +27,7 @@
     <FontFamily x:Key="MonoFont">pack://application:,,,/CSM;component/Fonts/#JetBrains Mono, Cascadia Mono, Consolas</FontFamily>
 
     <Style TargetType="Window" x:Key="CsmWindow">
+      <Setter Property="Icon" Value="pack://application:,,,/app.ico"/>
       <Setter Property="Background" Value="{DynamicResource Bg}"/>
       <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
       <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
@@ -201,6 +202,31 @@
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderBrush" Value="{DynamicResource WarnLine}"/>
       <Setter Property="Foreground" Value="{DynamicResource Warn}"/>
+    </Style>
+    <!-- filtres de la liste (comme l'app web) : boutons rectangulaires de même largeur, libellé gris, nombre en gras de
+         la couleur de l'état ; filtre actif surligné -->
+    <Style x:Key="FilterBtn" TargetType="ToggleButton">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="b" Background="Transparent" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="7" Padding="8,0">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Line}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Sel}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Ring}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style x:Key="Chip" TargetType="ToggleButton">
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
