@@ -21,6 +21,7 @@ static class UiState
     public static string? Str(string key) => (string?)data[key];
     public static int? Int(string key) => data[key] is JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
     public static bool Bool(string key) => data[key] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+    public static JsonObject Obj(string key) => data[key] is JsonObject o ? (JsonObject)o.DeepClone() : [];
     public static List<string?> List(string key) => (data[key] as JsonArray)?.Select(x => (string?)x).ToList() ?? [];
 
     public static void Set(string key, JsonNode? value)

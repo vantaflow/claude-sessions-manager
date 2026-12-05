@@ -63,7 +63,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 47 | Éditeurs installés (/api/editors) | settings.js:192-196 | ⬜ |
 | 48 | Diagnostic et Journaux lisibles | settings.js:349-386 | ⬜ |
 | 49 | Usage de Claude (indicateurs, graphiques, prévision) | dashboard.js | ⬜ |
-| 50 | Fenêtre Skills (recherche, groupes, raccourcis, arguments) | skills.js:44-85 | ⬜ |
+| 50 | Fenêtre Skills (recherche, groupes, raccourcis, arguments) | skills.js:44-85 | ✅ 3.99.34 : recherche par mots, groupes (personnels, plugins, dossier), raccourcis ⌨ et Ctrl+Maj+1…9, arguments, commande, description dépliable |
 | 51 | Bienvenue (vérification de l'installation), accueil mémoire IA | settings.js:655-712 | ⬜ |
 | 52 | Vue d'un salon de collaboration | salons.js:265-295 | ⬜ |
 | 53 | Session d'extension en mode Affichage par défaut | extensions.js:137 | ✅ 3.99.32 : Affichage par défaut, Terminal mémorisé par session |

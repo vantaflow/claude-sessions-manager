@@ -686,7 +686,7 @@ public partial class MainWindow : Window
             var mods = (D(0x11) ? ModifierKeys.Control : 0) | (D(0x12) ? ModifierKeys.Alt : 0) | (D(0x10) ? ModifierKeys.Shift : 0);
             var k = KeyInterop.KeyFromVirtualKey((int)msg.wParam);
             // AltGr (Alt droit) = Ctrl+Alt sous Windows : ses caractères (@ # € [ ] …) ne sont pas des raccourcis
-            var app = (mods == (ModifierKeys.Control | ModifierKeys.Alt) && !D(0xA5)) || (mods == ModifierKeys.Control && k is Key.K or Key.OemComma or Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract or Key.D0 or Key.NumPad0) || (mods == (ModifierKeys.Control | ModifierKeys.Shift) && k == Key.F);
+            var app = (mods == (ModifierKeys.Control | ModifierKeys.Alt) && !D(0xA5)) || (mods == ModifierKeys.Control && k is Key.K or Key.OemComma or Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract or Key.D0 or Key.NumPad0) || (mods == (ModifierKeys.Control | ModifierKeys.Shift) && (k == Key.F || k is >= Key.D1 and <= Key.D9));
             if (app && k is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift))
             {
                 handled = true;
@@ -1349,6 +1349,7 @@ public partial class MainWindow : Window
         if (mods == ModifierKeys.Control && key == Key.K) { OnPalette(this, new RoutedEventArgs()); return true; }
         if (mods == ModifierKeys.Control && key == Key.OemComma) { OnSettings(this, new RoutedEventArgs()); return true; }
         if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.F) { new SearchWindow(this).Show(); return true; }
+        if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key is >= Key.D1 and <= Key.D9) { await SkillsWindow.RunSlot(this, key - Key.D0); return true; } // skill rangé sur Ctrl+Maj+n
         if (mods != (ModifierKeys.Control | ModifierKeys.Alt)) return false;
         var list = Sorted(); // ordre de la liste, filtre ignoré (comme sorted() de l'app web)
         var idx = Current is { } cur0 ? list.FindIndex(x => x.Id == cur0.Id) : -1;

@@ -103,47 +103,7 @@ public sealed class UsageWindow : Screen
 public sealed class ToggleButtonEx : System.Windows.Controls.Primitives.ToggleButton { }
 
 // ------------------------------------------------------------------ Skills disponibles
-public sealed class SkillsWindow : Screen
-{
-    public SkillsWindow(MainWindow owner) : base(owner, "Skills disponibles", 760, 720)
-    {
-        var list = new StackPanel { Margin = new Thickness(0) };
-        var title = new TextBlock { Text = "Skills disponibles", FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        var close = Ui.CloseBtn(this); var hd = new DockPanel(); DockPanel.SetDock(close, Dock.Right); hd.Children.Add(close); hd.Children.Add(title);
-        var hint = new TextBlock { Text = "Tous les skills que Claude Code peut lancer dans CSM : les tiens, ceux des plugins activés et ceux du dossier de la session active. Lancer écrit /nom dans la session active : ajoute ta demande puis Entrée.", FontSize = 12, LineHeight = 18, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
-        hint.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        var body = new StackPanel(); body.Children.Add(hint); body.Children.Add(list);
-        var root = new DockPanel(); var hb = Ui.Band(hd, 18, 14); DockPanel.SetDock(hb, Dock.Top); root.Children.Add(hb);
-        root.Children.Add(new ScrollViewer { Content = new Border { Padding = new Thickness(18, 14, 18, 18), Child = body }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        Content = root;
-        Loaded += async (_, _) =>
-        {
-            try
-            {
-                var r = await main.server.Api(HttpMethod.Get, $"/api/skills{(main.Current is { } c ? "?session=" + c.Id : "")}");
-                var arr = r as JsonArray ?? r?["skills"] as JsonArray ?? [];
-                foreach (var s in arr.OfType<JsonObject>())
-                {
-                    var name = (string?)s["name"] ?? "";
-                    // commande exacte donnée par le serveur (lib/skills.js) : /plugin:nom pour un skill de plugin
-                    var cmd = (string?)s["command"] is { Length: > 0 } c0 ? c0 : "/" + name;
-                    var p = new StackPanel();
-                    var nm = new TextBlock { Text = cmd, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center }; nm.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
-                    var src = new TextBlock { Text = "  " + ((string?)s["source"] ?? (string?)s["plugin"] ?? ""), FontSize = 11, VerticalAlignment = VerticalAlignment.Center }; src.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-                    p.Children.Add(Ui.Row(nm, src));
-                    var ds = new TextBlock { Text = (string?)s["description"] ?? "", FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) }; ds.SetResourceReference(TextBlock.ForegroundProperty, "Dim");
-                    p.Children.Add(ds);
-                    var run = Ui.Btn("Lancer", async (_, _) => { if (main.Current is { } cur) { await main.server.Input(cur.Id, cmd + " "); Close(); } }); run.Height = 28; run.Padding = new Thickness(12, 0, 12, 0);
-                    var row = new DockPanel(); DockPanel.SetDock(run, Dock.Right); run.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(run); p.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(p);
-                    var card = Card(row, 10); card.Margin = new Thickness(0, 0, 0, 4); card.CornerRadius = new CornerRadius(8); card.Padding = new Thickness(12, 9, 12, 9);
-                    list.Children.Add(card);
-                }
-                if (arr.Count == 0) list.Children.Add(Ui.Hint("Aucun skill."));
-            }
-            catch (Exception e) { list.Children.Add(Ui.Hint(e.Message)); }
-        };
-    }
-}
+// (fenêtre Skills : Skills.cs)
 
 // ------------------------------------------------------------------ Bienvenue (premier lancement)
 public sealed class WelcomeWindow : Screen
