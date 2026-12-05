@@ -19,7 +19,7 @@ public sealed class NewSessionWindow : Window
 
     public JsonNode? Result { get; private set; }
     readonly MainWindow main;
-    readonly ComboBox tpl = new() { MinWidth = 200 }, group, model, mode, q5, q7;
+    readonly ComboBox group, model, mode, q5, q7;
     readonly TextBox cwd = Ui.Box(), name = Ui.Box(), prompt = Ui.Box("", true, 3), extra = Ui.Box(), branch = Ui.Box();
     readonly CheckBox worktree = new() { Content = "Travailler dans un worktree git dédié (nouvelle branche, sans toucher au dépôt principal)" };
     readonly CheckBox remote = new() { Content = "Accessible depuis l'app Claude (téléphone) et claude.ai/code — Remote Control de Claude Code" };
@@ -29,7 +29,19 @@ public sealed class NewSessionWindow : Window
     readonly TextBlock wtInfo = Ui.Hint("");
     readonly TextBlock namePh = new();
     readonly WrapPanel recent = new() { Margin = new Thickness(0, 6, 0, 0) };
-    JsonArray templates = [];
+    // modèles : les miens (/api/templates) et ceux des extensions activées (/api/extensions/templates), en cartes
+    readonly List<(string Id, string Name, string Desc, string Group, JsonObject Data)> tpls = [];
+    string tplSel = "", tplFilter = "all", tplQuery = "";
+    readonly UniformGrid tplCards = new() { Columns = 3 }; // cartes sur toute la largeur, 3 par ligne
+    readonly WrapPanel tplFilters = new() { Margin = new Thickness(0, 0, 0, 8) };
+    readonly TextBox tplSearch = Ui.Box();
+    UIElement? searchBox;
+    readonly StackPanel tplSection = new() { Visibility = Visibility.Collapsed };
+    // champ d'un modèle d'extension (« Numéros des points »…) : sa valeur remplace {input} dans le premier message
+    readonly StackPanel inputRow = new() { Visibility = Visibility.Collapsed };
+    readonly TextBlock inputLbl = Ui.Label("Valeur", 6);
+    readonly TextBox input = Ui.Box();
+    readonly TextBlock inputPh = new();
     string type = "";
 
     public NewSessionWindow(MainWindow owner, string? defaultGroup)
@@ -57,7 +69,6 @@ public sealed class NewSessionWindow : Window
         wtBox.Children.Add(Ui.Row(new TextBlock { Text = "Branche", Foreground = Ui.R("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, branch));
         branch.Width = 280; branch.FontFamily = (System.Windows.Media.FontFamily)FindResource("MonoFont");
         wtBox.Children.Add(wtInfo);
-        tpl.SelectionChanged += (_, _) => ApplyTemplate(tpl.SelectedIndex > 0 ? templates[tpl.SelectedIndex - 1] as JsonObject : null);
 
         var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) }); grid.ColumnDefinitions.Add(new ColumnDefinition());
         void Cell(UIElement e, int row, int col, int span = 1) { while (grid.RowDefinitions.Count <= row) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); Grid.SetRow(e, row); Grid.SetColumn(e, col); Grid.SetColumnSpan(e, span); if (row > 0 && e is FrameworkElement fe) fe.Margin = new Thickness(0, 16, 0, 0); grid.Children.Add(e); }
@@ -68,12 +79,20 @@ public sealed class NewSessionWindow : Window
         recent.Margin = new Thickness(0, 6, 0, 0);
         foreach (var e in recent.Children.OfType<Button>()) { e.Style = Ui.S("Pill"); e.Height = double.NaN; e.Margin = new Thickness(0, 0, 6, 0); }
         var cwdField = new StackPanel(); cwdField.Children.Add(Ui.Label("Dossier de travail", 6)); cwdField.Children.Add(cwdRow); cwdField.Children.Add(recent);
-        Cell(cwdField, 0, 0, 3);
+        // modèles en cartes (comme l'app web) : filtres par provenance, recherche, carte « Session vide »
+        tplSearch.Height = 28; tplSearch.Width = 180; tplSearch.Padding = new Thickness(8, 0, 8, 0); tplSearch.ToolTip = "Chercher un modèle";
+        tplSearch.TextChanged += (_, _) => { tplQuery = tplSearch.Text.Trim(); RenderCards(); };
+        tplSection.Children.Add(Ui.Label("Partir d'un modèle", 6)); tplSection.Children.Add(tplFilters); tplSection.Children.Add(tplCards);
+        Cell(tplSection, 0, 0, 3);
+        Cell(cwdField, 1, 0, 3);
+        input.Height = 36; input.Padding = new Thickness(10, 0, 10, 0);
+        inputRow.Children.Add(inputLbl); inputRow.Children.Add(Ui.Placeholder(input, "", inputPh));
+        Cell(inputRow, 2, 0, 3);
         name.Height = 36; name.Padding = new Thickness(10, 0, 10, 0); group.Height = 36; mode.Height = 36; model.Height = 36; model.Visibility = Visibility.Collapsed;
         var seg = Segmented(model, ModelLabels);
-        Cell(Field("Nom", Ui.Placeholder(name, "", namePh)), 1, 0); Cell(Field("Groupe", group), 1, 2);
+        Cell(Field("Nom", Ui.Placeholder(name, "", namePh)), 3, 0); Cell(Field("Groupe", group), 3, 2);
         var modelField = new StackPanel(); modelField.Children.Add(Ui.Label("Modèle", 6)); modelField.Children.Add(seg); modelField.Children.Add(model);
-        Cell(modelField, 2, 0); Cell(Field("Mode", mode), 2, 2);
+        Cell(modelField, 4, 0); Cell(Field("Mode", mode), 4, 2);
         cwd.TextChanged += (_, _) => namePh.Text = Path.GetFileName(cwd.Text.Trim().TrimEnd('\\', '/'));
 
         var options = new StackPanel();
@@ -90,11 +109,11 @@ public sealed class NewSessionWindow : Window
         options.Children.Add(quota);
         var optBox = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), BorderThickness = new Thickness(1), Child = options };
         optBox.SetResourceReference(Border.BackgroundProperty, "Bar"); optBox.SetResourceReference(Border.BorderBrushProperty, "Line");
-        Cell(optBox, 3, 0, 3);
+        Cell(optBox, 5, 0, 3);
 
         prompt.Height = 70; prompt.Padding = new Thickness(10);
         var promptField = new StackPanel(); promptField.Children.Add(Ui.Label("Premier message (envoyé dès que la session est prête)", 6)); promptField.Children.Add(prompt);
-        Cell(promptField, 4, 0, 3);
+        Cell(promptField, 6, 0, 3);
 
         extra.Height = 36; extra.FontSize = 12; extra.Padding = new Thickness(10, 0, 10, 0); extra.SetResourceReference(Control.FontFamilyProperty, "MonoFont");
         var advBody = Field("Arguments supplémentaires", Ui.Placeholder(extra, "--add-dir ../shared")); advBody.Margin = new Thickness(0, 6, 0, 0);
@@ -102,7 +121,7 @@ public sealed class NewSessionWindow : Window
         advHead.SetResourceReference(TextBlock.ForegroundProperty, "Dim");
         advHead.MouseLeftButtonUp += (_, _) => { var open = advBody.Visibility != Visibility.Visible; advBody.Visibility = open ? Visibility.Visible : Visibility.Collapsed; advHead.Text = (open ? "▾" : "▸") + " Options avancées"; };
         var adv = new StackPanel(); adv.Children.Add(advHead); adv.Children.Add(advBody);
-        Cell(adv, 5, 0, 3);
+        Cell(adv, 7, 0, 3);
 
         var saveTpl = Ui.Btn("Enregistrer comme modèle", async (_, _) => await SaveAsTemplate());
         saveTpl.Margin = new Thickness(0); saveTpl.Height = 36; saveTpl.Background = Brushes.Transparent; saveTpl.SetResourceReference(Control.ForegroundProperty, "Fg2");
@@ -113,10 +132,7 @@ public sealed class NewSessionWindow : Window
         DockPanel.SetDock(go, Dock.Right); foot.Children.Add(go); DockPanel.SetDock(cancel, Dock.Right); foot.Children.Add(cancel);
 
         var title = new TextBlock { Text = "Nouvelle session", FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        var tplLbl = new TextBlock { Text = "Partir d'un modèle", FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }; tplLbl.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        tpl.Height = 32; tpl.MinWidth = 134; tpl.SetResourceReference(Control.BackgroundProperty, "Panel2");
-        var head = new DockPanel();
-        var tplRow = Ui.Row(tplLbl, tpl); DockPanel.SetDock(tplRow, Dock.Right); head.Children.Add(tplRow); head.Children.Add(title);
+        var head = new DockPanel(); head.Children.Add(title);
 
         Content = new ScrollViewer
         {
@@ -128,8 +144,7 @@ public sealed class NewSessionWindow : Window
             cwd.Focus();
             try
             {
-                templates = await main.server.Api(HttpMethod.Get, "/api/templates") as JsonArray ?? [];
-                tpl.ItemsSource = templates.Select(t => (string?)t?["name"] ?? "modèle").Prepend("— aucun —").ToList(); tpl.SelectedIndex = 0;
+                await LoadTemplates();
                 var st = await main.server.Api(HttpMethod.Get, "/api/settings");
                 model.SelectedIndex = Math.Max(0, Array.IndexOf(Models, (string?)st?["defaultModel"] ?? "opus"));
                 mode.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, (string?)st?["defaultMode"] ?? ""));
@@ -169,6 +184,97 @@ public sealed class NewSessionWindow : Window
         host.Child = g; return host;
     }
 
+    async Task LoadTemplates()
+    {
+        tpls.Clear();
+        try
+        {
+            foreach (var x in (await main.server.Api(HttpMethod.Get, "/api/templates") as JsonArray ?? []).OfType<JsonObject>())
+                tpls.Add(((string?)x["id"] ?? "", (string?)x["name"] ?? "modèle", Path.GetFileName(((string?)x["cwd"] ?? "").TrimEnd('\\', '/')), "mine", x));
+        }
+        catch { }
+        try
+        {
+            foreach (var x in (await main.server.Api(HttpMethod.Get, "/api/extensions/templates") as JsonArray ?? []).OfType<JsonObject>())
+                tpls.Add(((string?)x["id"] ?? "", (string?)x["name"] ?? "modèle", (string?)x["description"] ?? "", (string?)x["extName"] ?? "Extension", x));
+        }
+        catch { }
+        tplSection.Visibility = tpls.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RenderCards();
+    }
+
+    // filtres (Tous, Mes modèles, chaque extension) et cartes ; la carte choisie est surlignée
+    void RenderCards()
+    {
+        var groups = tpls.Select(t => t.Group).Distinct().ToList();
+        if (tplFilter != "all" && !groups.Contains(tplFilter)) tplFilter = "all";
+        tplFilters.Children.Clear();
+        if (groups.Count > 1)
+        {
+            tplFilters.Children.Add(Tab("all", "Tous", tpls.Count));
+            foreach (var g in groups) tplFilters.Children.Add(Tab(g, g == "mine" ? "Mes modèles" : g, tpls.Count(t => t.Group == g)));
+        }
+        if (tpls.Count > 6)
+        {
+            // un seul conteneur pour la recherche (un élément WPF n'a qu'un parent) ; focus gardé pendant la frappe
+            searchBox ??= Ui.Placeholder(tplSearch, "Chercher un modèle…");
+            if (searchBox is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 6, 6);
+            var typing = tplSearch.IsKeyboardFocused;
+            tplFilters.Children.Add(searchBox);
+            if (typing) Dispatcher.BeginInvoke(() => { tplSearch.Focus(); tplSearch.CaretIndex = tplSearch.Text.Length; });
+        }
+        tplFilters.Visibility = tplFilters.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        tplCards.Children.Clear();
+        tplCards.Children.Add(Card("", "Session vide", "Dossier et modèle seulement", ""));
+        foreach (var t in tpls.Where(t => (tplFilter == "all" || t.Group == tplFilter) && (tplQuery.Length == 0 || $"{t.Name} {t.Desc} {t.Group}".Contains(tplQuery, StringComparison.OrdinalIgnoreCase))))
+            tplCards.Children.Add(Card(t.Id, t.Name, t.Desc, tplFilter == "all" && t.Group != "mine" ? t.Group : ""));
+    }
+    UIElement Tab(string key, string label, int n)
+    {
+        var on = key == tplFilter;
+        var txt = new TextBlock(); txt.Inlines.Add(new System.Windows.Documents.Run(label + " "));
+        var num = new System.Windows.Documents.Run(n.ToString()) { FontWeight = FontWeights.SemiBold }; num.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Muted"); txt.Inlines.Add(num);
+        var b = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 6), Child = txt, Cursor = System.Windows.Input.Cursors.Hand };
+        b.SetResourceReference(Border.BorderBrushProperty, on ? "Accent" : "Line2");
+        b.SetResourceReference(Border.BackgroundProperty, on ? "AccentSoft" : "Panel2");
+        txt.FontSize = 12;
+        b.MouseLeftButtonUp += (_, _) => { tplFilter = key; RenderCards(); };
+        return b;
+    }
+    UIElement Card(string id, string title, string desc, string badge)
+    {
+        var on = id == tplSel;
+        var p = new StackPanel();
+        p.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (desc.Length > 0) { var d = new TextBlock { Text = desc, FontSize = 11, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis }; d.SetResourceReference(TextBlock.ForegroundProperty, "Muted"); p.Children.Add(d); }
+        if (badge.Length > 0) { var g = new TextBlock { Text = badge, FontSize = 11, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis }; g.SetResourceReference(TextBlock.ForegroundProperty, "Accent"); p.Children.Add(g); }
+        var b = new Border { MinHeight = 54, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(on ? 1.5 : 1), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 8, 8), Child = p, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = desc.Length > 0 ? $"{title}\n{desc}" : title };
+        b.SetResourceReference(Border.BorderBrushProperty, on ? "Accent" : "Line2");
+        b.SetResourceReference(Border.BackgroundProperty, on ? "AccentSoft" : "Panel2");
+        System.Windows.Automation.AutomationProperties.SetName(b, title);
+        b.MouseLeftButtonUp += (_, _) =>
+        {
+            tplSel = id; type = ""; ShowInput(null);
+            if (tpls.FirstOrDefault(t => t.Id == id) is { Data: { } x }) ApplyTemplate(x);
+            RenderCards();
+        };
+        return b;
+    }
+    void ShowInput(JsonObject? inp)
+    {
+        inputRow.Visibility = inp == null ? Visibility.Collapsed : Visibility.Visible; input.Text = "";
+        if (inp == null) return;
+        inputLbl.Text = (string?)inp["label"] ?? "Valeur"; inputPh.Text = (string?)inp["placeholder"] ?? "";
+        Dispatcher.BeginInvoke(() => input.Focus());
+    }
+    // premier message : {input} remplacé par la valeur du champ du modèle ; champ vide = pas de premier message
+    string FirstPrompt()
+    {
+        var p = prompt.Text.Trim();
+        if (inputRow.Visibility != Visibility.Visible || !p.Contains("{input}")) return p;
+        var v = input.Text.Trim();
+        return v.Length > 0 ? p.Replace("{input}", v) : "";
+    }
     void ApplyTemplate(JsonObject? x)
     {
         if (x == null) return;
@@ -179,6 +285,7 @@ public sealed class NewSessionWindow : Window
         extra.Text = (string?)x["extra"] ?? ""; prompt.Text = (string?)x["prompt"] ?? ""; group.Text = (string?)x["group"] ?? "";
         worktree.IsChecked = (bool?)x["worktree"] == true; wtBox.Visibility = worktree.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         type = (string?)x["type"] ?? "";
+        ShowInput(x["input"] as JsonObject);
         var q = x["quotaStop"] as JsonObject;
         q5.SelectedIndex = Math.Max(0, Array.IndexOf(Seuils, ((int?)q?["five"])?.ToString() ?? ""));
         q7.SelectedIndex = Math.Max(0, Array.IndexOf(Seuils, ((int?)q?["seven"])?.ToString() ?? ""));
@@ -213,7 +320,7 @@ public sealed class NewSessionWindow : Window
         {
             ["cwd"] = dir, ["args"] = Args, ["remote"] = remote.IsChecked == true,
             ["name"] = name.Text.Trim().Length > 0 ? name.Text.Trim() : null, ["group"] = group.Text.Trim().Length > 0 ? group.Text.Trim() : null,
-            ["initialPrompt"] = prompt.Text.Trim().Length > 0 ? prompt.Text.Trim() : null, ["type"] = type.Length > 0 ? type : null,
+            ["initialPrompt"] = FirstPrompt() is { Length: > 0 } fp ? fp : null, ["type"] = type.Length > 0 ? type : null,
         };
         try
         {

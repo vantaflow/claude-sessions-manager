@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.18] — 2026-12-05
+### Modifié (app native Windows)
+- Nouvelle session comme l'app web : modèles en cartes (Session vide, mes modèles, modèles des extensions avec leur nom en badge), filtres Tous / Mes modèles / chaque extension avec leur nombre, recherche au-delà de 6 modèles ; champ propre au modèle (« Numéros des points »…) dont la valeur remplace {input} dans le premier message ; type de session de l'extension appliqué.
+- Coller une image (Ctrl+V) comme l'app web : le chemin est collé (collage « bracketed ») et Claude Code l'affiche « [Image #1] » au lieu du chemin en clair.
+- Plus de pastilles arrondies : boutons et badges rectangulaires à coins de 6 px.
+
 ## [3.99.17] — 2026-12-05
 ### Corrigé
 - App native Windows sans l'app Electron : le serveur embarqué est vérifié (nombre de fichiers noté à l'extraction, contrôlé à chaque lancement) et extrait de nouveau s'il est incomplet (« Cannot find module ./lib/ansi » vu en 3.99.11) ; s'il ne démarre pas, nouvel essai, puis la vraie erreur du serveur s'affiche au lieu de « injoignable ».

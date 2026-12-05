@@ -70,3 +70,4 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Coller une image (Ctrl+V) dans le terminal : PNG enregistré, chemin tapé ; fichiers copiés = leurs chemins (3.99.11) | app.js | ✅ | ⬜ |
 | Filtres de la liste au format web : boutons de même largeur, nombre en couleur de l'état (3.99.11) | app.js, style.css | ✅ | ⬜ |
 | Terminal : « Tout en haut » / « Tout en bas » quand la conversation dépasse l'écran (3.99.13) | (natif d'abord) | ✅ | ⬜ |
+| Nouvelle session : modèles en cartes, filtres par provenance, recherche, champ « input » d'un modèle d'extension (3.99.18) | atelier.js, app.js | ✅ | ⬜ |

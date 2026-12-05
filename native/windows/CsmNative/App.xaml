@@ -129,6 +129,7 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- plus de pastilles rondes (3.99.18) : boutons rectangulaires à coins de 6 px, comme le reste de l'app -->
     <Style x:Key="Pill" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Fg2}"/>
       <Setter Property="FontSize" Value="12"/>
@@ -136,7 +137,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="999" Padding="9,3">
+            <Border x:Name="b" Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="6" Padding="9,3">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -261,7 +262,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ToggleButton">
-            <Border x:Name="b" Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="999" Padding="10,3">
+            <Border x:Name="b" Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,3">
               <ContentPresenter/>
             </Border>
             <ControlTemplate.Triggers>
