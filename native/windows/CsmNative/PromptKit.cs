@@ -192,6 +192,8 @@ public partial class MainWindow
     }
     // le serveur survit aux mises à jour de l'app : s'il tourne une autre version, les nouvelles routes manquent
     // (checkServerVersion de l'app web). Version de l'app connue seulement pour une version publiée (3.x).
+    string? upgradeTried;
+    System.Windows.Threading.DispatcherTimer? upgradeTimer;
     internal async Task CheckServerVersion()
     {
         var app = Updater.Current; if (app.Major < 3) { StaleBar.Visibility = Visibility.Collapsed; return; }
@@ -202,6 +204,24 @@ public partial class MainWindow
         // serveur plus ancien que l'app : c'est souvent celui de Claude Sessions (CSM normal) pas encore mis à jour ; le
         // redémarrer relancerait le même code, il faut d'abord le mettre à jour
         var older = Version.TryParse(srv, out var sv) && sv < app;
+        // l'app contient son propre serveur : elle le met à jour elle-même (une tentative par version du serveur et par
+        // lancement : si un CSM normal plus ancien reprend la main, le bandeau dit de le mettre à jour)
+        if (older && CsmServer.HasOwnServer && upgradeTried != srv)
+        {
+            if (items.Any(x => x.Status is "working" or "attention"))
+            {
+                StaleBar.Visibility = Visibility.Visible;
+                StaleMsg.Text = $"Mise à jour du serveur ({srv} → {expected}) dès que les sessions auront fini leur tour.";
+                upgradeTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(30), System.Windows.Threading.DispatcherPriority.Background, async (_, _) => { upgradeTimer!.Stop(); await CheckServerVersion(); }, Dispatcher);
+                upgradeTimer.Stop(); upgradeTimer.Start();
+                return;
+            }
+            upgradeTried = srv;
+            StaleBar.Visibility = Visibility.Visible;
+            StaleMsg.Text = $"Mise à jour du serveur ({srv} → {expected})… les sessions reviennent toutes seules.";
+            try { await server.UpgradeServer(); restarted = true; } catch (Exception e) { StaleMsg.Text = "Mise à jour du serveur impossible : " + e.Message; return; }
+            return; // reconnexion par WatchServer, puis nouvelle vérification de la version
+        }
         if (stale) StaleMsg.Text = older
             ? $"Le serveur tourne la version {srv}, plus ancienne que l'app native ({expected}) : certaines fonctions ne marchent pas. C'est en général celui de Claude Sessions (CSM normal) : mets-le à jour (icône dans la zone de notification › « Rechercher des mises à jour », puis « Quitter et installer »). Les sessions reviennent toutes seules."
             : $"Le serveur tourne {(srv.Length > 0 ? "la version " + srv : "une ancienne version")} (application : {expected}) : certaines fonctions ne marchent pas. Redémarre-le : icône de Claude Sessions dans la zone de notification › « Redémarrer le serveur » ; les sessions ouvertes reviennent toutes seules.";
