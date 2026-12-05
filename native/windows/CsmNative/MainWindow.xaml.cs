@@ -983,9 +983,9 @@ public partial class MainWindow : Window
     Task Meta(string id, object body) => Post(id, "meta", body);
 
     async void OnNew(object sender, RoutedEventArgs e) => await NewSession();
-    internal async Task NewSession(string? group = null)
+    internal async Task NewSession(string? group = null, JsonObject? template = null)
     {
-        var dlg = new NewSessionWindow(this, group ?? Current?.Group);
+        var dlg = new NewSessionWindow(this, group ?? Current?.Group, template);
         if (dlg.ShowDialog() != true || dlg.Result == null) return;
         if (dlg.Result is JsonObject o) { Upsert(o); ShowSession((string?)o["id"] ?? ""); }
     }
@@ -1197,6 +1197,8 @@ public partial class MainWindow : Window
         foreach (var c in Collab.MenuItems(this, it)) menu.Items.Add(c); // collaboration (Collab.cs)
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("File d'attente…", () => { Dialogs.Queue(this, it); return Task.CompletedTask; }, kbd: "Ctrl+Alt+Q"));
+        menu.Items.Add(Item("Insérer un prompt…", () => { new PromptsWindow(this, it).ShowDialog(); return Task.CompletedTask; }));
+        menu.Items.Add(Item("Envoyer à plusieurs sessions…", () => { new BroadcastWindow(this).ShowDialog(); return Task.CompletedTask; }, kbd: "Ctrl+Alt+B"));
         // panneau latéral et export (comme moreItems de l'app web)
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Modifications", () => { ShowPanel(it, "changes"); return Task.CompletedTask; }, kbd: "Ctrl+Alt+G"));
@@ -1216,7 +1218,7 @@ public partial class MainWindow : Window
         menu.Items.Add(Item("Mettre en pause", () => Pause(it), it.Alive));
         menu.Items.Add(Item("Mettre en veille", () => Post(it.Id, "sleep"), it.Alive && it.Status is not ("working" or "attention")));
         menu.Items.Add(Item(it.NoSleep ? "Autoriser la mise en veille" : "Ne jamais mettre en veille", () => Meta(it.Id, new { noSleep = !it.NoSleep })));
-        menu.Items.Add(Item("Plafond de quota…", () => { Dialogs.QuotaStop(this, it); return Task.CompletedTask; }));
+        menu.Items.Add(Item(QuotaStopLabel(it), () => { Dialogs.QuotaStop(this, it); return Task.CompletedTask; }));
         menu.Items.Add(Item(SonarOn(it) ? "Désactiver l’analyse Sonar pour cette session" : "Activer l’analyse Sonar pour cette session", () => Meta(it.Id, new { sonar = !SonarOn(it) })));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Fermer", () => CloseSession(it), kbd: "Ctrl+Alt+W"));
@@ -1281,7 +1283,8 @@ public partial class MainWindow : Window
             case Key.E: if (Current is { } ed) await Post(ed.Id, "open", new { target = "editor" }); return true;
             case Key.I: new AttentionWindow(this).Show(); return true;
             case Key.U: new UsageWindow(this).ShowDialog(); return true;
-            case Key.F: SideBox.Visibility = SideBox.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible; SideCol.Width = SideBox.Visibility == Visibility.Visible ? new GridLength(compact ? 64 : 288) : new GridLength(0); return true; // mode focus
+            case Key.F: ToggleFocusMode(); return true; // mode focus
+            case Key.B: new BroadcastWindow(this).ShowDialog(); return true;
             case Key.Left: case Key.Right:
                 var n = layout; if (n < 2) return true;
                 var i = activePane;

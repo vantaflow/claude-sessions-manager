@@ -1,0 +1,149 @@
+using System.Globalization;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace CsmNative;
+
+// Prompts (comme public/palette.js) : correspondance floue, variables, insertion dans la saisie, envoi direct ou en file.
+static class Prompts
+{
+    // texte en minuscules sans accents (normalize('NFD') puis retrait des diacritiques)
+    internal static string Fold(string s)
+    {
+        var d = s.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var b = new StringBuilder(d.Length);
+        foreach (var c in d) if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(c);
+        return b.ToString();
+    }
+    // toutes les lettres de la requête, dans l'ordre ; bonus début de mot / contiguïté (score() de palette.js)
+    internal static int Score(string q, string text)
+    {
+        if (q.Length == 0) return 1;
+        var s = Fold(text); q = Fold(q);
+        var direct = s.IndexOf(q, StringComparison.Ordinal);
+        if (direct >= 0) return 1000 - direct + (direct == 0 || !(char.IsLetterOrDigit(s[direct - 1]) || s[direct - 1] == '_') ? 200 : 0);
+        int i = 0, sc = 0, run = 0;
+        foreach (var c in s) { if (c == q[i]) { i++; run++; sc += run; if (i == q.Length) return sc; } else run = 0; }
+        return 0;
+    }
+    // {dossier} {branche} {nom} {selection} (et leurs noms anglais) : comme fill() de palette.js
+    internal static string Fill(MainWindow main, SessionItem? s, string text)
+    {
+        var sel = s != null ? main.SelectedText(s.Id) : "";
+        return text.Replace("{dossier}", s?.Cwd ?? "").Replace("{folder}", s?.Cwd ?? "")
+                   .Replace("{branche}", s?.Branch ?? "").Replace("{branch}", s?.Branch ?? "")
+                   .Replace("{nom}", s?.Name ?? "").Replace("{name}", s?.Name ?? "")
+                   .Replace("{selection}", sel);
+    }
+    // dans la ligne de saisie de Claude, sans valider (l'utilisateur relit puis Entrée) : un vrai collage, comme term.paste
+    internal static async Task Insert(MainWindow main, SessionItem? s, string text)
+    {
+        if (s == null) return;
+        var t = Fill(main, s, text);
+        main.ShowSession(s.Id);
+        await main.server.Input(s.Id, $"\x1b[200~{t.Replace("\r\n", "\r").Replace('\n', '\r')}\x1b[201~");
+        main.FocusTerm(s.Id);
+    }
+    // envoi direct, ou en file d'attente si la session n'est pas libre (sendTo de palette.js)
+    internal static async Task SendTo(MainWindow main, IEnumerable<string> ids, string text, bool queueIfBusy)
+    {
+        var n = 0;
+        foreach (var id in ids)
+        {
+            if (main.items.FirstOrDefault(x => x.Id == id) is not { } s) continue;
+            try
+            {
+                if (queueIfBusy && s.Status != "idle") await Dialogs.Enqueue(main, s, text);
+                else await main.server.Api(HttpMethod.Post, $"/api/sessions/{id}/prompt", new { text });
+                n++;
+            }
+            catch (Exception e) { main.ShowToast($"{s.Name} : {e.Message}", true); }
+        }
+        if (n > 0) main.ShowToast($"Envoyé à {n} session{(n > 1 ? "s" : "")}");
+    }
+}
+
+// Envoyer à plusieurs sessions (Ctrl+Alt+B) : comme dlgBroadcast de l'app web
+public sealed class BroadcastWindow : Screen
+{
+    public BroadcastWindow(MainWindow owner) : base(owner, "Envoyer à plusieurs sessions", 560, 520)
+    {
+        SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
+        var text = Ui.Box("", true, 4); text.Height = 96; text.Padding = new Thickness(10); text.FontSize = 12; text.VerticalContentAlignment = VerticalAlignment.Top;
+        text.SetResourceReference(Control.FontFamilyProperty, "MonoFont");
+        System.Windows.Automation.AutomationProperties.SetName(text, "Prompt à envoyer");
+        var checks = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var visible = main.VisibleIds();
+        foreach (var s in main.Sorted().Where(s => s.Alive))
+        {
+            var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = s.Dot, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            var cb = new CheckBox { Tag = s.Id, IsChecked = visible.Contains(s.Id), Margin = new Thickness(0, 3, 0, 3), Content = Ui.Row(dot, new TextBlock { Text = s.Name }) };
+            System.Windows.Automation.AutomationProperties.SetName(cb, s.Name);
+            checks.Children.Add(cb);
+        }
+        if (checks.Children.Count == 0) checks.Children.Add(Ui.Hint("Aucune session active."));
+        var scroll = new ScrollViewer { Content = checks, MaxHeight = 240, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var queue = new CheckBox { IsChecked = true, Margin = new Thickness(0, 12, 0, 0), Content = new TextBlock { Text = "Mettre en file d'attente si la session travaille (sinon envoi immédiat)", TextWrapping = TextWrapping.Wrap } };
+        var cancel = Ui.Btn("Annuler", (_, _) => SafeClose()); cancel.IsCancel = true; cancel.Height = 34; cancel.Padding = new Thickness(14, 0, 14, 0);
+        var send = Ui.Btn("Envoyer", async (_, _) =>
+        {
+            if (text.Text.Trim().Length == 0) { text.Focus(); return; } // champ requis
+            var ids = checks.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag).ToList();
+            var t = text.Text; var q = queue.IsChecked == true;
+            SafeClose();
+            if (ids.Count > 0) await Prompts.SendTo(main, ids, t, q);
+        }, "Primary"); send.Height = 34; send.Padding = new Thickness(16, 0, 16, 0); send.Margin = new Thickness(8, 0, 0, 0);
+        var foot = Ui.Footer(cancel, send); foot.Margin = new Thickness(0, 18, 0, 0);
+        var body = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
+        body.Children.Add(Ui.H2("Envoyer à plusieurs sessions"));
+        body.Children.Add(Ui.Placeholder(text, "Prompt à envoyer…"));
+        foreach (var e in new UIElement[] { scroll, queue, foot }) body.Children.Add(e);
+        Content = body;
+        Loaded += (_, _) => text.Focus();
+    }
+}
+
+public partial class MainWindow
+{
+    // texte sélectionné dans le terminal d'une session ({selection})
+    internal string SelectedText(string id) => terms.TryGetValue(id, out var t) ? t.Box.Selected() : "";
+    internal void FocusTerm(string id) => Dispatcher.BeginInvoke(() => { if (terms.TryGetValue(id, out var t)) t.Term.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
+    // sessions affichées dans les panneaux (visibleIds de l'app web)
+    internal List<string> VisibleIds() => panes.Take(layout).Where(id => id != null && items.Any(x => x.Id == id)).Select(id => id!).ToList();
+    // Ctrl+Entrée dans la palette : la session dans un panneau de la vue partagée (openInPane de palette.js)
+    internal void OpenInPane(string id)
+    {
+        if (!items.Any(x => x.Id == id)) return;
+        if (layout == 1) SetLayout(2);
+        var n = layout;
+        if (panes.Take(n).Contains(id)) { ShowSession(id); return; }
+        var k = -1;
+        for (var i = 0; i < n; i++) if (panes[i] == null || !items.Any(x => x.Id == panes[i])) { k = i; break; }
+        if (k < 0) k = (activePane + 1) % n;
+        panes[k] = id; activePane = k; ShowSession(id);
+    }
+    internal void SetLayoutKey(string key) => SetLayout(key == "1" ? 1 : key == "4" ? 4 : 2, key == "2r");
+    internal void ToggleFocusMode() { SideBox.Visibility = SideBox.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible; SideCol.Width = SideBox.Visibility == Visibility.Visible ? new GridLength(compact ? 64 : 288) : new GridLength(0); }
+    internal Task OpenIn(SessionItem it, string target) => Post(it.Id, "open", new { target });
+    internal Task Restart(SessionItem it) => Post(it.Id, "restart");
+    internal Task SetMeta(SessionItem it, object body) => Meta(it.Id, body);
+    internal Task SetRemote(SessionItem it, bool on) => Post(it.Id, "remote", new { on });
+    internal Task Export(SessionItem it) => ExportConversation(it);
+    internal void TogglePanel(string tab) => side.Toggle(tab);
+    internal void OpenPanel(string tab) { if (Current is { } it) ShowPanel(it, tab); }
+    internal Task ToggleCompact() => Try(async () => ApplySettings(await server.Api(HttpMethod.Put, "/api/settings", new { compactSidebar = !compact })));
+    internal Task GroupAct(string g, string act) => act switch { "sub" => NewGroup(null, g), "ren" => RenameGroup(g), _ => DeleteGroup(g) };
+    internal UIElement LayoutIconFor(string key) => LayoutIcon(key);
+    // « Plafond de quota (5 h ≥ 95 %, 7 j ≥ 90 %)… » quand un plafond est réglé (quotaStopLabel de l'app web)
+    internal static string QuotaStopLabel(SessionItem it)
+    {
+        var q = it.Data["quotaStop"] as JsonObject;
+        string P(string k, string l) => q?[k]?.ToString() is { Length: > 0 } v && v != "0" && v != "false" ? $"{l} ≥ {v} %" : "";
+        var sum = string.Join(", ", new[] { P("five", "5 h"), P("seven", "7 j") }.Where(x => x.Length > 0));
+        return q != null ? $"Plafond de quota ({sum})…" : "Plafond de quota…";
+    }
+}
