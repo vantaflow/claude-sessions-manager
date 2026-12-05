@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.13] — 2026-12-05
+### Ajouté (app native Windows)
+- « Tout en haut » et « Tout en bas » à droite du terminal, visibles quand la conversation dépasse l'écran (grisés à l'extrémité atteinte).
+
+### Modifié (app native Windows)
+- Connexion : l'étape en cours s'affiche (« Démarrage du serveur CSM… 3 s », « Préparation du serveur » à la première ouverture d'une version, « Connexion… ») ; serveur interrogé toutes les 100 ms au lieu de 500 ms pendant son démarrage, extraction du serveur embarqué hors du fil de la fenêtre ; durée de démarrage notée dans update.log.
+
 ## [3.99.12] — 2026-12-05
 ### Corrigé
 - Windows : coffre vide après un démarrage lent (PowerShell au-delà de 20 s, antivirus) : « Vérifier » répondait « PAT inconnu » et les sessions ne recevaient pas leurs secrets. Les valeurs sont maintenant relues 15 s, 1 min puis 5 min après un échec, et à la demande ; délai porté à 60 s pour ce chargement.
