@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.23] — 2026-12-05
+### Corrigé (app native Windows)
+- Mise à jour automatique comme l'app Electron : la nouvelle version est téléchargée et vérifiée dès qu'elle est trouvée, puis installée toute seule dès que la fenêtre est en arrière-plan ou l'ordinateur inactif depuis 5 min (jamais pendant qu'une session travaille), ou en quittant l'app. Le réglage « redémarrer tout seul » est actif par défaut (avant : il fallait qu'il soit explicitement activé, il ne l'était jamais) ; raisons d'attente notées dans update.log.
+
 ## [3.99.22] — 2026-12-05
 ### Corrigé (app native Windows)
 - Un clic sur une adresse web du terminal l'ouvre dans le navigateur (comme l'app web), y compris une adresse coupée en fin de ligne ; glisser pour sélectionner n'ouvre rien.

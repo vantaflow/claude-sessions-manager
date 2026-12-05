@@ -28,7 +28,8 @@ static class Updater
     static string? exeUrl, version, sha256;
     internal static Version Current => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0);
     internal static string CurrentText => Current.Major == 0 ? "compilation locale" : $"{Current.Major}.{Current.Minor}.{Current.Build}";
-    internal static string? Available => version; // version trouvée et vérifiée, prête à installer
+    internal static string? Available => version; // version trouvée et vérifiée
+    internal static bool Ready => staged != null && File.Exists(staged); // téléchargée : installée au prochain moment libre
     internal static DateTime LastCheck { get; private set; }
     static HttpClient Http() { var h = new HttpClient(); h.DefaultRequestHeaders.UserAgent.ParseAdd("claude-sessions-native"); return h; }
 
@@ -39,7 +40,12 @@ static class Updater
         {
             // réglage « Mises à jour automatiques » (partagé avec l'app web) : décoché, aucune vérification
             if ((bool?)w.settings["autoUpdate"] != false)
-                try { if (await Check()) { w.OfferUpdate(version!); await AutoInstall(w); return; } } catch { }
+                try
+                {
+                    // comme l'app Electron : téléchargée et vérifiée dès qu'elle est trouvée, puis installée toute seule
+                    if (await Check() && await Download()) { w.OfferUpdate(version!); await AutoInstall(w); return; }
+                }
+                catch (Exception e) { w.server.Log($"[maj native] {e.Message}"); }
             await Task.Delay(TimeSpan.FromHours(1)); // avant : 6 h (une version publiée juste après le lancement restait invisible)
         }
     }
@@ -48,12 +54,19 @@ static class Updater
     // souris ; jamais pendant qu'une session travaille. Les sessions tournent dans le serveur : elles reviennent.
     static async Task AutoInstall(MainWindow w)
     {
+        var lastWhy = "";
         while (w.IsLoaded)
         {
             await Task.Delay(TimeSpan.FromSeconds(30));
-            if ((bool?)w.settings["autoRestart"] != true) continue;
+            // réglage actif par défaut (comme l'app Electron : seul « false » l'arrête ; avant, il fallait « true »,
+            // jamais enregistré : la mise à jour ne s'installait jamais toute seule)
             var away = !w.IsVisible || w.WindowState == System.Windows.WindowState.Minimized || !w.IsActive || IdleTime() > TimeSpan.FromMinutes(5);
-            if (away && !w.items.Any(i => i.Status == "working")) { await Install(w); return; }
+            var busy = w.items.Where(i => i.Alive && i.Status == "working").Select(i => i.Name).ToList();
+            var why = (bool?)w.settings["autoRestart"] == false ? "réglage désactivé"
+                : !away ? "fenêtre au premier plan et ordinateur utilisé"
+                : busy.Count > 0 ? "session au travail : " + string.Join(", ", busy) : "";
+            if (why != lastWhy) { lastWhy = why; if (why.Length > 0) w.server.Log($"[maj native] installation automatique en attente : {why}"); }
+            if (why.Length == 0) { w.server.Log($"[maj native] installation automatique de la {version}"); await Install(w); return; }
         }
     }
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct LastInput { public uint Size, Time; }
@@ -100,24 +113,46 @@ static class Updater
     internal static async Task Install(Action quit, Action<string> fail, string relaunchArgs = "")
     {
         if (exeUrl == null || sha256 == null) return;
-        var exe = Environment.ProcessPath!;
-        var tmp = Path.Combine(Path.GetTempPath(), $"CSM-natif-{version}.exe");
         try
         {
-            using (var http = Http())
-            {
-                await using var src = await http.GetStreamAsync(exeUrl);
-                await using var dst = File.Create(tmp);
-                await src.CopyToAsync(dst);
-            }
-            string got;
-            await using (var f = File.OpenRead(tmp)) got = Convert.ToHexString(await SHA256.HashDataAsync(f)).ToLowerInvariant();
-            if (got != sha256) { File.Delete(tmp); throw new InvalidOperationException("empreinte différente de celle signée par CSM : fichier rejeté"); }
+            if (staged == null && !await Download()) throw new InvalidOperationException("téléchargement impossible");
             // l'exécutable en cours ne peut pas être remplacé : un cmd attend la fin de l'app, copie, relance
-            var script = $"/c timeout /t 2 /nobreak >nul & copy /y \"{tmp}\" \"{exe}\" >nul & start \"\" \"{exe}\" {relaunchArgs}";
-            Process.Start(new ProcessStartInfo("cmd.exe", script) { CreateNoWindow = true, UseShellExecute = false });
+            Replace(staged!, $"& start \"\" \"{Environment.ProcessPath}\" {relaunchArgs}");
             quit();
         }
         catch (Exception e) { fail("Mise à jour impossible : " + e.Message); }
+    }
+
+    // exécutable de la nouvelle version, téléchargé et vérifié (empreinte signée) : prêt à remplacer l'app
+    static string? staged;
+    static bool replacing;
+    internal static async Task<bool> Download()
+    {
+        if (exeUrl == null || sha256 == null) return false;
+        if (staged != null && File.Exists(staged)) return true;
+        var tmp = Path.Combine(Path.GetTempPath(), $"CSM-natif-{version}.exe");
+        using (var http = Http())
+        {
+            await using var src = await http.GetStreamAsync(exeUrl);
+            await using var dst = File.Create(tmp);
+            await src.CopyToAsync(dst);
+        }
+        string got;
+        await using (var f = File.OpenRead(tmp)) got = Convert.ToHexString(await SHA256.HashDataAsync(f)).ToLowerInvariant();
+        if (got != sha256) { File.Delete(tmp); throw new InvalidOperationException("empreinte différente de celle signée par CSM : fichier rejeté"); }
+        staged = tmp;
+        return true;
+    }
+    static void Replace(string file, string after)
+    {
+        replacing = true;
+        var script = $"/c timeout /t 2 /nobreak >nul & copy /y \"{file}\" \"{Environment.ProcessPath}\" >nul {after}";
+        Process.Start(new ProcessStartInfo("cmd.exe", script) { CreateNoWindow = true, UseShellExecute = false });
+    }
+    // en quittant l'app (zone de notification › Quitter) : une version prête s'installe, sans relancer l'app
+    internal static void InstallOnExit()
+    {
+        if (replacing || staged == null || !File.Exists(staged)) return;
+        try { Replace(staged, ""); } catch { }
     }
 }
