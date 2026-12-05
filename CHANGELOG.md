@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.12] — 2026-12-05
+### Corrigé
+- Windows : coffre vide après un démarrage lent (PowerShell au-delà de 20 s, antivirus) : « Vérifier » répondait « PAT inconnu » et les sessions ne recevaient pas leurs secrets. Les valeurs sont maintenant relues 15 s, 1 min puis 5 min après un échec, et à la demande ; délai porté à 60 s pour ce chargement.
+- Windows : lancement plus rapide. La langue et le fuseau horaire sont lus dans le registre au lieu de PowerShell, qui figeait le serveur de 2 à 20 s au démarrage (0,85 s au lieu de 2,6 s mesurés hors démarrage de la machine).
+- App native : mise à jour vérifiée toutes les heures (au lieu de 6 h) ; page Réglages › À propos complète (versions, « Rechercher une mise à jour », installation, notes de version, dossier des données) ; dans le Coffre, « Utiliser ici aussi » n'est plus coupé.
+
 ## [3.99.11] — 2026-12-05
 ### Corrigé (app native Windows)
 - Plus rapide : les messages du serveur (sortie des terminaux, états) ne bloquent plus la réception jusqu'à leur affichage, la liste n'est plus reconstruite toutes les 30 s, la fin des terminaux n'est plus recopiée à chaque morceau de sortie, liste virtualisée.

@@ -19,6 +19,45 @@ static class SettingsParts
     static DockPanel RowWith(UIElement left, params UIElement[] right) { var d = new DockPanel(); var r = Ui.Row(right); DockPanel.SetDock(r, Dock.Right); d.Children.Add(r); d.Children.Add(left); return d; }
     static StackPanel Two(string a, string b) { var p = new StackPanel(); p.Children.Add(new TextBlock { Text = a, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }); if (b.Length > 0) p.Children.Add(new TextBlock { Text = b, Foreground = Ui.R("Muted"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis }); return p; }
 
+    // ---------------------------------------------------------------- à propos : versions, mise à jour, dossiers
+    public static UIElement About(MainWindow main)
+    {
+        var p = new StackPanel();
+        var ico = new Image { Width = 48, Height = 48, Margin = new Thickness(0, 0, 14, 0), Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/app.ico")) };
+        var head = new StackPanel();
+        head.Children.Add(new TextBlock { Text = "Claude Sessions", FontSize = 18, FontWeight = FontWeights.SemiBold });
+        head.Children.Add(Ui.Hint($"App native Windows {Updater.CurrentText} · serveur {main.server.Version} sur le port {main.server.Port}"));
+        p.Children.Add(Card(Ui.Row(ico, head), 16));
+
+        // mise à jour : état, recherche à la demande, installation (l'app redémarre, les sessions continuent)
+        var state = Ui.Hint("");
+        var install = Ui.Btn("", async (s, _) => { ((Button)s).IsEnabled = false; ((Button)s).Content = "Téléchargement…"; await Updater.Install(main); }, "Primary");
+        install.Visibility = Visibility.Collapsed;
+        void Show()
+        {
+            if (Updater.Available is { } v) { state.Text = $"La version {v} est disponible (signée et vérifiée)."; install.Content = $"Installer la {v} et redémarrer"; install.Visibility = Visibility.Visible; }
+            else state.Text = Updater.LastCheck == default ? "Pas encore vérifié." : $"À jour · vérifié à {Updater.LastCheck:HH:mm}.";
+        }
+        var check = Ui.Btn("Rechercher une mise à jour", async (s, _) =>
+        {
+            var b = (Button)s; b.IsEnabled = false; state.Text = "Recherche…";
+            try { if (await Updater.Check()) main.OfferUpdate(Updater.Available!); Show(); }
+            catch (Exception e) { state.Text = "Recherche impossible : " + e.Message; }
+            finally { b.IsEnabled = true; }
+        });
+        var notes = Ui.Btn("Notes de version ↗", (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/vantaflow/claude-sessions-manager/releases") { UseShellExecute = true }));
+        install.Margin = check.Margin = notes.Margin = new Thickness(0, 0, 8, 0);
+        var upd = new StackPanel(); upd.Children.Add(CardTitle("Mise à jour")); upd.Children.Add(state); upd.Children.Add(Ui.Row(install, check, notes));
+        upd.Children.Add(Ui.Hint("Vérifiée au lancement puis toutes les heures. L'app se ferme le temps de l'installation ; les sessions continuent dans le serveur."));
+        p.Children.Add(Card(upd, 16));
+        Show();
+
+        var data = Ui.Btn("Ouvrir le dossier des données", (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(main.server.DataDir) { UseShellExecute = true }));
+        var dir = new StackPanel(); dir.Children.Add(CardTitle("Données")); dir.Children.Add(Ui.Hint(main.server.DataDir)); dir.Children.Add(Ui.Row(data));
+        p.Children.Add(Card(dir, 16));
+        return p;
+    }
+
     // ---------------------------------------------------------------- extensions
     public static UIElement Extensions(MainWindow main, Window owner)
     {

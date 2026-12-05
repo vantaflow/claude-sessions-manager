@@ -122,7 +122,14 @@ public sealed class VaultWindow : Screen
                 if (envName.Length > 0) { var r1 = new System.Windows.Documents.Run(envName); r1.SetResourceReference(System.Windows.Documents.TextElement.FontFamilyProperty, "MonoFont"); sub.Inlines.Add(r1); }
                 sub.Inlines.Add(new System.Windows.Documents.Run((envName.Length > 0 ? " · " : "") + string.Join(" · ", new[] { kindLabel, (string?)it["origin"] }.Where(x => !string.IsNullOrEmpty(x)))));
                 sp.Children.Add(sub);
-                if ((bool?)it["pendingTargets"] == true) sp.Children.Add(Ui.Row(Ui.Hint("Reçu avec une cible à poser sur cette machine : pas posée sans ton accord. "), Ui.Btn("Utiliser ici aussi", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Patch, $"/api/vault/{id}", new { applyTargets = true })); await Load(); })));
+                if ((bool?)it["pendingTargets"] == true)
+                {
+                    // texte puis bouton l'un sous l'autre : sur une ligne, le bouton était coupé par ceux de droite
+                    var why = Ui.Hint("Reçu avec une variable à poser sur cette machine : pas posée sans ton accord."); why.TextWrapping = TextWrapping.Wrap; why.Margin = new Thickness(0, 4, 0, 4);
+                    var use = Ui.Btn("Utiliser ici aussi", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Patch, $"/api/vault/{id}", new { applyTargets = true })); await Load(); });
+                    use.HorizontalAlignment = HorizontalAlignment.Left; use.Height = 28; use.Padding = new Thickness(10, 0, 10, 0);
+                    sp.Children.Add(why); sp.Children.Add(use);
+                }
                 var copy = Ui.Btn("Copier", async (_, _) =>
                 {
                     if (MessageBox.Show(this, $"Copier la valeur de « {it["name"]} » dans le presse-papiers ?", "Coffre", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;

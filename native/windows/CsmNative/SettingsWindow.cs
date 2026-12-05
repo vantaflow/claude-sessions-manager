@@ -255,7 +255,7 @@ public sealed class SettingsWindow : Screen
             case "Export / import": blocks.Add(SettingsParts.Transfer(main, this)); break;
             case "Diagnostic": blocks.Add(TextFrom("/api/diag")); break;
             case "Journaux": blocks.Add(TextFrom("/api/logs")); break;
-            case "À propos": blocks.Add(Ui.Hint($"Claude Sessions natif · serveur {main.server.Version} · port {main.server.Port}")); break;
+            case "À propos": blocks.Add(SettingsParts.About(main)); break;
         }
         var p = new StackPanel { MaxWidth = page is "Synchronisation" or "Export / import" or "Mémoire" or "Collaboration" ? 1000 : 780, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var e in blocks) { if (p.Children.Count > 2 && e is FrameworkElement f && f.Margin.Top < 14) f.Margin = new Thickness(f.Margin.Left, 14, f.Margin.Right, f.Margin.Bottom); p.Children.Add(e); }
