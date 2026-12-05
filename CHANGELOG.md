@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.30] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Centre d'attention refait : autorisations (à risque en premier, lectures seules repérées), questions avec réponse directe (brouillon gardé pendant les mises à jour), tâches terminées à relire (Voir les modifications, Marquer comme vu) ; « Autoriser les lectures seules (n) » ; une seule fenêtre ; le bouton « À traiter » compte aussi les tâches à relire.
+- Vue partagée : Oui / Toujours / Non dans l'en-tête d'un panneau dont la session demande une autorisation ; numéro de la session (Ctrl+Alt+n) et branche du worktree ; session glissée depuis la liste sur un panneau ; bandeau d'aide masquable.
+- Session terminée affichée : marquée vue.
 ## [3.99.29] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Palette (Ctrl+K) refaite comme l'app web : sections Sessions, Actions, Prompts (dont ceux des extensions), Skills, Modèles, Conversations ; recherche approchante sans accents avec le terme surligné ; derniers choix en tête ; « > » actions, « / » prompts, « @ » skills ; Ctrl+Entrée ouvre la session dans un panneau ; toutes les actions de l'app web (dispositions, mode focus, barre compacte, groupes, éditeur, Explorateur, terminal, accès depuis l'app Claude…).

@@ -111,7 +111,7 @@ public sealed class PaletteWindow : Screen
         A("", "Historique des conversations", () => Do(() => new HistoryWindow(main).ShowDialog()), "Ctrl+Alt+H");
         A("", "Rechercher dans toutes les sessions", () => Do(() => new SearchWindow(main).Show()), "Ctrl+Maj+F");
         A("", "Envoyer à plusieurs sessions", () => Do(() => new BroadcastWindow(main).ShowDialog()), "Ctrl+Alt+B");
-        A("", "Centre d’attention (demandes des sessions)", () => Do(() => new AttentionWindow(main).Show()), "Ctrl+Alt+I");
+        A("", "Centre d’attention (demandes des sessions)", () => Do(() => AttentionWindow.Open(main)), "Ctrl+Alt+I");
         A("", "Usage de Claude (temps, coût, quota, tâches)", () => Do(() => new UsageWindow(main).ShowDialog()), "Ctrl+Alt+U");
         A("", "Bibliothèque de prompts", () => Do(() => new PromptsWindow(main).ShowDialog()));
         A("", "Panneau Modifications", () => Do(() => main.TogglePanel("changes")), "Ctrl+Alt+G");

@@ -247,6 +247,13 @@
 
         <!-- panneau latéral ancré (Modifications, Chronologie, Consommation, Prompts, Mémoire : SidePanel.cs) -->
         <ContentControl x:Name="PanelHost" DockPanel.Dock="Right" Focusable="False"/>
+        <!-- bandeau d'aide de la vue partagée (masquable, mémorisé) : comme #paneHint -->
+        <Border x:Name="PaneHint" DockPanel.Dock="Top" Visibility="Collapsed" Padding="14,5,8,5" BorderThickness="0,0,0,1" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="✕" Width="22" Height="20" Padding="0" FontSize="10" Click="OnPaneHintX" ToolTip="Masquer" AutomationProperties.Name="Masquer"/>
+            <TextBlock Text="Glisse une session sur un panneau · Ctrl Alt ← → pour changer de panneau" FontSize="12" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
         <Grid x:Name="Panes" Margin="8"/>
       </DockPanel>
     </Grid>
