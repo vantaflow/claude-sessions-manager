@@ -148,11 +148,13 @@
                 <TextBlock Text="{Binding Label}" Margin="{Binding Indent}" Padding="14,2,0,2" Foreground="{DynamicResource Muted}" FontSize="12" FontStyle="Italic"/>
               </DataTemplate>
               <DataTemplate x:Key="ItemCompact">
-                <Grid Width="28" Height="28" HorizontalAlignment="Center" ToolTip="{Binding Name}">
-                  <Ellipse Fill="{Binding Dot}"/>
-                  <TextBlock Text="{Binding Initial}" Foreground="#111111" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Grid>
-              </DataTemplate>
+            <!-- barre compacte : initiale dans un carré arrondi de la couleur de l'état (pas de pastille) ; marges négatives
+                 pour tenir dans les 64 px de la barre malgré le retrait des lignes -->
+            <Grid Width="28" Height="28" Margin="-6,-3,-6,-3" HorizontalAlignment="Center" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+              <Border CornerRadius="7" Background="{Binding Dot}"/>
+              <TextBlock Text="{Binding Initial}" Foreground="#111111" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+          </DataTemplate>
             </ListBox.Resources>
             <ListBox.ItemTemplate>
               <DataTemplate>

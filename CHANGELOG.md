@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.38] — 2026-12-05
+### Corrigé (app native Windows)
+- Barre latérale compacte : initiales des sessions dans des carrés arrondis entiers (elles étaient écrasées par la barre de défilement) ; bouton « Redémarrer pour installer » réduit à une icône (il était coupé), texte en infobulle.
 ## [3.99.37] — 2026-12-05
 ### Corrigé (app native Windows)
 - Liste des sessions : « accessible depuis l'app Claude » affiché par un petit téléphone au trait devant l'état (comme l'app web), au lieu d'un emoji 📱 peu lisible en thème sombre.

@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.38** : app native : barre latérale compacte lisible (initiales, bouton de mise à jour).
 - **3.99.37** : app native : icône « accessible depuis l'app Claude » lisible dans la liste.
 - **3.99.36** : app native portable ou installable, tâches programmées et mémoire comme l'app web, menus et coffre revus, vide en bas du terminal corrigé.
 - **3.99.35** : app native : Réglages (éditeurs installés, RTK, Sonar, relance des sessions), Diagnostic et Journaux lisibles.
