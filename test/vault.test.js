@@ -114,3 +114,25 @@ test('back-office : code TOTP du moment (RFC 6238) calculé avec le secret du co
   assert.equal(totp(S, 2000000000000), '279037');
   assert.equal(totp('abc', 59000), '', 'secret trop court : rien');
 });
+
+test('coffre : valeurs relues après un premier échec au démarrage (PowerShell lent), plus de « PAT inconnu »', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coffre-relu-'));
+  const prev = process.env.CSM_SECRETS_FILE_ONLY; process.env.CSM_SECRETS_FILE_ONLY = '1';
+  try {
+    const id = 'abcdef012345', VALUES = path.join(dir, 'vault-values.json');
+    await require('../lib/vault/backend').open(dir, { fileOnly: true }).put(id, 'pat-relu');
+    fs.writeFileSync(path.join(dir, 'vault.json'), JSON.stringify({ items: [{ id, name: 'PAT', kind: 'azure-pat', targets: {}, orgs: {} }] }));
+    const good = fs.readFileSync(VALUES); fs.writeFileSync(VALUES, '{illisible'); // premier chargement en échec
+    const routes = [];
+    const ctx = { route: (m, re, fn) => routes.push({ m, re, fn }), json: (res, code, body) => Object.assign(res, { code, body }), readBody: async () => ({}), DATA: dir, IS_MAC: false, IS_WIN: false, getSettings: () => ({}) };
+    require('../lib/vault')(ctx);
+    await new Promise(r => setTimeout(r, 50));
+    fs.writeFileSync(VALUES, good); // valeurs de nouveau lisibles (PowerShell revenu)
+    const url = `/api/vault/${id}/check`, r = routes.find(x => x.m === 'POST' && x.re.test(url)), res = {};
+    await r.fn({ req: {}, res, m: url.match(r.re) });
+    assert.notEqual(res.code, 404, JSON.stringify(res.body));
+  } finally {
+    if (prev === undefined) delete process.env.CSM_SECRETS_FILE_ONLY; else process.env.CSM_SECRETS_FILE_ONLY = prev;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

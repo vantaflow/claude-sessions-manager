@@ -12,7 +12,7 @@ namespace CsmNative;
 // Mises à jour de l'app native : dernière version publiée sur GitHub (même tag que l'app Electron). La release
 // contient l'exécutable « CSM-natif-Windows-x64-v… .exe » et latest-native-windows.json (version, nom, SHA-256),
 // signé en ed25519 (.sig) avec la clé des mises à jour de CSM (electron/update-key.js, scripts/sign-update.js).
-// Rien n'est installé sans signature valide ni empreinte identique. Vérifiée au lancement puis toutes les 6 h ;
+// Rien n'est installé sans signature valide ni empreinte identique. Vérifiée au lancement puis toutes les heures (et depuis Réglages › À propos) ;
 // installée sur demande : l'app se ferme, l'exécutable est remplacé puis relancé. Les sessions continuent : elles
 // tournent dans le serveur CSM, pas dans cette fenêtre.
 static class Updater
@@ -26,7 +26,10 @@ static class Updater
     const string PublicKey = "MCowBQYDK2VwAyEA1viF4qWpXWVcM0gRvQE213W8RqOwGW6+n8TOEChYi0c="; // = electron/update-key.js
 #endif
     static string? exeUrl, version, sha256;
-    static Version Current => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0);
+    internal static Version Current => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0);
+    internal static string CurrentText => Current.Major == 0 ? "compilation locale" : $"{Current.Major}.{Current.Minor}.{Current.Build}";
+    internal static string? Available => version; // version trouvée et vérifiée, prête à installer
+    internal static DateTime LastCheck { get; private set; }
     static HttpClient Http() { var h = new HttpClient(); h.DefaultRequestHeaders.UserAgent.ParseAdd("claude-sessions-native"); return h; }
 
     public static async Task Loop(MainWindow w)
@@ -37,7 +40,7 @@ static class Updater
             // réglage « Mises à jour automatiques » (partagé avec l'app web) : décoché, aucune vérification
             if ((bool?)w.settings["autoUpdate"] != false)
                 try { if (await Check()) { w.OfferUpdate(version!); await AutoInstall(w); return; } } catch { }
-            await Task.Delay(TimeSpan.FromHours(6));
+            await Task.Delay(TimeSpan.FromHours(1)); // avant : 6 h (une version publiée juste après le lancement restait invisible)
         }
     }
 
@@ -74,6 +77,7 @@ static class Updater
 
     internal static async Task<bool> Check()
     {
+        LastCheck = DateTime.Now;
         using var http = Http();
         var r = JsonNode.Parse(await http.GetStringAsync(Api));
         var assets = (r?["assets"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];

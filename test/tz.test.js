@@ -2,7 +2,7 @@
 // Tests de lib/tz.js : l'heure affichée suit le fuseau du système, même si celui d'Electron est périmé.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { parseOffset, fixZone } = require('../lib/tz');
+const { parseOffset, fixZone, winBias } = require('../lib/tz');
 
 test('fuseau : lecture du décalage système (+HHMM)', () => {
   assert.equal(parseOffset('+0000\n'), 0);
@@ -19,4 +19,11 @@ test('fuseau : correction seulement si Electron et le système divergent', () =>
   assert.equal(fixZone(60, 60), null);        // d'accord : rien à faire
   assert.equal(fixZone(330, 300), null);      // demi-heure : pas de zone Etc, on laisse
   assert.equal(fixZone(null, 60), null);
+});
+
+test('Windows : décalage lu dans le registre (ActiveTimeBias, minutes à l’ouest d’UTC, DWORD non signé)', () => {
+  assert.equal(winBias('    ActiveTimeBias    REG_DWORD    0x0'), 0);
+  assert.equal(winBias('ActiveTimeBias    REG_DWORD    0xffffffc4'), 60); // UTC+1
+  assert.equal(winBias('ActiveTimeBias    REG_DWORD    0x12c'), -300); // UTC-5
+  assert.equal(winBias('rien'), null);
 });

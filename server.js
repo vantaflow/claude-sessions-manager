@@ -159,7 +159,8 @@ function systemLanguage() {
   let l = process.env.CSM_SYS_LANG || '';
   try {
     if (!l && IS_MAC) l = (require('child_process').execFileSync('/usr/bin/defaults', ['read', '-g', 'AppleLanguages'], { encoding: 'utf8', timeout: 3000 }).match(/[a-z]{2}/i) || [''])[0];
-    if (!l && IS_WIN) l = require('child_process').execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-Command', '(Get-Culture).TwoLetterISOLanguageName'], { encoding: 'utf8', timeout: 5000, windowsHide: true }).trim();
+    // Windows : langue des formats (= Get-Culture) lue dans le registre ; PowerShell figeait le serveur 2 à 20 s au lancement
+    if (!l && IS_WIN) l = ((require('child_process').execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe'), ['query', 'HKCU\\Control Panel\\International', '/v', 'LocaleName'], { encoding: 'utf8', timeout: 3000, windowsHide: true }).match(/LocaleName\s+REG_SZ\s+([a-z]{2})/i) || [])[1] || '');
   } catch { }
   if (!l) l = (process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '').slice(0, 2);
   return (SYS_LANG = l.toLowerCase());
