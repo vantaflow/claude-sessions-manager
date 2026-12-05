@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.34] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Fenêtre Skills refaite : recherche par mots, groupes (personnels, plugins, dossier de la session), commandes et arguments, description dépliable, raccourcis ⌨ sur Ctrl+Maj+1…9 ; « Lancer » colle la commande sans l'envoyer.
+- Recherche dans les sessions : un résultat par ligne avec le terme surligné ; un clic amène le terminal à la ligne trouvée.
+- Bienvenue : vérification de l'installation (Claude Code installé et connecté, git) avec la commande d'installation à copier et « Se connecter à Claude ».
+- Annonce de la mémoire IA, une fois (Compris / Couper).
 ## [3.99.33] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Bandeau quand la connexion à Claude expire bientôt (Renouveler, Plus tard pendant 24 h) et notification une fois par jour.

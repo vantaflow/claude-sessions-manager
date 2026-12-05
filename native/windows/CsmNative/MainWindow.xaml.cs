@@ -204,6 +204,7 @@ public partial class MainWindow : Window
             _ = SyncLoop();
             _ = LoadSyncMachine();
             _ = LoadAuth();
+            _ = MemAiWelcome();
             var st = await server.Api(HttpMethod.Get, "/api/settings");
             ApplySettings(st);
             _ = ExternalLoop();
@@ -211,7 +212,7 @@ public partial class MainWindow : Window
             connected = true;
             _ = WatchServer();
             // premier lancement (aucune session, jamais accueilli) : fenêtre Bienvenue
-            if ((bool?)st?["onboarded"] != true && items.Count == 0) new WelcomeWindow(this).ShowDialog();
+            if ((bool?)st?["onboarded"] != true) { if (items.Count == 0) new WelcomeWindow(this).ShowDialog(); else _ = server.Api(HttpMethod.Put, "/api/settings", new { onboarded = true }); } // déjà utilisé : pas d'assistant
             // 3.93 : nom demandé une fois aux utilisateurs de la synchro (vu par leurs contacts et l'administrateur du serveur)
             else if ((string?)st?["syncCode"] is { Length: > 0 } && (bool?)Collab.D["identity"]?["chosen"] == false)
             {

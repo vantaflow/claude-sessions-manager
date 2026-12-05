@@ -245,6 +245,16 @@ public partial class MainWindow
         }
         Find();
     }
+    // mémoire IA : message d'accueil, une fois (aiWelcome de l'app web)
+    internal async Task MemAiWelcome()
+    {
+        await Task.Delay(2500);
+        try { var st = await server.Api(HttpMethod.Get, "/api/memory/ai/status"); MemAiBar.Visibility = (bool?)st?["welcome"] == true && !OwnedWindows.OfType<WelcomeWindow>().Any() ? Visibility.Visible : Visibility.Collapsed; }
+        catch { /* serveur sans mémoire IA */ }
+    }
+    async Task CloseMemAi(object patch) { MemAiBar.Visibility = Visibility.Collapsed; await Try(async () => ApplySettings(await server.Api(HttpMethod.Put, "/api/settings", patch))); }
+    async void OnMemAiOk(object sender, RoutedEventArgs e) => await CloseMemAi(new { memoryAIWelcomed = true });
+    async void OnMemAiOff(object sender, RoutedEventArgs e) { await CloseMemAi(new { memoryAIWelcomed = true, memoryAI = false }); ShowToast("Mémoire IA coupée : Réglages › Mémoire pour la remettre"); }
     // nom de cette machine dans la synchro : « ⇄ autre machine » sur les sessions venues d'ailleurs
     internal async Task LoadSyncMachine()
     {

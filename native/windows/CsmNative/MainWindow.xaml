@@ -274,6 +274,14 @@
 
         <!-- panneau latéral ancré (Modifications, Chronologie, Consommation, Prompts, Mémoire : SidePanel.cs) -->
         <ContentControl x:Name="PanelHost" DockPanel.Dock="Right" Focusable="False"/>
+        <!-- mémoire IA : message d'accueil, une fois (comme .memAiBanner) -->
+        <Border x:Name="MemAiBar" DockPanel.Dock="Top" Visibility="Collapsed" Padding="14,8" BorderThickness="0,0,0,1" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Line}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Compris" Style="{StaticResource Primary}" Height="28" Padding="14,0" Margin="6,0,0,0" VerticalAlignment="Center" Click="OnMemAiOk"/>
+            <Button DockPanel.Dock="Right" Content="Couper" Height="28" Padding="12,0" Margin="10,0,0,0" VerticalAlignment="Center" Click="OnMemAiOff"/>
+            <TextBlock TextWrapping="Wrap" FontSize="12.5" VerticalAlignment="Center"><Run FontWeight="SemiBold" Text="Nouveau : mémoire IA des sessions"/> <Run Text="À la fin de chaque session, Haiku écrit un résumé fiable (sujet, état réel, prochaine étape) et retient les décisions et les choses à faire. La session suivante du même dossier le reçoit, et Claude peut chercher dans toute la mémoire, sur toutes tes machines. Coût : une petite part de ton quota, une fois par session."/></TextBlock>
+          </DockPanel>
+        </Border>
         <!-- connexion de Claude Code qui expire bientôt : renouvellement en un clic (comme #authBanner) -->
         <Border x:Name="AuthBar" DockPanel.Dock="Top" Visibility="Collapsed" Padding="14,6" BorderThickness="0,0,0,1" Background="{DynamicResource WarnSoft}" BorderBrush="{DynamicResource WarnLine}">
           <DockPanel>
