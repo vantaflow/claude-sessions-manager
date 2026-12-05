@@ -55,7 +55,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 39 | Mémoire (Réglages) complète | settings.js:237-258, 491-580 | ⬜ |
 | 40 | Coffre : alertes PAT, conflits, import, secrets d'extension, organisations | vault.js:14-41 | ⬜ |
 | 41 | Fenêtre « Accès à configurer » | extensions.js:84-131 | ⬜ |
-| 42 | Tâches programmées complètes | settings.js:398-440 | ⬜ |
+| 42 | Tâches programmées complètes | settings.js:398-440 | ✅ 3.99.36 : prompt ou modèle, jours ou date, nom, prochaine échéance, dernier résultat, mise à jour en direct |
 | 43 | Export / import .csmx lisible | transfer.js | ⬜ |
 | 44 | Relancer les sessions après un réglage de démarrage | settings.js:121, 389-395 | ✅ 3.99.35 : proposition de relance après un réglage lu au démarrage |
 | 45 | État RTK / Sonar | settings.js:125-131, 260-270 | ✅ 3.99.35 : état RTK (Sessions) et moteur Sonar (Qualité du code), Réessayer |

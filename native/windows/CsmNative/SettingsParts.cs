@@ -18,6 +18,7 @@ static class SettingsParts
     static TextBlock CardTitle(string t) => new() { Text = t, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
     static DockPanel RowWith(UIElement left, params UIElement[] right) { var d = new DockPanel(); var r = Ui.Row(right); DockPanel.SetDock(r, Dock.Right); d.Children.Add(r); d.Children.Add(left); return d; }
     static StackPanel Two(string a, string b) { var p = new StackPanel(); p.Children.Add(new TextBlock { Text = a, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }); if (b.Length > 0) p.Children.Add(new TextBlock { Text = b, Foreground = Ui.R("Muted"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis }); return p; }
+    internal static Border CardOf(UIElement c) => Card(c); internal static DockPanel RowOf(UIElement left, params UIElement[] right) => RowWith(left, right); internal static StackPanel TwoOf(string a, string b) => Two(a, b);
 
     // ---------------------------------------------------------------- à propos : versions, mise à jour, dossiers
     public static UIElement About(MainWindow main)
@@ -147,44 +148,7 @@ static class SettingsParts
     }
 
     // ---------------------------------------------------------------- tâches programmées
-    public static UIElement Schedules(MainWindow main, Window owner)
-    {
-        var p = new StackPanel(); var list = new StackPanel();
-        JsonArray arr = [];
-        async Task Save() { await main.Try(async () => arr = await main.server.Api(HttpMethod.Put, "/api/schedules", arr) as JsonArray ?? arr); Render(); }
-        void Render()
-        {
-            list.Children.Clear();
-            foreach (var x in arr.OfType<JsonObject>().ToList())
-            {
-                var on = new CheckBox { Content = "Active", IsChecked = (bool?)x["enabled"] != false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-                on.Click += async (_, _) => { x["enabled"] = on.IsChecked == true; await Save(); };
-                var run = Ui.Btn("Lancer maintenant", async (_, _) => await main.Try(() => main.server.Api(HttpMethod.Post, $"/api/schedules/{x["id"]}/run")));
-                var del = Ui.Btn("Supprimer", async (_, _) => { arr.Remove(x); await Save(); }, "Danger");
-                var sess = main.items.FirstOrDefault(s => s.Id == (string?)x["session"])?.Name ?? (string?)x["sessionName"] ?? "";
-                var when = $"{(string?)x["time"]} {(x["days"] is JsonArray d && d.Count > 0 ? string.Join(",", d) : (string?)x["date"] ?? "chaque jour")}";
-                list.Children.Add(Card(RowWith(Two((string?)x["text"] ?? "", $"⏰ {when} · {sess}"), on, run, del)));
-            }
-            if (arr.Count == 0) list.Children.Add(Ui.Hint("Aucune tâche programmée."));
-        }
-        var text = Ui.Box(); text.ToolTip = "Demande à envoyer";
-        var time = Ui.Box("08:00"); time.Width = 80;
-        var target = Ui.Combo(main.items.Select(s => s.Name), 0); target.Width = 220;
-        var add = Ui.Btn("Ajouter", async (_, _) =>
-        {
-            if (text.Text.Trim().Length == 0 || target.SelectedIndex < 0) return;
-            var s = main.items[target.SelectedIndex];
-            arr.Add(new JsonObject { ["id"] = Guid.NewGuid().ToString("N")[..10], ["text"] = text.Text.Trim(), ["time"] = time.Text.Trim(), ["session"] = s.Id, ["sessionName"] = s.Name, ["enabled"] = true, ["days"] = new JsonArray() });
-            text.Clear(); await Save();
-        }, "Primary");
-        p.Children.Add(Ui.Hint("Une demande envoyée à une session à heure fixe (chaque jour). En veille, la session est réveillée."));
-        p.Children.Add(list);
-        p.Children.Add(Ui.Label("Nouvelle tâche"));
-        var row = new DockPanel(); var right = Ui.Row(time, target, add); DockPanel.SetDock(right, Dock.Right); right.Margin = new Thickness(8, 0, 0, 0); row.Children.Add(right); row.Children.Add(text);
-        p.Children.Add(row);
-        p.Loaded += async (_, _) => { try { var r = await main.server.Api(HttpMethod.Get, "/api/schedules"); arr = r as JsonArray ?? r?["list"] as JsonArray ?? []; } catch { } Render(); };
-        return p;
-    }
+    public static UIElement Schedules(MainWindow main, Window owner) => Sched.Build(main, owner); // Sched.cs
 
     // ---------------------------------------------------------------- mémoire IA : fiches, « À retenir », oublier
     public static UIElement Memory(MainWindow main, Window owner)
