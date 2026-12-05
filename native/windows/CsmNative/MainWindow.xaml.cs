@@ -302,6 +302,15 @@ public partial class MainWindow : Window
             case "view":
                 foreach (var h in paneHosts) if (h.Content is ExtensionView ev && ev.Id == (string?)m["id"]) _ = ev.Load();
                 break;
+            case "settings": // réglages changés ailleurs (autre fenêtre, autre machine) : appliqués ici (comme l'app web)
+                if (m["settings"] is JsonObject ns)
+                {
+                    var merged = (JsonObject)settings.DeepClone();
+                    foreach (var (k, v) in ns) merged[k] = v?.DeepClone();
+                    ApplySettings(merged);
+                    rows.Clear(); RenderList(); // groupes créés dans une autre fenêtre
+                }
+                break;
         }
     }
     // ---- verrouillage (comme public/lock.js) : ticket par session déverrouillée ici, reverrouillage, purge
