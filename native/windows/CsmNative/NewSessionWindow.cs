@@ -32,7 +32,7 @@ public sealed class NewSessionWindow : Window
     // modèles : les miens (/api/templates) et ceux des extensions activées (/api/extensions/templates), en cartes
     readonly List<(string Id, string Name, string Desc, string Group, JsonObject Data)> tpls = [];
     string tplSel = "", tplFilter = "all", tplQuery = "";
-    readonly UniformGrid tplCards = new() { Columns = 3 }; // cartes sur toute la largeur, 3 par ligne
+    readonly UniformGrid tplCards = new() { Columns = 4 }; // cartes sur toute la largeur (colonnes : CardColumns)
     readonly WrapPanel tplFilters = new() { Margin = new Thickness(0, 0, 0, 8) };
     readonly TextBox tplSearch = Ui.Box();
     UIElement? searchBox;
@@ -228,7 +228,11 @@ public sealed class NewSessionWindow : Window
         tplCards.Children.Add(Card("", "Session vide", "Dossier et modèle seulement", ""));
         foreach (var t in tpls.Where(t => (tplFilter == "all" || t.Group == tplFilter) && (tplQuery.Length == 0 || $"{t.Name} {t.Desc} {t.Group}".Contains(tplQuery, StringComparison.OrdinalIgnoreCase))))
             tplCards.Children.Add(Card(t.Id, t.Name, t.Desc, tplFilter == "all" && t.Group != "mine" ? t.Group : ""));
+        tplCards.Columns = CardColumns(tplCards.Children.Count);
     }
+    // 4 colonnes de préférence ; jamais une carte seule sur la dernière rangée (sinon 3, 5, puis 2)
+    static int CardColumns(int n) => n <= 4 ? Math.Max(n, 1) : new[] { 4, 3, 5, 2 }.First(c => n % c != 1 || c == 2);
+
     UIElement Tab(string key, string label, int n)
     {
         var on = key == tplFilter;
@@ -245,8 +249,9 @@ public sealed class NewSessionWindow : Window
     {
         var on = id == tplSel;
         var p = new StackPanel();
-        p.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
-        if (desc.Length > 0) { var d = new TextBlock { Text = desc, FontSize = 11, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis }; d.SetResourceReference(TextBlock.ForegroundProperty, "Muted"); p.Children.Add(d); }
+        // titres et descriptions sur deux lignes au plus, au lieu d'être coupés (« Dossier et modèle seulem… »)
+        p.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, MaxHeight = 36, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (desc.Length > 0) { var d = new TextBlock { Text = desc, FontSize = 11, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap, MaxHeight = 30, TextTrimming = TextTrimming.CharacterEllipsis }; d.SetResourceReference(TextBlock.ForegroundProperty, "Muted"); p.Children.Add(d); }
         if (badge.Length > 0) { var g = new TextBlock { Text = badge, FontSize = 11, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis }; g.SetResourceReference(TextBlock.ForegroundProperty, "Accent"); p.Children.Add(g); }
         var b = new Border { MinHeight = 54, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(on ? 1.5 : 1), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 8, 8), Child = p, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = desc.Length > 0 ? $"{title}\n{desc}" : title };
         b.SetResourceReference(Border.BorderBrushProperty, on ? "Accent" : "Line2");
