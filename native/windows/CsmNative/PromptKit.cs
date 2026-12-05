@@ -199,7 +199,7 @@ public partial class MainWindow
         string srv; try { srv = (string?)(await server.Api(HttpMethod.Get, "/api/version"))?["version"] ?? ""; } catch { srv = ""; }
         var stale = srv != expected;
         StaleBar.Visibility = stale ? Visibility.Visible : Visibility.Collapsed;
-        if (stale) StaleMsg.Text = $"Le serveur tourne {(srv.Length > 0 ? "la version " + srv : "une ancienne version")} (application : {expected}) : certaines fonctions ne marchent pas. Redémarrer le relance avec le bon code ; les sessions ouvertes reviennent toutes seules. Commande : csm restart";
+        if (stale) StaleMsg.Text = $"Le serveur tourne {(srv.Length > 0 ? "la version " + srv : "une ancienne version")} (application : {expected}) : certaines fonctions ne marchent pas. Redémarrer le relance avec le bon code ; les sessions ouvertes reviennent toutes seules : icône de Claude Sessions dans la zone de notification › « Redémarrer le serveur » (ou « csm restart » si le serveur est installé en ligne de commande).";
     }
     // ---- connexion de Claude Code (comme public/auth.js) : bandeau quand elle expire bientôt, notification une fois par jour
     JsonObject? auth;
