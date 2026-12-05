@@ -27,8 +27,11 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
     // Ctrl+V : le terminal envoie le caractère 0x16 tel quel, et Claude Code sous Windows ne colle pas d'image par
     // Ctrl+V. Comme l'app web : image du presse-papiers enregistrée en PNG et son chemin tapé dans la saisie (Claude
     // la lit), fichiers copiés = leurs chemins, texte = collé (collage « bracketed », sans exécution ligne par ligne).
+    // Entrée tapée : message envoyé, vignettes des pièces jointes vidées (comme attachmentsSent de l'app web)
+    public event Action? EnterPressed;
     public void WriteInput(string data)
     {
+        if (data.Contains('\r')) EnterPressed?.Invoke();
         if (data == "\x16" && PasteFromClipboard() is { } paste) data = paste;
         _ = server.Input(id, data);
     }
@@ -38,13 +41,18 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
     // comme l'app Electron (term.paste) : un vrai collage. Claude Code reconnaît alors le chemin d'une image et
     // l'affiche « [Image #1] » ; tapé comme une frappe ordinaire, le chemin restait affiché en clair
     static string Bracketed(string t) => $"\x1b[200~{t}\x1b[201~";
+    // chemins de fichiers déposés ou copiés, collés comme l'app web (guillemets si espace)
+    internal static string PastePaths(IEnumerable<string> files) => Bracketed(string.Join(" ", files.Select(Quote)) + " ");
 
     static string? PasteFromClipboard() => FilesOrImage(true);
 
     // Image ou fichiers du presse-papiers → chemins à taper (null s'il n'y en a pas). Appelée aussi par la fenêtre
     // sur Ctrl+V (MainWindow.OnThreadKey) : le terminal colle lui-même le texte et ne transmet jamais Ctrl+V.
+    // fichiers (ou image enregistrée) du dernier collage : vignettes des pièces jointes
+    internal static List<string> LastFiles = [];
     internal static string? FilesOrImage(bool withText = false)
     {
+        LastFiles = [];
         string? Read()
         {
             try
@@ -52,7 +60,7 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
                 if (System.Windows.Clipboard.ContainsFileDropList())
                 {
                     var files = System.Windows.Clipboard.GetFileDropList().Cast<string>().ToList();
-                    if (files.Count > 0) return Bracketed(string.Join(" ", files.Select(Quote)) + " ");
+                    if (files.Count > 0) { LastFiles = files; return Bracketed(string.Join(" ", files.Select(Quote)) + " "); }
                 }
                 if (System.Windows.Clipboard.ContainsImage() && System.Windows.Clipboard.GetImage() is { } img)
                 {
@@ -62,6 +70,7 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
                     var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
                     enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(img));
                     using (var fs = File.Create(file)) enc.Save(fs);
+                    LastFiles = [file];
                     return Bracketed(Quote(file) + " ");
                 }
                 if (withText && System.Windows.Clipboard.ContainsText())

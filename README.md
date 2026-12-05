@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.26** : app native : menu du clic droit du terminal, copie remise en forme, glisser-déposer de fichiers, vignettes des pièces jointes.
 - **3.99.25** : app native : tous les raccourcis Ctrl+Alt de l'app web (aussi dans le terminal), zoom du terminal, disposition et filtre gardés.
 - **3.99.24** : app native : extensions, synchro, skills, verrouillage et notifications réparés et alignés sur l'app web.
 - **3.99.23** : app native : mises à jour téléchargées et installées toutes seules, comme l'app Electron.

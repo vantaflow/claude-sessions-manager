@@ -15,11 +15,11 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | # | Fonction | Web | État |
 |---|---|---|---|
 | 1 | Raccourcis Ctrl+Alt (H, 1–9, ↑↓, A, G, P, K, E, B, I, U, F, ←→), Ctrl+Maj+1–9 ; marchent aussi terminal au focus | app.js:1645-1696 | ✅ 3.99.25 sauf B (#21) et Ctrl+Maj+1–9 (#50) |
-| 2 | Menu clic droit du terminal (Copier, Copier tel quel, Coller, Joindre, Tout sélectionner, Effacer, Zoom, menu de session) | app.js:1153-1174 | ⬜ |
+| 2 | Menu clic droit du terminal (Copier, Copier tel quel, Coller, Joindre, Tout sélectionner, Effacer, Zoom, menu de session) | app.js:1153-1174 | ✅ 3.99.26 (Tout sélectionner : écran visible) |
 | 3 | Zoom du terminal Ctrl+= / − / 0 | app.js:158, 234-240 | ✅ 3.99.25 |
-| 4 | Copie remise en forme (lignes recollées, retrait/espaces de fin retirés) | copytext.js | ⬜ |
-| 5 | Glisser-déposer des fichiers sur un terminal ou la fenêtre | app.js:107-116, 1125-1130 | ⬜ |
-| 6 | Vignettes des pièces jointes et aperçu de l'image | app.js:1060-1100 | ⬜ |
+| 4 | Copie remise en forme (lignes recollées, retrait/espaces de fin retirés) | copytext.js | ✅ 3.99.26 |
+| 5 | Glisser-déposer des fichiers sur un terminal ou la fenêtre | app.js:107-116, 1125-1130 | ✅ 3.99.26 |
+| 6 | Vignettes des pièces jointes et aperçu de l'image | app.js:1060-1100 | ✅ 3.99.26 |
 | 7 | Panneau latéral ancré (suit la session, rafraîchi en fin de tour et toutes les 20 s) | panel.js | ⬜ |
 | 8 | Onglet Chronologie (icônes, outil, chemin, heure) | panel.js:147-158 | ⬜ |
 | 9 | Onglet Mes prompts (recherche, Copier, Réutiliser) | panel.js:162-190 | ⬜ |
@@ -42,7 +42,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 26 | Marquer « vue » une session terminée affichée (/seen) | app.js:955 | ⬜ |
 | 27 | En-tête : badge file/quota, type d'extension, ⌨ dernière saisie, double-clic renommer | app.js:936-983 | ⬜ |
 | 28 | Titre « (n) Claude Sessions » et pastille de la barre des tâches | app.js:858-861 | ⬜ |
-| 29 | Toasts dans l'app | app.js:1117-1122 | ⬜ |
+| 29 | Toasts dans l'app | app.js:1117-1122 | ✅ 3.99.26 |
 | 30 | Barre latérale : Skills, barre compacte, Piloter | index.html:25,31,48 | ⬜ |
 | 31 | Heure de réinitialisation des quotas | sidestatus.js:13-24 | ⬜ |
 | 32 | Réglages appliqués en direct (message settings) | app.js:480-484 | ⬜ |

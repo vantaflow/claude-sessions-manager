@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.26] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Menu du clic droit dans le terminal : Copier, Copier tel quel, Coller, Joindre un fichier, Tout sélectionner (écran visible), Effacer l'écran, Zoom, puis le menu de la session.
+- Copie remise en forme (Ctrl+C et « Copier ») : lignes coupées par Claude Code recollées, retrait et espaces de fin retirés (port exact de copytext.js, mêmes résultats vérifiés).
+- Glisser-déposer de fichiers sur un terminal (ou ailleurs dans la fenêtre : session active) : chemins collés dans la saisie.
+- Vignettes des pièces jointes au-dessus du terminal (8 au plus), aperçu de l'image au clic, vidées à l'envoi du message.
+- Messages courts dans l'app (« Ajouté — il sera envoyé avec ton message »…).
+
 ## [3.99.25] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Raccourcis Ctrl+Alt : H (historique), 1 à 9 (session n), ↑ ↓ (session précédente / suivante), A (prochaine qui attend), G (modifications), P (prompts), K (skills), E (éditeur), I (à traiter), U (usage), F (mode focus), ← → (panneau) ; ils marchent aussi quand le terminal a le focus. AltGr n'est jamais pris pour un raccourci (@ # € …). Ctrl+H n'est plus pris par l'app (Ctrl+Alt+H, comme l'app web).
