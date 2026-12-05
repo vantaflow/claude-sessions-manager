@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         var st = it.Data["sonarState"] as JsonObject; var state = (string?)st?["state"] ?? "";
         BtnSonar.Visibility = Visibility.Visible;
         // icône radar suivie de l'état (3.98.4) : … en cours, ✓, nombre de problèmes, ! en erreur ; couleur de l'état
-        var tail = state switch { "running" => "…", "ok" => "✓", "issues" => $"{(int?)st?["n"] ?? 0}", "error" => "!", _ => "" };
+        var tail = state switch { "running" => "…", "ok" => "✓", "issues" => $"{(int?)st?["n"] ?? 0}", "error" => "!", "none" => "–", _ => "" }; // – : rien à analyser
         var color = state switch { "ok" => "Ok", "issues" or "error" => "Warn", "running" => "Work", _ => "Muted" };
         // icône radar dans une case, l'état en pastille de coin (3.99.8)
         var row = new Grid { Width = 28, Height = 24 };
@@ -128,6 +128,7 @@ public partial class MainWindow : Window
         BtnSonar.ToolTip = state == "issues"
             ? string.Join("\n", (st?["issues"] as JsonArray ?? []).Select(i => $"{(string?)i?["f"]}:{(int?)i?["l"]} [{(string?)i?["r"]}] {(string?)i?["m"]}")) + "\n\nCliquer pour relancer l'analyse"
             : state == "error" ? $"{(string?)st?["message"]}\n\nCliquer pour relancer l'analyse"
+            : state == "none" ? $"Rien analysé à la fin du dernier tour : {(string?)st?["message"]}"
             : "Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour analyser maintenant les fichiers modifiés.";
     }
     // radar dessiné (24×24 ramené à 13 px) : 3 cercles, balayage, 3 points ; trait et remplissage de la couleur de l'état

@@ -901,11 +901,12 @@ function renderSonarBadge(s) {
   if (b.hidden) return;
   b.className = `sonarBadge ${st.state || ''}`;
   // icône radar (dessinée ici, couleur de l'état) suivie de l'état : … en cours, ✓, nombre de problèmes, ! en erreur
-  const tail = st.state === 'running' ? '…' : st.state === 'ok' ? '✓' : st.state === 'issues' ? String(st.n) : st.state === 'error' ? '!' : '';
+  const tail = st.state === 'running' ? '…' : st.state === 'ok' ? '✓' : st.state === 'issues' ? String(st.n) : st.state === 'error' ? '!' : st.state === 'none' ? '–' : '';
   b.innerHTML = SONAR_ICON + (tail ? `<span class="tail">${tail}</span>` : '');
   b.setAttribute('aria-label', 'Sonar ' + tail);
   b.title = st.state === 'issues' ? (st.issues || []).map(i => `${i.f}:${i.l} [${i.r}] ${i.m}`).join('\n') + (st.n > (st.issues || []).length ? `\n… (${st.n})` : '') + '\n\n' + t('Cliquer pour relancer l’analyse')
     : st.state === 'error' ? `${st.message || ''}\n\n${t('Cliquer pour relancer l’analyse')}`
+    : st.state === 'none' ? `${t('Rien analysé à la fin du dernier tour')} : ${t(st.message || '')}`
     : t('Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour analyser maintenant les fichiers modifiés.');
   if (st.note) b.title += `\n\n${t('Non vérifié')} : ${st.note}`; // C# : projet qui ne compile pas sur cette machine…
 }
