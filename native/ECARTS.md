@@ -64,7 +64,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 48 | Diagnostic et Journaux lisibles | settings.js:349-386 | ⬜ |
 | 49 | Usage de Claude (indicateurs, graphiques, prévision) | dashboard.js | ⬜ |
 | 50 | Fenêtre Skills (recherche, groupes, raccourcis, arguments) | skills.js:44-85 | ✅ 3.99.34 : recherche par mots, groupes (personnels, plugins, dossier), raccourcis ⌨ et Ctrl+Maj+1…9, arguments, commande, description dépliable |
-| 51 | Bienvenue (vérification de l'installation), accueil mémoire IA | settings.js:655-712 | ⬜ |
+| 51 | Bienvenue (vérification de l'installation), accueil mémoire IA | settings.js:655-712 | ✅ 3.99.34 : Claude Code installé / connecté, git, Copier la commande, Se connecter, Vérifier de nouveau ; annonce de la mémoire IA (Compris / Couper) |
 | 52 | Vue d'un salon de collaboration | salons.js:265-295 | ⬜ |
 | 53 | Session d'extension en mode Affichage par défaut | extensions.js:137 | ✅ 3.99.32 : Affichage par défaut, Terminal mémorisé par session |
 | 54 | Modèle › Lancer = Nouvelle session pré-remplie | settings.js:220 | ✅ 3.99.32 : Nouvelle session pré-remplie (aussi depuis la palette), suppression confirmée |

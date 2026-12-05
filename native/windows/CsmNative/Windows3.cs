@@ -120,8 +120,11 @@ public sealed class WelcomeWindow : Screen
         var go = Ui.Btn("Créer ma première session", async (_, _) =>
         {
             await Done();
-            if (Directory.Exists(folder.Text.Trim())) await main.Try(async () => { var s = await main.server.Api(HttpMethod.Post, "/api/sessions", new { cwd = folder.Text.Trim() }); if ((string?)s?["id"] is { } id) main.ShowSession(id); });
+            var cwd = folder.Text.Trim();
             Close();
+            // dossier choisi : session créée avec le modèle par défaut ; sinon Nouvelle session (comme welcome() de l'app web)
+            if (cwd.Length == 0) { await main.NewSession(); return; }
+            await main.Try(async () => { var st = await main.server.Api(HttpMethod.Get, "/api/settings"); var m = (string?)st?["defaultModel"] ?? ""; var s = await main.server.Api(HttpMethod.Post, "/api/sessions", new { cwd, args = m.Length > 0 ? $"--model {m}" : "" }); if ((string?)s?["id"] is { } id) main.ShowSession(id); });
         }, "Primary"); go.Height = 38; go.Padding = new Thickness(18, 0, 18, 0);
         var logo = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(11), HorizontalAlignment = HorizontalAlignment.Left, Child = new TextBlock { Text = "\uE756", FontFamily = PaletteWindow.Icons, FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
         logo.SetResourceReference(Border.BackgroundProperty, "Accent"); ((TextBlock)logo.Child).SetResourceReference(TextBlock.ForegroundProperty, "OnAccent");
@@ -147,8 +150,41 @@ public sealed class WelcomeWindow : Screen
         var foot = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
         later.Margin = new Thickness(0, 0, 8, 0); go.Margin = new Thickness(0); foot.Children.Add(later); foot.Children.Add(go);
         var body = new StackPanel { Margin = new Thickness(32, 30, 32, 30) };
-        foreach (var e in new UIElement[] { logo, title, kr, list, lbl, row, foot }) body.Children.Add(e);
+        foreach (var e in new UIElement[] { logo, title, kr, list, check, lbl, row, foot }) body.Children.Add(e);
         Content = body;
+        Loaded += async (_, _) => await CheckInstall();
+    }
+    // vérification de l'installation (checkInstall de l'app web) : Claude Code installé et connecté, git présent
+    readonly StackPanel check = new() { Margin = new Thickness(0, 10, 0, 6) };
+    async Task CheckInstall()
+    {
+        check.Children.Clear(); check.Children.Add(Ui.Hint("Vérification de l’installation…"));
+        JsonNode? r;
+        try { r = await main.server.Api(HttpMethod.Get, "/api/diag"); } catch (Exception e) { check.Children.Clear(); check.Children.Add(Ui.Hint(e.Message)); return; }
+        check.Children.Clear();
+        void Line(bool ok, string text) { var tb = new TextBlock { Text = (ok ? "✓ " : "✗ ") + text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) }; tb.SetResourceReference(TextBlock.ForegroundProperty, ok ? "Ok" : "Warn"); check.Children.Add(tb); }
+        var c = r?["claude"] as JsonObject; var ok = (bool?)c?["ok"] == true; var logged = c?["auth"]?["loggedIn"] is JsonValue lv && lv.TryGetValue<bool>(out var lb) ? lb : (bool?)null;
+        var todo = !ok || logged == false;
+        if (ok) Line(true, $"Claude Code {(string?)c?["version"]}");
+        else
+        {
+            Line(false, "Claude Code n’est pas installé sur cette machine.");
+            var cmd = (string?)c?["install"] ?? "";
+            var code = new TextBox { Text = cmd, IsReadOnly = true, FontSize = 12, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 4, 0, 0) }; code.SetResourceReference(Control.FontFamilyProperty, "MonoFont");
+            var copy = Ui.Btn("Copier", (_, _) => { try { Clipboard.SetText(cmd); main.ShowToast("Commande copiée"); } catch { /* presse-papiers occupé */ } }); copy.Margin = new Thickness(6, 4, 0, 0);
+            var fix = new DockPanel(); DockPanel.SetDock(copy, Dock.Right); fix.Children.Add(copy); fix.Children.Add(code);
+            check.Children.Add(Ui.Hint("Pour l’installer, colle cette commande dans PowerShell :")); check.Children.Add(fix);
+        }
+        if (logged == false)
+        {
+            Line(false, "Claude Code n’est pas connecté à ton compte Claude.");
+            var login = Ui.Btn("Se connecter à Claude", async (_, _) => { new AuthWindow(main).ShowDialog(); await CheckInstall(); }, "Primary"); login.HorizontalAlignment = HorizontalAlignment.Left; login.Margin = new Thickness(0, 4, 0, 0);
+            check.Children.Add(login);
+        }
+        else if (logged == true) Line(true, "Connecté à Claude");
+        var git = r?["git"] as JsonObject;
+        Line((bool?)git?["ok"] == true, (bool?)git?["ok"] == true ? (string?)git?["version"] ?? "git" : "git introuvable : worktrees et panneau Modifications indisponibles (facultatif).");
+        if (todo) { var re = Ui.Btn("Vérifier de nouveau", async (_, _) => await CheckInstall()); re.HorizontalAlignment = HorizontalAlignment.Left; re.Margin = new Thickness(0, 6, 0, 0); check.Children.Add(re); }
     }
 }
 
