@@ -205,6 +205,7 @@ public sealed class CsmServer : IAsyncDisposable
     // Extrait le serveur embarqué (une fois par version de l'app) ; null si l'exécutable n'en contient pas.
     static int CountFiles(string dir) => Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Count(f => !f.EndsWith(".ok", StringComparison.Ordinal));
     static bool forceExtract; // serveur embarqué qui ne démarre pas : extrait de nouveau au second essai
+    internal static void PrepareEmbedded() => Embedded();
     static string? Embedded()
     {
         var asm = typeof(CsmServer).Assembly;

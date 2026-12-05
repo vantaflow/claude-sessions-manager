@@ -31,6 +31,9 @@ public partial class App : Application
             _ = SelfTest.Run().ContinueWith(t => Dispatcher.Invoke(() => Shutdown(t.Result)));
             return;
         }
+        // CSM.exe --prepare-server : extrait le serveur embarqué de cette version puis s'arrête (lancé par l'updater dès
+        // le téléchargement d'une mise à jour, pour que le redémarrage soit rapide)
+        if (e.Args.Contains("--prepare-server")) { try { CsmServer.PrepareEmbedded(); } catch { } Shutdown(0); return; }
         // CSM.exe --verify <fichier> <fichier.sig> : vérifie une signature de mise à jour (code 0 si valide)
         if (e.Args.Length == 3 && e.Args[0] == "--verify")
         {

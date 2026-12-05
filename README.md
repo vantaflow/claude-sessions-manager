@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.48** : app native : démarrage rapide après une mise à jour (serveur préparé dès le téléchargement).
 - **3.99.47** : app native : plus de fausse « mise à jour du serveur ».
 - **3.99.46** : Sonar analyse le code écrit par Claude partout, avec ou sans git ; « rien à analyser » affiché tel quel.
 - **3.99.45** : app native : un moteur par copie (installée, portables, CSM normal), port libre, compte Claude séparé en option.

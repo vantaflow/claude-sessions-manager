@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.48] — 2026-12-05
+### Amélioré (app native Windows)
+- Démarrage après une mise à jour plus rapide : le serveur embarqué de la nouvelle version est extrait dès le téléchargement, en arrière-plan (avant : à la première ouverture, une vingtaine de secondes avec l'examen de l'antivirus).
 ## [3.99.47] — 2026-12-05
 ### Corrigé (app native Windows)
 - Bandeau « Mise à jour du serveur (3.99.46 → 3.99.46) » affiché à tort, avec une relance inutile du serveur : la version de l'app (4 parties) était comparée à celle du serveur (3 parties).
