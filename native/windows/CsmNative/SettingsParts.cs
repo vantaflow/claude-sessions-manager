@@ -132,14 +132,10 @@ static class SettingsParts
                 var arr = await main.server.Api(HttpMethod.Get, "/api/templates") as JsonArray ?? [];
                 foreach (var t in arr.OfType<JsonObject>().ToList())
                 {
-                    var run = Ui.Btn("Lancer", async (_, _) => await main.Try(async () =>
-                    {
-                        var args = string.Join(" ", new[] { (string?)t["model"] is { Length: > 0 } m ? $"--model {m}" : "", (string?)t["mode"] is { Length: > 0 } md ? $"--permission-mode {md}" : "", (string?)t["extra"] ?? "" }.Where(x => x.Length > 0));
-                        var s = await main.server.Api(HttpMethod.Post, "/api/sessions", new { cwd = (string?)t["cwd"], name = (string?)t["name"], group = (string?)t["group"], args, initialPrompt = (string?)t["prompt"] is { Length: > 0 } pr ? pr : null, type = (string?)t["type"] });
-                        if ((string?)s?["id"] is { } id) main.ShowSession(id);
-                    }), "Primary");
+                    // Lancer : Nouvelle session pré-remplie avec le modèle (openNew(x) de l'app web), à relire avant de créer
+                    var run = Ui.Btn("Lancer", async (_, _) => { owner.Close(); await main.NewSession(null, t); }, "Primary");
                     var ren = Ui.Btn("Renommer", async (_, _) => { var n = Ui.Ask(owner, "Renommer le modèle", "Nom", (string?)t["name"] ?? ""); if (n != null) { t["name"] = n; await main.Try(() => main.server.Api(HttpMethod.Put, "/api/templates", arr)); await Load(); } });
-                    var del = Ui.Btn("Supprimer", async (_, _) => { arr.Remove(t); await main.Try(() => main.server.Api(HttpMethod.Put, "/api/templates", arr)); await Load(); }, "Danger");
+                    var del = Ui.Btn("Supprimer", async (_, _) => { if (MessageBox.Show(owner, $"Supprimer le modèle « {(string?)t["name"]} » ?", "Modèles", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return; arr.Remove(t); await main.Try(() => main.server.Api(HttpMethod.Put, "/api/templates", arr)); await Load(); }, "Danger");
                     list.Children.Add(Card(RowWith(Two((string?)t["name"] ?? "modèle", string.Join(" · ", new[] { (string?)t["cwd"], (string?)t["model"], (string?)t["group"] }.Where(x => !string.IsNullOrEmpty(x)))), run, ren, del)));
                 }
                 if (arr.Count == 0) list.Children.Add(Ui.Hint("Aucun modèle pour l'instant."));

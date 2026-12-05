@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.32] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Réglages changés ailleurs (autre fenêtre, autre machine) appliqués aussitôt : thème, barre compacte, groupes.
+- Réglages › Modèles › Lancer ouvre la Nouvelle session pré-remplie avec le modèle (à relire avant de créer) ; suppression d'un modèle confirmée.
+- Session d'une extension affichée en mode Affichage par défaut ; le choix Terminal est gardé par session.
+- Notification et message quand une session est mise en pause par son plafond de quota.
+
+### Corrigé
+- App native : un modèle choisi depuis la palette gardait le modèle et le mode par défaut au lieu des siens.
 ## [3.99.31] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - En-tête de la session : prompts en attente et heure de reprise après quota (clic : file d'attente), type de session d'une extension, ⌨ machine de la dernière saisie, double-clic sur le nom pour renommer, infobulles du nom et du dossier (identifiant de session).
