@@ -59,6 +59,9 @@ public partial class MainWindow : Window
         Closed += async (_, _) => { tray.Dispose(); await server.DisposeAsync(); };
         PreviewKeyDown += OnKeys;
         WatchAutoLock();
+        AllowDrop = true;
+        Drop += (_, e) => { if (e.Data.GetData(DataFormats.FileDrop) is string[] f && f.Length > 0 && Current is { } it) { _ = server.Input(it.Id, SessionConnection.PastePaths(f)); Attached(it.Id, f); } };
+        DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
         new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(30), System.Windows.Threading.DispatcherPriority.Background, (_, _) => Reminders(), Dispatcher).Start();
         System.Windows.Interop.ComponentDispatcher.ThreadPreprocessMessage += OnThreadKey;
         // durées « depuis 4 min » de la liste : remises à jour comme dans l'app web, sans reconstruire la liste
@@ -624,6 +627,20 @@ public partial class MainWindow : Window
     {
         if (msg.message is 0x0100 or 0x0201 or 0x020A) lastInput = DateTime.Now; // touche, clic, molette : activité (reverrouillage)
         if (!handled && (msg.message == 0x0201 || msg.message == 0x0202)) { OnTerminalClick(ref msg); return; }
+        // fichiers déposés sur un terminal : chemins collés dans la saisie de sa session (comme l'app web)
+        if (!handled && msg.message == 0x0233)
+        {
+            var dh = msg.hwnd; var hitD = terms.FirstOrDefault(kv => kv.Value.Box.Owns(dh));
+            var files = TermBox.DroppedFiles(msg.wParam);
+            if (hitD.Key != null && files.Count > 0) { handled = true; _ = server.Input(hitD.Key, SessionConnection.PastePaths(files)); Attached(hitD.Key, files); }
+            return;
+        }
+        // clic droit dans un terminal : menu de l'app (le composant collait ou copiait tout seul)
+        if (!handled && (msg.message == 0x0204 || msg.message == 0x0205))
+        {
+            var rh = msg.hwnd; var hitR = terms.FirstOrDefault(kv => kv.Value.Box.Owns(rh));
+            if (hitR.Key != null) { handled = true; if (msg.message == 0x0205) { var rid = hitR.Key; Dispatcher.BeginInvoke(() => TerminalMenu(rid)); } return; }
+        }
         // raccourcis de l'app quand le terminal a le focus (WM_SYSKEYDOWN : avec Alt)
         var target = msg.hwnd; // (ref msg : pas utilisable dans une lambda)
         if (!handled && (msg.message == WM_KEYDOWN || msg.message == 0x0104) && terms.Values.Any(t => t.Box.Owns(target)))
@@ -651,13 +668,15 @@ public partial class MainWindow : Window
         {
             var sel = terms[id].Box.Selected();
             if (sel.Length == 0) return;
-            try { Clipboard.SetText(sel.Replace("\r\n", "\n").Replace("\n", "\r\n")); handled = true; } catch { /* presse-papiers occupé : touche transmise */ }
+            // remis en forme comme l'app web (public/copytext.js) : lignes recollées, retrait et espaces de fin retirés
+            try { Clipboard.SetText(CopyText.Tidy(sel, terms[id].Conn.Columns).Replace("\n", "\r\n")); handled = true; } catch { /* presse-papiers occupé : touche transmise */ }
             return;
         }
         // texte compris : le terminal avale Ctrl+V sans rien coller (ni texte, ni image)
         if (SessionConnection.FilesOrImage(true) is not { } paths) return; // presse-papiers vide : rien à faire
         handled = true;
         _ = server.Input(id, paths);
+        Attached(id, SessionConnection.LastFiles);
     }
     TerminalControl TermFor(string id)
     {
@@ -668,6 +687,7 @@ public partial class MainWindow : Window
         term.Loaded += (_, _) => StyleTerm(term);
         term.Connection = conn;
         terms[id] = (term, conn, new TermBox(term));
+        conn.EnterPressed += () => Dispatcher.BeginInvoke(() => { if (terms.TryGetValue(id, out var x)) x.Box.AttachmentsSent(); });
         return term;
     }
     // terminal avec ses boutons « Tout en haut » / « Tout en bas » (TermBox) : ce qui est posé dans un panneau
@@ -846,6 +866,7 @@ public partial class MainWindow : Window
 
     void ShowHeader()
     {
+        foreach (var (tid, tv) in terms) tv.Box.SetActive(tid == Current?.Id); // vignettes : session active seulement
         var it = Current;
         Title.Text = it?.Name ?? "Aucune session";
         BranchBadge.Visibility = it?.Branch.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1033,13 +1054,14 @@ public partial class MainWindow : Window
         Add("Dossier (Explorateur)", "folder"); Add("Terminal", "terminal"); Add("Éditeur", "editor");
         m.IsOpen = true;
     }
-    async void OnAttach(object sender, RoutedEventArgs e)
+    async void OnAttach(object sender, RoutedEventArgs e) { if (Current is { } it) await AttachTo(it); }
+    async Task AttachTo(SessionItem it)
     {
-        if (Current is not { } it) return;
         var d = new Microsoft.Win32.OpenFileDialog { Title = "Joindre un fichier", Multiselect = true };
         if (d.ShowDialog(this) != true) return;
         // chemin(s) tapé(s) dans la saisie de Claude, entre guillemets : il lit le fichier lui-même
-        await server.Input(it.Id, string.Join(" ", d.FileNames.Select(f => $"\"{f}\"")) + " ");
+        await server.Input(it.Id, SessionConnection.PastePaths(d.FileNames));
+        Attached(it.Id, d.FileNames);
         (paneHosts[activePane].Content as TermBox)?.Term.Focus();
     }
     void OnMore(object sender, RoutedEventArgs e)
@@ -1050,6 +1072,56 @@ public partial class MainWindow : Window
     }
 
     // Menu de la session (clic droit dans la liste, ⋯) : mêmes entrées que l'interface web
+    // pièces jointes ajoutées : vignettes au-dessus du terminal et message court (comme attachFiles de l'app web)
+    void Attached(string id, IReadOnlyCollection<string> files)
+    {
+        if (files.Count == 0) return;
+        if (terms.TryGetValue(id, out var t)) { t.Box.AddAttachments(files); t.Box.SetActive(Current?.Id == id); }
+        ShowToast(files.Count > 1 ? $"{files.Count} fichiers ajoutés" : "Ajouté — il sera envoyé avec ton message");
+    }
+    // message court dans l'app (comme le toast de l'app web) : fenêtre surgissante en bas au centre, au-dessus du
+    // terminal (un élément WPF ordinaire passerait sous la fenêtre Win32 du terminal) ; 2,5 s, 5 s pour une erreur
+    System.Windows.Controls.Primitives.Popup? toast;
+    System.Windows.Threading.DispatcherTimer? toastTimer;
+    internal void ShowToast(string text, bool error = false)
+    {
+        if (toast == null)
+        {
+            toast = new System.Windows.Controls.Primitives.Popup { AllowsTransparency = true, Placement = System.Windows.Controls.Primitives.PlacementMode.Relative, PlacementTarget = this, StaysOpen = true, IsHitTestVisible = false };
+            toastTimer = new System.Windows.Threading.DispatcherTimer(); toastTimer.Tick += (_, _) => { toastTimer.Stop(); toast.IsOpen = false; };
+        }
+        var tb = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Foreground = Brushes.White };
+        var b = new Border { Child = tb, CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 9, 14, 9), Background = error ? new SolidColorBrush(Color.FromRgb(0xB4, 0x46, 0x2E)) : new SolidColorBrush(Color.FromArgb(0xEE, 0x22, 0x22, 0x22)) };
+        toast.Child = b; b.Measure(new Size(600, 200));
+        toast.HorizontalOffset = (ActualWidth - b.DesiredSize.Width) / 2; toast.VerticalOffset = ActualHeight - b.DesiredSize.Height - 70;
+        toast.IsOpen = false; toast.IsOpen = true;
+        toastTimer!.Interval = TimeSpan.FromMilliseconds(error ? 5000 : 2500); toastTimer.Stop(); toastTimer.Start();
+    }
+    // menu du clic droit d'un terminal (comme public/app.js terminalItems), puis le menu de la session
+    void TerminalMenu(string id)
+    {
+        if (!terms.TryGetValue(id, out var t)) return;
+        var sel = t.Box.Selected();
+        var m = new ContextMenu { Placement = PlacementMode.MousePoint };
+        void Add(string h, Action a, bool enabled = true, string? kbd = null) { var mi = new MenuItem { Header = h, IsEnabled = enabled, InputGestureText = kbd ?? "" }; mi.Click += (_, _) => a(); m.Items.Add(mi); }
+        Add("Copier", () => { try { Clipboard.SetText(CopyText.Tidy(sel, t.Conn.Columns).Replace("\n", "\r\n")); } catch { } t.Term.Focus(); }, sel.Length > 0, "Ctrl+C");
+        Add("Copier tel quel", () => { try { Clipboard.SetText(sel); } catch { } t.Term.Focus(); }, sel.Length > 0);
+        Add("Coller", () => { if (SessionConnection.FilesOrImage(true) is { } x) { _ = server.Input(id, x); Attached(id, SessionConnection.LastFiles); } t.Term.Focus(); }, true, "Ctrl+V");
+        Add("Joindre un fichier…", () => { if (items.FirstOrDefault(i => i.Id == id) is { } it) _ = AttachTo(it); });
+        Add("Tout sélectionner", () => t.Box.SelectVisible());
+        Add("Effacer l’écran", () => { t.Conn.Feed("\x1b[2J\x1b[3J\x1b[H"); t.Term.Focus(); });
+        m.Items.Add(new Separator());
+        Add("Zoom avant", () => Zoom('+'), true, "Ctrl+=");
+        Add("Zoom arrière", () => Zoom('-'), true, "Ctrl+-");
+        Add("Taille normale", () => Zoom('0'), true, "Ctrl+0");
+        if (items.FirstOrDefault(i => i.Id == id) is { } s)
+        {
+            m.Items.Add(new Separator());
+            var sm = BuildMenu(s);
+            foreach (var x in sm.Items.Cast<object>().ToList()) { sm.Items.Remove(x); m.Items.Add(x); }
+        }
+        m.IsOpen = true;
+    }
     ContextMenu BuildMenu(SessionItem it)
     {
         var menu = new ContextMenu();
