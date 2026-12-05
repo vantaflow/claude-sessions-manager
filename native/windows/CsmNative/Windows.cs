@@ -113,7 +113,7 @@ public sealed class PaletteWindow : Screen
             A("", cur.NoSleep ? "Autoriser la mise en veille" : "Ne jamais mettre en veille", () => main.server.Api(HttpMethod.Post, $"/api/sessions/{cur.Id}/meta", new { noSleep = !cur.NoSleep }));
             foreach (var (label, run, kbd) in main.LockItems(cur)) A("\uE72E", label, run, kbd?.Replace("+", " ") ?? "");
             A("", "Enregistrer la session comme modèle", () => Dialogs.SaveTemplate(main, cur));
-            A("", "Modifications (git)", () => { new SessionPanelWindow(main, cur).Show(); return Task.CompletedTask; });
+            A("", "Modifications (git)", () => { main.ShowPanel(cur, "changes"); return Task.CompletedTask; });
         }
         foreach (var g in main.Groups) all.Add(new("#", "", g.Replace("/", " › "), "", "nouvelle session dans ce groupe", false, null, () => main.NewSession(g)));
     }

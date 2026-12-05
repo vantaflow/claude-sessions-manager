@@ -20,18 +20,18 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 4 | Copie remise en forme (lignes recollées, retrait/espaces de fin retirés) | copytext.js | ✅ 3.99.26 |
 | 5 | Glisser-déposer des fichiers sur un terminal ou la fenêtre | app.js:107-116, 1125-1130 | ✅ 3.99.26 |
 | 6 | Vignettes des pièces jointes et aperçu de l'image | app.js:1060-1100 | ✅ 3.99.26 |
-| 7 | Panneau latéral ancré (suit la session, rafraîchi en fin de tour et toutes les 20 s) | panel.js | ⬜ |
-| 8 | Onglet Chronologie (icônes, outil, chemin, heure) | panel.js:147-158 | ⬜ |
-| 9 | Onglet Mes prompts (recherche, Copier, Réutiliser) | panel.js:162-190 | ⬜ |
-| 10 | Onglet Mémoire (sujets, observations, autres sessions du dossier, Analyser maintenant) | panel.js:198-238 | ⬜ |
-| 11 | Onglet Consommation (usage global, barres par jour, sessions gourmandes) | panel.js:245-266 | ⬜ |
-| 12 | Modifications : pastille du nombre de fichiers, ↑↓, Proposer un message, confirmation de fusion | panel.js | ⬜ |
-| 13 | Exporter la conversation depuis la session (.md, Markdown, imprimer/PDF) | panel.js:269-311 | ⬜ |
+| 7 | Panneau latéral ancré (suit la session, rafraîchi en fin de tour et toutes les 20 s) | panel.js | ✅ 3.99.28 |
+| 8 | Onglet Chronologie (icônes, outil, chemin, heure) | panel.js:147-158 | ✅ 3.99.28 |
+| 9 | Onglet Mes prompts (recherche, Copier, Réutiliser) | panel.js:162-190 | ✅ 3.99.28 |
+| 10 | Onglet Mémoire (sujets, observations, autres sessions du dossier, Analyser maintenant) | panel.js:198-238 | ✅ 3.99.28 |
+| 11 | Onglet Consommation (usage global, barres par jour, sessions gourmandes) | panel.js:245-266 | ✅ 3.99.28 |
+| 12 | Modifications : pastille du nombre de fichiers, ↑↓, Proposer un message, confirmation de fusion | panel.js | ✅ 3.99.28 |
+| 13 | Exporter la conversation depuis la session (.md, Markdown, imprimer/PDF) | panel.js:269-311 | ✅ 3.99.28 |
 | 14 | Groupes : repli mémorisé, sous-groupes, + / ✎ / ✕, double-clic, menu du groupe | app.js:627-745, 790-815 | ✅ 3.99.27 |
 | 15 | Glisser une session (ordre, groupe), groupes vides visibles | app.js:700-719, 844-855 | ✅ 3.99.27 |
 | 16 | « Déplacer vers le groupe » en sous-menu | app.js:673-682 | ✅ 3.99.27 |
 | 17 | Ligne de session : numéro 1–9, point non lu, ⏸ quota, ⇄ machine, infobulle, crayon/double-clic | app.js:823-843 | ⏳ 3.99.27 : numéro, non lu, infobulle ; reste ⏸ quota, ⇄ nom de machine, crayon |
-| 18 | Menu de session : entrées manquantes, libellé du plafond | app.js:1255-1283 | ⬜ (verrouillage fait) |
+| 18 | Menu de session : entrées manquantes, libellé du plafond | app.js:1255-1283 | ⏳ 3.99.28 : verrouillage, panneau, skills, export ; reste Insérer un prompt, Envoyer à plusieurs, libellé du plafond |
 | 19 | Prompts : Insérer, file si occupée, {selection}, prompts d'extension | palette.js:287-354 | ⬜ |
 | 20 | Palette : recherche approchante, récents, Ctrl+Entrée, sections, actions | palette.js | ⬜ |
 | 21 | Envoyer à plusieurs sessions | palette.js:357-368 | ⬜ |
