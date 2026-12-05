@@ -141,6 +141,9 @@ static class Updater
         await using (var f = File.OpenRead(tmp)) got = Convert.ToHexString(await SHA256.HashDataAsync(f)).ToLowerInvariant();
         if (got != sha256) { File.Delete(tmp); throw new InvalidOperationException("empreinte différente de celle signée par CSM : fichier rejeté"); }
         staged = tmp;
+        // serveur embarqué de la nouvelle version extrait tout de suite, en arrière-plan : au redémarrage, l'app est prête
+        // sans l'attente de la première ouverture (décompression, examen par l'antivirus)
+        try { using var prep = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(tmp, "--prepare-server") { UseShellExecute = false, CreateNoWindow = true }); if (prep != null) await prep.WaitForExitAsync(new CancellationTokenSource(TimeSpan.FromMinutes(3)).Token); } catch { /* préparation facultative */ }
         return true;
     }
     static void Replace(string file, string after)
