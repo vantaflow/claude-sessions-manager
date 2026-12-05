@@ -98,13 +98,15 @@ public partial class MainWindow
         if (filtering && list.Count == 0)
             outRows.Add(new GroupRow { Label = FRun.IsChecked == true ? "Aucune session en cours." : FSleep.IsChecked == true ? "Aucune session en veille." : FWork.IsChecked == true ? "Aucune session ne travaille." : "Aucune session n’attend de réponse.", Hint = true });
         // remplacement en place (garde la sélection et le défilement quand rien n'a bougé)
+        // titre « (n) Claude Sessions » et pastille de la barre des tâches à chaque changement, même sans liste à refaire
+        var attn = items.Count(s => s.Status == "attention");
+        ((Window)this).Title = attn > 0 ? $"({attn}) Claude Sessions" : "Claude Sessions"; // comme document.title de l'app web
+        SetTaskbarCount(attn);
         if (rows.Count == outRows.Count && rows.Zip(outRows).All(p => ReferenceEquals(p.First, p.Second) || (p.First is GroupRow a && p.Second is GroupRow b && a.Key == b.Key && a.Hint == b.Hint && a.Count == b.Count && a.Closed == b.Closed && a.Label == b.Label))) return;
         syncing = true;
         try { rows.Clear(); foreach (var r in outRows) rows.Add(r); }
         finally { syncing = false; }
         SyncListSelection();
-        var attn = items.Count(s => s.Status == "attention");
-        ((Window)this).Title = attn > 0 ? $"({attn}) Claude Sessions" : "Claude Sessions"; // comme document.title de l'app web
     }
 
     // ---- actions sur les groupes (comme public/app.js)

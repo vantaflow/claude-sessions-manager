@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace CsmNative;
 
@@ -138,6 +139,34 @@ public partial class MainWindow
     internal Task ToggleCompact() => Try(async () => ApplySettings(await server.Api(HttpMethod.Put, "/api/settings", new { compactSidebar = !compact })));
     internal Task GroupAct(string g, string act) => act switch { "sub" => NewGroup(null, g), "ren" => RenameGroup(g), _ => DeleteGroup(g) };
     internal UIElement LayoutIconFor(string key) => LayoutIcon(key);
+    static readonly string[] Days = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
+    internal static string ResetText(double ms)
+    {
+        var d = DateTimeOffset.FromUnixTimeMilliseconds((long)ms).LocalDateTime;
+        return d.Date == DateTime.Today ? d.ToString("HH:mm") : $"{Days[(int)d.DayOfWeek]} {d:HH:mm}";
+    }
+    void OnSkills(object sender, RoutedEventArgs e) => new SkillsWindow(this).ShowDialog();
+    async void OnCompact(object sender, RoutedEventArgs e) => await ToggleCompact();
+    // pastille de la barre des tâches : nombre de sessions qui attendent (comme csmNative.setAttention)
+    int overlayN = -1;
+    internal void SetTaskbarCount(int n)
+    {
+        if (n == overlayN) return; overlayN = n;
+        TaskbarItemInfo ??= new System.Windows.Shell.TaskbarItemInfo();
+        if (n <= 0) { TaskbarItemInfo.Overlay = null; return; }
+        var dv = new System.Windows.Media.DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0xD9, 0x4F, 0x30)), null, new Point(16, 16), 16, 16);
+            var ft = new FormattedText(n > 9 ? "9+" : n.ToString(), System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), n > 9 ? 15 : 19, Brushes.White, 1.0);
+            dc.DrawText(ft, new Point(16 - ft.Width / 2, 16 - ft.Height / 2));
+        }
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32); bmp.Render(dv); bmp.Freeze();
+        TaskbarItemInfo.Overlay = bmp;
+    }
+    // en-tête : double-clic sur le nom pour renommer ; pastille de la file d'attente (comme #curName, #curQueue)
+    async void OnTitleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) { if (e.ClickCount == 2 && Current is { } it) { e.Handled = true; await Rename(it); } }
+    void OnQueueBadge(object sender, System.Windows.Input.MouseButtonEventArgs e) { if (Current is { } it) Dialogs.Queue(this, it); }
     // « Plafond de quota (5 h ≥ 95 %, 7 j ≥ 90 %)… » quand un plafond est réglé (quotaStopLabel de l'app web)
     internal static string QuotaStopLabel(SessionItem it)
     {

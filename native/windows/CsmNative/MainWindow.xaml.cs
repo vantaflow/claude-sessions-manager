@@ -88,10 +88,12 @@ public partial class MainWindow : Window
     {
         compact = on;
         SideCol.Width = new GridLength(on ? 64 : 288);
-        foreach (var e in new FrameworkElement[] { SideFilters, CountText, BtnNewGroup }) e.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var e in new FrameworkElement[] { SideFilters, CountText, BtnNewGroup, BtnSkills }) e.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         BtnNew.Content = on ? "+" : "+ Nouvelle";
         SideHead.Margin = on ? new Thickness(8, 12, 8, 8) : new Thickness(14, 14, 14, 10);
         SideFoot.Columns = on ? 1 : 4;
+        DockPanel.SetDock(BtnCompact, on ? Dock.Bottom : Dock.Right); BtnCompact.Margin = on ? new Thickness(0, 0, 0, 6) : new Thickness(0, 0, 6, 0);
+        BtnCompact.ToolTip = on ? "Barre latérale complète" : "Barre latérale compacte";
         foreach (var b in SideFoot.Children.OfType<Button>()) { b.Height = on ? 40 : 48; foreach (var t in ((Panel)b.Content).Children.OfType<TextBlock>().Where(t => (string?)t.Tag == "lbl")) t.Visibility = on ? Visibility.Collapsed : Visibility.Visible; }
         rows.Clear(); RenderList(); // modèle compact ou complet choisi par ligne, titres de groupe masqués en compact
         if (on) ExtBox.Visibility = Visibility.Collapsed;
@@ -402,7 +404,7 @@ public partial class MainWindow : Window
     {
         var id = (string?)s["id"] ?? "";
         var it = items.FirstOrDefault(i => i.Id == id);
-        if (it == null) { items.Add(Make(s)); Count(); RenderList(); return; }
+        if (it == null) { items.Add(Make(s)); Count(); RenderList(); if (Current == null) ShowSession(id); return; }
         var before = it.Status; var wasLocked = it.Locked;
         it.Update(s);
         // verrouillée ailleurs (autre fenêtre, API) : ce qui est affiché ici est effacé ; déverrouillée : ticket oublié
@@ -413,6 +415,7 @@ public partial class MainWindow : Window
         Notify(it, before);
         if (panes.Contains(id)) { RenderPaneHeaders(); ShowHeader(); }
         Count(); RenderList();
+        if (Current == null) ShowSession(id); // aucune session affichée : celle-ci (comme « if (!active) select » de l'app web)
     }
     void Remove(string id)
     {
@@ -919,6 +922,24 @@ public partial class MainWindow : Window
         StateText.Foreground = it?.StateBrush ?? Brushes.Transparent;
         StateBadge.Background = it == null ? Brushes.Transparent : new SolidColorBrush(Color.FromArgb(0x24, ((SolidColorBrush)it.StateBrush).Color.R, ((SolidColorBrush)it.StateBrush).Color.G, ((SolidColorBrush)it.StateBrush).Color.B));
         Subtitle.Text = it == null ? "" : string.Join(" · ", new[] { SessionItem.Tilde(it.Cwd), it.Model, it.Mode }.Where(x => x.Length > 0));
+        Subtitle.ToolTip = it == null ? null : it.Cwd + ((string?)it.Data["claudeSessionId"] is { Length: > 0 } csid ? $"\nsession {csid}" : "");
+        Title.ToolTip = it == null ? null : $"{it.Name} — Double-clic pour renommer";
+        var ti = it?.Data["typeInfo"] as JsonObject;
+        TypeBadge.Visibility = ti != null ? Visibility.Visible : Visibility.Collapsed;
+        if (ti != null)
+        {
+            TypeText.Text = (string?)ti["badge"] is { Length: > 0 } tb ? tb : (string?)ti["name"] ?? "";
+            Brush tc = Ui.R("Accent");
+            try { if ((string?)ti["color"] is { Length: > 0 } col) tc = (Brush)new BrushConverter().ConvertFromString(col)!; } catch { /* couleur illisible : accent */ }
+            TypeText.Foreground = tc; TypeBadge.BorderBrush = tc;
+        }
+        var typed = (string?)it?.Data["typedBy"] ?? "";
+        TypedTag.Visibility = typed.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TypedTag.Text = typed.Length > 0 ? $"⌨ {typed}" : ""; TypedTag.ToolTip = typed.Length > 0 ? $"Dernière saisie depuis {typed}" : null;
+        var qn = it?.QueueCount ?? 0;
+        var qw = it?.Data["quotaWait"] is JsonValue qv && qv.TryGetValue<double>(out var qms) && qms > 0 ? DateTimeOffset.FromUnixTimeMilliseconds((long)qms).LocalDateTime.ToString("HH:mm") : "";
+        QueueBadge.Visibility = qn > 0 || qw.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        QueueText.Text = (qw.Length > 0 ? $"quota — reprise à {qw}{(qn > 0 ? " · " : "")}" : "") + (qn > 0 ? $"{qn} en attente" : "");
         var has = it != null;
         foreach (var b in new[] { BtnRestart, BtnClose, BtnChanges, BtnOpen, BtnAttach, BtnMore }) b.IsEnabled = has;
         BtnPause.IsEnabled = it?.Alive == true;
@@ -941,6 +962,10 @@ public partial class MainWindow : Window
             {
                 if (n?["pct"] is JsonValue p && p.TryGetValue<double>(out var v)) { bar.Value = v; txt.Text = $"{Math.Round(v)} %"; }
                 else { bar.Value = 0; txt.Text = "—"; }
+                // heure de réinitialisation (comme sidestatus.js : « reset 18:40 », ou « jeu 09:00 » un autre jour)
+                var reset = n?["resetAt"] is JsonValue r && r.TryGetValue<double>(out var ms) && ms > 0 ? ResetText(ms) : "";
+                bar.ToolTip = txt.ToolTip = reset.Length > 0 ? $"{txt.Text} · reset {reset}" : null;
+                System.Windows.Automation.AutomationProperties.SetName(bar, reset.Length > 0 ? $"{txt.Text}, reset {reset}" : txt.Text);
             }
             Set(Q5Bar, Q5Text, q?["five"]); Set(Q7Bar, Q7Text, q?["seven"]);
         }

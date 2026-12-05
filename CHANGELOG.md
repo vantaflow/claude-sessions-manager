@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.31] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- En-tête de la session : prompts en attente et heure de reprise après quota (clic : file d'attente), type de session d'une extension, ⌨ machine de la dernière saisie, double-clic sur le nom pour renommer, infobulles du nom et du dossier (identifiant de session).
+- Barre latérale : bouton Skills et bouton « barre compacte » ; pastille du nombre de sessions qui attendent sur l'icône de la barre des tâches ; heure de réinitialisation des quotas 5 h et 7 j.
+
+### Corrigé
+- App native : le titre « (n) Claude Sessions » ne suivait pas les changements d'état ; une session créée alors qu'aucune n'est affichée s'affiche désormais (comme l'app web).
 ## [3.99.30] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Centre d'attention refait : autorisations (à risque en premier, lectures seules repérées), questions avec réponse directe (brouillon gardé pendant les mises à jour), tâches terminées à relire (Voir les modifications, Marquer comme vu) ; « Autoriser les lectures seules (n) » ; une seule fenêtre ; le bouton « À traiter » compte aussi les tâches à relire.

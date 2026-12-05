@@ -40,11 +40,11 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 24 | Panneaux : glisser une session, numéro, branche, bandeau d'aide | app.js:356-389 | ✅ 3.99.30 : dépôt sur l'en-tête ou un panneau vide (le terminal est une fenêtre Win32), numéro, ⎇ branche, bandeau masquable |
 | 25 | Mémoriser disposition, panneaux, filtre, session active | app.js:315-316, 768, 941 | ✅ 3.99.25 |
 | 26 | Marquer « vue » une session terminée affichée (/seen) | app.js:955 | ✅ 3.99.30 |
-| 27 | En-tête : badge file/quota, type d'extension, ⌨ dernière saisie, double-clic renommer | app.js:936-983 | ⬜ |
-| 28 | Titre « (n) Claude Sessions » et pastille de la barre des tâches | app.js:858-861 | ⏳ 3.99.27 : titre ; reste la pastille de la barre des tâches |
+| 27 | En-tête : badge file/quota, type d'extension, ⌨ dernière saisie, double-clic renommer | app.js:936-983 | ✅ 3.99.31 : file d'attente / reprise après quota (clic = file), type d'extension coloré, ⌨ dernière saisie, double-clic renommer, infobulles nom et dossier |
+| 28 | Titre « (n) Claude Sessions » et pastille de la barre des tâches | app.js:858-861 | ✅ 3.99.31 : pastille de la barre des tâches ; titre mis à jour à chaque changement d'état |
 | 29 | Toasts dans l'app | app.js:1117-1122 | ✅ 3.99.26 |
-| 30 | Barre latérale : Skills, barre compacte, Piloter | index.html:25,31,48 | ⬜ |
-| 31 | Heure de réinitialisation des quotas | sidestatus.js:13-24 | ⬜ |
+| 30 | Barre latérale : Skills, barre compacte, Piloter | index.html:25,31,48 | ⏳ 3.99.31 : Skills (en-tête), barre compacte (pied) ; reste Piloter une autre machine |
+| 31 | Heure de réinitialisation des quotas | sidestatus.js:13-24 | ✅ 3.99.31 : « reset 18:40 » (ou « jeu 09:00 ») en infobulle des barres de quota |
 | 32 | Réglages appliqués en direct (message settings) | app.js:480-484 | ⬜ |
 | 33 | Interface en anglais | i18n.js | ⬜ |
 | 34 | Reverrouillage (lockOnHide, autoLockMinutes, relocked) | lock.js | ✅ 3.99.24 |
