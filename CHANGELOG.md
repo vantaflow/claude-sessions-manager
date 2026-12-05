@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.46] — 2026-12-05
+### Amélioré
+- Analyse Sonar de fin de tour : elle regarde le code que Claude a vraiment écrit, où qu'il soit. Les dépôts git des fichiers modifiés pendant le tour sont analysés (pas seulement celui du dossier de la session), et hors git aussi : les fichiers écrits par Claude sont comparés à leur version d'avant le tour, seules les lignes nouvelles ou changées comptent (C# : projet cherché en remontant les dossiers).
+- Quand rien n'a été analysé, la pastille Sonar affiche « – » et la raison, au lieu d'un « ✓ » trompeur.
 ## [3.99.45] — 2026-12-05
 ### Modifié (app native Windows)
 - Chaque copie a son propre moteur et ne gêne plus les autres : CSM normal garde le port 7890 et ses données ; le natif installé a ses données dans %APPDATA%\claude-sessions-native ; chaque copie portable a les siennes à côté de l'exe (CSM-natif-data). Au premier lancement, chaque copie prend un port libre et le garde ; s'il est pris par un autre serveur, elle en choisit un autre. Les sessions, réglages, coffre et mémoire sont propres à chaque copie.
