@@ -49,6 +49,51 @@ public sealed class TermBox : Grid
         catch { return ""; }
     }
 
+    // ---- clic sur une adresse web : le composant n'ouvre pas les liens et ne donne pas le texte affiché, seulement la
+    // sélection. Au relâchement d'un clic simple, la ligne cliquée est sélectionnée en coulisse (glisser d'un bord à
+    // l'autre, messages envoyés directement à la fenêtre du terminal), lue, puis la sélection est retirée ; l'adresse
+    // sous le pointeur est ouverte dans le navigateur (suite recollée si elle passe à la ligne).
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
+    struct RECT { public int L, T, R, B; }
+    static IntPtr Pt(int x, int y) => (IntPtr)((y << 16) | (x & 0xFFFF));
+    static readonly System.Text.RegularExpressions.Regex Url = new(@"https?://[^\s""'<>`]+", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    string LineAt(IntPtr hwnd, int row, int cellH, int width)
+    {
+        var y = row * cellH + cellH / 2;
+        SendMessage(hwnd, 0x0201, (IntPtr)1, Pt(1, y));          // bouton enfoncé au début de la ligne
+        SendMessage(hwnd, 0x0200, (IntPtr)1, Pt(width / 2, y));  // glissé…
+        SendMessage(hwnd, 0x0200, (IntPtr)1, Pt(width - 2, y));  // …jusqu'au bord droit
+        SendMessage(hwnd, 0x0202, IntPtr.Zero, Pt(width - 2, y));
+        var t = Selected().Replace("\r", "").Replace("\n", "");
+        SendMessage(hwnd, 0x0201, (IntPtr)1, Pt(1, y)); SendMessage(hwnd, 0x0202, IntPtr.Zero, Pt(1, y)); // sélection retirée
+        return t;
+    }
+
+    // adresse web à la position cliquée (coordonnées dans la fenêtre du terminal), ou null
+    public string? UrlAt(IntPtr hwnd, int x, int y, int rows, int cols)
+    {
+        if (!GetClientRect(hwnd, out var rc) || rows <= 0 || cols <= 0) return null;
+        int width = rc.R - rc.L, cellH = Math.Max(1, (rc.B - rc.T) / rows), cellW = Math.Max(1, width / cols);
+        int row = y / cellH, col = x / cellW;
+        var line = LineAt(hwnd, row, cellH, width);
+        foreach (System.Text.RegularExpressions.Match m in Url.Matches(line))
+        {
+            if (col < m.Index || col > m.Index + m.Length) continue;
+            var url = m.Value;
+            // adresse coupée en fin de ligne : suite au début de la ligne suivante
+            if (m.Index + m.Length >= line.TrimEnd().Length && line.TrimEnd().Length >= cols - 2 && row + 1 < rows)
+            {
+                var next = LineAt(hwnd, row + 1, cellH, width);
+                var cont = System.Text.RegularExpressions.Regex.Match(next, @"^[^\s""'<>`]+");
+                if (cont.Success) url += cont.Value;
+            }
+            return url.TrimEnd('.', ',', ';', ':', ')', ']', '}', '»', '!', '?');
+        }
+        return null;
+    }
+
     // fenêtre Win32 du terminal (ou une de ses filles) : pour reconnaître la cible d'une touche dans la boucle de messages
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr child);
     public bool Owns(IntPtr hwnd)
