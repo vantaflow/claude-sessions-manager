@@ -269,6 +269,7 @@ public partial class MainWindow : Window
     internal void QuitForUpdate() { quitting = true; Close(); }
 
     // Sessions verrouillées déverrouillées dans cette fenêtre ; sessions d'extension affichées en mode « Affichage »
+    internal event Action? SchedulesChanged;
     internal readonly HashSet<string> unlocked = [];
     // session d'une extension : Affichage par défaut, Terminal si choisi (mémorisé par session, comme csm.view.<id>)
     HashSet<string> termMode = [];
@@ -312,6 +313,7 @@ public partial class MainWindow : Window
                 ApplyAuth(m["status"] as JsonObject);
                 if ((bool?)m["done"] == true) ShowToast("Connexion à Claude renouvelée");
                 break;
+            case "schedules": SchedulesChanged?.Invoke(); break; // demandes programmées changées (lancement, autre fenêtre)
             case "quotastop": // session mise en pause par son plafond de quota (comme quotastop.js)
                 if (items.FirstOrDefault(x => x.Id == (string?)m["id"]) is { } qs)
                 {
