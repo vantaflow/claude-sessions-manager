@@ -54,8 +54,8 @@ public partial class MainWindow : Window
         Closing += (_, e) => { if (!quitting) { e.Cancel = true; Hide(); tray.Hint(); } }; // fermer la fenêtre : l'app reste dans la zone de notification
         Closed += async (_, _) => { tray.Dispose(); await server.DisposeAsync(); };
         PreviewKeyDown += OnKeys;
-        // durées « depuis 4 min » de la liste : remises à jour comme dans l'app web
-        new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(30), System.Windows.Threading.DispatcherPriority.Background, (_, _) => { if (IsVisible) view.Refresh(); }, Dispatcher).Start();
+        // durées « depuis 4 min » de la liste : remises à jour comme dans l'app web, sans reconstruire la liste
+        new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(30), System.Windows.Threading.DispatcherPriority.Background, (_, _) => { if (IsVisible) foreach (var i in items) i.Tick(); }, Dispatcher).Start();
         BuildPanes();
         ShowHeader();
     }
@@ -159,13 +159,16 @@ public partial class MainWindow : Window
     async Task Start()
     {
         StatusText.Text = "Connexion au serveur CSM…";
-        server.SessionsReceived += l => Dispatcher.Invoke(() => SetList(l));
-        server.SessionUpdated += s => Dispatcher.Invoke(() => Upsert(s));
-        server.SessionRemoved += id => Dispatcher.Invoke(() => Remove(id));
-        server.Output += (id, d, replay) => Dispatcher.Invoke(() => Feed(id, d, replay));
-        server.Clear += id => Dispatcher.Invoke(() => Feed(id, "\x1b[2J\x1b[3J\x1b[H", false));
-        server.Quota += () => Dispatcher.Invoke(async () => await LoadQuota());
-        server.Raw += m => Dispatcher.Invoke(() => OnRaw(m));
+        // messages du serveur passés à l'interface sans attendre (BeginInvoke, dans l'ordre) : avant, chaque message
+        // bloquait la réception jusqu'à son affichage, et la sortie des terminaux s'accumulait (app lente)
+        server.SessionsReceived += l => Dispatcher.BeginInvoke(() => SetList(l));
+        server.SessionUpdated += s => Dispatcher.BeginInvoke(() => Upsert(s));
+        server.SessionRemoved += id => Dispatcher.BeginInvoke(() => Remove(id));
+        server.Output += (id, d, replay) => Dispatcher.BeginInvoke(() => Feed(id, d, replay));
+        server.Clear += id => Dispatcher.BeginInvoke(() => Feed(id, "\x1b[2J\x1b[3J\x1b[H", false));
+        server.Quota += () => Dispatcher.BeginInvoke(async () => await LoadQuota());
+        // OnRaw ne traite que des messages rares : la sortie des terminaux et les états ne lui sont plus envoyés
+        server.Raw += m => { if ((string?)m["t"] is not ("out" or "replay" or "session" or "sessions" or "removed" or "clear" or "quota")) Dispatcher.BeginInvoke(() => OnRaw(m)); };
         server.Disconnected += why => Dispatcher.Invoke(() => { StatusText.Text = $"Déconnecté du serveur : {why}"; connected = false; });
         try
         {
@@ -342,15 +345,25 @@ public partial class MainWindow : Window
         if (panes[activePane] == null) panes[activePane] = view.Cast<SessionItem>().FirstOrDefault(x => !panes.Contains(x.Id))?.Id;
         RenderPanes(); Count();
     }
+    // filtre de la liste, comme l'app web : libellé gris, nombre en gras de la couleur de l'état (gris s'il vaut 0)
+    static void FilterLabel(System.Windows.Controls.Primitives.ToggleButton t, string label, int n, string brush)
+    {
+        if (t.Content is TextBlock tb && tb.Tag as string == $"{label}{n}") return; // inchangé : rien à redessiner
+        var txt = new TextBlock { Tag = $"{label}{n}" };
+        txt.Inlines.Add(new System.Windows.Documents.Run(label + " "));
+        var num = new System.Windows.Documents.Run(n.ToString()) { FontWeight = FontWeights.Bold };
+        num.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, n > 0 ? brush : "Muted");
+        txt.Inlines.Add(num);
+        t.Content = txt;
+    }
     void Count()
     {
         CountText.Text = $"SESSIONS · {items.Count}";
-        FRun.Content = $"En cours · {items.Count(i => i.Alive)}";
-        FSleep.Content = $"En veille · {items.Count(i => !i.Alive)}";
-        FWork.Content = $"Travaillent · {items.Count(i => i.Status == "working")}";
         var waiting = items.Count(i => i.Status == "attention");
-        FWait.Content = $"Attendent · {waiting}";
-        if (waiting > 0) FWait.SetResourceReference(ForegroundProperty, "Warn"); else FWait.ClearValue(ForegroundProperty);
+        FilterLabel(FRun, "En cours", items.Count(i => i.Alive), "Ok");
+        FilterLabel(FSleep, "En veille", items.Count(i => !i.Alive), "Muted");
+        FilterLabel(FWork, "Travaillent", items.Count(i => i.Status == "working"), "Work");
+        FilterLabel(FWait, "Attendent", waiting, "Warn");
         UpdateAttention();
     }
 
@@ -403,15 +416,29 @@ public partial class MainWindow : Window
     void OnDesign(object sender, RoutedEventArgs e) { if (Current is { } it) OpenDesign(it.Id); }
 
     // Fin du texte de chaque terminal (sans couleurs), pour « À traiter » et la recherche dans les sessions
-    internal readonly Dictionary<string, string> tails = [];
+    readonly HashSet<string> tailsDirty = [];
+    readonly Dictionary<string, string> tailText = [];
+    // texte lu à la demande (« À traiter », recherche) : recopié seulement s'il a changé depuis
+    internal IReadOnlyDictionary<string, string> tails
+    {
+        get
+        {
+            foreach (var id in tailsDirty) if (tailBuf.TryGetValue(id, out var sb)) tailText[id] = sb.Length > 60000 ? sb.ToString(sb.Length - 60000, 60000) : sb.ToString();
+            tailsDirty.Clear();
+            return tailText;
+        }
+    }
     static readonly System.Text.RegularExpressions.Regex Ansi = new(@"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[()][0-9A-B]|[\x00-\x08\x0b\x0c\x0e-\x1f]", System.Text.RegularExpressions.RegexOptions.Compiled);
+    // tampon par session, recopié en chaîne seulement quand il dépasse 120 000 caractères (avant : 60 000 caractères
+    // recopiés à chaque morceau de sortie, des centaines de fois par seconde quand Claude travaille)
+    readonly Dictionary<string, System.Text.StringBuilder> tailBuf = [];
     void Tail(string id, string d, bool replay)
     {
         var plain = Ansi.Replace(d, "").Replace("\r\n", "\n").Replace('\r', '\n');
-        var cur = replay ? "" : tails.GetValueOrDefault(id, "");
-        cur += plain;
-        if (cur.Length > 60000) cur = cur[^60000..];
-        tails[id] = cur;
+        if (!tailBuf.TryGetValue(id, out var sb) || replay) tailBuf[id] = sb = new();
+        sb.Append(plain);
+        if (sb.Length > 120000) sb.Remove(0, sb.Length - 60000);
+        tailsDirty.Add(id);
     }
     internal string Context(string id, int lines = 12)
     {

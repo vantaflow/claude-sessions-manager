@@ -44,6 +44,19 @@ static class SelfTest
             await server.Resize(id, 100, 30);
             await server.Input(id, "bonjour-natif\r");
             await Wait(() => Out().Contains("echo: bonjour-natif"), "saisie envoyée et réponse reçue");
+            // Ctrl+V (caractère 0x16 envoyé par le terminal) : image du presse-papiers → chemin d'un PNG tapé dans la
+            // saisie ; texte → collé. Touche au presse-papiers : seulement si CSM_SELFTEST_CLIPBOARD=1 (CI)
+            if (Environment.GetEnvironmentVariable("CSM_SELFTEST_CLIPBOARD") == "1")
+            {
+                var conn = new SessionConnection(server, id);
+                var px = new byte[4 * 4 * 4]; for (var i = 0; i < px.Length; i += 4) { px[i] = 0x30; px[i + 1] = 0x90; px[i + 2] = 0xE0; px[i + 3] = 0xFF; }
+                System.Windows.Clipboard.SetImage(System.Windows.Media.Imaging.BitmapSource.Create(4, 4, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, px, 16));
+                conn.WriteInput("\x16"); await server.Input(id, "\r");
+                await Wait(() => System.Text.RegularExpressions.Regex.IsMatch(Out(), @"echo: \[Image #\d+\]"), "Ctrl+V : image du presse-papiers collée (chemin d'un PNG)");
+                System.Windows.Clipboard.SetText("texte-colle-natif");
+                conn.WriteInput("\x16"); await server.Input(id, "\r");
+                await Wait(() => Out().Contains("texte-colle-natif"), "Ctrl+V : texte collé");
+            }
             await server.Input(id, "montre-couleurs\r");
             await Wait(() => Out().Contains("COULEURS:NO_COLOR=-|TERM=xterm-256color|COLORTERM=truecolor"), "terminal en couleur malgré NO_COLOR hérité");
             // collaboration (3.96) : état lisible, désactivée par défaut

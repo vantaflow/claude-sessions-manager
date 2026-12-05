@@ -1,3 +1,4 @@
+using System.IO;
 using Microsoft.Terminal.Wpf;
 
 namespace CsmNative;
@@ -23,7 +24,51 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
         TerminalOutput?.Invoke(this, new TerminalOutputEventArgs(data));
     }
 
-    public void WriteInput(string data) => _ = server.Input(id, data);
+    // Ctrl+V : le terminal envoie le caractère 0x16 tel quel, et Claude Code sous Windows ne colle pas d'image par
+    // Ctrl+V. Comme l'app web : image du presse-papiers enregistrée en PNG et son chemin tapé dans la saisie (Claude
+    // la lit), fichiers copiés = leurs chemins, texte = collé (collage « bracketed », sans exécution ligne par ligne).
+    public void WriteInput(string data)
+    {
+        if (data == "\x16" && PasteFromClipboard() is { } paste) data = paste;
+        _ = server.Input(id, data);
+    }
+
+    // guillemets seulement si le chemin a une espace : Claude Code reconnaît mieux un chemin d'image nu ([Image #1])
+    static string Quote(string f) => f.Contains(' ') ? $"\"{f}\"" : f;
+
+    static string? PasteFromClipboard()
+    {
+        string? Read()
+        {
+            try
+            {
+                if (System.Windows.Clipboard.ContainsFileDropList())
+                {
+                    var files = System.Windows.Clipboard.GetFileDropList().Cast<string>().ToList();
+                    if (files.Count > 0) return string.Join(" ", files.Select(Quote)) + " ";
+                }
+                if (System.Windows.Clipboard.ContainsImage() && System.Windows.Clipboard.GetImage() is { } img)
+                {
+                    var dir = Path.Combine(Path.GetTempPath(), "csm-collages");
+                    Directory.CreateDirectory(dir);
+                    var file = Path.Combine(dir, $"image-{DateTime.Now:yyyyMMdd-HHmmss-fff}.png");
+                    var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(img));
+                    using (var fs = File.Create(file)) enc.Save(fs);
+                    return Quote(file) + " ";
+                }
+                if (System.Windows.Clipboard.ContainsText())
+                {
+                    var t = System.Windows.Clipboard.GetText().Replace("\r\n", "\r").Replace('\n', '\r');
+                    return t.Length == 0 ? null : $"\x1b[200~{t}\x1b[201~";
+                }
+            }
+            catch { /* presse-papiers occupé par une autre appli : Ctrl+V transmis tel quel */ }
+            return null;
+        }
+        var app = System.Windows.Application.Current;
+        return app == null || app.Dispatcher.CheckAccess() ? Read() : app.Dispatcher.Invoke(Read);
+    }
     public void Resize(uint rows, uint columns) => _ = server.Resize(id, (int)columns, (int)rows);
     public void Close() { }
 }
