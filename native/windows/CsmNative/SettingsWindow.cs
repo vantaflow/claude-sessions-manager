@@ -321,8 +321,8 @@ public sealed class SettingsWindow : Screen
             case "Extensions": blocks.Add(SettingsParts.Extensions(main, this)); blocks.Add(Ui.Btn("Skills disponibles…", (_, _) => new SkillsWindow(main).ShowDialog())); break;
             case "Tâches programmées": blocks.Add(SettingsParts.Schedules(main, this)); break;
             case "Export / import": blocks.Add(SettingsParts.Transfer(main, this)); break;
-            case "Diagnostic": blocks.Add(TextFrom("/api/diag")); break;
-            case "Journaux": blocks.Add(TextFrom("/api/logs")); break;
+            case "Diagnostic": blocks.Add(Diag()); break;
+            case "Journaux": blocks.Add(Logs()); break;
             case "À propos": blocks.Add(SettingsParts.About(main)); break;
         }
         var p = new StackPanel { MaxWidth = page is "Synchronisation" or "Export / import" or "Mémoire" or "Collaboration" ? 1000 : 780, HorizontalAlignment = HorizontalAlignment.Left };
@@ -553,6 +553,72 @@ public sealed class SettingsWindow : Screen
         return two;
     }
 
+    // Diagnostic (loadDiag de l'app web) : rapport lisible, Actualiser, Copier pour une issue GitHub
+    UIElement Diag()
+    {
+        var box = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"), FontSize = 12, MinHeight = 400, Padding = new Thickness(10), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top };
+        var text = "";
+        async Task Load()
+        {
+            box.Text = "Chargement…";
+            try
+            {
+                var d = await main.server.Api(HttpMethod.Get, "/api/diag");
+                string S(string p) { JsonNode? n = d; foreach (var k in p.Split('.')) n = n?[k]; return n?.ToString() ?? ""; }
+                bool B(string p) => S(p) == "true";
+                var app = Updater.Current.Major >= 3 ? Updater.Current.ToString(3) : S("app");
+                var up = double.TryParse(S("uptime"), NumberStyles.Any, CultureInfo.InvariantCulture, out var u) ? Math.Round(u / 60) : 0;
+                text = string.Join("\n", new[]
+                {
+                    $"Claude Sessions {app} (serveur {S("app")}, {S("runtime")}) — app native Windows",
+                    $"Système : {S("platform")}",
+                    $"claude : {(B("claude.ok") ? "✓ " + S("claude.version") : "✗ introuvable ou en erreur")} — {S("claude.path")}",
+                    $"git : {(B("git.ok") ? "✓ " + S("git.version") : "✗ introuvable (worktrees et panneau Modifications indisponibles)")}",
+                    $"hooks : {(B("hooks.ok") ? "✓" : "✗")} {S("hooks.file")}",
+                    $"Données : {S("data")}", $"Code : {S("code")}",
+                    $"Sessions : {S("sessions.alive")}/{S("sessions.total")} actives · mémoire {S("memory")} Mo · en service depuis {up} min",
+                    "", "— dernières lignes du journal —", S("logTail"),
+                });
+                box.Text = text;
+                box.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, B("claude.ok") ? "Fg" : "Warn");
+            }
+            catch (Exception e) { box.Text = e.Message; }
+        }
+        var refresh = Ui.Btn("Actualiser", async (_, _) => await Load());
+        var copy = Ui.Btn("Copier le rapport", (_, _) => { try { Clipboard.SetText("```\n" + text + "\n```"); main.ShowToast("Rapport copié — à coller dans une issue GitHub"); } catch { /* presse-papiers occupé */ } });
+        copy.Margin = new Thickness(8, 0, 0, 0);
+        var p = new StackPanel(); p.Children.Add(Ui.Row(refresh, copy)); box.Margin = new Thickness(0, 10, 0, 0); p.Children.Add(box);
+        box.Loaded += async (_, _) => await Load();
+        return p;
+    }
+    // Journaux (loadLogs de l'app web) : 2 000 dernières lignes, filtre, erreurs en couleur, défilé jusqu'en bas
+    UIElement Logs()
+    {
+        var filter = Ui.Box(); filter.Height = 32; filter.Padding = new Thickness(10, 0, 10, 0); filter.Width = 320;
+        var view = new TextBlock { FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(10) };
+        var sv = new ScrollViewer { Content = view, Height = 460, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 0) };
+        sv.SetResourceReference(BackgroundProperty, "Panel2");
+        var log = "";
+        void Render()
+        {
+            var q = filter.Text.ToLowerInvariant();
+            view.Inlines.Clear();
+            foreach (var l in log.Split('\n').Where(l => q.Length == 0 || l.ToLowerInvariant().Contains(q)))
+            {
+                var r = new System.Windows.Documents.Run(l + "\n");
+                if (System.Text.RegularExpressions.Regex.IsMatch(l, "erreur|error|uncaught|échec|✗", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) r.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Warn");
+                else if (l.Contains("[maj]")) r.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Accent");
+                view.Inlines.Add(r);
+            }
+            sv.ScrollToBottom();
+        }
+        async Task Load() { try { log = (string?)(await main.server.Api(HttpMethod.Get, "/api/logs?lines=2000"))?["text"] ?? ""; } catch (Exception e) { log = e.Message; } Render(); }
+        filter.TextChanged += (_, _) => Render();
+        var refresh = Ui.Btn("Actualiser", async (_, _) => await Load()); refresh.Margin = new Thickness(8, 0, 0, 0);
+        var p = new StackPanel(); p.Children.Add(Ui.Row(Ui.Placeholder(filter, "Filtrer…"), refresh)); p.Children.Add(sv);
+        sv.Loaded += async (_, _) => await Load();
+        return p;
+    }
     UIElement TextFrom(string path)
     {
         var box = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"), FontSize = 12, MinHeight = 400, Text = "Chargement…" };
