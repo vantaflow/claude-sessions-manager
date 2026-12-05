@@ -177,7 +177,7 @@ public sealed class PaletteWindow : Screen
         {
             var cmd = (string?)x["command"] is { Length: > 0 } c0 ? c0 : "/" + (string?)x["name"];
             var plugin = (string?)x["plugin"] ?? "";
-            all.Add(new("skill", "", cmd, (plugin.Length > 0 ? plugin + " · " : "") + Cut((string?)x["description"] ?? "", 110), "", null, () => UseSkill(cmd)));
+            all.Add(new("skill", "", cmd, (plugin.Length > 0 ? plugin + " · " : "") + Cut((string?)x["description"] ?? "", 110), "", null, () => SkillsWindow.UseSkill(main, cmd)));
         }
         foreach (var x in templates.OfType<JsonObject>()) { var t = x; all.Add(new("template", "", (string?)x["name"] ?? "modèle", (string?)x["cwd"] ?? "", "", null, () => main.NewSession(null, t))); }
         if (qq.Length >= 2 && mode.Length == 0)
