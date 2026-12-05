@@ -157,6 +157,7 @@ public partial class MainWindow
     internal Task ToggleCompact() => Try(async () => ApplySettings(await server.Api(HttpMethod.Put, "/api/settings", new { compactSidebar = !compact })));
     internal Task GroupAct(string g, string act) => act switch { "sub" => NewGroup(null, g), "ren" => RenameGroup(g), _ => DeleteGroup(g) };
     internal UIElement LayoutIconFor(string key) => LayoutIcon(key);
+    internal void MarkRestarted() => restarted = true; // serveur relancé : terminaux refaits à la reconnexion
     static readonly string[] Days = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
     internal static string ResetText(double ms)
     {

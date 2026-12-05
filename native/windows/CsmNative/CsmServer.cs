@@ -32,17 +32,34 @@ public sealed class CsmServer : IAsyncDisposable
     public event Action<string>? Disconnected;
 
     static CsmServer? Instance; // pour l'étape « Préparation du serveur » (extraction, méthode statique)
-    public CsmServer(int port = 7890)
+    // L'app native a son propre moteur, séparé de CSM normal (port 7890, %APPDATA%\claude-sessions) : port 7891 et
+    // %APPDATA%\claude-sessions-native (sessions, réglages, coffre, mémoire à part). Les deux apps tournent ensemble
+    // sans se gêner ; option : un compte Claude séparé (NativeConfig.SeparateAccount).
+    public const int NativePort = 7891;
+    public CsmServer()
     {
         Instance = this;
-        Port = int.TryParse(Environment.GetEnvironmentVariable("CSM_PORT"), out var p) ? p : port;
-        var root = Environment.GetEnvironmentVariable("CSM_DATA")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "claude-sessions");
-        DataDir = Port == 7890 || Environment.GetEnvironmentVariable("CSM_DATA") != null ? root : $"{root}-{Port}";
+        // CSM_PORT / CSM_DATA : instances de test et autotest ; sinon le moteur de cette copie (NativeConfig)
+        DataDir = NativeConfig.Data;
+        Port = int.TryParse(Environment.GetEnvironmentVariable("CSM_PORT"), out var p) ? p : NativeConfig.PortFor(DataDir, Foreign);
         http.BaseAddress = new Uri($"http://127.0.0.1:{Port}");
         http.Timeout = TimeSpan.FromSeconds(60);
     }
 
+    // un serveur écoute sur ce port mais ce n'est pas celui de cette copie (il refuse notre jeton, ou nous n'en avons
+    // pas) : CSM normal, une autre copie du natif, un autre programme. Notre serveur prendra un autre port.
+    static bool Foreign(int port)
+    {
+        if (!NativeConfig.Listening(port)) return false;
+        string tok; try { tok = File.ReadAllText(Path.Combine(NativeConfig.Data, "token")).Trim(); } catch { return true; }
+        try
+        {
+            using var c = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+            var req = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/api/sessions"); req.Headers.Add("X-CSM-Token", tok);
+            return !c.Send(req).IsSuccessStatusCode;
+        }
+        catch { return true; }
+    }
     public bool IsConnected => ws?.State == WebSocketState.Open;
     public bool Lazy { get; set; } // terminaux à la demande (fenêtre) ; l'autotest reçoit tout
     // serveur lancé par cet exécutable (embarqué) et non par un autre programme : seul cas où l'autotest l'arrête
@@ -145,6 +162,9 @@ public sealed class CsmServer : IAsyncDisposable
         psi.WorkingDirectory = Path.GetDirectoryName(serverJs)!;
         // langue du système (comme l'app Electron) : réponses et textes du serveur dans la bonne langue
         psi.Environment["CSM_SYS_LANG"] = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        // moteur à part : ses données, et en option son propre compte Claude (dossier de configuration de Claude Code)
+        psi.Environment["CSM_DATA"] = DataDir;
+        if (NativeConfig.SeparateAccount) { Directory.CreateDirectory(NativeConfig.ClaudeDir); psi.Environment["CLAUDE_CONFIG_DIR"] = NativeConfig.ClaudeDir; }
         psi.ArgumentList.Add(serverJs);
         psi.ArgumentList.Add($"--port={Port}");
         // sortie d'erreur du serveur gardée (3.94.1) : un plantage natif n'écrit rien dans server.log. Lancé par cmd

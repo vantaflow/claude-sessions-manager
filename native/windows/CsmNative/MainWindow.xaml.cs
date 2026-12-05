@@ -101,7 +101,7 @@ public partial class MainWindow : Window
         BtnCompact.ToolTip = on ? "Barre latérale complète" : "Barre latérale compacte";
         foreach (var b in SideFoot.Children.OfType<Button>()) { b.Height = on ? 40 : 48; foreach (var t in ((Panel)b.Content).Children.OfType<TextBlock>().Where(t => (string?)t.Tag == "lbl")) t.Visibility = on ? Visibility.Collapsed : Visibility.Visible; }
         rows.Clear(); RenderList(); // modèle compact ou complet choisi par ligne, titres de groupe masqués en compact
-        if (on) ExtBox.Visibility = Visibility.Collapsed;
+        ExtBox.Padding = on ? new Thickness(2, 6, 2, 6) : new Thickness(8, 6, 8, 6); RenderExternal(); // sessions dans un terminal : aussi en compact
     }
     DataTemplate fullTemplate = null!;
     // pastille Sonar à droite du statut (3.85) : état de l'analyse de fin de tour, clic = analyser
@@ -240,12 +240,30 @@ public partial class MainWindow : Window
     }
     void RenderExternal()
     {
-        ExtBox.Visibility = external.Count > 0 && !compact ? Visibility.Visible : Visibility.Collapsed;
-        ExtTitle.Text = $"DANS UN TERMINAL ({external.Count})";
+        // aussi en barre compacte (avant : masquée, les sessions lancées dans un terminal n'étaient plus ramenables)
+        ExtBox.Visibility = external.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ExtTitle.Text = compact ? $"⌨ {external.Count}" : $"DANS UN TERMINAL ({external.Count})";
+        ExtAll.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ExtTitle.Margin = compact ? new Thickness(0, 2, 0, 4) : new Thickness(2, 4, 0, 4); ExtTitle.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        ExtTitle.ToolTip = $"Sessions Claude ouvertes dans un terminal ({external.Count}) : cliquer sur l'une pour la ramener dans csm";
         ExtList.Children.Clear();
         foreach (var x in external.OfType<JsonObject>())
         {
             var busy = (string?)x["status"] == "busy";
+            if (compact)
+            {
+                // initiale dans un carré au contour pointillé (pas encore dans csm), couleur de l'état
+                var title = (string?)x["title"] ?? "?";
+                var sq = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1.5), Margin = new Thickness(0, 2, 0, 2), HorizontalAlignment = HorizontalAlignment.Center,
+                    Child = new TextBlock { Text = title.Trim().Length > 0 ? title.Trim()[..1].ToUpperInvariant() : "?", FontWeight = FontWeights.SemiBold, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                sq.SetResourceReference(Border.BorderBrushProperty, busy ? "Work" : "Ok");
+                ((TextBlock)sq.Child).SetResourceReference(TextBlock.ForegroundProperty, busy ? "Work" : "Ok");
+                var cb = new Button { Style = (Style)FindResource("Ghost"), Height = double.NaN, Padding = new Thickness(0), Content = sq, ToolTip = $"{title}\n{x["cwd"]}\n{(busy ? "travaille" : "prête")} — dans un terminal\nCliquer pour la ramener dans csm" };
+                System.Windows.Automation.AutomationProperties.SetName(cb, $"Ramener {title}");
+                cb.Click += async (_, _) => await ImportExternal([x]);
+                ExtList.Children.Add(cb);
+                continue;
+            }
             var b = new Button { Style = (Style)FindResource("Ghost"), Height = double.NaN, Padding = new Thickness(6, 4, 6, 4), HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = $"{x["cwd"]}\nPID {x["pid"]} · {(busy ? "travaille" : "prête")}\nCliquer pour la ramener dans csm" };
             var sp = new DockPanel();
             var k = new TextBlock { Text = "ramener", FontSize = 11, Foreground = (Brush)FindResource("Accent") }; DockPanel.SetDock(k, Dock.Right); sp.Children.Add(k);
