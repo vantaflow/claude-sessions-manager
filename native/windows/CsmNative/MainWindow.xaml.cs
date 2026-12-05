@@ -466,17 +466,25 @@ public partial class MainWindow : Window
     // Ctrl+V dans un terminal : le composant de Windows Terminal colle lui-même le texte du presse-papiers et ne
     // transmet jamais la touche (une image ou des fichiers copiés ne donnaient rien). La touche est donc vue ici,
     // avant lui : image ou fichiers → leur chemin collé dans la saisie de la session ; texte → collé tel quel.
-    const int WM_KEYDOWN = 0x0100, VK_V = 0x56;
+    const int WM_KEYDOWN = 0x0100, VK_V = 0x56, VK_C = 0x43;
     static readonly bool AssumeCtrl = Environment.GetEnvironmentVariable("CSM_TEST_ASSUME_CTRL") == "1";
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetKeyState(int key);
     void OnThreadKey(ref System.Windows.Interop.MSG msg, ref bool handled)
     {
-        if (handled || msg.message != WM_KEYDOWN || (int)msg.wParam != VK_V) return;
+        if (handled || msg.message != WM_KEYDOWN || ((int)msg.wParam != VK_V && (int)msg.wParam != VK_C)) return;
         bool Down(int vk) => GetKeyState(vk) < 0 || (vk == 0x11 && AssumeCtrl); // AssumeCtrl : test (touche envoyée par PostMessage)
-        if (!Down(0x11) || Down(0x12)) return; // Ctrl sans Alt (Ctrl+Maj+V accepté aussi)
+        if (!Down(0x11) || Down(0x12)) return; // Ctrl sans Alt (Ctrl+Maj+V / Ctrl+Maj+C acceptés aussi)
         var hwnd = msg.hwnd;
         var id = terms.FirstOrDefault(kv => kv.Value.Box.Owns(hwnd)).Key;
         if (id == null) return;
+        // Ctrl+C : avec une sélection, copiée (comme l'app web) ; sans sélection, transmis à Claude (interrompre)
+        if ((int)msg.wParam == VK_C)
+        {
+            var sel = terms[id].Box.Selected();
+            if (sel.Length == 0) return;
+            try { Clipboard.SetText(sel.Replace("\r\n", "\n").Replace("\n", "\r\n")); handled = true; } catch { /* presse-papiers occupé : touche transmise */ }
+            return;
+        }
         // texte compris : le terminal avale Ctrl+V sans rien coller (ni texte, ni image)
         if (SessionConnection.FilesOrImage(true) is not { } paths) return; // presse-papiers vide : rien à faire
         handled = true;

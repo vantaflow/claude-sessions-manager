@@ -42,6 +42,13 @@ public sealed class TermBox : Grid
         }
     }
 
+    // texte sélectionné à la souris dans le terminal ("" sans sélection) : fonction interne du composant
+    public string Selected()
+    {
+        try { return container?.GetType().GetMethod("GetSelectedText", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)?.Invoke(container, null) as string ?? ""; }
+        catch { return ""; }
+    }
+
     // fenêtre Win32 du terminal (ou une de ses filles) : pour reconnaître la cible d'une touche dans la boucle de messages
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr child);
     public bool Owns(IntPtr hwnd)
