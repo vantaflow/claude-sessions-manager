@@ -2,6 +2,18 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.36] — 2026-12-05
+### Ajouté (app native Windows)
+- Deux variantes : portable (`CSM-natif-Windows-x64-vX.exe`, rien d'installé) et installable (`CSM-natif-Setup-x64-vX.exe` : dans les programmes, menu Démarrer « Claude Sessions (natif) », désinstallation depuis Paramètres › Applications ; tes sessions et données sont gardées).
+- Tâches programmées comme l'app web : prompt dans une session ou modèle de session, jours de la semaine ou date, nom, prochaine échéance, dernier résultat.
+- Réglages › Mémoire complète : état des analyses, mémoire IA / intégrée / notes de Claude Code / claude-mem, filtres, fiches modifiables.
+- Menus (clic droit, ⋯) aux couleurs du thème : plus de colonne blanche ni de séparateurs blancs en thème sombre.
+- Coffre : résultat de « Vérifier » affiché dans la ligne (plus de boîte d'alerte), boutons alignés d'une ligne à l'autre, « Utiliser ici aussi » à côté de son explication.
+
+### Corrigé
+- Vide en bas du terminal quand une autre fenêtre (CSM normal, téléphone) avait affiché la même session à une autre taille : la taille est renvoyée au changement de session, au retour dans la fenêtre et à la reconnexion.
+- Glisser-déposer d'une session vers un groupe ou un panneau : le terminal ne prend plus le focus pendant le clic.
+- Réglages › Sessions : plantage en changeant d'éditeur pendant le chargement de la liste.
 ## [3.99.35] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Réglages › Sessions : liste des éditeurs réellement installés ; « Commande personnalisée » seulement quand elle est choisie ; état de RTK.

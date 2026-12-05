@@ -112,6 +112,23 @@ public partial class MainWindow
 {
     // texte sélectionné dans le terminal d'une session ({selection})
     internal string SelectedText(string id) => terms.TryGetValue(id, out var t) ? t.Box.Selected() : "";
+    // Le terminal est une fenêtre Win32 : lui donner le focus pendant un clic encore enfoncé dans la liste casse le
+    // glisser-déposer d'une session (vers un groupe, un panneau). Focus donné au relâchement du bouton.
+    bool focusPending;
+    internal void FocusActiveTerm()
+    {
+        if (System.Windows.Input.Mouse.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+        {
+            if (focusPending) return;
+            focusPending = true;
+            void Up(object? s, System.Windows.Input.MouseButtonEventArgs e) { PreviewMouseLeftButtonUp -= Up; focusPending = false; Dispatcher.BeginInvoke(() => (paneHosts[activePane].Content as TermBox)?.Term.Focus(), System.Windows.Threading.DispatcherPriority.Input); }
+            PreviewMouseLeftButtonUp += Up;
+            return;
+        }
+        (paneHosts[activePane].Content as TermBox)?.Term.Focus();
+    }
+    // tailles des terminaux affichés renvoyées au serveur (session remise à l'écran, fenêtre réactivée)
+    internal void RefitVisible() { foreach (var id in VisibleIds()) if (terms.TryGetValue(id, out var t)) _ = t.Conn.Refit(); }
     internal void FocusTerm(string id) => Dispatcher.BeginInvoke(() => { if (terms.TryGetValue(id, out var t)) t.Term.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
     // sessions affichées dans les panneaux (visibleIds de l'app web)
     internal List<string> VisibleIds() => panes.Take(layout).Where(id => id != null && items.Any(x => x.Id == id)).Select(id => id!).ToList();

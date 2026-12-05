@@ -64,6 +64,9 @@ public partial class App : Application
             return;
         }
 #endif
+        // variante installable (…Setup….exe, --install) : installée dans les programmes, la copie installée prend le relais ;
+        // --uninstall : désinstallation. Variante portable : rien à faire (Install.cs)
+        if (Install.Handle(e.Args)) { Shutdown(0); return; }
         base.OnStartup(e);
         var w = new MainWindow();
 #if UPDATE_TEST

@@ -181,7 +181,8 @@ public partial class MainWindow : Window
         server.Progress += m => Dispatcher.BeginInvoke(() => { if (!connected) StatusText.Text = m; });
         // messages du serveur passés à l'interface sans attendre (BeginInvoke, dans l'ordre) : avant, chaque message
         // bloquait la réception jusqu'à son affichage, et la sortie des terminaux s'accumulait (app lente)
-        server.SessionsReceived += l => Dispatcher.BeginInvoke(() => { SetList(l); _ = CheckServerVersion(); }); // (re)connexion : version du serveur revérifiée
+        server.SessionsReceived += l => Dispatcher.BeginInvoke(() => { SetList(l); _ = CheckServerVersion(); RefitVisible(); });
+        Activated += (_, _) => RefitVisible(); // retour dans la fenêtre : nos tailles de terminal reprennent la main // (re)connexion : version du serveur revérifiée
         server.SessionUpdated += s => Dispatcher.BeginInvoke(() => Upsert(s));
         server.SessionRemoved += id => Dispatcher.BeginInvoke(() => Remove(id));
         server.Output += (id, d, replay) => Dispatcher.BeginInvoke(() => Feed(id, d, replay));
@@ -556,6 +557,7 @@ public partial class MainWindow : Window
         var at = Array.IndexOf(panes, id);
         if (at >= 0 && at < layout) activePane = at; else panes[activePane] = id;
         RenderPanes();
+        Dispatcher.BeginInvoke(RefitVisible, System.Windows.Threading.DispatcherPriority.Background); // taille du terminal reprise (une autre fenêtre a pu la changer)
         // tâche terminée affichée : marquée vue (comme select() de l'app web)
         if (items.FirstOrDefault(x => x.Id == id) is { Status: "idle", Message: "terminé" } s && !(s.Locked && !unlocked.Contains(id)))
             _ = server.Api(HttpMethod.Post, $"/api/sessions/{id}/seen").ContinueWith(_ => { }, TaskScheduler.Default);
@@ -874,7 +876,7 @@ public partial class MainWindow : Window
         ShowHeader();
         SyncListSelection();
         _ = server.Shown(panes.Take(layout).OfType<string>()); // sessions affichées : jamais mises en veille, réveillées si elles dorment
-        (paneHosts[activePane].Content as TermBox)?.Term.Focus();
+        FocusActiveTerm(); // bouton de la souris encore enfoncé (glisser une session) : focus au relâchement
     }
     void RenderPaneHeaders()
     {

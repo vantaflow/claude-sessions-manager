@@ -169,6 +169,8 @@ jobs:
           $tag = '${{ github.ref_name }}' -replace '[\\/]', '-'
           $name = "CSM-natif-Windows-x64-$tag.exe"
           Copy-Item out\native\CSM.exe "dist\$name"
+          # variante installable : même programme ; nommé « Setup », il s'installe dans les programmes (Install.cs)
+          Copy-Item out\native\CSM.exe "dist\CSM-natif-Setup-x64-$tag.exe"
           # manifeste de mise à jour (signé par le job release) : l'app native n'installe que cette empreinte
           $sha = (Get-FileHash "dist\$name" -Algorithm SHA256).Hash.ToLower()
           @{ version = '${{ github.ref_name }}'.TrimStart('v'); file = $name; sha256 = $sha } | ConvertTo-Json -Compress | Set-Content -NoNewline -Encoding utf8NoBOM dist\latest-native-windows.json

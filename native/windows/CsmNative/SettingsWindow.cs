@@ -423,6 +423,7 @@ public sealed class SettingsWindow : Screen
                 if (d.Key == "editor") _ = FillEditors(combo, opts, cur); // éditeurs réellement installés (/api/editors)
                 combo.SelectionChanged += async (_, _) =>
                 {
+                    if (fillingEditors || combo.SelectedIndex < 0 || combo.SelectedIndex >= opts.Count) return; // liste en cours de remplissage
                     var raw = opts[combo.SelectedIndex][0];
                     await Set(d.Key, v is JsonValue nv && nv.TryGetValue<double>(out _) && double.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out var num) ? JsonValue.Create(num) : JsonValue.Create(raw));
                 };
