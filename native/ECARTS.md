@@ -70,5 +70,5 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 54 | Modèle › Lancer = Nouvelle session pré-remplie | settings.js:220 | ✅ 3.99.32 : Nouvelle session pré-remplie (aussi depuis la palette), suppression confirmée |
 | 55 | Bandeau « ancienne version du serveur » | app.js:1721-1738 | ✅ 3.99.33 : revérifié à chaque (re)connexion ; pas de bouton Redémarrer (le serveur peut être celui de l'app Electron) |
 | 56 | Notification de plafond de quota | quotastop.js:64 | ✅ 3.99.32 |
-| 57 | Recherche : défilement jusqu'à la ligne trouvée | palette.js:270-282 | ⬜ |
+| 57 | Recherche : défilement jusqu'à la ligne trouvée | palette.js:270-282 | ✅ 3.99.34 : un résultat par ligne, terme surligné, terminal amené à la ligne (approché : pas d'API de sélection dans le composant) |
 | + | Accessibilité : noms des boutons de la barre latérale et de la navigation des Réglages | — | ⬜ |
