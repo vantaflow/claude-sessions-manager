@@ -465,7 +465,7 @@ public partial class MainWindow : Window
 
     // Ctrl+V dans un terminal : le composant de Windows Terminal colle lui-même le texte du presse-papiers et ne
     // transmet jamais la touche (une image ou des fichiers copiés ne donnaient rien). La touche est donc vue ici,
-    // avant lui : image ou fichiers → leur chemin tapé dans la saisie de la session ; texte → collage du terminal.
+    // avant lui : image ou fichiers → leur chemin collé dans la saisie de la session ; texte → collé tel quel.
     const int WM_KEYDOWN = 0x0100, VK_V = 0x56;
     static readonly bool AssumeCtrl = Environment.GetEnvironmentVariable("CSM_TEST_ASSUME_CTRL") == "1";
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetKeyState(int key);
@@ -477,7 +477,8 @@ public partial class MainWindow : Window
         var hwnd = msg.hwnd;
         var id = terms.FirstOrDefault(kv => kv.Value.Box.Owns(hwnd)).Key;
         if (id == null) return;
-        if (SessionConnection.FilesOrImage() is not { } paths) return; // texte : collage normal du terminal
+        // texte compris : le terminal avale Ctrl+V sans rien coller (ni texte, ni image)
+        if (SessionConnection.FilesOrImage(true) is not { } paths) return; // presse-papiers vide : rien à faire
         handled = true;
         _ = server.Input(id, paths);
     }
