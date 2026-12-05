@@ -55,6 +55,8 @@ public partial class MainWindow : Window
         Closing += (_, e) => { if (!quitting) { e.Cancel = true; Hide(); tray.Hint(); } }; // fermer la fenêtre : l'app reste dans la zone de notification
         Closed += async (_, _) => { tray.Dispose(); await server.DisposeAsync(); };
         PreviewKeyDown += OnKeys;
+        WatchAutoLock();
+        new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(30), System.Windows.Threading.DispatcherPriority.Background, (_, _) => Reminders(), Dispatcher).Start();
         System.Windows.Interop.ComponentDispatcher.ThreadPreprocessMessage += OnThreadKey;
         // durées « depuis 4 min » de la liste : remises à jour comme dans l'app web, sans reconstruire la liste
         new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(30), System.Windows.Threading.DispatcherPriority.Background, (_, _) => { if (IsVisible) foreach (var i in items) i.Tick(); }, Dispatcher).Start();
@@ -257,9 +259,10 @@ public partial class MainWindow : Window
         {
             case "unlock-result":
                 var id = (string?)m["id"] ?? "";
-                if ((bool?)m["ok"] == true) { unlocked.Add(id); terms.Remove(id); RenderPanes(); }
+                if ((bool?)m["ok"] == true) { lock (server.Tickets) server.Tickets[id] = (string?)m["ticket"] ?? ""; unlocked.Add(id); terms.Remove(id); RenderPanes(); }
                 else foreach (var h in paneHosts) if (h.Content is LockView lv && lv.Id == id) lv.Error((string?)m["error"] ?? "mot de passe incorrect");
                 break;
+            case "relocked": Purge((string?)m["id"] ?? ""); break; // reverrouillée par le serveur
             case "salons": // collaboration : contacts, partages, messages à valider
                 _ = Collab.Refresh(this);
                 break;
@@ -284,6 +287,44 @@ public partial class MainWindow : Window
                 foreach (var h in paneHosts) if (h.Content is ExtensionView ev && ev.Id == (string?)m["id"]) _ = ev.Load();
                 break;
         }
+    }
+    // ---- verrouillage (comme public/lock.js) : ticket par session déverrouillée ici, reverrouillage, purge
+    internal bool HasTicket(string id) { lock (server.Tickets) return server.Tickets.ContainsKey(id); }
+    // reverrouillée ici : ticket oublié, terminal retiré (son contenu ne reste pas en mémoire), écran de verrouillage
+    internal void Purge(string id)
+    {
+        if (id.Length == 0) return;
+        lock (server.Tickets) server.Tickets.Remove(id);
+        unlocked.Remove(id); terms.Remove(id); early.Remove(id); tailBuf.Remove(id); tailsDirty.Remove(id); tailText.Remove(id);
+        RenderPanes();
+    }
+    internal void LockNow(string id)
+    {
+        if (items.FirstOrDefault(i => i.Id == id) is not { Locked: true }) return;
+        _ = server.SendAsync(new { t = "lock", id });
+        Purge(id);
+    }
+    void LockAll() { List<string> ids; lock (server.Tickets) ids = [.. server.Tickets.Keys]; foreach (var id in ids) LockNow(id); }
+    // entrées du menu d'une session (comme F.lockItems)
+    internal IEnumerable<(string Label, Func<Task> Run, string? Kbd)> LockItems(SessionItem it)
+    {
+        if (!it.Locked) { yield return ("Verrouiller par mot de passe…", () => Dialogs.Lock(this, it), "Ctrl+Alt+L"); yield break; }
+        if (HasTicket(it.Id)) yield return ("Verrouiller maintenant", () => { LockNow(it.Id); return Task.CompletedTask; }, "Ctrl+Alt+L");
+        yield return ("Changer le mot de passe…", () => Dialogs.Lock(this, it), null);
+        yield return ("Retirer le mot de passe…", () => Dialogs.RemovePassword(this, it), null);
+    }
+    // reverrouillage automatique : fenêtre réduite ou masquée (lockOnHide, actif par défaut), inactivité (autoLockMinutes)
+    DateTime lastInput = DateTime.Now;
+    void WatchAutoLock()
+    {
+        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && (bool?)settings["lockOnHide"] != false) LockAll(); };
+        IsVisibleChanged += (_, _) => { if (!IsVisible && (bool?)settings["lockOnHide"] != false) LockAll(); };
+        PreviewMouseDown += (_, _) => lastInput = DateTime.Now;
+        new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(15), System.Windows.Threading.DispatcherPriority.Background, (_, _) =>
+        {
+            var m = (int?)settings["autoLockMinutes"] ?? 0;
+            if (m > 0 && (DateTime.Now - lastInput).TotalMinutes > m) LockAll();
+        }, Dispatcher).Start();
     }
     internal Task Unlock(string id, string password) => server.SendAsync(new { t = "unlock", id, password });
     void OnViewMode(object sender, RoutedEventArgs e)
@@ -332,8 +373,11 @@ public partial class MainWindow : Window
         var id = (string?)s["id"] ?? "";
         var it = items.FirstOrDefault(i => i.Id == id);
         if (it == null) { items.Add(Make(s)); Count(); return; }
-        var before = it.Status;
+        var before = it.Status; var wasLocked = it.Locked;
         it.Update(s);
+        // verrouillée ailleurs (autre fenêtre, API) : ce qui est affiché ici est effacé ; déverrouillée : ticket oublié
+        if (it.Locked && !wasLocked && !HasTicket(id)) Purge(id);
+        else if (!it.Locked && wasLocked) { lock (server.Tickets) server.Tickets.Remove(id); unlocked.Remove(id); }
         if (before != it.Status && it.Status == "attention") Subscribe();
         Notify(it, before);
         if (panes.Contains(id)) { RenderPaneHeaders(); ShowHeader(); }
@@ -371,12 +415,70 @@ public partial class MainWindow : Window
     }
 
     // Notification système quand une session attend ta réponse ou a fini, si tu ne la regardes pas (alertes coupées : rien)
+    // comme public/app.js (notifyTransition, alertUser, playSound, rappels) : « Ne pas déranger » et alertes coupées
+    // = rien ; sinon le son choisi, puis la notification si elles sont activées
     void Notify(SessionItem it, string before)
     {
-        if (it.Muted || before == it.Status) return;
-        if (IsActive && panes.Take(layout).Contains(it.Id)) return;
-        if (it.Status == "attention") tray.Toast(it.Name, it.Message.Length > 0 ? it.Message : "attend ta réponse", () => Reveal(it.Id));
-        else if (it.Status == "idle" && before == "working") tray.Toast(it.Name, "a fini", () => Reveal(it.Id));
+        if (before == it.Status || before.Length == 0) return;
+        var focused = IsActive && panes.Take(layout).Contains(it.Id);
+        var important = it.Status == "attention" || (it.Status == "idle" && before == "working");
+        if (!important || focused) return;
+        AlertUser(it, it.Status == "attention" ? "attend une réponse" : "terminé", it.Locked ? "Session verrouillée" : it.Message.Length > 0 ? it.Message : it.Cwd);
+    }
+    internal void AlertUser(SessionItem it, string what, string body)
+    {
+        if ((bool?)settings["dnd"] == true || it.Muted) return;
+        PlaySound((string?)settings["sound"] ?? "off");
+        if ((bool?)settings["notifications"] == false) return;
+        tray.Toast($"{it.Name} — {what}", body, () => Reveal(it.Id));
+    }
+    // son synthétisé (aucun fichier) : « soft » = deux notes douces, « bell » = tintement (mêmes notes que le web)
+    internal static void PlaySound(string kind)
+    {
+        if (kind is "" or "off") return;
+        try
+        {
+            const int rate = 44100;
+            var bell = kind == "bell";
+            (double f, double at, double dur)[] notes = bell ? [(1318, 0, 0.9), (1975, 0.02, 0.6)] : [(660, 0, 0.18), (880, 0.12, 0.22)];
+            var total = notes.Max(n => n.at + n.dur) + 0.05;
+            var samples = new double[(int)(total * rate)];
+            foreach (var (f, at, dur) in notes)
+                for (int i = (int)(at * rate), end = Math.Min(samples.Length, (int)((at + dur) * rate)); i < end; i++)
+                {
+                    double t = i / (double)rate - at, ph = f * t % 1.0;
+                    var wave = bell ? 1 - 4 * Math.Abs(ph - 0.5) : Math.Sin(2 * Math.PI * f * t); // triangle ou sinus
+                    var env = t < 0.01 ? 0.0001 * Math.Pow(0.12 / 0.0001, t / 0.01) : 0.12 * Math.Pow(0.0001 / 0.12, (t - 0.01) / Math.Max(0.001, dur - 0.01));
+                    samples[i] += wave * env;
+                }
+            using var ms = new System.IO.MemoryStream();
+            using (var w = new System.IO.BinaryWriter(ms, System.Text.Encoding.ASCII, true))
+            {
+                var n = samples.Length;
+                w.Write("RIFF"u8); w.Write(36 + n * 2); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
+                w.Write("data"u8); w.Write(n * 2);
+                foreach (var x in samples) w.Write((short)Math.Clamp(x * 32767 * 2, short.MinValue, short.MaxValue));
+            }
+            ms.Position = 0;
+            new System.Media.SoundPlayer(ms).Play();
+        }
+        catch { /* pas de sortie son : rien */ }
+    }
+    // rappels : session qui attend depuis longtemps (waitingMinutes) / qui travaille depuis trop longtemps (longRunMinutes)
+    readonly Dictionary<string, string> reminded = [];
+    void Reminders()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        foreach (var it in items)
+        {
+            if (it.Data["statusSince"] is not JsonValue v || !v.TryGetValue<double>(out var since)) continue;
+            var key = $"{it.Status}:{since}";
+            if (reminded.TryGetValue(it.Id, out var k) && k == key) continue;
+            var mins = (now - since) / 60000;
+            var wait = (int?)settings["waitingMinutes"] ?? 10; var run = (int?)settings["longRunMinutes"] ?? 0;
+            if (it.Status == "attention" && wait > 0 && mins >= wait) { reminded[it.Id] = key; AlertUser(it, "attend toujours une réponse", $"{Math.Round(mins)} min"); }
+            else if (it.Status == "working" && run > 0 && mins >= run) { reminded[it.Id] = key; AlertUser(it, "travaille depuis longtemps", $"{Math.Round(mins)} min"); }
+        }
     }
     public void Reveal(string? id = null)
     {
@@ -491,6 +593,7 @@ public partial class MainWindow : Window
 
     void OnThreadKey(ref System.Windows.Interop.MSG msg, ref bool handled)
     {
+        if (msg.message is 0x0100 or 0x0201 or 0x020A) lastInput = DateTime.Now; // touche, clic, molette : activité (reverrouillage)
         if (!handled && (msg.message == 0x0201 || msg.message == 0x0202)) { OnTerminalClick(ref msg); return; }
         if (handled || msg.message != WM_KEYDOWN || ((int)msg.wParam != VK_V && (int)msg.wParam != VK_C)) return;
         bool Down(int vk) => GetKeyState(vk) < 0 || (vk == 0x11 && AssumeCtrl); // AssumeCtrl : test (touche envoyée par PostMessage)
@@ -923,7 +1026,7 @@ public partial class MainWindow : Window
             if (g != null) await Meta(it.Id, new { group = g });
         }));
         menu.Items.Add(Item(it.Pinned ? "Désépingler" : "Épingler en haut", () => Meta(it.Id, new { pinned = !it.Pinned })));
-        menu.Items.Add(Item(it.Locked ? "Verrouiller maintenant" : "Verrouiller par mot de passe…", () => Dialogs.Lock(this, it), kbd: "Ctrl+Alt+L"));
+        foreach (var (label, run, kbd) in LockItems(it)) menu.Items.Add(Item(label, run, kbd: kbd));
         menu.Items.Add(Item(it.Muted ? "Réactiver les alertes" : "Couper les alertes de cette session", () => Meta(it.Id, new { alerts = new { mute = !it.Muted } })));
         menu.Items.Add(Item(it.Remote ? "Désactiver l’accès depuis l’app Claude" : "Accès depuis l’app Claude (téléphone)", () => Post(it.Id, "remote", new { on = !it.Remote })));
         menu.Items.Add(new Separator());
@@ -964,7 +1067,7 @@ public partial class MainWindow : Window
         else if (ca && key == Key.W && Current is { } c) { e.Handled = true; await CloseSession(c); }
         else if (ca && key == Key.R && Current is { } r) { e.Handled = true; await Rename(r); }
         else if (ca && key == Key.Q && Current is { } q) { e.Handled = true; Dialogs.Queue(this, q); }
-        else if (ca && key == Key.L && Current is { } l) { e.Handled = true; await Dialogs.Lock(this, l); }
+        else if (ca && key == Key.L && Current is { } l) { e.Handled = true; if (l.Locked) LockNow(l.Id); else await Dialogs.Lock(this, l); }
         else if (mods == ModifierKeys.Control && key == Key.K) { e.Handled = true; OnPalette(this, e); }
         else if (mods == ModifierKeys.Control && key == Key.H) { e.Handled = true; OnHistory(this, e); }
         else if (mods == ModifierKeys.Control && key == Key.OemComma) { e.Handled = true; OnSettings(this, e); }

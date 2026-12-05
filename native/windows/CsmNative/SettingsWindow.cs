@@ -49,7 +49,7 @@ public sealed class SettingsWindow : Screen
         ("Terminal", "Affichage", "keepScrollback", "Garder l'historique quand Claude efface l'écran", "bool", "", "Compaction, /clear : il reste en remontant dans le terminal."),
 
         ("Notifications", "Alertes", "notifications", "Notifications système", "bool", "", "Quand une session attend ta réponse ou a fini (seulement si tu ne la regardes pas)."),
-        ("Notifications", "Alertes", "sound", "Son", "enum", "off=Aucun|soft=Doux|bell=Cloche", ""),
+        ("Notifications", "Alertes", "sound", "Son", "enum", "off=Aucun|soft=Discret|bell=Clochette", ""),
         ("Notifications", "Alertes", "dnd", "Ne pas déranger", "bool", "", "Ni notification ni son."),
         ("Notifications", "Rappels", "waitingMinutes", "Rappel si une session attend depuis (min)", "int", "0,240", "0 = jamais."),
         ("Notifications", "Rappels", "longRunMinutes", "Alerte si une session travaille plus de (min)", "int", "0,600", "0 = jamais."),
@@ -230,6 +230,15 @@ public sealed class SettingsWindow : Screen
         {
             case "Collaboration": blocks.Add(Collab.Panel(main, this, Set)); break; // contacts, partages, messages à valider (Collab.cs)
             case "Synchronisation": blocks.Add(SyncBox()); break;
+            case "Notifications": // comme public/settings.js (soundTest, notifTest)
+                {
+                    var res = Ui.Hint("");
+                    blocks.Add(WrapRow(
+                        Ui.Btn("▶ Tester le son", (_, _) => MainWindow.PlaySound((string?)st["sound"] ?? "off")),
+                        Ui.Btn("Tester la notification", (_, _) => { main.Toast("Notification de test : si tu la vois, tout fonctionne."); res.Text = "Envoyée. Rien ne s’affiche ? Vérifie les notifications de Claude Sessions dans les réglages du système (et le mode Ne pas déranger / Concentration)."; })));
+                    blocks.Add(res);
+                    break;
+                }
             case "Mémoire": break;
         }
         // cartes de la page, dans l'ordre des définitions ; « Avancé » replié
@@ -396,28 +405,86 @@ public sealed class SettingsWindow : Screen
     // état, code et machines en haut de la page Synchronisation
     UIElement SyncBox()
     {
+        // comme public/settings.js (renderSync, syncNew, syncJoin, syncOff) et index.html (syncSetup / syncOn)
         var p = new StackPanel();
-        var status = new TextBlock { Text = "…", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) };
-        var code = Ui.Box(); code.Width = 200; code.Margin = new Thickness(0, 0, 8, 6);
-        p.Children.Add(status);
-        p.Children.Add(WrapRow(
-            Ui.Btn("Synchroniser maintenant", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Post, "/api/sync/now")); await Refresh(); }, "Primary"),
-            Ui.Btn("Copier le code", (_, _) => { if (((string?)st["syncCode"])?.Length > 0) Clipboard.SetText((string?)st["syncCode"]!); }),
-            Ui.Btn("Désactiver", async (_, _) => { if (MessageBox.Show(this, "Désactiver la synchronisation sur cette machine ?", "Synchronisation", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { await Set("syncCode", ""); await Refresh(); } }, "Danger")));
-        p.Children.Add(Ui.Label("J'ai déjà un code (créé sur une autre machine) :"));
-        p.Children.Add(WrapRow(code, Ui.Btn("Activer", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Post, "/api/sync/code", new { code = code.Text.Trim() })); await Refresh(); }),
-            Ui.Btn("Créer un code", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Post, "/api/sync/code", new { create = true })); await Refresh(); })));
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        var setup = new StackPanel(); var on = new StackPanel { Visibility = Visibility.Collapsed };
+        var codeText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), FontSize = 13 };
+        var shown = false; var codeVal = ""; Button? reveal = null; var recv = Ui.Hint("");
+        // ---- pas encore de synchro : guide, première machine, j'ai déjà un code
+        var guide = new Expander { Header = "Première utilisation : comment faire", IsExpanded = true, Margin = new Thickness(0, 0, 0, 8) };
+        var steps = new StackPanel();
+        foreach (var (n, t) in new[] {
+            ("1.", "Sur une seule de tes machines (la première) : clique « Créer un code »."),
+            ("2.", "Le code s'affiche en haut de cette page : clique « Copier » (envoie-le-toi, ou recopie-le : 20 caractères, XXXX-XXXX-XXXX-XXXX-XXXX)."),
+            ("3.", "Sur ton autre machine : Réglages › Synchronisation, colle le code dans « J'ai déjà un code », puis « Activer ». Ne crée pas un second code : chaque code est un espace séparé."),
+            ("4.", "C'est fait quand chaque machine affiche « ✓ Synchronisé » et que « Machines » les liste toutes les deux. Les sessions de l'autre machine apparaissent avec le badge ⇄ ; « Reprendre » continue leur conversation.") })
+            steps.Children.Add(new TextBlock { Text = $"{n} {t}", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) });
+        steps.Children.Add(Ui.Hint("Avant d'ouvrir une session sur l'autre machine, laisse la synchro se faire (quelques secondes, ou « Synchroniser maintenant »). En quittant l'app, la dernière synchro part d'elle-même."));
+        guide.Content = steps; setup.Children.Add(guide);
+        TextBlock Bold(string b, string rest) { var x = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 6) }; x.Inlines.Add(new System.Windows.Documents.Run(b) { FontWeight = FontWeights.SemiBold }); x.Inlines.Add(new System.Windows.Documents.Run(rest)); return x; }
+        setup.Children.Add(Bold("Première machine", " : crée un code, puis saisis-le sur tes autres machines."));
+        Button? create = null;
+        create = Ui.Btn("Créer un code", async (_, _) =>
+        {
+            create!.IsEnabled = false; status.Text = "Création du code…";
+            try { var r = await main.server.Api(HttpMethod.Post, "/api/sync/code"); await UseCode((string?)r?["code"] ?? ""); }
+            catch (Exception e) { status.Text = "✗ " + e.Message; status.SetResourceReference(TextBlock.ForegroundProperty, "Warn"); }
+            finally { create.IsEnabled = true; }
+        }, "Primary");
+        create.HorizontalAlignment = HorizontalAlignment.Left; setup.Children.Add(create);
+        setup.Children.Add(Bold("J'ai déjà un code", " (créé sur une autre machine) :"));
+        var join = Ui.Box(); join.SetResourceReference(System.Windows.Controls.Control.FontFamilyProperty, "MonoFont"); join.Height = 32; join.Padding = new Thickness(8, 0, 8, 0);
+        System.Windows.Automation.AutomationProperties.SetName(join, "Code de synchro créé sur une autre machine");
+        var activate = Ui.Btn("Activer", async (_, _) => { var c = join.Text.Trim(); if (c.Length == 0) { join.Focus(); return; } await UseCode(c); if (on.Visibility == Visibility.Visible) join.Clear(); }, "Primary");
+        join.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) activate.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); };
+        var joinRow = new DockPanel(); DockPanel.SetDock(activate, Dock.Right); activate.Margin = new Thickness(8, 0, 0, 0); joinRow.Children.Add(activate); joinRow.Children.Add(Ui.Placeholder(join, "Colle ou tape le code ici : XXXX-XXXX-XXXX-XXXX-XXXX"));
+        setup.Children.Add(joinRow);
+        // ---- synchro active : code masqué, Afficher / Copier, Synchroniser maintenant, Désactiver
+        on.Children.Add(Ui.Label("Ton code de synchro", 6));
+        codeText.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+        void ShowCode() => codeText.Text = shown ? codeVal : new string('•', Math.Max(8, codeVal.Length));
+        reveal = Ui.Btn("Afficher", (_, _) => { shown = !shown; reveal!.Content = shown ? "Masquer" : "Afficher"; ShowCode(); });
+        var copy = Ui.Btn("Copier", (_, _) => { if (codeVal.Length > 0) { Clipboard.SetText(codeVal); status.Text = "Code copié : saisis-le dans Réglages › Synchronisation sur ton autre machine. Ne le partage avec personne d’autre."; } });
+        on.Children.Add(WrapRow(codeText, reveal, copy));
+        on.Children.Add(Ui.Hint("Saisis ce code sur tes autres machines (Réglages › Synchronisation › J'ai déjà un code). Ne le partage avec personne d'autre : qui a le code voit tes sessions."));
+        on.Children.Add(WrapRow(
+            Ui.Btn("Synchroniser maintenant", async (_, _) => await SyncNow(), "Primary"),
+            Ui.Btn("Désactiver", async (_, _) => { if (MessageBox.Show(this, "Désactiver la synchronisation sur cette machine ? Les sessions restent ici. Garde ton code si tu veux la réactiver.", "Synchronisation", MessageBoxButton.YesNo) == MessageBoxResult.Yes) await UseCode(""); }, "Danger")));
+        on.Children.Add(recv);
+        p.Children.Add(setup); p.Children.Add(on); p.Children.Add(status);
+
+        async Task UseCode(string c) { await Set("syncCode", c); await SyncNow(); }
+        async Task SyncNow()
+        {
+            status.Text = "Synchronisation…"; status.ClearValue(TextBlock.ForegroundProperty);
+            try { Render(await main.server.Api(HttpMethod.Post, "/api/sync/now") as JsonObject); } catch (Exception e) { status.Text = e.Message; }
+        }
+        void Render(JsonObject? s)
+        {
+            if (s == null) return;
+            var enabled = (bool?)s["enabled"] == true;
+            setup.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+            on.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            codeVal = (string?)s["code"] ?? ""; if (!enabled) { shown = false; reveal!.Content = "Afficher"; } ShowCode();
+            int I(string k) => (int?)s[k] ?? 0;
+            var got = I("received") + I("memReceived") + I("nmReceived") + I("cfReceived");
+            recv.Text = enabled && got > 0 ? $"{got} éléments reçus" : "";
+            var lastOk = (long?)s["lastOk"] ?? 0; var err = (string?)s["lastError"] ?? "";
+            var when = lastOk > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(lastOk).LocalDateTime.ToString("HH:mm:ss") : "";
+            var bad = (bool?)s["invalid"] == true || err.Length > 0;
+            status.Text = (bool?)s["invalid"] == true ? "Code de synchro invalide : vérifie qu’il a bien 20 caractères (XXXX-XXXX-XXXX-XXXX-XXXX)."
+                : !enabled ? "Synchronisation désactivée."
+                : err.Length > 0 ? "✗ " + err
+                : lastOk > 0 ? $"✓ Synchronisé · {when}{(I("pending") > 0 ? $" · {I("pending")} en attente" : "")}"
+                : "Synchronisation…";
+            if (bad) status.SetResourceReference(TextBlock.ForegroundProperty, "Warn"); else status.ClearValue(TextBlock.ForegroundProperty);
+        }
         async Task Refresh()
         {
-            try
-            {
-                var s = await main.server.Api(HttpMethod.Get, "/api/sync");
-                st = await main.server.Api(HttpMethod.Get, "/api/settings") as JsonObject ?? st;
-                status.Text = (bool?)s?["enabled"] != true ? "Synchronisation désactivée." : ((string?)s?["lastError"] is { Length: > 0 } e ? "⚠ " + e : "✓ Synchronisé") + $" · machine « {(string?)s?["machine"]} »";
-            }
+            try { st = await main.server.Api(HttpMethod.Get, "/api/settings") as JsonObject ?? st; Render(await main.server.Api(HttpMethod.Get, "/api/sync") as JsonObject); }
             catch (Exception e) { status.Text = e.Message; }
-        }
-        _ = Refresh();
+        }        _ = Refresh();
         var two = new Grid(); two.ColumnDefinitions.Add(new ColumnDefinition()); two.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) }); two.ColumnDefinitions.Add(new ColumnDefinition());
         var left = Card(p, 16); left.CornerRadius = new CornerRadius(12); left.Margin = new Thickness(0);
         var right = Card(SettingsParts.Machines(main, this), 16); right.CornerRadius = new CornerRadius(12); right.Margin = new Thickness(0); Grid.SetColumn(right, 2);
