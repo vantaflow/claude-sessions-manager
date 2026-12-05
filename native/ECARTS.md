@@ -30,7 +30,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 14 | Groupes : repli mémorisé, sous-groupes, + / ✎ / ✕, double-clic, menu du groupe | app.js:627-745, 790-815 | ✅ 3.99.27 |
 | 15 | Glisser une session (ordre, groupe), groupes vides visibles | app.js:700-719, 844-855 | ✅ 3.99.27 |
 | 16 | « Déplacer vers le groupe » en sous-menu | app.js:673-682 | ✅ 3.99.27 |
-| 17 | Ligne de session : numéro 1–9, point non lu, ⏸ quota, ⇄ machine, infobulle, crayon/double-clic | app.js:823-843 | ⏳ 3.99.27 : numéro, non lu, infobulle ; reste ⏸ quota, ⇄ nom de machine, crayon |
+| 17 | Ligne de session : numéro 1–9, point non lu, ⏸ quota, ⇄ machine, infobulle, crayon/double-clic | app.js:823-843 | ✅ 3.99.33 : ⇄ machine d'origine, ⏸ quota, ⏳ file, état comme stateText, crayon au survol, double-clic renommer |
 | 18 | Menu de session : entrées manquantes, libellé du plafond | app.js:1255-1283 | ✅ 3.99.29 : Insérer un prompt…, Envoyer à plusieurs sessions…, libellé « Plafond de quota (5 h ≥ …) » |
 | 19 | Prompts : Insérer, file si occupée, {selection}, prompts d'extension | palette.js:287-354 | ✅ 3.99.29 : Insérer (collage sans Entrée), Envoyer (file si la session travaille), {selection} du terminal, variables anglaises, recherche approchante, étiquette en texte comme le serveur |
 | 20 | Palette : recherche approchante, récents, Ctrl+Entrée, sections, actions | palette.js | ✅ 3.99.29 : sections Sessions / Actions / Prompts (+ extensions) / Skills / Modèles / Conversations, > / @, terme surligné, récents, Ctrl+Entrée dans un panneau, actions de l'app web |

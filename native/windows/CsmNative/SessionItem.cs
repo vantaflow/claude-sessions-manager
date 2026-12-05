@@ -50,7 +50,12 @@ public sealed class SessionItem : INotifyPropertyChanged
         "working" => "travaille", "attention" => "attend ta réponse", "idle" => "prête", "starting" => "démarre", "exited" => "arrêtée", _ => Status,
     };
     // comme la liste de l'app web : état, message, depuis combien de temps (« travaille · 4 min · Edit app.js »)
-    public string Detail => Sleeping ? "en veille · se réveille à l'affichage" : string.Join(" · ", new[] { StatusLabel, Ago, Message.Length > 0 && Message != StatusLabel ? Message : "" }.Where(x => x.Length > 0));
+    // ligne sous le nom, comme l'app web : ⇄ machine d'origine, ⏸ quota, ⏳ file, état (message sauf pendant le travail), depuis quand
+    public static string? SyncMachine; // nom de cette machine dans la synchro (/api/sync)
+    string StateText => !Alive && Sleeping ? "en veille" : !Alive && Paused ? (Message.StartsWith("en pause sur ") ? "en pause sur " + Message[13..] : "en pause")
+        : StatusLabel + (Message.Length > 0 && Status != "working" && Message != StatusLabel ? " · " + Message : "");
+    string QuotaWait => Data["quotaWait"] is JsonValue q && q.TryGetValue<double>(out var ms) && ms > 0 ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms).LocalDateTime.ToString("HH:mm") : "";
+    public string Detail => (Origin.Length > 0 && SyncMachine != null && Origin != SyncMachine ? $"⇄ {Origin} · " : "") + (QuotaWait.Length > 0 ? $"⏸ quota {QuotaWait} · " : "") + (QueueCount > 0 ? $"⏳{QueueCount} · " : "") + StateText + (Ago.Length > 0 ? " · " + Ago : "");
     public string Ago
     {
         get
@@ -70,7 +75,7 @@ public sealed class SessionItem : INotifyPropertyChanged
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetShortPathName(string l, System.Text.StringBuilder s, int n);
     static string ShortPath(string p) { var b = new System.Text.StringBuilder(512); return GetShortPathName(p, b, 512) > 0 ? b.ToString() : ""; }
     public static Func<string, bool>? Shared; // partagée avec un contact (Collab.cs) : 🤝
-    public string Badges => string.Join(" ", new[] { Shared?.Invoke(Id) == true ? "🤝" : "", QueueCount > 0 ? $"⏳ {QueueCount}" : "", Remote ? "📱" : "", Locked ? "🔒" : "", Muted ? "🔕" : "", Origin.Length > 0 && !Alive ? "⇄" : "" }.Where(x => x.Length > 0));
+    public string Badges => string.Join(" ", new[] { Shared?.Invoke(Id) == true ? "🤝" : "", Remote ? "📱" : "", Locked ? "🔒" : "", Muted ? "🔕" : "" }.Where(x => x.Length > 0));
     public Brush Dot => Locked ? OffB : Status switch { "working" => WorkB, "attention" => WarnB, "idle" => OkB, _ => OffB };
     public Brush StateBrush => Status switch { "working" => WorkB, "attention" => WarnB, "idle" => OkB, _ => MutedB };
     public Brush NameBrush => Alive || Status == "starting" ? FgB : DimB;

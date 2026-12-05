@@ -164,6 +164,19 @@ public partial class MainWindow
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32); bmp.Render(dv); bmp.Freeze();
         TaskbarItemInfo.Overlay = bmp;
     }
+    // liste : crayon de la ligne et double-clic renomment la session (comme .ren et li.ondblclick)
+    async void OnRowRename(object sender, RoutedEventArgs e) { e.Handled = true; if (sender is FrameworkElement { DataContext: SessionItem it }) await Rename(it); }
+    async void OnListDouble(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var src = e.OriginalSource as DependencyObject;
+        while (src != null && src is not ListBoxItem) src = VisualTreeHelper.GetParent(src);
+        if (src is ListBoxItem { DataContext: SessionItem it }) { e.Handled = true; await Rename(it); }
+    }
+    // nom de cette machine dans la synchro : « ⇄ autre machine » sur les sessions venues d'ailleurs
+    internal async Task LoadSyncMachine()
+    {
+        try { var st = await server.Api(HttpMethod.Get, "/api/sync"); SessionItem.SyncMachine = (string?)st?["machine"]; foreach (var i in items) i.Tick(); } catch { /* synchro absente : pas de ⇄ */ }
+    }
     // en-tête : double-clic sur le nom pour renommer ; pastille de la file d'attente (comme #curName, #curQueue)
     async void OnTitleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) { if (e.ClickCount == 2 && Current is { } it) { e.Handled = true; await Rename(it); } }
     void OnQueueBadge(object sender, System.Windows.Input.MouseButtonEventArgs e) { if (Current is { } it) Dialogs.Queue(this, it); }
