@@ -20,7 +20,7 @@ public sealed class VaultWindow : Screen
     List<VType> types = [new(PatT, "azure-pat"), new(AdminT, "secret", "CSM_ADMIN_TOTP", true), new(OtherT, "secret")];
     string lastAuto = "";
 
-    readonly Border syncBadge = new() { CornerRadius = new CornerRadius(999), Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+    readonly Border syncBadge = new() { CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
     readonly TextBlock syncText = new() { FontSize = 12 };
     readonly Border nameBox;
 

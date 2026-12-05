@@ -212,7 +212,7 @@
         <Border x:Name="SplitBar" DockPanel.Dock="Bottom" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Ring}" BorderThickness="1" CornerRadius="10" Margin="8,0,8,8" Padding="10" Visibility="Collapsed">
           <DockPanel>
             <TextBlock DockPanel.Dock="Left" Text="Envoyer à" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
-            <Border DockPanel.Dock="Left" Background="{DynamicResource AccentSoft}" CornerRadius="999" Padding="8,2" Margin="8,0" VerticalAlignment="Center">
+            <Border DockPanel.Dock="Left" Background="{DynamicResource AccentSoft}" CornerRadius="5" Padding="8,2" Margin="8,0" VerticalAlignment="Center">
               <TextBlock x:Name="SplitCount" Foreground="{DynamicResource AccentFg}" FontSize="12"/>
             </Border>
             <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Envoyer" Click="OnSplitSend" Margin="8,0,0,0"/>

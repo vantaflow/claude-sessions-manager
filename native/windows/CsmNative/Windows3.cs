@@ -17,7 +17,7 @@ public sealed class AttentionWindow : Screen
     static readonly Regex Perm = new("permission|autoris|approv|proceed|Do you want", RegexOptions.IgnoreCase);
     readonly StackPanel list = new();
     readonly TextBlock count = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
-    readonly Border countBadge = new() { CornerRadius = new CornerRadius(999), Padding = new Thickness(7, 1, 7, 1), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    readonly Border countBadge = new() { CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 1, 7, 1), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     // Maquette « Attention » : en-tête (titre, compteur, Fermer, explication), cartes par session avec boutons de réponse
     public AttentionWindow(MainWindow owner) : base(owner, "À traiter", 820, 760)
     {

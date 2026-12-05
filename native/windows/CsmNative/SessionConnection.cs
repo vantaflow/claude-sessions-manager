@@ -35,6 +35,9 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
 
     // guillemets seulement si le chemin a une espace : Claude Code reconnaît mieux un chemin d'image nu ([Image #1])
     static string Quote(string f) => f.Contains(' ') ? $"\"{f}\"" : f;
+    // comme l'app Electron (term.paste) : un vrai collage. Claude Code reconnaît alors le chemin d'une image et
+    // l'affiche « [Image #1] » ; tapé comme une frappe ordinaire, le chemin restait affiché en clair
+    static string Bracketed(string t) => $"\x1b[200~{t}\x1b[201~";
 
     static string? PasteFromClipboard() => FilesOrImage(true);
 
@@ -49,7 +52,7 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
                 if (System.Windows.Clipboard.ContainsFileDropList())
                 {
                     var files = System.Windows.Clipboard.GetFileDropList().Cast<string>().ToList();
-                    if (files.Count > 0) return string.Join(" ", files.Select(Quote)) + " ";
+                    if (files.Count > 0) return Bracketed(string.Join(" ", files.Select(Quote)) + " ");
                 }
                 if (System.Windows.Clipboard.ContainsImage() && System.Windows.Clipboard.GetImage() is { } img)
                 {
@@ -59,7 +62,7 @@ public sealed class SessionConnection(CsmServer server, string id) : ITerminalCo
                     var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
                     enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(img));
                     using (var fs = File.Create(file)) enc.Save(fs);
-                    return Quote(file) + " ";
+                    return Bracketed(Quote(file) + " ");
                 }
                 if (withText && System.Windows.Clipboard.ContainsText())
                 {
