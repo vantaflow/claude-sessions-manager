@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.17] — 2026-12-05
+### Corrigé
+- App native Windows sans l'app Electron : le serveur embarqué est vérifié (nombre de fichiers noté à l'extraction, contrôlé à chaque lancement) et extrait de nouveau s'il est incomplet (« Cannot find module ./lib/ansi » vu en 3.99.11) ; s'il ne démarre pas, nouvel essai, puis la vraie erreur du serveur s'affiche au lieu de « injoignable ».
+- Synchro : chiffrement et compression des données synchronisées (mémoire, mémoire IA, coffre, règles et skills) sans bloquer le serveur ; la compression synchrone pouvait le figer plusieurs secondes.
+
+### Ajouté
+- Diagnostic : un serveur figé note l'étape de synchro en cours, et un démarrage lent nomme le module coupable (server.log).
+
 ## [3.99.16] — 2026-12-05
 ### Modifié (app native Windows)
 - Menu de disposition comme l'app web : 4 choix avec leur icône (Une session, Deux côte à côte, Deux l'une sous l'autre, Quatre), le choix en cours surligné ; nouvelle disposition « Deux l'une sous l'autre » ; l'icône du bouton montre la vue en cours.

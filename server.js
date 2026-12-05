@@ -56,7 +56,7 @@ process.on('uncaughtException', e => console.error('uncaught', e));
     if (lag > 1000 && now - noted > 60000) {
       noted = now;
       const m = process.memoryUsage();
-      console.error(`lenteur serveur figé ${lag} ms (mémoire ${Math.round(m.rss / 1048576)} Mo, hors tas ${Math.round((m.external + m.arrayBuffers) / 1048576)} Mo)`);
+      console.error(`lenteur serveur figé ${lag} ms (mémoire ${Math.round(m.rss / 1048576)} Mo, hors tas ${Math.round((m.external + m.arrayBuffers) / 1048576)} Mo)${globalThis.csmPhase ? ' pendant ' + globalThis.csmPhase : ''}`);
     }
   }, 500).unref();
 }
@@ -1657,8 +1657,12 @@ ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle
 ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
 for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe']) {
+  const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
+  // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log
+  if (Date.now() - t > 300) console.error(`démarrage lent : module ${mod} ${Date.now() - t} ms`);
 }
+if (process.uptime() > 3) console.error(`démarrage lent : modules chargés après ${Math.round(process.uptime() * 1000)} ms`);
 
 server.on('error', e => { console.error('écoute impossible', e.message); process.exit(1); }); // ex. déjà lancé
 server.listen(PORT, HOST, () => {
