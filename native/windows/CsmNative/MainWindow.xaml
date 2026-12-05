@@ -52,7 +52,7 @@
       </Grid.ColumnDefinitions>
 
       <!-- Barre latérale -->
-      <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+      <Border x:Name="SideBox" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
         <DockPanel>
           <DockPanel x:Name="SideHead" DockPanel.Dock="Top" Margin="14,14,14,10">
             <Button x:Name="BtnNew" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="+ Nouvelle" Click="OnNew" ToolTip="Nouvelle session (Ctrl+Alt+N)"/>

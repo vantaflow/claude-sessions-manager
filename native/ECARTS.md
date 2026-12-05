@@ -1,0 +1,74 @@
+# Écarts entre l'app web (Electron) et l'app native Windows
+
+Inventaire du 05/12/2026 (lecture du code des deux côtés). Demande de l'utilisateur : tout porter « au millimètre
+près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une instance de test, autotest, puis version.
+✅ porté · ⏳ en cours · ⬜ à faire
+
+## Fonctions cassées (corrigées en 3.99.24)
+- ✅ Extensions › Activer (champ `on`), compteurs, « Mettre à jour » (url), « Supprimer » (removable)
+- ✅ Synchronisation › Créer un code / Activer (code enregistré dans syncCode puis synchro)
+- ✅ Skills › Lancer (champ `command`)
+- ✅ Verrouiller maintenant (`{t:'lock'}`), tickets `X-CSM-Unlock`, Changer / Retirer le mot de passe, reverrouillage auto
+- ✅ Notifications : dnd, notifications, son, rappels ; Tester le son / la notification
+
+## Écarts (du plus visible au moins visible)
+| # | Fonction | Web | État |
+|---|---|---|---|
+| 1 | Raccourcis Ctrl+Alt (H, 1–9, ↑↓, A, G, P, K, E, B, I, U, F, ←→), Ctrl+Maj+1–9 ; marchent aussi terminal au focus | app.js:1645-1696 | ✅ 3.99.25 sauf B (#21) et Ctrl+Maj+1–9 (#50) |
+| 2 | Menu clic droit du terminal (Copier, Copier tel quel, Coller, Joindre, Tout sélectionner, Effacer, Zoom, menu de session) | app.js:1153-1174 | ⬜ |
+| 3 | Zoom du terminal Ctrl+= / − / 0 | app.js:158, 234-240 | ✅ 3.99.25 |
+| 4 | Copie remise en forme (lignes recollées, retrait/espaces de fin retirés) | copytext.js | ⬜ |
+| 5 | Glisser-déposer des fichiers sur un terminal ou la fenêtre | app.js:107-116, 1125-1130 | ⬜ |
+| 6 | Vignettes des pièces jointes et aperçu de l'image | app.js:1060-1100 | ⬜ |
+| 7 | Panneau latéral ancré (suit la session, rafraîchi en fin de tour et toutes les 20 s) | panel.js | ⬜ |
+| 8 | Onglet Chronologie (icônes, outil, chemin, heure) | panel.js:147-158 | ⬜ |
+| 9 | Onglet Mes prompts (recherche, Copier, Réutiliser) | panel.js:162-190 | ⬜ |
+| 10 | Onglet Mémoire (sujets, observations, autres sessions du dossier, Analyser maintenant) | panel.js:198-238 | ⬜ |
+| 11 | Onglet Consommation (usage global, barres par jour, sessions gourmandes) | panel.js:245-266 | ⬜ |
+| 12 | Modifications : pastille du nombre de fichiers, ↑↓, Proposer un message, confirmation de fusion | panel.js | ⬜ |
+| 13 | Exporter la conversation depuis la session (.md, Markdown, imprimer/PDF) | panel.js:269-311 | ⬜ |
+| 14 | Groupes : repli mémorisé, sous-groupes, + / ✎ / ✕, double-clic, menu du groupe | app.js:627-745, 790-815 | ⬜ |
+| 15 | Glisser une session (ordre, groupe), groupes vides visibles | app.js:700-719, 844-855 | ⬜ |
+| 16 | « Déplacer vers le groupe » en sous-menu | app.js:673-682 | ⬜ |
+| 17 | Ligne de session : numéro 1–9, point non lu, ⏸ quota, ⇄ machine, infobulle, crayon/double-clic | app.js:823-843 | ⬜ |
+| 18 | Menu de session : entrées manquantes, libellé du plafond | app.js:1255-1283 | ⬜ (verrouillage fait) |
+| 19 | Prompts : Insérer, file si occupée, {selection}, prompts d'extension | palette.js:287-354 | ⬜ |
+| 20 | Palette : recherche approchante, récents, Ctrl+Entrée, sections, actions | palette.js | ⬜ |
+| 21 | Envoyer à plusieurs sessions | palette.js:357-368 | ⬜ |
+| 22 | Centre d'attention complet | attention.js | ⬜ |
+| 23 | Oui / Toujours / Non dans l'en-tête d'un panneau | app.js:362-377 | ⬜ |
+| 24 | Panneaux : glisser une session, numéro, branche, bandeau d'aide | app.js:356-389 | ⬜ |
+| 25 | Mémoriser disposition, panneaux, filtre, session active | app.js:315-316, 768, 941 | ✅ 3.99.25 |
+| 26 | Marquer « vue » une session terminée affichée (/seen) | app.js:955 | ⬜ |
+| 27 | En-tête : badge file/quota, type d'extension, ⌨ dernière saisie, double-clic renommer | app.js:936-983 | ⬜ |
+| 28 | Titre « (n) Claude Sessions » et pastille de la barre des tâches | app.js:858-861 | ⬜ |
+| 29 | Toasts dans l'app | app.js:1117-1122 | ⬜ |
+| 30 | Barre latérale : Skills, barre compacte, Piloter | index.html:25,31,48 | ⬜ |
+| 31 | Heure de réinitialisation des quotas | sidestatus.js:13-24 | ⬜ |
+| 32 | Réglages appliqués en direct (message settings) | app.js:480-484 | ⬜ |
+| 33 | Interface en anglais | i18n.js | ⬜ |
+| 34 | Reverrouillage (lockOnHide, autoLockMinutes, relocked) | lock.js | ✅ 3.99.24 |
+| 35 | Bandeau d'expiration de la connexion à Claude | auth.js | ⬜ |
+| 36 | Pilotage dans la fenêtre, bandeau « Pilotée depuis », Couper, accès web | remote.js | ⬜ |
+| 37 | Synchro : code masqué/affiché ✅ 3.99.24, machines, place, Changer de code | settings.js | ⏳ |
+| 38 | Synchro : plugins reçus, fichiers de Claude reçus | settings.js:140-160, 585-608 | ⬜ |
+| 39 | Mémoire (Réglages) complète | settings.js:237-258, 491-580 | ⬜ |
+| 40 | Coffre : alertes PAT, conflits, import, secrets d'extension, organisations | vault.js:14-41 | ⬜ |
+| 41 | Fenêtre « Accès à configurer » | extensions.js:84-131 | ⬜ |
+| 42 | Tâches programmées complètes | settings.js:398-440 | ⬜ |
+| 43 | Export / import .csmx lisible | transfer.js | ⬜ |
+| 44 | Relancer les sessions après un réglage de démarrage | settings.js:121, 389-395 | ⬜ |
+| 45 | État RTK / Sonar | settings.js:125-131, 260-270 | ⬜ |
+| 46 | Tester notification et son | settings.js:168-186 | ✅ 3.99.24 |
+| 47 | Éditeurs installés (/api/editors) | settings.js:192-196 | ⬜ |
+| 48 | Diagnostic et Journaux lisibles | settings.js:349-386 | ⬜ |
+| 49 | Usage de Claude (indicateurs, graphiques, prévision) | dashboard.js | ⬜ |
+| 50 | Fenêtre Skills (recherche, groupes, raccourcis, arguments) | skills.js:44-85 | ⬜ |
+| 51 | Bienvenue (vérification de l'installation), accueil mémoire IA | settings.js:655-712 | ⬜ |
+| 52 | Vue d'un salon de collaboration | salons.js:265-295 | ⬜ |
+| 53 | Session d'extension en mode Affichage par défaut | extensions.js:137 | ⬜ |
+| 54 | Modèle › Lancer = Nouvelle session pré-remplie | settings.js:220 | ⬜ |
+| 55 | Bandeau « ancienne version du serveur » | app.js:1721-1738 | ⬜ |
+| 56 | Notification de plafond de quota | quotastop.js:64 | ⬜ |
+| 57 | Recherche : défilement jusqu'à la ligne trouvée | palette.js:270-282 | ⬜ |
+| + | Accessibilité : noms des boutons de la barre latérale et de la navigation des Réglages | — | ⬜ |

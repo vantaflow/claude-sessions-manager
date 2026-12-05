@@ -34,6 +34,9 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        UiState.Load(server.Port);
+        // état de la dernière fois, lu avant que la disposition par défaut ne l'écrase
+        savedLayout = UiState.Str("layout"); savedPanes = UiState.List("panes"); savedActive = UiState.Int("activePane"); savedFilter = UiState.Str("filter");
         InitializeComponent();
         fullTemplate = List.ItemTemplate; groupStyle = List.GroupStyle[0];
         Theme.Changed += () => { foreach (var (t, _, _) in terms.Values) if (t.IsLoaded) StyleTerm(t); view.Refresh(); RenderPaneHeaders(); ShowHeader(); };
@@ -67,7 +70,14 @@ public partial class MainWindow : Window
     // Réglages d'affichage (partagés avec l'app web) : thème, police et taille du terminal, barre latérale compacte
     internal JsonObject settings = new();
     string TermFont => (string?)settings["fontFamily"] is { Length: > 0 } f ? f.Split(',')[0].Trim().Trim('"', '\'') : "Cascadia Mono";
-    short TermSize => (short)Math.Clamp(settings["fontSize"] is JsonValue v && v.TryGetValue<double>(out var d) ? d : 14, 9, 28);
+    // taille du terminal : zoom de cette machine (Ctrl+= / − / 0, comme csm.font de l'app web), sinon le réglage
+    short TermSize => (short)Math.Clamp(UiState.Int("font") ?? (settings["fontSize"] is JsonValue v && v.TryGetValue<double>(out var d) ? d : 14), 9, 28);
+    void Zoom(char k)
+    {
+        var size = k == '0' ? 14 : Math.Clamp(TermSize + (k == '-' ? -1 : 1), 9, 28);
+        UiState.Set("font", size);
+        foreach (var (t, _, _) in terms.Values) if (t.IsLoaded) StyleTerm(t);
+    }
     void StyleTerm(TerminalControl t) => t.SetTheme(Theme.Terminal, TermFont, TermSize, Theme.C("Term"));
     bool compact;
     void Compact(bool on)
@@ -157,6 +167,7 @@ public partial class MainWindow : Window
     {
         // un seul filtre à la fois ; le bouton cliqué a déjà basculé : re-clic sur le filtre actif = toutes les sessions
         foreach (var t in new[] { FRun, FSleep, FWork, FWait }) if (t != sender) t.IsChecked = false;
+        UiState.Set("filter", FRun.IsChecked == true ? "run" : FSleep.IsChecked == true ? "sleep" : FWork.IsChecked == true ? "work" : FWait.IsChecked == true ? "wait" : "all");
         view.Refresh();
     }
 
@@ -348,9 +359,25 @@ public partial class MainWindow : Window
         var keep = Current?.Id;
         items.Clear();
         foreach (var n in list.OfType<JsonObject>()) items.Add(Make(n));
+        if (!restored) RestoreUi();
         for (var i = 0; i < 4; i++) if (panes[i] != null && !items.Any(x => x.Id == panes[i])) panes[i] = null;
         if (panes[activePane] == null) panes[activePane] = keep != null && items.Any(x => x.Id == keep) ? keep : view.Cast<SessionItem>().FirstOrDefault()?.Id;
         RenderPanes(); Count();
+    }
+    // première liste reçue : disposition, panneaux, panneau actif et filtre de la dernière fois (comme l'app web)
+    bool restored;
+    string? savedLayout, savedFilter; List<string?> savedPanes = []; int? savedActive;
+    void RestoreUi()
+    {
+        restored = true;
+        var f = savedFilter;
+        FRun.IsChecked = f == "run"; FSleep.IsChecked = f == "sleep"; FWork.IsChecked = f == "work"; FWait.IsChecked = f == "wait";
+        view.Refresh();
+        var saved = savedPanes;
+        for (var i = 0; i < 4 && i < saved.Count; i++) if (saved[i] is { } id && items.Any(x => x.Id == id)) panes[i] = id;
+        var l = savedLayout ?? "1";
+        SetLayout(l == "4" ? 4 : l is "2c" or "2r" ? 2 : 1, l == "2r");
+        if (savedActive is { } ap && ap < layout && panes[ap] != null) { activePane = ap; RenderPanes(); }
     }
     static SessionItem Make(JsonObject o) { var it = new SessionItem { Id = (string?)o["id"] ?? "" }; it.Update(o); return it; }
     // Terminaux à la demande (3.84) : abonnement aux terminaux ouverts, affichés, de la session courante et des sessions
@@ -570,6 +597,8 @@ public partial class MainWindow : Window
     // avant lui : image ou fichiers → leur chemin collé dans la saisie de la session ; texte → collé tel quel.
     const int WM_KEYDOWN = 0x0100, VK_V = 0x56, VK_C = 0x43;
     static readonly bool AssumeCtrl = Environment.GetEnvironmentVariable("CSM_TEST_ASSUME_CTRL") == "1";
+    // test : touches de modification considérées enfoncées (codes virtuels, ex. « 17,18 » = Ctrl+Alt) pour une touche envoyée par PostMessage
+    static readonly HashSet<int> TestMods = [.. (Environment.GetEnvironmentVariable("CSM_TEST_MODS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, out var v) ? v : 0)];
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetKeyState(int key);
     // clic simple (sans glisser) dans un terminal : adresse web sous le pointeur ouverte dans le navigateur (TermBox.UrlAt)
     int downX = -1, downY = -1;
@@ -595,6 +624,22 @@ public partial class MainWindow : Window
     {
         if (msg.message is 0x0100 or 0x0201 or 0x020A) lastInput = DateTime.Now; // touche, clic, molette : activité (reverrouillage)
         if (!handled && (msg.message == 0x0201 || msg.message == 0x0202)) { OnTerminalClick(ref msg); return; }
+        // raccourcis de l'app quand le terminal a le focus (WM_SYSKEYDOWN : avec Alt)
+        var target = msg.hwnd; // (ref msg : pas utilisable dans une lambda)
+        if (!handled && (msg.message == WM_KEYDOWN || msg.message == 0x0104) && terms.Values.Any(t => t.Box.Owns(target)))
+        {
+            bool D(int vk) => GetKeyState(vk) < 0 || TestMods.Contains(vk);
+            var mods = (D(0x11) ? ModifierKeys.Control : 0) | (D(0x12) ? ModifierKeys.Alt : 0) | (D(0x10) ? ModifierKeys.Shift : 0);
+            var k = KeyInterop.KeyFromVirtualKey((int)msg.wParam);
+            // AltGr (Alt droit) = Ctrl+Alt sous Windows : ses caractères (@ # € [ ] …) ne sont pas des raccourcis
+            var app = (mods == (ModifierKeys.Control | ModifierKeys.Alt) && !D(0xA5)) || (mods == ModifierKeys.Control && k is Key.K or Key.OemComma or Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract or Key.D0 or Key.NumPad0) || (mods == (ModifierKeys.Control | ModifierKeys.Shift) && k == Key.F);
+            if (app && k is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift))
+            {
+                handled = true;
+                Dispatcher.BeginInvoke(async () => await Shortcut(k, mods));
+                return;
+            }
+        }
         if (handled || msg.message != WM_KEYDOWN || ((int)msg.wParam != VK_V && (int)msg.wParam != VK_C)) return;
         bool Down(int vk) => GetKeyState(vk) < 0 || (vk == 0x11 && AssumeCtrl); // AssumeCtrl : test (touche envoyée par PostMessage)
         if (!Down(0x11) || Down(0x12)) return; // Ctrl sans Alt (Ctrl+Maj+V / Ctrl+Maj+C acceptés aussi)
@@ -671,6 +716,7 @@ public partial class MainWindow : Window
     void SetLayout(int n, bool rows2 = false)
     {
         layout = n; stacked = n == 2 && rows2;
+        UiState.Set("layout", LayoutKey);
         LayoutIc.Content = LayoutIcon(LayoutKey); // icône de la vue en cours (3.99.3)
         Panes.RowDefinitions.Clear(); Panes.ColumnDefinitions.Clear();
         var cols = n == 1 || stacked ? 1 : 2; var rows = n == 4 || stacked ? 2 : 1;
@@ -717,6 +763,7 @@ public partial class MainWindow : Window
     void RenderPanes()
     {
         Dispatcher.BeginInvoke(() => Subscribe()); // terminaux affichés : abonnés
+        UiState.Set("panes", new JsonArray(panes.Select(x => (JsonNode?)x).ToArray())); UiState.Set("activePane", activePane);
         for (var i = 0; i < 4; i++)
         {
             var on = i < layout;
@@ -1058,20 +1105,53 @@ public partial class MainWindow : Window
     void OnChanges(object sender, RoutedEventArgs e) { if (Current is { } it) new SessionPanelWindow(this, it).Show(); }
 
     // Raccourcis de l'interface web
+    // Raccourcis (comme public/app.js : globalShortcut et Ctrl+K / Ctrl+, / Ctrl+Maj+F). Aussi quand le terminal a le
+    // focus : la fenêtre Win32 du terminal ne transmet pas les touches à WPF, elles passent par OnThreadKey.
     async void OnKeys(object sender, KeyEventArgs e)
     {
-        var mods = Keyboard.Modifiers;
-        var ca = mods == (ModifierKeys.Control | ModifierKeys.Alt);
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (ca && key == Key.N) { e.Handled = true; await NewSession(); }
-        else if (ca && key == Key.W && Current is { } c) { e.Handled = true; await CloseSession(c); }
-        else if (ca && key == Key.R && Current is { } r) { e.Handled = true; await Rename(r); }
-        else if (ca && key == Key.Q && Current is { } q) { e.Handled = true; Dialogs.Queue(this, q); }
-        else if (ca && key == Key.L && Current is { } l) { e.Handled = true; if (l.Locked) LockNow(l.Id); else await Dialogs.Lock(this, l); }
-        else if (mods == ModifierKeys.Control && key == Key.K) { e.Handled = true; OnPalette(this, e); }
-        else if (mods == ModifierKeys.Control && key == Key.H) { e.Handled = true; OnHistory(this, e); }
-        else if (mods == ModifierKeys.Control && key == Key.OemComma) { e.Handled = true; OnSettings(this, e); }
-        else if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.F) { e.Handled = true; new SearchWindow(this).Show(); }
-        else if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.A) { e.Handled = true; new AttentionWindow(this).Show(); }
+        if (OwnedWindows.OfType<Window>().Any(w => w.IsActive)) return; // une fenêtre ouverte : pas de raccourci
+        if (Keyboard.FocusedElement is TextBox && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Alt)) return; // AltGr dans un champ
+        if (Keyboard.IsKeyDown(Key.RightAlt)) return; // AltGr : caractère, pas un raccourci
+        if (await Shortcut(key, Keyboard.Modifiers)) e.Handled = true;
     }
-}
+    internal async Task<bool> Shortcut(Key key, ModifierKeys mods)
+    {
+        if (mods == ModifierKeys.Control && key is Key.OemPlus or Key.Add) { Zoom('+'); return true; }
+        if (mods == ModifierKeys.Control && key is Key.OemMinus or Key.Subtract) { Zoom('-'); return true; }
+        if (mods == ModifierKeys.Control && key is Key.D0 or Key.NumPad0) { Zoom('0'); return true; }
+        if (mods == ModifierKeys.Control && key == Key.K) { OnPalette(this, new RoutedEventArgs()); return true; }
+        if (mods == ModifierKeys.Control && key == Key.OemComma) { OnSettings(this, new RoutedEventArgs()); return true; }
+        if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.F) { new SearchWindow(this).Show(); return true; }
+        if (mods != (ModifierKeys.Control | ModifierKeys.Alt)) return false;
+        var list = view.Cast<SessionItem>().ToList();
+        var idx = Current is { } cur0 ? list.FindIndex(x => x.Id == cur0.Id) : -1;
+        var digit = key >= Key.D1 && key <= Key.D9 ? key - Key.D0 : key >= Key.NumPad1 && key <= Key.NumPad9 ? key - Key.NumPad0 : 0;
+        switch (key)
+        {
+            case Key.N: await NewSession(); return true;
+            case Key.H: OnHistory(this, new RoutedEventArgs()); return true;
+            case Key.R: if (Current is { } r) await Rename(r); return true;
+            case Key.W: if (Current is { } c) await CloseSession(c); return true;
+            case Key.Q: if (Current is { } q) Dialogs.Queue(this, q); return true;
+            case Key.L: if (Current is { } l) { if (l.Locked) LockNow(l.Id); else await Dialogs.Lock(this, l); } return true;
+            case Key.Down: if (list.Count > 0) ShowSession(list[(idx + 1) % list.Count].Id); return true;
+            case Key.Up: if (list.Count > 0) ShowSession(list[(idx - 1 + list.Count) % list.Count].Id); return true;
+            case Key.A: if (list.FirstOrDefault(x => x.Status == "attention" && x.Id != Current?.Id) is { } a) ShowSession(a.Id); return true;
+            case Key.G: if (Current is { } g) new SessionPanelWindow(this, g, "Modifications").Show(); return true;
+            case Key.P: if (Current is { } pr) new SessionPanelWindow(this, pr, "Prompts").Show(); return true;
+            case Key.K: new SkillsWindow(this).ShowDialog(); return true;
+            case Key.E: if (Current is { } ed) await Post(ed.Id, "open", new { target = "editor" }); return true;
+            case Key.I: new AttentionWindow(this).Show(); return true;
+            case Key.U: new UsageWindow(this).ShowDialog(); return true;
+            case Key.F: SideBox.Visibility = SideBox.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible; SideCol.Width = SideBox.Visibility == Visibility.Visible ? new GridLength(compact ? 64 : 288) : new GridLength(0); return true; // mode focus
+            case Key.Left: case Key.Right:
+                var n = layout; if (n < 2) return true;
+                var i = activePane;
+                do { i = (i + (key == Key.Right ? 1 : n - 1)) % n; } while (panes[i] == null && i != activePane);
+                if (panes[i] != null) { activePane = i; RenderPaneHeaders(); ShowHeader(); SyncListSelection(); (paneHosts[i].Content as TermBox)?.Term.Focus(); }
+                return true;
+        }
+        if (digit > 0) { if (digit <= list.Count) ShowSession(list[digit - 1].Id); return true; }
+        return false;
+    }}
