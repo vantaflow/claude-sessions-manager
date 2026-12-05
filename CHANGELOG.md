@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.29] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Palette (Ctrl+K) refaite comme l'app web : sections Sessions, Actions, Prompts (dont ceux des extensions), Skills, Modèles, Conversations ; recherche approchante sans accents avec le terme surligné ; derniers choix en tête ; « > » actions, « / » prompts, « @ » skills ; Ctrl+Entrée ouvre la session dans un panneau ; toutes les actions de l'app web (dispositions, mode focus, barre compacte, groupes, éditeur, Explorateur, terminal, accès depuis l'app Claude…).
+- Bibliothèque de prompts : Insérer (collé dans la saisie de Claude, sans Entrée) et Envoyer (mis en file d'attente si la session travaille) ; {selection} reprend le texte sélectionné dans le terminal ; recherche approchante.
+- Envoyer à plusieurs sessions (Ctrl+Alt+B, palette, menu de la session) : sessions affichées cochées, file d'attente si une session travaille.
+- Menu de la session : Insérer un prompt…, Envoyer à plusieurs sessions…, plafond de quota avec ses seuils.
+
+### Corrigé
+- App native : l'étiquette d'un prompt créé ou modifié se perdait (envoyée en liste au lieu de texte).
 ## [3.99.28] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Panneau latéral ancré à droite des sessions (au lieu d'une fenêtre séparée figée sur une session) : il suit la session active, se rafraîchit en fin de tour et toutes les 20 s, garde onglet et ouverture.

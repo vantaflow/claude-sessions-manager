@@ -44,7 +44,7 @@ public sealed class NewSessionWindow : Window
     readonly TextBlock inputPh = new();
     string type = "";
 
-    public NewSessionWindow(MainWindow owner, string? defaultGroup)
+    public NewSessionWindow(MainWindow owner, string? defaultGroup, JsonObject? preset = null)
     {
         main = owner;
         Owner = owner; Title = "Nouvelle session"; Width = 720; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
@@ -145,7 +145,8 @@ public sealed class NewSessionWindow : Window
             try
             {
                 await LoadTemplates();
-                var st = await main.server.Api(HttpMethod.Get, "/api/settings");
+                if (preset != null) { tplSel = (string?)preset["id"] ?? ""; ApplyTemplate(preset); RenderCards(); } // modèle choisi dans la palette (openNew(x))
+                var st =await main.server.Api(HttpMethod.Get, "/api/settings");
                 model.SelectedIndex = Math.Max(0, Array.IndexOf(Models, (string?)st?["defaultModel"] ?? "opus"));
                 mode.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, (string?)st?["defaultMode"] ?? ""));
                 worktree.IsChecked = (bool?)st?["worktreeDefault"] == true;
