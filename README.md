@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.28** : app native : panneau latéral ancré comme l'app web (Modifications, Chronologie, Consommation, Prompts, Mémoire), export de la conversation.
 - **3.99.27** : app native : liste des sessions comme l'app web (groupes repliables, sous-groupes, groupes vides, glisser-déposer, menus de groupe).
 - **3.99.26** : app native : menu du clic droit du terminal, copie remise en forme, glisser-déposer de fichiers, vignettes des pièces jointes.
 - **3.99.25** : app native : tous les raccourcis Ctrl+Alt de l'app web (aussi dans le terminal), zoom du terminal, disposition et filtre gardés.

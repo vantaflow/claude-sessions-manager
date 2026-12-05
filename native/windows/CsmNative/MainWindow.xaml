@@ -245,6 +245,8 @@
           </DockPanel>
         </Border>
 
+        <!-- panneau latéral ancré (Modifications, Chronologie, Consommation, Prompts, Mémoire : SidePanel.cs) -->
+        <ContentControl x:Name="PanelHost" DockPanel.Dock="Right" Focusable="False"/>
         <Grid x:Name="Panes" Margin="8"/>
       </DockPanel>
     </Grid>

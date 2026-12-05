@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         // état de la dernière fois, lu avant que la disposition par défaut ne l'écrase
         savedLayout = UiState.Str("layout"); savedPanes = UiState.List("panes"); savedActive = UiState.Int("activePane"); savedFilter = UiState.Str("filter");
         InitializeComponent();
+        side = new SidePanel(this); PanelHost.Content = side;
         fullTemplate = List.ItemTemplate; List.ItemTemplate = null; // modèle choisi par ligne (SessionList.cs : RowSelector)
         Theme.Changed += () => { foreach (var (t, _, _) in terms.Values) if (t.IsLoaded) StyleTerm(t); rows.Clear(); RenderList(); RenderPaneHeaders(); ShowHeader(); };
         view = CollectionViewSource.GetDefaultView(items);
@@ -274,6 +275,7 @@ public partial class MainWindow : Window
                 else foreach (var h in paneHosts) if (h.Content is LockView lv && lv.Id == id) lv.Error((string?)m["error"] ?? "mot de passe incorrect");
                 break;
             case "act": if ((string?)m["id"] is { } aid && aid != Current?.Id) MarkUnread(aid); break; // activité d'un terminal non suivi
+            case "memai": if (side.Open && side.Tab == "memory" && (string?)m["id"] is { } mid && mid == (string?)Current?.Data["claudeSessionId"]) RefreshPanelSoon(); break;
             case "relocked": Purge((string?)m["id"] ?? ""); break; // reverrouillée par le serveur
             case "salons": // collaboration : contacts, partages, messages à valider
                 _ = Collab.Refresh(this);
@@ -407,6 +409,7 @@ public partial class MainWindow : Window
         if (it.Locked && !wasLocked && !HasTicket(id)) Purge(id);
         else if (!it.Locked && wasLocked) { lock (server.Tickets) server.Tickets.Remove(id); unlocked.Remove(id); }
         if (before != it.Status && it.Status == "attention") Subscribe();
+        if (id == Current?.Id && before != it.Status && it.Status is "idle" or "attention" && !side.Busy) side.Refresh(); // fin d'un tour : fichiers changés
         Notify(it, before);
         if (panes.Contains(id)) { RenderPaneHeaders(); ShowHeader(); }
         Count(); RenderList();
@@ -868,6 +871,7 @@ public partial class MainWindow : Window
 
     void ShowHeader()
     {
+        if (side != null && Current?.Id != panelFor) { panelFor = Current?.Id; RefreshPanelSoon(); }
         foreach (var (tid, tv) in terms) tv.Box.SetActive(tid == Current?.Id); // vignettes : session active seulement
         var it = Current;
         Title.Text = it?.Name ?? "Aucune session";
@@ -1091,6 +1095,67 @@ public partial class MainWindow : Window
         toast.IsOpen = false; toast.IsOpen = true;
         toastTimer!.Interval = TimeSpan.FromMilliseconds(error ? 5000 : 2500); toastTimer.Stop(); toastTimer.Start();
     }
+    // ---- panneau latéral (SidePanel.cs)
+    SidePanel side = null!;
+    string? panelFor;
+    internal void ShowPanel(SessionItem it, string tab) { if (Current?.Id != it.Id) ShowSession(it.Id); side.SetOpen(true, tab); }
+    System.Windows.Threading.DispatcherTimer? panelTimer;
+    void RefreshPanelSoon()
+    {
+        panelTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(150), System.Windows.Threading.DispatcherPriority.Background, (_, _) => { panelTimer!.Stop(); side.Refresh(); }, Dispatcher);
+        panelTimer.Stop(); panelTimer.Start();
+    }
+    // pastille du nombre de fichiers modifiés sur l'icône Modifications (comme #btnChanges[data-n])
+    internal void SetChangesBadge(int? n)
+    {
+        var g = new Grid { Width = 28, Height = 24 };
+        g.Children.Add(new TextBlock { Text = "", FontFamily = PaletteWindow.Icons, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        if (n > 0)
+        {
+            var b = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(3, 0, 3, 0), MinWidth = 12, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = n > 99 ? "99+" : n.ToString(), FontSize = 9, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center } };
+            b.SetResourceReference(Border.BackgroundProperty, "Accent"); g.Children.Add(b);
+        }
+        BtnChanges.Content = g;
+        BtnChanges.ToolTip = (n == null ? "Modifications" : n == 0 ? "Aucune modification" : $"{n} modification{(n > 1 ? "s" : "")}") + " (Ctrl+Alt+G)";
+    }
+    // export de la conversation (comme F.exportConversation) : Markdown enregistré, copié, ou imprimé / PDF
+    async Task ExportConversation(SessionItem it)
+    {
+        var cid = (string?)it.Data["claudeSessionId"] ?? it.Id;
+        JsonNode? r;
+        try { r = await server.Api(HttpMethod.Get, $"/api/history/{cid}/export"); } catch (Exception e) { ShowToast(e.Message, true); return; }
+        var md = (string?)r?["markdown"] ?? ""; var title = (string?)r?["title"] ?? "conversation";
+        var name = System.Text.RegularExpressions.Regex.Replace(it.Name.Length > 0 ? it.Name : title, @"[^\w\- ]+", "").Trim(); if (name.Length > 60) name = name[..60]; if (name.Length == 0) name = "conversation";
+        var m = new ContextMenu { Placement = PlacementMode.MousePoint };
+        void Add(string h, Action a) { var mi = new MenuItem { Header = h }; mi.Click += (_, _) => a(); m.Items.Add(mi); }
+        Add("Enregistrer en Markdown (.md)", () =>
+        {
+            var d = new Microsoft.Win32.SaveFileDialog { FileName = name + ".md", Filter = "Markdown|*.md" };
+            if (d.ShowDialog(this) != true) return;
+            try { System.IO.File.WriteAllText(d.FileName, md); ShowToast("Enregistré"); } catch { ShowToast("Échec de l’enregistrement", true); }
+        });
+        Add("Copier le Markdown", () => { try { Clipboard.SetText(md); ShowToast("Copié"); } catch { } });
+        Add("Imprimer / PDF…", () => PrintMarkdown(title, md, name));
+        m.IsOpen = true;
+    }
+    // rendu Markdown minimal (titres, code, listes, gras) imprimé par le navigateur (comme printMarkdown)
+    static void PrintMarkdown(string title, string md, string name)
+    {
+        var h = System.Net.WebUtility.HtmlEncode(md);
+        h = System.Text.RegularExpressions.Regex.Replace(h, "```[\\w-]*\\n([\\s\\S]*?)```", "<pre>$1</pre>");
+        h = System.Text.RegularExpressions.Regex.Replace(h, "^### (.*)$", "<h3>$1</h3>", System.Text.RegularExpressions.RegexOptions.Multiline);
+        h = System.Text.RegularExpressions.Regex.Replace(h, "^## (.*)$", "<h2>$1</h2>", System.Text.RegularExpressions.RegexOptions.Multiline);
+        h = System.Text.RegularExpressions.Regex.Replace(h, "^# (.*)$", "<h1>$1</h1>", System.Text.RegularExpressions.RegexOptions.Multiline);
+        h = System.Text.RegularExpressions.Regex.Replace(h, "^&gt; (.*)$", "<blockquote>$1</blockquote>", System.Text.RegularExpressions.RegexOptions.Multiline);
+        h = System.Text.RegularExpressions.Regex.Replace(h, "^- (.*)$", "<li>$1</li>", System.Text.RegularExpressions.RegexOptions.Multiline);
+        h = System.Text.RegularExpressions.Regex.Replace(h, "\\*\\*(.+?)\\*\\*", "<b>$1</b>");
+        h = System.Text.RegularExpressions.Regex.Replace(h, "`([^`]+)`", "<code>$1</code>");
+        h = System.Text.RegularExpressions.Regex.Replace(h, "\\n{2,}", "<br><br>");
+        var html = $"<!doctype html><meta charset=\"utf-8\"><title>{System.Net.WebUtility.HtmlEncode(title)}</title><style>body{{font:13px/1.55 -apple-system,Segoe UI,sans-serif;max-width:780px;margin:24px auto;color:#111}}h1{{font-size:22px}}h2{{font-size:15px;margin-top:22px;border-bottom:1px solid #ddd}}pre,code{{font-family:Consolas,Menlo,monospace;font-size:12px}}pre{{background:#f5f5f5;padding:8px;white-space:pre-wrap}}blockquote{{color:#666;margin:0}}li{{margin-left:18px}}</style><body onload=\"print()\">{h}</body>";
+        var f = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{name}.html");
+        System.IO.File.WriteAllText(f, html);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f) { UseShellExecute = true });
+    }
     // menu du clic droit d'un terminal (comme public/app.js terminalItems), puis le menu de la session
     void TerminalMenu(string id)
     {
@@ -1132,6 +1197,15 @@ public partial class MainWindow : Window
         foreach (var c in Collab.MenuItems(this, it)) menu.Items.Add(c); // collaboration (Collab.cs)
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("File d'attente…", () => { Dialogs.Queue(this, it); return Task.CompletedTask; }, kbd: "Ctrl+Alt+Q"));
+        // panneau latéral et export (comme moreItems de l'app web)
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Modifications", () => { ShowPanel(it, "changes"); return Task.CompletedTask; }, kbd: "Ctrl+Alt+G"));
+        menu.Items.Add(Item("Chronologie", () => { ShowPanel(it, "timeline"); return Task.CompletedTask; }));
+        menu.Items.Add(Item("Consommation", () => { ShowPanel(it, "usage"); return Task.CompletedTask; }));
+        menu.Items.Add(Item("Mes prompts", () => { ShowPanel(it, "prompts"); return Task.CompletedTask; }, kbd: "Ctrl+Alt+P"));
+        menu.Items.Add(Item("Skills disponibles", () => { new SkillsWindow(this).ShowDialog(); return Task.CompletedTask; }, kbd: "Ctrl+Alt+K"));
+        menu.Items.Add(Item("Mémoire de la session", () => { ShowPanel(it, "memory"); return Task.CompletedTask; }));
+        menu.Items.Add(Item("Exporter la conversation…", () => ExportConversation(it), !string.IsNullOrEmpty((string?)it.Data["claudeSessionId"])));
         menu.Items.Add(Item("Enregistrer comme modèle…", () => Dialogs.SaveTemplate(this, it)));
         var moveTo = new MenuItem { Header = "Déplacer vers le groupe" }; AddMoveItems(moveTo, it); menu.Items.Add(moveTo); // sous-menu des groupes (comme moveItems)
         menu.Items.Add(Item(it.Pinned ? "Désépingler" : "Épingler en haut", () => Meta(it.Id, new { pinned = !it.Pinned })));
@@ -1165,7 +1239,7 @@ public partial class MainWindow : Window
     void OnPrompts(object sender, RoutedEventArgs e) => new PromptsWindow(this).ShowDialog();
     void OnVault(object sender, RoutedEventArgs e) => new VaultWindow(this).ShowDialog();
     void OnSettings(object sender, RoutedEventArgs e) => new SettingsWindow(this).ShowDialog();
-    void OnChanges(object sender, RoutedEventArgs e) { if (Current is { } it) new SessionPanelWindow(this, it).Show(); }
+    void OnChanges(object sender, RoutedEventArgs e) => side.Toggle("changes");
 
     // Raccourcis de l'interface web
     // Raccourcis (comme public/app.js : globalShortcut et Ctrl+K / Ctrl+, / Ctrl+Maj+F). Aussi quand le terminal a le
@@ -1201,8 +1275,8 @@ public partial class MainWindow : Window
             case Key.Down: if (list.Count > 0) ShowSession(list[(idx + 1) % list.Count].Id); return true;
             case Key.Up: if (list.Count > 0) ShowSession(list[(idx - 1 + list.Count) % list.Count].Id); return true;
             case Key.A: if (list.FirstOrDefault(x => x.Status == "attention" && x.Id != Current?.Id) is { } a) ShowSession(a.Id); return true;
-            case Key.G: if (Current is { } g) new SessionPanelWindow(this, g, "Modifications").Show(); return true;
-            case Key.P: if (Current is { } pr) new SessionPanelWindow(this, pr, "Prompts").Show(); return true;
+            case Key.G: side.Toggle("changes"); return true;
+            case Key.P: side.Toggle("prompts"); return true;
             case Key.K: new SkillsWindow(this).ShowDialog(); return true;
             case Key.E: if (Current is { } ed) await Post(ed.Id, "open", new { target = "editor" }); return true;
             case Key.I: new AttentionWindow(this).Show(); return true;

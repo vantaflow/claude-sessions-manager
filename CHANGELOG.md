@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.28] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Panneau latéral ancré à droite des sessions (au lieu d'une fenêtre séparée figée sur une session) : il suit la session active, se rafraîchit en fin de tour et toutes les 20 s, garde onglet et ouverture.
+- Modifications : branche, ↑ en avance / ↓ en retard, fichiers avec lettre d'état colorée, ↺ annuler un fichier, Proposer un message, Committer tout, fusion d'un worktree, diff coloré ; pastille du nombre de fichiers sur l'icône de la barre.
+- Chronologie (icônes, outil, chemin relatif, heure), Mes prompts (recherche, Copier, Réutiliser), Mémoire (sujets et observations, autres sessions du dossier, Analyser maintenant), Consommation (tableaux, barres par jour, sessions les plus gourmandes).
+- Menu de la session : Modifications, Chronologie, Consommation, Mes prompts, Skills, Mémoire, Exporter la conversation (Markdown enregistré ou copié, imprimer / PDF).
+
 ## [3.99.27] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Liste des sessions refaite comme l'app web : épinglées, groupes déclarés puis portés par les sessions, sous-groupes en retrait, repli d'un clic (gardé d'une ouverture à l'autre), nombre de sessions par groupe (sous-groupes compris), groupes vides visibles (« Glisse une session ici »).
