@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.37] — 2026-12-05
+### Corrigé (app native Windows)
+- Liste des sessions : « accessible depuis l'app Claude » affiché par un petit téléphone au trait devant l'état (comme l'app web), au lieu d'un emoji 📱 peu lisible en thème sombre.
 ## [3.99.36] — 2026-12-05
 ### Ajouté (app native Windows)
 - Deux variantes : portable (`CSM-natif-Windows-x64-vX.exe`, rien d'installé) et installable (`CSM-natif-Setup-x64-vX.exe` : dans les programmes, menu Démarrer « Claude Sessions (natif) », désinstallation depuis Paramètres › Applications ; tes sessions et données sont gardées).
