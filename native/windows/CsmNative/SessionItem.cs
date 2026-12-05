@@ -78,5 +78,21 @@ public sealed class SessionItem : INotifyPropertyChanged
     public void Update(JsonObject d) { Data = d; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null)); }
     // toutes les 30 s : seulement le texte « depuis 4 min » (avant : toute la liste reconstruite, groupes compris)
     public void Tick() { PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Ago))); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Detail))); }
+    // place dans la liste (comme l'app web) : retrait du groupe, numéro 1 à 9 (Ctrl+Alt+n), point « non lu »
+    public int Depth { get; private set; }
+    public int Index { get; private set; } = -1;
+    public bool Unread { get; private set; }
+    public Thickness Indent => new(Depth * 14, 0, 0, 0);
+    public string Num => (Index >= 0 && Index < 9 ? (Index + 1).ToString() : "") + (Unread ? " •" : "");
+    public void SetListInfo(int depth, int index)
+    {
+        if (Depth == depth && Index == index) return;
+        Depth = depth; Index = index;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Indent))); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Num)));
+    }
+    public void SetUnread(bool on) { if (Unread == on) return; Unread = on; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Num))); }
+    // infobulle de la ligne : nom, dossier, branche, état (comme li.title de l'app web)
+    public string Tip => $"{Name}\n{Cwd}{(Branch.Length > 0 ? $"\n⎇ {Branch}" : "")}\n{StatusLabel}{(Message.Length > 0 && Message != StatusLabel ? " — " + Message : "")}";
+    public override string ToString() => $"{Name}, {StatusLabel}"; // nom lu par les lecteurs d'écran (élément de la liste)
     public event PropertyChangedEventHandler? PropertyChanged;
 }
