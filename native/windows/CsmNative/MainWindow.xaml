@@ -112,14 +112,37 @@
                 </Setter>
               </Style>
             </ListBox.ItemContainerStyle>
-            <ListBox.GroupStyle>
-              <GroupStyle>
-                <GroupStyle.HeaderTemplate>
-                  <DataTemplate><TextBlock Text="{Binding Name}" Style="{StaticResource Section}"/></DataTemplate>
-                </GroupStyle.HeaderTemplate>
-              </GroupStyle>
-            </ListBox.GroupStyle>
+
             <ListBox.Resources>
+              <!-- titre de groupe (comme groupHead de l'app web) : ▾ nom, boutons + ✎ ✕ au survol, nombre de sessions -->
+              <DataTemplate x:Key="GroupHead">
+                <Border x:Name="gh" Background="Transparent" Margin="{Binding Indent}" Opacity="{Binding Opacity}" ToolTip="{Binding Key}"
+                        MouseLeftButtonDown="OnGroupHeadDown">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Caret}" Foreground="{DynamicResource Muted}" FontSize="10" Width="14" VerticalAlignment="Center"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Foreground="{DynamicResource Muted}" FontSize="11" Margin="6,0,2,0" VerticalAlignment="Center"/>
+                    <StackPanel x:Name="acts" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Hidden">
+                      <Button Style="{StaticResource Ghost}" Tag="sub" Click="OnGroupAct" Width="22" Height="20" Padding="0" Content="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" ToolTip="Nouveau sous-groupe…" AutomationProperties.Name="Nouveau sous-groupe"/>
+                      <Button Style="{StaticResource Ghost}" Tag="ren" Click="OnGroupAct" Width="22" Height="20" Padding="0" Content="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" ToolTip="Renommer le groupe…" AutomationProperties.Name="Renommer le groupe"/>
+                      <Button Style="{StaticResource Ghost}" Tag="del" Click="OnGroupAct" Width="22" Height="20" Padding="0" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" ToolTip="Supprimer le groupe" AutomationProperties.Name="Supprimer le groupe"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Section}" Margin="0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                </Border>
+                <DataTemplate.Triggers>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                      <Condition Binding="{Binding IsMouseOver, ElementName=gh}" Value="True"/>
+                      <Condition Binding="{Binding Named}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="acts" Property="Visibility" Value="Visible"/>
+                  </MultiDataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+              <!-- groupe vide (« Glisse une session ici ») ou liste filtrée vide -->
+              <DataTemplate x:Key="HintRow">
+                <TextBlock Text="{Binding Label}" Margin="{Binding Indent}" Padding="14,2,0,2" Foreground="{DynamicResource Muted}" FontSize="12" FontStyle="Italic"/>
+              </DataTemplate>
               <DataTemplate x:Key="ItemCompact">
                 <Grid Width="28" Height="28" HorizontalAlignment="Center" ToolTip="{Binding Name}">
                   <Ellipse Fill="{Binding Dot}"/>
@@ -129,10 +152,11 @@
             </ListBox.Resources>
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <DockPanel>
+                <DockPanel Margin="{Binding Indent}" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
                   <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Fill="{Binding Dot}" Margin="0,5,10,0" VerticalAlignment="Top"/>
                   <StackPanel>
                     <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Num}" Foreground="{DynamicResource Muted}" FontSize="11" Margin="6,0,0,0"/>
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Badges}" Foreground="{DynamicResource Muted}" FontSize="11" Margin="6,0,0,0"/>
                       <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>

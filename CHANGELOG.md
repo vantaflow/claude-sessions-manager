@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.27] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Liste des sessions refaite comme l'app web : épinglées, groupes déclarés puis portés par les sessions, sous-groupes en retrait, repli d'un clic (gardé d'une ouverture à l'autre), nombre de sessions par groupe (sous-groupes compris), groupes vides visibles (« Glisse une session ici »).
+- Titres de groupe : boutons + (sous-groupe), ✎ (renommer), ✕ (supprimer) au survol, double-clic pour renommer, menu du clic droit (nouvelle session dans ce groupe, sous-groupe, renommer, déplacer, supprimer).
+- Glisser une session sur un groupe ou entre deux sessions (ordre), glisser un groupe sur un autre (sous-groupe).
+- « Déplacer vers le groupe » en sous-menu listant les groupes.
+- Lignes de session : numéro 1 à 9 (Ctrl+Alt+n), point « non lu », infobulle (dossier, branche, état) ; titre de la fenêtre « (n) Claude Sessions ».
+
 ## [3.99.26] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Menu du clic droit dans le terminal : Copier, Copier tel quel, Coller, Joindre un fichier, Tout sélectionner (écran visible), Effacer l'écran, Zoom, puis le menu de la session.

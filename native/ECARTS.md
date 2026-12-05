@@ -27,10 +27,10 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 11 | Onglet Consommation (usage global, barres par jour, sessions gourmandes) | panel.js:245-266 | ⬜ |
 | 12 | Modifications : pastille du nombre de fichiers, ↑↓, Proposer un message, confirmation de fusion | panel.js | ⬜ |
 | 13 | Exporter la conversation depuis la session (.md, Markdown, imprimer/PDF) | panel.js:269-311 | ⬜ |
-| 14 | Groupes : repli mémorisé, sous-groupes, + / ✎ / ✕, double-clic, menu du groupe | app.js:627-745, 790-815 | ⬜ |
-| 15 | Glisser une session (ordre, groupe), groupes vides visibles | app.js:700-719, 844-855 | ⬜ |
-| 16 | « Déplacer vers le groupe » en sous-menu | app.js:673-682 | ⬜ |
-| 17 | Ligne de session : numéro 1–9, point non lu, ⏸ quota, ⇄ machine, infobulle, crayon/double-clic | app.js:823-843 | ⬜ |
+| 14 | Groupes : repli mémorisé, sous-groupes, + / ✎ / ✕, double-clic, menu du groupe | app.js:627-745, 790-815 | ✅ 3.99.27 |
+| 15 | Glisser une session (ordre, groupe), groupes vides visibles | app.js:700-719, 844-855 | ✅ 3.99.27 |
+| 16 | « Déplacer vers le groupe » en sous-menu | app.js:673-682 | ✅ 3.99.27 |
+| 17 | Ligne de session : numéro 1–9, point non lu, ⏸ quota, ⇄ machine, infobulle, crayon/double-clic | app.js:823-843 | ⏳ 3.99.27 : numéro, non lu, infobulle ; reste ⏸ quota, ⇄ nom de machine, crayon |
 | 18 | Menu de session : entrées manquantes, libellé du plafond | app.js:1255-1283 | ⬜ (verrouillage fait) |
 | 19 | Prompts : Insérer, file si occupée, {selection}, prompts d'extension | palette.js:287-354 | ⬜ |
 | 20 | Palette : recherche approchante, récents, Ctrl+Entrée, sections, actions | palette.js | ⬜ |
@@ -41,7 +41,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 25 | Mémoriser disposition, panneaux, filtre, session active | app.js:315-316, 768, 941 | ✅ 3.99.25 |
 | 26 | Marquer « vue » une session terminée affichée (/seen) | app.js:955 | ⬜ |
 | 27 | En-tête : badge file/quota, type d'extension, ⌨ dernière saisie, double-clic renommer | app.js:936-983 | ⬜ |
-| 28 | Titre « (n) Claude Sessions » et pastille de la barre des tâches | app.js:858-861 | ⬜ |
+| 28 | Titre « (n) Claude Sessions » et pastille de la barre des tâches | app.js:858-861 | ⏳ 3.99.27 : titre ; reste la pastille de la barre des tâches |
 | 29 | Toasts dans l'app | app.js:1117-1122 | ✅ 3.99.26 |
 | 30 | Barre latérale : Skills, barre compacte, Piloter | index.html:25,31,48 | ⬜ |
 | 31 | Heure de réinitialisation des quotas | sidestatus.js:13-24 | ⬜ |

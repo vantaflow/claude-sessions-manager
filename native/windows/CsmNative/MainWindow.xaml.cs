@@ -38,8 +38,8 @@ public partial class MainWindow : Window
         // état de la dernière fois, lu avant que la disposition par défaut ne l'écrase
         savedLayout = UiState.Str("layout"); savedPanes = UiState.List("panes"); savedActive = UiState.Int("activePane"); savedFilter = UiState.Str("filter");
         InitializeComponent();
-        fullTemplate = List.ItemTemplate; groupStyle = List.GroupStyle[0];
-        Theme.Changed += () => { foreach (var (t, _, _) in terms.Values) if (t.IsLoaded) StyleTerm(t); view.Refresh(); RenderPaneHeaders(); ShowHeader(); };
+        fullTemplate = List.ItemTemplate; List.ItemTemplate = null; // modèle choisi par ligne (SessionList.cs : RowSelector)
+        Theme.Changed += () => { foreach (var (t, _, _) in terms.Values) if (t.IsLoaded) StyleTerm(t); rows.Clear(); RenderList(); RenderPaneHeaders(); ShowHeader(); };
         view = CollectionViewSource.GetDefaultView(items);
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SessionItem.GroupKey)));
         view.SortDescriptions.Add(new SortDescription(nameof(SessionItem.Pinned), ListSortDirection.Descending));
@@ -52,7 +52,7 @@ public partial class MainWindow : Window
             foreach (var p in new[] { nameof(SessionItem.GroupKey), nameof(SessionItem.Order), nameof(SessionItem.Pinned) }) { live.LiveGroupingProperties.Add(p); live.LiveSortingProperties.Add(p); }
             live.LiveFilteringProperties.Add(nameof(SessionItem.Status)); live.LiveFilteringProperties.Add(nameof(SessionItem.Alive));
         }
-        List.ItemsSource = view;
+        InitList();
         tray = new Tray(this, () => { quitting = true; Updater.InstallOnExit(); Close(); }); // Quitter : une mise à jour prête s'installe
         Loaded += async (_, _) => await Start();
         Closing += (_, e) => { if (!quitting) { e.Cancel = true; Hide(); tray.Hint(); } }; // fermer la fenêtre : l'app reste dans la zone de notification
@@ -92,13 +92,10 @@ public partial class MainWindow : Window
         SideHead.Margin = on ? new Thickness(8, 12, 8, 8) : new Thickness(14, 14, 14, 10);
         SideFoot.Columns = on ? 1 : 4;
         foreach (var b in SideFoot.Children.OfType<Button>()) { b.Height = on ? 40 : 48; foreach (var t in ((Panel)b.Content).Children.OfType<TextBlock>().Where(t => (string?)t.Tag == "lbl")) t.Visibility = on ? Visibility.Collapsed : Visibility.Visible; }
-        List.ItemTemplate = on ? (DataTemplate)List.Resources["ItemCompact"] : fullTemplate;
-        List.GroupStyle.Clear();
-        if (!on) List.GroupStyle.Add(groupStyle);
+        rows.Clear(); RenderList(); // modèle compact ou complet choisi par ligne, titres de groupe masqués en compact
         if (on) ExtBox.Visibility = Visibility.Collapsed;
     }
     DataTemplate fullTemplate = null!;
-    GroupStyle groupStyle = null!;
     // pastille Sonar à droite du statut (3.85) : état de l'analyse de fin de tour, clic = analyser
     bool SonarOn(SessionItem it) => it.Data["sonar"] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : (bool?)settings["sonar"] == true;
     void RenderSonar(SessionItem? it)
@@ -156,7 +153,7 @@ public partial class MainWindow : Window
     }
 
     internal SessionItem? Current => panes[activePane] is { } id ? items.FirstOrDefault(i => i.Id == id) : List.SelectedItem as SessionItem;
-    internal IEnumerable<string> Groups => items.Select(i => i.Group).Where(g => g.Length > 0).Distinct().OrderBy(g => g);
+    internal IEnumerable<string> Groups => GroupNames(); // groupes déclarés (même vides) puis ceux des sessions, comme l'app web
 
     bool Matches(SessionItem it)
     {
@@ -171,7 +168,7 @@ public partial class MainWindow : Window
         // un seul filtre à la fois ; le bouton cliqué a déjà basculé : re-clic sur le filtre actif = toutes les sessions
         foreach (var t in new[] { FRun, FSleep, FWork, FWait }) if (t != sender) t.IsChecked = false;
         UiState.Set("filter", FRun.IsChecked == true ? "run" : FSleep.IsChecked == true ? "sleep" : FWork.IsChecked == true ? "work" : FWait.IsChecked == true ? "wait" : "all");
-        view.Refresh();
+        view.Refresh(); RenderList();
     }
 
     async Task Start()
@@ -276,6 +273,7 @@ public partial class MainWindow : Window
                 if ((bool?)m["ok"] == true) { lock (server.Tickets) server.Tickets[id] = (string?)m["ticket"] ?? ""; unlocked.Add(id); terms.Remove(id); RenderPanes(); }
                 else foreach (var h in paneHosts) if (h.Content is LockView lv && lv.Id == id) lv.Error((string?)m["error"] ?? "mot de passe incorrect");
                 break;
+            case "act": if ((string?)m["id"] is { } aid && aid != Current?.Id) MarkUnread(aid); break; // activité d'un terminal non suivi
             case "relocked": Purge((string?)m["id"] ?? ""); break; // reverrouillée par le serveur
             case "salons": // collaboration : contacts, partages, messages à valider
                 _ = Collab.Refresh(this);
@@ -364,7 +362,7 @@ public partial class MainWindow : Window
         foreach (var n in list.OfType<JsonObject>()) items.Add(Make(n));
         if (!restored) RestoreUi();
         for (var i = 0; i < 4; i++) if (panes[i] != null && !items.Any(x => x.Id == panes[i])) panes[i] = null;
-        if (panes[activePane] == null) panes[activePane] = keep != null && items.Any(x => x.Id == keep) ? keep : view.Cast<SessionItem>().FirstOrDefault()?.Id;
+        if (panes[activePane] == null) panes[activePane] = keep != null && items.Any(x => x.Id == keep) ? keep : Sorted().Where(Matches).FirstOrDefault()?.Id;
         RenderPanes(); Count();
     }
     // première liste reçue : disposition, panneaux, panneau actif et filtre de la dernière fois (comme l'app web)
@@ -375,7 +373,7 @@ public partial class MainWindow : Window
         restored = true;
         var f = savedFilter;
         FRun.IsChecked = f == "run"; FSleep.IsChecked = f == "sleep"; FWork.IsChecked = f == "work"; FWait.IsChecked = f == "wait";
-        view.Refresh();
+        view.Refresh(); RenderList();
         var saved = savedPanes;
         for (var i = 0; i < 4 && i < saved.Count; i++) if (saved[i] is { } id && items.Any(x => x.Id == id)) panes[i] = id;
         var l = savedLayout ?? "1";
@@ -402,7 +400,7 @@ public partial class MainWindow : Window
     {
         var id = (string?)s["id"] ?? "";
         var it = items.FirstOrDefault(i => i.Id == id);
-        if (it == null) { items.Add(Make(s)); Count(); return; }
+        if (it == null) { items.Add(Make(s)); Count(); RenderList(); return; }
         var before = it.Status; var wasLocked = it.Locked;
         it.Update(s);
         // verrouillée ailleurs (autre fenêtre, API) : ce qui est affiché ici est effacé ; déverrouillée : ticket oublié
@@ -411,7 +409,7 @@ public partial class MainWindow : Window
         if (before != it.Status && it.Status == "attention") Subscribe();
         Notify(it, before);
         if (panes.Contains(id)) { RenderPaneHeaders(); ShowHeader(); }
-        Count();
+        Count(); RenderList();
     }
     void Remove(string id)
     {
@@ -419,8 +417,8 @@ public partial class MainWindow : Window
         if (it != null) items.Remove(it);
         terms.Remove(id); early.Remove(id);
         for (var i = 0; i < 4; i++) if (panes[i] == id) panes[i] = null;
-        if (panes[activePane] == null) panes[activePane] = view.Cast<SessionItem>().FirstOrDefault(x => !panes.Contains(x.Id))?.Id;
-        RenderPanes(); Count();
+        if (panes[activePane] == null) panes[activePane] = Sorted().Where(Matches).FirstOrDefault(x => !panes.Contains(x.Id))?.Id;
+        RenderPanes(); Count(); RenderList();
     }
     // filtre de la liste, comme l'app web : libellé gris, nombre en gras de la couleur de l'état (gris s'il vaut 0)
     static void FilterLabel(System.Windows.Controls.Primitives.ToggleButton t, string label, int n, string brush)
@@ -515,8 +513,10 @@ public partial class MainWindow : Window
         Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate();
         if (id != null) ShowSession(id);
     }
+    void MarkUnread(string id) { if (items.FirstOrDefault(x => x.Id == id) is { Unread: false } it) it.SetUnread(true); }
     internal void ShowSession(string id)
     {
+        items.FirstOrDefault(x => x.Id == id)?.SetUnread(false);
         var at = Array.IndexOf(panes, id);
         if (at >= 0 && at < layout) activePane = at; else panes[activePane] = id;
         RenderPanes();
@@ -583,6 +583,7 @@ public partial class MainWindow : Window
 
     void Feed(string id, string d, bool replay)
     {
+        if (!replay && id != Current?.Id) MarkUnread(id);
         Tail(id, d, replay);
         if (d.Contains("claude.ai/")) WatchDesign(id, d, replay);
         // terminal déjà ouvert : sortie en direct ajoutée ; relecture complète (abonnement, reconnexion) : terminal remis
@@ -744,7 +745,7 @@ public partial class MainWindow : Window
         for (var r = 0; r < rows; r++) Panes.RowDefinitions.Add(new RowDefinition());
         if (activePane >= n) activePane = 0;
         // panneaux libres : remplis avec les sessions suivantes de la liste
-        foreach (var it in view.Cast<SessionItem>())
+        foreach (var it in Sorted().Where(Matches))
         {
             var free = Array.FindIndex(panes, 0, n, p => p == null);
             if (free < 0) break;
@@ -833,7 +834,8 @@ public partial class MainWindow : Window
     }
     void OnSelect(object sender, RoutedEventArgs e)
     {
-        if (syncing || List.SelectedItem is not SessionItem it) return;
+        if (syncing) return;
+        if (List.SelectedItem is not SessionItem it) { if (List.SelectedItem != null) SyncListSelection(); return; }
         ShowSession(it.Id);
     }
 
@@ -983,17 +985,9 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true || dlg.Result == null) return;
         if (dlg.Result is JsonObject o) { Upsert(o); ShowSession((string?)o["id"] ?? ""); }
     }
-    void OnNewGroup(object sender, RoutedEventArgs e)
-    {
-        var g = Ui.Ask(this, "Nouveau groupe", "Nom du groupe (« Parent/Enfant » pour un sous-groupe)");
-        if (g != null) _ = Try(async () =>
-        {
-            var st = await server.Api(HttpMethod.Get, "/api/settings");
-            var list = ((string?)st?["groupList"] ?? "").Split('\n').Where(x => x.Trim().Length > 0).ToList();
-            if (!list.Contains(g)) list.Add(g);
-            await server.Api(HttpMethod.Put, "/api/settings", new { groupList = string.Join("\n", list) });
-        });
-    }
+    async void OnNewGroup(object sender, RoutedEventArgs e) => await NewGroup();
+    void OnGroupHeadDown(object sender, MouseButtonEventArgs e) { if (sender is FrameworkElement { DataContext: GroupRow g }) OnGroupClick(g, e); }
+    void OnGroupAct(object sender, RoutedEventArgs e) { if (sender is FrameworkElement { DataContext: GroupRow g, Tag: string act }) { e.Handled = true; OnGroupAction(g, act); } }
     async void OnRestart(object sender, RoutedEventArgs e) { if (Current is { } it) await Post(it.Id, "restart"); }
     async void OnPause(object sender, RoutedEventArgs e) { if (Current is { } it) await Pause(it); }
     async void OnClose(object sender, RoutedEventArgs e) { if (Current is { } it) await CloseSession(it); }
@@ -1139,11 +1133,7 @@ public partial class MainWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("File d'attente…", () => { Dialogs.Queue(this, it); return Task.CompletedTask; }, kbd: "Ctrl+Alt+Q"));
         menu.Items.Add(Item("Enregistrer comme modèle…", () => Dialogs.SaveTemplate(this, it)));
-        menu.Items.Add(Item("Déplacer vers le groupe…", async () =>
-        {
-            var g = Ui.Ask(this, "Groupe", "Groupe (« Parent/Enfant » pour un sous-groupe ; vide : sans groupe)", it.Group);
-            if (g != null) await Meta(it.Id, new { group = g });
-        }));
+        var moveTo = new MenuItem { Header = "Déplacer vers le groupe" }; AddMoveItems(moveTo, it); menu.Items.Add(moveTo); // sous-menu des groupes (comme moveItems)
         menu.Items.Add(Item(it.Pinned ? "Désépingler" : "Épingler en haut", () => Meta(it.Id, new { pinned = !it.Pinned })));
         foreach (var (label, run, kbd) in LockItems(it)) menu.Items.Add(Item(label, run, kbd: kbd));
         menu.Items.Add(Item(it.Muted ? "Réactiver les alertes" : "Couper les alertes de cette session", () => Meta(it.Id, new { alerts = new { mute = !it.Muted } })));
@@ -1162,6 +1152,7 @@ public partial class MainWindow : Window
     {
         var src = e.OriginalSource as DependencyObject;
         while (src != null && src is not ListBoxItem) src = VisualTreeHelper.GetParent(src);
+        if (src is ListBoxItem gli && gli.DataContext is GroupRow gr) { e.Handled = true; if (!gr.Hint) OnGroupMenu(gr, gli); return; }
         if (src is not ListBoxItem li || li.DataContext is not SessionItem it) { e.Handled = true; return; }
         e.Handled = true;
         var m = BuildMenu(it);
@@ -1196,7 +1187,7 @@ public partial class MainWindow : Window
         if (mods == ModifierKeys.Control && key == Key.OemComma) { OnSettings(this, new RoutedEventArgs()); return true; }
         if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.F) { new SearchWindow(this).Show(); return true; }
         if (mods != (ModifierKeys.Control | ModifierKeys.Alt)) return false;
-        var list = view.Cast<SessionItem>().ToList();
+        var list = Sorted(); // ordre de la liste, filtre ignoré (comme sorted() de l'app web)
         var idx = Current is { } cur0 ? list.FindIndex(x => x.Id == cur0.Id) : -1;
         var digit = key >= Key.D1 && key <= Key.D9 ? key - Key.D0 : key >= Key.NumPad1 && key <= Key.NumPad9 ? key - Key.NumPad0 : 0;
         switch (key)
