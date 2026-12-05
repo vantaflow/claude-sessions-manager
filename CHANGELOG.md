@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.14] — 2026-12-05
+### Modifié
+- App native Windows : icône à fond orange (même dessin), pour la distinguer de l'app Electron dans la barre des tâches et Alt+Tab.
+
 ## [3.99.13] — 2026-12-05
 ### Ajouté (app native Windows)
 - « Tout en haut » et « Tout en bas » à droite du terminal, visibles quand la conversation dépasse l'écran (grisés à l'extrémité atteinte).
