@@ -121,11 +121,12 @@ public partial class MainWindow
         {
             if (focusPending) return;
             focusPending = true;
-            void Up(object? s, System.Windows.Input.MouseButtonEventArgs e) { PreviewMouseLeftButtonUp -= Up; focusPending = false; Dispatcher.BeginInvoke(() => (paneHosts[activePane].Content as TermBox)?.Term.Focus(), System.Windows.Threading.DispatcherPriority.Input); }
+            void Up(object? s, System.Windows.Input.MouseButtonEventArgs e) { PreviewMouseLeftButtonUp -= Up; focusPending = false; Dispatcher.BeginInvoke(() => (paneHosts[activePane].Content as TermBox)?.Term.Focus(), System.Windows.Threading.DispatcherPriority.ContextIdle); }
             PreviewMouseLeftButtonUp += Up;
             return;
         }
-        (paneHosts[activePane].Content as TermBox)?.Term.Focus();
+        // après le traitement en cours (la ligne de la liste prend le focus en fin de sélection) : le terminal le reprend
+        Dispatcher.BeginInvoke(() => (paneHosts[activePane].Content as TermBox)?.Term.Focus(), System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
     // tailles des terminaux affichés renvoyées au serveur (session remise à l'écran, fenêtre réactivée)
     internal void RefitVisible() { foreach (var id in VisibleIds()) if (terms.TryGetValue(id, out var t)) _ = t.Conn.Refit(); }

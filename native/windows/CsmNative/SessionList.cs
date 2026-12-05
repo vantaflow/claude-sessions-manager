@@ -208,6 +208,9 @@ public partial class MainWindow
         List.ItemTemplateSelector = new RowSelector(this);
         List.AllowDrop = true;
         List.PreviewMouseLeftButtonDown += (_, e) => { dragStart = e.GetPosition(List); dragItem = ItemAt(e.OriginalSource); };
+        // clic sur une session (même déjà affichée) : la saisie de son terminal prend le focus, une fois que la liste a
+        // fini de traiter le clic (sinon la ligne de la liste le reprend)
+        List.PreviewMouseLeftButtonUp += (_, e) => { if (ItemAt(e.OriginalSource) is SessionItem s && !(e.OriginalSource is DependencyObject d && FindParent<Button>(d) != null)) Dispatcher.BeginInvoke(() => { if (terms.TryGetValue(s.Id, out var t)) t.Term.Focus(); }, System.Windows.Threading.DispatcherPriority.ContextIdle); };
         List.PreviewMouseMove += (_, e) =>
         {
             if (e.LeftButton != MouseButtonState.Pressed || dragItem == null) return;
@@ -238,6 +241,12 @@ public partial class MainWindow
             ids.Insert(ids.IndexOf(s.Id), from);
             await Try(() => server.Api(HttpMethod.Post, "/api/order", new { ids }));
         };
+    }
+    // bouton de la ligne (crayon…) : il garde son clic, le terminal ne prend pas le focus
+    static T? FindParent<T>(DependencyObject? d) where T : DependencyObject
+    {
+        while (d != null && d is not T) d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        return d as T;
     }
     static object? ItemAt(object? src)
     {

@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.40] — 2026-12-05
+### Corrigé (app native Windows)
+- Choisir une session (clic dans la liste, même sur celle déjà affichée) met le focus dans la saisie de son terminal : on peut taper tout de suite.
 ## [3.99.39] — 2026-12-05
 ### Modifié
 - Claude Sessions s'ouvre toujours sur le filtre « En cours » (app normale et app native) ; le filtre choisi ensuite vaut jusqu'à la fermeture.
