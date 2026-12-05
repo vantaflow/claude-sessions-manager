@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.44] — 2026-12-05
+### Corrigé (app native Windows)
+- Terminal : les flèches et Tab restent dans le terminal (déplacement dans le texte, historique, Maj+Tab pour le mode de Claude) ; la flèche gauche faisait sortir le curseur vers les boutons de la barre latérale.
 ## [3.99.43] — 2026-12-05
 ### Ajouté (app native Windows)
 - Le natif met à jour le serveur lui-même, sans CSM normal : quand le serveur en service est plus ancien que l'app, il l'arrête proprement (sessions mémorisées) et relance le serveur qu'il embarque, de la même version. Jamais pendant qu'une session travaille ou attend une réponse (nouvel essai toutes les 30 s) ; une seule tentative : si un CSM normal plus ancien reprend la main, le bandeau dit de le mettre à jour.
