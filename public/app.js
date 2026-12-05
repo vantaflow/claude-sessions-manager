@@ -765,7 +765,7 @@ function ago(ts) {
 // « En cours » : sessions lancées (Claude tourne), quel que soit leur état ; ni arrêtées, ni en pause, ni en veille
 // « En veille » : toute session qui ne tourne pas (arrêtée, en pause ou endormie) ; En cours + En veille = total
 const ST_FILTERS = { all: () => true, running: s => !!s.alive, sleeping: s => !s.alive, working: s => s.status === 'working', attention: s => s.status === 'attention' };
-let stFilter = ST_FILTERS[LS.get('csm.filter', 'all')] ? LS.get('csm.filter', 'all') : 'all';
+let stFilter = 'running'; // ouverture toujours sur « En cours » (le choix suivant vaut pour cette ouverture)
 for (const b of document.querySelectorAll('#stFilter button')) b.onclick = () => { stFilter = stFilter === b.dataset.f ? 'all' : b.dataset.f; LS.set('csm.filter', stFilter); render(); };
 function renderStFilter() {
   const all = [...sessions.values()];

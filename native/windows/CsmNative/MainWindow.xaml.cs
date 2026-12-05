@@ -37,7 +37,7 @@ public partial class MainWindow : Window
         UiState.Load(server.Port);
         termMode = new(UiState.List("termMode").OfType<string>());
         // état de la dernière fois, lu avant que la disposition par défaut ne l'écrase
-        savedLayout = UiState.Str("layout"); savedPanes = UiState.List("panes"); savedActive = UiState.Int("activePane"); savedFilter = UiState.Str("filter");
+        savedLayout = UiState.Str("layout"); savedPanes = UiState.List("panes"); savedActive = UiState.Int("activePane");
         InitializeComponent();
         side = new SidePanel(this); PanelHost.Content = side;
         fullTemplate = List.ItemTemplate; List.ItemTemplate = null; // modèle choisi par ligne (SessionList.cs : RowSelector)
@@ -416,11 +416,11 @@ public partial class MainWindow : Window
     }
     // première liste reçue : disposition, panneaux, panneau actif et filtre de la dernière fois (comme l'app web)
     bool restored;
-    string? savedLayout, savedFilter; List<string?> savedPanes = []; int? savedActive;
+    string? savedLayout; List<string?> savedPanes = []; int? savedActive;
     void RestoreUi()
     {
         restored = true;
-        var f = savedFilter;
+        var f = "run"; // ouverture toujours sur « En cours » (le filtre choisi ensuite vaut pour cette ouverture seulement)
         FRun.IsChecked = f == "run"; FSleep.IsChecked = f == "sleep"; FWork.IsChecked = f == "work"; FWait.IsChecked = f == "wait";
         view.Refresh(); RenderList();
         var saved = savedPanes;

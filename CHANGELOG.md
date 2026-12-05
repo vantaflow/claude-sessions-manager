@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.39] — 2026-12-05
+### Modifié
+- Claude Sessions s'ouvre toujours sur le filtre « En cours » (app normale et app native) ; le filtre choisi ensuite vaut jusqu'à la fermeture.
 ## [3.99.38] — 2026-12-05
 ### Corrigé (app native Windows)
 - Barre latérale compacte : initiales des sessions dans des carrés arrondis entiers (elles étaient écrasées par la barre de défilement) ; bouton « Redémarrer pour installer » réduit à une icône (il était coupé), texte en infobulle.
