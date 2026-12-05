@@ -56,7 +56,8 @@
         <DockPanel>
           <DockPanel x:Name="SideHead" DockPanel.Dock="Top" Margin="14,14,14,10">
             <Button x:Name="BtnNew" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="+ Nouvelle" Click="OnNew" ToolTip="Nouvelle session (Ctrl+Alt+N)"/>
-            <Button x:Name="BtnNewGroup" DockPanel.Dock="Right" Content="&#xE8F4;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Width="32" Padding="0" Margin="0,0,6,0" Click="OnNewGroup" ToolTip="Nouveau groupe"/>
+            <Button x:Name="BtnSkills" DockPanel.Dock="Right" Content="&#xEA86;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Width="32" Padding="0" Margin="0,0,6,0" Click="OnSkills" ToolTip="Skills disponibles : ce que fait chacun, les lancer, raccourcis (Ctrl+Alt+K)" AutomationProperties.Name="Skills"/>
+          <Button x:Name="BtnNewGroup" DockPanel.Dock="Right" Content="&#xE8F4;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Width="32" Padding="0" Margin="0,0,6,0" Click="OnNewGroup" ToolTip="Nouveau groupe"/>
             <TextBlock x:Name="CountText" Text="SESSIONS" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
           </DockPanel>
           <!-- 4 filtres de même largeur sur 2 lignes ; un clic sur le filtre actif le retire (toutes les sessions) -->
@@ -67,12 +68,15 @@
             <ToggleButton x:Name="FWait" Style="{StaticResource FilterBtn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Attendent" Click="OnFilter" Margin="3,0,0,6"/>
           </UniformGrid>
           <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-          <UniformGrid x:Name="SideFoot" Columns="4" Margin="8">
+          <DockPanel>
+            <Button x:Name="BtnCompact" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Content="&#xE90C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Width="28" Height="28" Padding="0" Margin="0,0,6,0" VerticalAlignment="Center" Click="OnCompact" ToolTip="Barre latérale compacte" AutomationProperties.Name="Barre latérale compacte"/>
+            <UniformGrid x:Name="SideFoot" Columns="4" Margin="8">
             <Button Style="{StaticResource Ghost}" Height="48" Padding="0" FontSize="11" Click="OnHistory" ToolTip="Historique (Ctrl+H)"><StackPanel><TextBlock Text="&#xE81C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Center" FontSize="15" Margin="0,0,0,4"/><TextBlock Text="Historique" FontSize="11" Tag="lbl"/></StackPanel></Button>
             <Button Style="{StaticResource Ghost}" Height="48" Padding="0" FontSize="11" Click="OnPrompts" ToolTip="Bibliothèque de prompts"><StackPanel><TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Center" FontSize="15" Margin="0,0,0,4"/><TextBlock Text="Prompts" FontSize="11" Tag="lbl"/></StackPanel></Button>
             <Button Style="{StaticResource Ghost}" Height="48" Padding="0" FontSize="11" Click="OnVault" ToolTip="Coffre"><StackPanel><TextBlock Text="&#xE8D7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Center" FontSize="15" Margin="0,0,0,4"/><TextBlock Text="Coffre" FontSize="11" Tag="lbl"/></StackPanel></Button>
             <Button Style="{StaticResource Ghost}" Height="48" Padding="0" FontSize="11" Click="OnSettings" ToolTip="Réglages (Ctrl+,)"><StackPanel><TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Center" FontSize="15" Margin="0,0,0,4"/><TextBlock Text="Réglages" FontSize="11" Tag="lbl"/></StackPanel></Button>
           </UniformGrid>
+          </DockPanel>
           </Border>
           <TextBlock DockPanel.Dock="Bottom" x:Name="StatusText" Style="{StaticResource Hint}" Margin="14,4"/>
           <Button DockPanel.Dock="Bottom" x:Name="BtnUpdate" Style="{StaticResource Primary}" Margin="14,4" Visibility="Collapsed" Click="OnUpdate"/>
@@ -223,11 +227,23 @@
             </StackPanel>
             <!-- nom puis chemin à sa droite, sur une ligne, centrés en hauteur, calés à gauche (3.99.8) -->
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-              <TextBlock x:Name="Title" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <TextBlock x:Name="Title" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" MouseLeftButtonDown="OnTitleClick"/>
               <Border x:Name="BranchBadge" Background="{DynamicResource AccentSoft}" CornerRadius="4" Padding="7,1" Margin="6,0,0,0" Visibility="Collapsed" VerticalAlignment="Center">
                 <TextBlock x:Name="BranchText" Foreground="{DynamicResource Branch}" FontSize="11" FontFamily="{StaticResource MonoFont}"/>
               </Border>
+              <!-- type de session d'une extension (#curType) -->
+              <Border x:Name="TypeBadge" CornerRadius="4" Padding="7,1" Margin="6,0,0,0" Visibility="Collapsed" VerticalAlignment="Center" BorderThickness="1">
+                <TextBlock x:Name="TypeText" FontSize="11" FontWeight="SemiBold"/>
+              </Border>
               <TextBlock x:Name="Subtitle" Foreground="{DynamicResource Muted}" FontSize="12" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" MaxWidth="520" VerticalAlignment="Center"/>
+              <!-- dernière saisie depuis une autre machine (⌨) et prompts en attente / reprise après quota : comme #curTyped et #curQueue -->
+              <TextBlock x:Name="TypedTag" Visibility="Collapsed" Foreground="{DynamicResource Muted}" FontSize="11.5" Margin="10,0,0,0" VerticalAlignment="Center"/>
+              <Border x:Name="QueueBadge" Visibility="Collapsed" Cursor="Hand" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center" Background="{DynamicResource WarnSoft}" MouseLeftButtonUp="OnQueueBadge" ToolTip="Prompts en attente">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource WarnFg}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                  <TextBlock x:Name="QueueText" FontSize="11.5" Foreground="{DynamicResource WarnFg}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Border>
             </StackPanel>
           </DockPanel>
         </Border>
