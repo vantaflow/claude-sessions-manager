@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.20] — 2026-12-05
+### Corrigé (app native Windows)
+- Ctrl+V colle aussi le texte : le terminal avalait la touche sans rien coller ; le texte passe maintenant par la même interception que les images (collage « bracketed »).
+
 ## [3.99.19] — 2026-12-05
 ### Corrigé (app native Windows)
 - Nouvelle session : les cartes de modèles occupent toute la largeur (4 colonnes, ou 3, 5, 2 pour qu'aucune carte ne reste seule sur la dernière rangée) ; titres et descriptions sur deux lignes au lieu d'être coupés.
