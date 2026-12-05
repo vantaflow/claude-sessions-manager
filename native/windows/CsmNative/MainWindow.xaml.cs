@@ -181,7 +181,7 @@ public partial class MainWindow : Window
         server.Progress += m => Dispatcher.BeginInvoke(() => { if (!connected) StatusText.Text = m; });
         // messages du serveur passés à l'interface sans attendre (BeginInvoke, dans l'ordre) : avant, chaque message
         // bloquait la réception jusqu'à son affichage, et la sortie des terminaux s'accumulait (app lente)
-        server.SessionsReceived += l => Dispatcher.BeginInvoke(() => SetList(l));
+        server.SessionsReceived += l => Dispatcher.BeginInvoke(() => { SetList(l); _ = CheckServerVersion(); }); // (re)connexion : version du serveur revérifiée
         server.SessionUpdated += s => Dispatcher.BeginInvoke(() => Upsert(s));
         server.SessionRemoved += id => Dispatcher.BeginInvoke(() => Remove(id));
         server.Output += (id, d, replay) => Dispatcher.BeginInvoke(() => Feed(id, d, replay));

@@ -172,6 +172,17 @@ public partial class MainWindow
         while (src != null && src is not ListBoxItem) src = VisualTreeHelper.GetParent(src);
         if (src is ListBoxItem { DataContext: SessionItem it }) { e.Handled = true; await Rename(it); }
     }
+    // le serveur survit aux mises à jour de l'app : s'il tourne une autre version, les nouvelles routes manquent
+    // (checkServerVersion de l'app web). Version de l'app connue seulement pour une version publiée (3.x).
+    internal async Task CheckServerVersion()
+    {
+        var app = Updater.Current; if (app.Major < 3) { StaleBar.Visibility = Visibility.Collapsed; return; }
+        var expected = app.ToString(3);
+        string srv; try { srv = (string?)(await server.Api(HttpMethod.Get, "/api/version"))?["version"] ?? ""; } catch { srv = ""; }
+        var stale = srv != expected;
+        StaleBar.Visibility = stale ? Visibility.Visible : Visibility.Collapsed;
+        if (stale) StaleMsg.Text = $"Le serveur tourne {(srv.Length > 0 ? "la version " + srv : "une ancienne version")} (application : {expected}) : certaines fonctions ne marchent pas. Redémarrer le relance avec le bon code ; les sessions ouvertes reviennent toutes seules. Commande : csm restart";
+    }
     // nom de cette machine dans la synchro : « ⇄ autre machine » sur les sessions venues d'ailleurs
     internal async Task LoadSyncMachine()
     {
