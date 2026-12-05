@@ -659,6 +659,8 @@ public partial class MainWindow : Window
     // test : touches de modification considérées enfoncées (codes virtuels, ex. « 17,18 » = Ctrl+Alt) pour une touche envoyée par PostMessage
     static readonly HashSet<int> TestMods = [.. (Environment.GetEnvironmentVariable("CSM_TEST_MODS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, out var v) ? v : 0)];
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetKeyState(int key);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool TranslateMessage(ref System.Windows.Interop.MSG m);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref System.Windows.Interop.MSG m);
     // clic simple (sans glisser) dans un terminal : adresse web sous le pointeur ouverte dans le navigateur (TermBox.UrlAt)
     int downX = -1, downY = -1;
     void OnTerminalClick(ref System.Windows.Interop.MSG msg)
@@ -710,6 +712,16 @@ public partial class MainWindow : Window
             {
                 handled = true;
                 Dispatcher.BeginInvoke(async () => await Shortcut(k, mods));
+                return;
+            }
+            // flèches et Tab : WPF s'en sert pour déplacer le focus entre ses contrôles (le curseur sortait du terminal
+            // vers les boutons de la barre latérale). Remises directement à la fenêtre du terminal, sans passer par WPF :
+            // le texte, l'historique et Maj+Tab (mode de Claude) marchent comme dans un vrai terminal.
+            if (msg.message == WM_KEYDOWN && (int)msg.wParam is 0x09 or 0x25 or 0x26 or 0x27 or 0x28 && (mods & (ModifierKeys.Control | ModifierKeys.Alt)) == 0)
+            {
+                var m = msg;
+                TranslateMessage(ref m); DispatchMessage(ref m);
+                handled = true;
                 return;
             }
         }
