@@ -93,6 +93,10 @@ public partial class MainWindow : Window
         BtnNew.Content = on ? "+" : "+ Nouvelle";
         SideHead.Margin = on ? new Thickness(8, 12, 8, 8) : new Thickness(14, 14, 14, 10);
         SideFoot.Columns = on ? 1 : 4;
+        // liste compacte : marges réduites, barre de défilement masquée (molette toujours active) pour laisser la place aux initiales
+        List.Margin = on ? new Thickness(4, 0, 4, 0) : new Thickness(8, 0, 8, 0);
+        ScrollViewer.SetVerticalScrollBarVisibility(List, on ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto);
+        UpdateButtonText();
         DockPanel.SetDock(BtnCompact, on ? Dock.Bottom : Dock.Right); BtnCompact.Margin = on ? new Thickness(0, 0, 0, 6) : new Thickness(0, 0, 6, 0);
         BtnCompact.ToolTip = on ? "Barre latérale complète" : "Barre latérale compacte";
         foreach (var b in SideFoot.Children.OfType<Button>()) { b.Height = on ? 40 : 48; foreach (var t in ((Panel)b.Content).Children.OfType<TextBlock>().Where(t => (string?)t.Tag == "lbl")) t.Visibility = on ? Visibility.Collapsed : Visibility.Visible; }
@@ -265,7 +269,17 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- mise à jour de l'app native
-    internal void OfferUpdate(string version) { BtnUpdate.Content = $"Redémarrer pour installer la {version}"; BtnUpdate.Visibility = Visibility.Visible; tray.Toast("Claude Sessions", $"La version {version} est prête : elle s'installera toute seule dès que la fenêtre sera en arrière-plan, ou en quittant l'application."); }
+    string? updateVersion;
+    // barre compacte : bouton de mise à jour réduit à une icône (le texte entier en infobulle), sinon il était coupé
+    void UpdateButtonText()
+    {
+        if (updateVersion == null || !BtnUpdate.IsEnabled) return;
+        var full = $"Redémarrer pour installer la {updateVersion}";
+        BtnUpdate.Content = compact ? new TextBlock { Text = "", FontFamily = PaletteWindow.Icons, FontSize = 14 } : full;
+        BtnUpdate.ToolTip = full; BtnUpdate.Margin = compact ? new Thickness(8, 4, 8, 4) : new Thickness(14, 4, 14, 4);
+        System.Windows.Automation.AutomationProperties.SetName(BtnUpdate, full);
+    }
+    internal void OfferUpdate(string version) { updateVersion = version; UpdateButtonText(); BtnUpdate.Visibility = Visibility.Visible; tray.Toast("Claude Sessions", $"La version {version} est prête : elle s'installera toute seule dès que la fenêtre sera en arrière-plan, ou en quittant l'application."); }
     async void OnUpdate(object sender, RoutedEventArgs e) { BtnUpdate.IsEnabled = false; BtnUpdate.Content = "Téléchargement…"; await Updater.Install(this); BtnUpdate.IsEnabled = true; }
     internal void QuitForUpdate() { quitting = true; Close(); }
 
