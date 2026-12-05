@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.47] — 2026-12-05
+### Corrigé (app native Windows)
+- Bandeau « Mise à jour du serveur (3.99.46 → 3.99.46) » affiché à tort, avec une relance inutile du serveur : la version de l'app (4 parties) était comparée à celle du serveur (3 parties).
 ## [3.99.46] — 2026-12-05
 ### Amélioré
 - Analyse Sonar de fin de tour : elle regarde le code que Claude a vraiment écrit, où qu'il soit. Les dépôts git des fichiers modifiés pendant le tour sont analysés (pas seulement celui du dossier de la session), et hors git aussi : les fichiers écrits par Claude sont comparés à leur version d'avant le tour, seules les lignes nouvelles ou changées comptent (C# : projet cherché en remontant les dossiers).
