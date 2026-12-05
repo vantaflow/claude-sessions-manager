@@ -45,7 +45,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 29 | Toasts dans l'app | app.js:1117-1122 | ✅ 3.99.26 |
 | 30 | Barre latérale : Skills, barre compacte, Piloter | index.html:25,31,48 | ⏳ 3.99.31 : Skills (en-tête), barre compacte (pied) ; reste Piloter une autre machine |
 | 31 | Heure de réinitialisation des quotas | sidestatus.js:13-24 | ✅ 3.99.31 : « reset 18:40 » (ou « jeu 09:00 ») en infobulle des barres de quota |
-| 32 | Réglages appliqués en direct (message settings) | app.js:480-484 | ⬜ |
+| 32 | Réglages appliqués en direct (message settings) | app.js:480-484 | ✅ 3.99.32 : thème, barre compacte, groupes ; Réglages ouverts pas encore rafraîchis |
 | 33 | Interface en anglais | i18n.js | ⬜ |
 | 34 | Reverrouillage (lockOnHide, autoLockMinutes, relocked) | lock.js | ✅ 3.99.24 |
 | 35 | Bandeau d'expiration de la connexion à Claude | auth.js | ⬜ |
