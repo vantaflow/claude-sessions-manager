@@ -21,7 +21,7 @@ public partial class MainWindow : Window
     internal readonly CsmServer server = new();
     internal readonly ObservableCollection<SessionItem> items = [];
     readonly ICollectionView view;
-    readonly Dictionary<string, (TerminalControl Term, SessionConnection Conn)> terms = [];
+    readonly Dictionary<string, (TerminalControl Term, SessionConnection Conn, TermBox Box)> terms = [];
     readonly Dictionary<string, List<string>> early = []; // sortie reçue avant l'ouverture du terminal de la session
     readonly Tray tray;
     bool quitting;
@@ -35,7 +35,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         fullTemplate = List.ItemTemplate; groupStyle = List.GroupStyle[0];
-        Theme.Changed += () => { foreach (var (t, _) in terms.Values) if (t.IsLoaded) StyleTerm(t); view.Refresh(); RenderPaneHeaders(); ShowHeader(); };
+        Theme.Changed += () => { foreach (var (t, _, _) in terms.Values) if (t.IsLoaded) StyleTerm(t); view.Refresh(); RenderPaneHeaders(); ShowHeader(); };
         view = CollectionViewSource.GetDefaultView(items);
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SessionItem.GroupKey)));
         view.SortDescriptions.Add(new SortDescription(nameof(SessionItem.Pinned), ListSortDirection.Descending));
@@ -135,7 +135,7 @@ public partial class MainWindow : Window
         if (st is JsonObject o) settings = (JsonObject)o.DeepClone();
         Theme.Apply((string?)settings["theme"]);
         Compact((bool?)settings["compactSidebar"] == true);
-        foreach (var (t, _) in terms.Values) if (t.IsLoaded) StyleTerm(t);
+        foreach (var (t, _, _) in terms.Values) if (t.IsLoaded) StyleTerm(t);
     }
 
     internal SessionItem? Current => panes[activePane] is { } id ? items.FirstOrDefault(i => i.Id == id) : List.SelectedItem as SessionItem;
@@ -159,6 +159,7 @@ public partial class MainWindow : Window
     async Task Start()
     {
         StatusText.Text = "Connexion au serveur CSM…";
+        server.Progress += m => Dispatcher.BeginInvoke(() => { if (!connected) StatusText.Text = m; });
         // messages du serveur passés à l'interface sans attendre (BeginInvoke, dans l'ordre) : avant, chaque message
         // bloquait la réception jusqu'à son affichage, et la sortie des terminaux s'accumulait (app lente)
         server.SessionsReceived += l => Dispatcher.BeginInvoke(() => SetList(l));
@@ -468,9 +469,11 @@ public partial class MainWindow : Window
         var term = new TerminalControl { AutoResize = true, Focusable = true };
         term.Loaded += (_, _) => StyleTerm(term);
         term.Connection = conn;
-        terms[id] = (term, conn);
+        terms[id] = (term, conn, new TermBox(term));
         return term;
     }
+    // terminal avec ses boutons « Tout en haut » / « Tout en bas » (TermBox) : ce qui est posé dans un panneau
+    TermBox BoxFor(string id) { TermFor(id); return terms[id].Box; }
 
     readonly Border[] paneBoxes = new Border[4];
     readonly ContentControl[] paneHosts = new ContentControl[4];
@@ -550,7 +553,7 @@ public partial class MainWindow : Window
             Grid.SetRow(paneBoxes[i], layout == 4 ? i / 2 : 0);
             paneHeads[i].Visibility = layout == 1 ? Visibility.Collapsed : Visibility.Visible;
             var id = on ? panes[i] : null;
-            if (paneHosts[i].Content is TerminalControl old && (id == null || !terms.TryGetValue(id, out var t) || t.Term != old)) paneHosts[i].Content = null;
+            if (paneHosts[i].Content is TermBox old && (id == null || !terms.TryGetValue(id, out var t) || t.Box != old)) paneHosts[i].Content = null;
         }
         // un terminal n'a qu'un parent : d'abord tout détacher, puis rattacher. Session verrouillée : écran de
         // verrouillage ; session d'une extension en mode « Affichage » : sa vue, dessinée en natif
@@ -560,13 +563,13 @@ public partial class MainWindow : Window
             var it = items.FirstOrDefault(x => x.Id == id);
             if (it?.Locked == true && !unlocked.Contains(id)) { if (paneHosts[i].Content is not LockView lv || lv.Id != id) paneHosts[i].Content = new LockView(this, it); }
             else if (viewMode.Contains(id) && it?.Data["typeInfo"] is JsonObject) { if (paneHosts[i].Content is not ExtensionView ev || ev.Id != id) paneHosts[i].Content = new ExtensionView(this, it); }
-            else paneHosts[i].Content = TermFor(id);
+            else paneHosts[i].Content = BoxFor(id);
         }
         RenderPaneHeaders();
         ShowHeader();
         SyncListSelection();
         _ = server.Shown(panes.Take(layout).OfType<string>()); // sessions affichées : jamais mises en veille, réveillées si elles dorment
-        (paneHosts[activePane].Content as TerminalControl)?.Focus();
+        (paneHosts[activePane].Content as TermBox)?.Term.Focus();
     }
     void RenderPaneHeaders()
     {
@@ -816,7 +819,7 @@ public partial class MainWindow : Window
         if (d.ShowDialog(this) != true) return;
         // chemin(s) tapé(s) dans la saisie de Claude, entre guillemets : il lit le fichier lui-même
         await server.Input(it.Id, string.Join(" ", d.FileNames.Select(f => $"\"{f}\"")) + " ");
-        (paneHosts[activePane].Content as TerminalControl)?.Focus();
+        (paneHosts[activePane].Content as TermBox)?.Term.Focus();
     }
     void OnMore(object sender, RoutedEventArgs e)
     {

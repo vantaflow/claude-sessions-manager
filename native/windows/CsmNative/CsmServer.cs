@@ -31,8 +31,10 @@ public sealed class CsmServer : IAsyncDisposable
     public string Version { get; private set; } = "";
     public event Action<string>? Disconnected;
 
+    static CsmServer? Instance; // pour l'étape « Préparation du serveur » (extraction, méthode statique)
     public CsmServer(int port = 7890)
     {
+        Instance = this;
         Port = int.TryParse(Environment.GetEnvironmentVariable("CSM_PORT"), out var p) ? p : port;
         var root = Environment.GetEnvironmentVariable("CSM_DATA")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "claude-sessions");
@@ -62,14 +64,25 @@ public sealed class CsmServer : IAsyncDisposable
     }
 
     // Serveur déjà lancé (app Electron, tâche planifiée) : utilisé tel quel ; sinon lancé ici.
+    // étape en cours, affichée dans la fenêtre pendant la connexion (« Démarrage du serveur CSM… »)
+    public event Action<string>? Progress;
     public async Task EnsureRunningAsync()
     {
+        var sw = Stopwatch.StartNew();
         if (!await Alive())
         {
-            StartServer();
-            for (var i = 0; i < 60 && !await Alive(); i++) await Task.Delay(500, cts.Token);
+            Progress?.Invoke("Démarrage du serveur CSM…");
+            await Task.Run(StartServer); // extraction du serveur embarqué (première ouverture) hors du fil de la fenêtre
+            // attente : 100 ms entre deux essais (avant : 500 ms), le serveur est prêt en moins d'une seconde
+            for (var i = 0; i < 300 && !await Alive(); i++)
+            {
+                await Task.Delay(100, cts.Token);
+                if (i % 10 == 9) Progress?.Invoke($"Démarrage du serveur CSM… {(int)sw.Elapsed.TotalSeconds} s");
+            }
             if (!await Alive()) throw new InvalidOperationException($"Le serveur CSM ne répond pas sur le port {Port}.");
+            Log($"serveur lancé et prêt en {sw.ElapsedMilliseconds} ms");
         }
+        Progress?.Invoke("Connexion au serveur CSM…");
         var tokenFile = Path.Combine(DataDir, "token");
         for (var i = 0; i < 20 && !File.Exists(tokenFile); i++) await Task.Delay(250, cts.Token);
         Token = File.ReadAllText(tokenFile).Trim();
@@ -140,6 +153,7 @@ public sealed class CsmServer : IAsyncDisposable
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "claude-sessions-native", "server");
         var dir = Path.Combine(root, $"{ver}-{res.Length}");
         if (File.Exists(Path.Combine(dir, ".ok"))) return dir;
+        Instance?.Progress?.Invoke("Préparation du serveur (première ouverture de cette version)…");
         var tmp = dir + ".tmp-" + Environment.ProcessId;
         if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
         System.IO.Compression.ZipFile.ExtractToDirectory(res, tmp);
