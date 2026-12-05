@@ -202,6 +202,14 @@ public sealed class TermBox : Grid
         Update();
     }
 
+    // recherche : ligne placée en haut de l'écran avec 5 lignes de contexte au-dessus (comme scrollToLine(y - 5)).
+    // rowsFromBottom : nombre de lignes affichées après elle (lignes repliées comptées)
+    public void ShowRowFromBottom(int rowsFromBottom, int viewRows)
+    {
+        if (bar == null) return;
+        ScrollTo(bar.Maximum + viewRows - 1 - rowsFromBottom - 5);
+    }
+
     void Update()
     {
         if (bar == null || userScroll == null) return;

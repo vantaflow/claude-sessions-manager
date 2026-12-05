@@ -226,6 +226,25 @@ public partial class MainWindow
     }
     void OnAuthRenew(object sender, RoutedEventArgs e) => new AuthWindow(this).ShowDialog();
     void OnAuthLater(object sender, RoutedEventArgs e) { UiState.Set("authLater", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString()); if (auth != null) ApplyAuth(auth); }
+    // recherche : session affichée et terminal amené à la ligne trouvée (sa dernière occurrence), comme palette.js ;
+    // terminal recréé à l'ouverture : on attend la relecture de son historique (3 s au plus)
+    internal void RevealLine(string id, string q)
+    {
+        ShowSession(id);
+        var t0 = DateTime.UtcNow;
+        async void Find()
+        {
+            await Task.Delay(150);
+            if (!terms.TryGetValue(id, out var t)) { if ((DateTime.UtcNow - t0).TotalSeconds < 3) Find(); return; }
+            var lines = tails.GetValueOrDefault(id, "").Split('\n');
+            var at = Array.FindLastIndex(lines, l => l.Contains(q, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) { if ((DateTime.UtcNow - t0).TotalSeconds < 3) Find(); return; }
+            var cols = Math.Max(1, t.Conn.Columns);
+            var after = lines.Skip(at + 1).Sum(l => Math.Max(1, (int)Math.Ceiling(l.TrimEnd('\r').Length / (double)cols)));
+            t.Box.ShowRowFromBottom(after, t.Conn.Rows);
+        }
+        Find();
+    }
     // nom de cette machine dans la synchro : « ⇄ autre machine » sur les sessions venues d'ailleurs
     internal async Task LoadSyncMachine()
     {

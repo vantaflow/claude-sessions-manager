@@ -215,17 +215,28 @@ public sealed class SearchWindow : Screen
             catch { }
             if (my != gen) return; // une frappe plus récente a relancé la recherche
             list.Children.Clear();
-            foreach (var s in main.items)
+            // un résultat par ligne (300 au plus), comme doSearch de l'app web : nom, texte autour du terme surligné
+            var n = 0;
+            foreach (var s in main.Sorted())
             {
                 var lines = known.Contains(s.Id) ? main.tails.GetValueOrDefault(s.Id, "").Split('\n').Where(l => l.Contains(t, StringComparison.OrdinalIgnoreCase)).ToList() : remote.GetValueOrDefault(s.Id) ?? [];
-                if (lines.Count == 0) continue;
-                var p = new StackPanel();
-                p.Children.Add(Ui.Row(new TextBlock { Text = s.Name, FontWeight = FontWeights.SemiBold }, new TextBlock { Text = $"  {lines.Count} résultat{(lines.Count > 1 ? "s" : "")}", Foreground = Ui.R("Muted"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center }));
-                foreach (var l in lines.TakeLast(3)) p.Children.Add(new TextBlock { Text = l.Trim(), FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"), FontSize = 12, Foreground = Ui.R("Fg2"), TextTrimming = TextTrimming.CharacterEllipsis });
-                var b = Card(p); b.Cursor = Cursors.Hand; b.CornerRadius = new CornerRadius(8); b.Padding = new Thickness(12, 10, 12, 10); b.Margin = new Thickness(0, 0, 0, 6); b.MouseLeftButtonUp += (_, _) => { main.ShowSession(s.Id); Close(); };
-                list.Children.Add(b);
+                foreach (var line in lines)
+                {
+                    if (n++ >= 300) break;
+                    var l0 = line.TrimEnd('\r'); var i = l0.IndexOf(t, StringComparison.OrdinalIgnoreCase);
+                    var code = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) };
+                    code.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); code.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
+                    code.Inlines.Add(l0[Math.Max(0, i - 40)..i]);
+                    var mk = new System.Windows.Documents.Run(l0.Substring(i, t.Length)); mk.SetResourceReference(System.Windows.Documents.TextElement.BackgroundProperty, "AccentSoft"); mk.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Fg"); code.Inlines.Add(mk);
+                    code.Inlines.Add(l0[(i + t.Length)..Math.Min(l0.Length, i + t.Length + 80)]);
+                    var p = new StackPanel(); p.Children.Add(new TextBlock { Text = s.Name, FontWeight = FontWeights.SemiBold }); p.Children.Add(code);
+                    var b = Card(p); b.Cursor = Cursors.Hand; b.CornerRadius = new CornerRadius(8); b.Padding = new Thickness(12, 8, 12, 8); b.Margin = new Thickness(0, 0, 0, 6);
+                    var sid = s.Id; var term = t;
+                    b.MouseLeftButtonUp += (_, _) => { Close(); main.RevealLine(sid, term); main.Activate(); };
+                    list.Children.Add(b);
+                }
             }
-            if (list.Children.Count == 0) list.Children.Add(Ui.Hint("Aucun résultat."));
+            if (list.Children.Count == 0) list.Children.Add(Ui.Hint("Aucun résultat dans les sessions."));
         }
         q.TextChanged += (_, _) => Run();
         var title = new TextBlock { Text = "Rechercher dans les sessions", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
