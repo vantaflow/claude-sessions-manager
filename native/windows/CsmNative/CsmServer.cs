@@ -64,6 +64,18 @@ public sealed class CsmServer : IAsyncDisposable
     }
 
     // Serveur déjà lancé (app Electron, tâche planifiée) : utilisé tel quel ; sinon lancé ici.
+    // dernière erreur du serveur lancé ici (server-stderr.log, depuis le dernier lancement) : montrée à l'utilisateur
+    string LastServerError()
+    {
+        try
+        {
+            var txt = File.ReadAllText(Path.Combine(DataDir, "server-stderr.log"));
+            var at = txt.LastIndexOf("--- ", StringComparison.Ordinal); if (at >= 0) txt = txt[at..];
+            var line = txt.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.StartsWith("Error", StringComparison.Ordinal) || l.Contains("Cannot find module") || l.StartsWith("écoute impossible", StringComparison.Ordinal));
+            return line == null ? "" : "Erreur du serveur : " + line;
+        }
+        catch { return ""; }
+    }
     // étape en cours, affichée dans la fenêtre pendant la connexion (« Démarrage du serveur CSM… »)
     public event Action<string>? Progress;
     public async Task EnsureRunningAsync()
@@ -79,7 +91,16 @@ public sealed class CsmServer : IAsyncDisposable
                 await Task.Delay(100, cts.Token);
                 if (i % 10 == 9) Progress?.Invoke($"Démarrage du serveur CSM… {(int)sw.Elapsed.TotalSeconds} s");
             }
-            if (!await Alive()) throw new InvalidOperationException($"Le serveur CSM ne répond pas sur le port {Port}.");
+            if (!await Alive() && !await PortTaken())
+            {
+                // pas démarré (plantage au lancement) : serveur embarqué extrait de nouveau, un seul nouvel essai
+                Log("serveur non démarré : " + LastServerError());
+                Progress?.Invoke("Le serveur n'a pas démarré : nouvel essai…");
+                forceExtract = true;
+                try { await Task.Run(StartServer); } finally { forceExtract = false; }
+                for (var i = 0; i < 300 && !await Alive(); i++) await Task.Delay(100, cts.Token);
+            }
+            if (!await Alive()) throw new InvalidOperationException($"Le serveur CSM ne répond pas sur le port {Port}. {LastServerError()}".Trim());
             Log($"serveur lancé et prêt en {sw.ElapsedMilliseconds} ms");
         }
         Progress?.Invoke("Connexion au serveur CSM…");
@@ -144,6 +165,8 @@ public sealed class CsmServer : IAsyncDisposable
     }
 
     // Extrait le serveur embarqué (une fois par version de l'app) ; null si l'exécutable n'en contient pas.
+    static int CountFiles(string dir) => Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Count(f => !f.EndsWith(".ok", StringComparison.Ordinal));
+    static bool forceExtract; // serveur embarqué qui ne démarre pas : extrait de nouveau au second essai
     static string? Embedded()
     {
         var asm = typeof(CsmServer).Assembly;
@@ -152,12 +175,23 @@ public sealed class CsmServer : IAsyncDisposable
         var ver = asm.GetName().Version?.ToString() ?? "0";
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "claude-sessions-native", "server");
         var dir = Path.Combine(root, $"{ver}-{res.Length}");
-        if (File.Exists(Path.Combine(dir, ".ok"))) return dir;
+        // dossier déjà extrait : vérifié (nombre de fichiers noté à l'extraction) ; incomplet (fichier retiré par un
+        // antivirus, extraction interrompue : « Cannot find module ./lib/ansi » en 3.99.11) = extrait de nouveau
+        if (File.Exists(Path.Combine(dir, ".ok")))
+        {
+            if (!forceExtract && int.TryParse(File.ReadAllText(Path.Combine(dir, ".ok")).Split('|')[0], out var n) && CountFiles(dir) == n) return dir;
+            if (!forceExtract && !File.ReadAllText(Path.Combine(dir, ".ok")).Contains('|') && File.Exists(Path.Combine(dir, "server.js"))) return dir; // extrait par une version qui ne comptait pas
+            try { Directory.Delete(dir, true); } catch { }
+        }
         Instance?.Progress?.Invoke("Préparation du serveur (première ouverture de cette version)…");
         var tmp = dir + ".tmp-" + Environment.ProcessId;
         if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
         System.IO.Compression.ZipFile.ExtractToDirectory(res, tmp);
-        File.WriteAllText(Path.Combine(tmp, ".ok"), DateTime.Now.ToString("O"));
+        // nombre de fichiers de l'archive : un écart = extraction incomplète, refusée
+        res.Position = 0;
+        int expected; using (var zip = new System.IO.Compression.ZipArchive(res, System.IO.Compression.ZipArchiveMode.Read, true)) expected = zip.Entries.Count(e => e.Name.Length > 0);
+        if (CountFiles(tmp) != expected) { Directory.Delete(tmp, true); throw new IOException($"serveur embarqué incomplet après extraction ({expected} fichiers attendus)"); }
+        File.WriteAllText(Path.Combine(tmp, ".ok"), $"{expected}|{DateTime.Now:O}");
         try { if (Directory.Exists(dir)) Directory.Delete(dir, true); Directory.Move(tmp, dir); }
         catch { if (!File.Exists(Path.Combine(dir, ".ok"))) throw; Directory.Delete(tmp, true); } // extrait en même temps par une autre fenêtre
         // anciennes versions extraites : supprimées seulement si aucun serveur n'y tourne encore

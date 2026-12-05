@@ -64,3 +64,12 @@ test('mémoire : base d’un claude-mem trop ancien signalée pour réparation a
   assert.throws(() => memsync.open(dir), e => e.code === 'CLAUDE_MEM_OLD');
   assert.equal(typeof memsync.repair, 'function');
 });
+
+test('synchro : chiffrement et compression non bloquants, compatibles avec les versions synchrones', async () => {
+  const { seal, unseal, sealAsync, unsealAsync } = require('../lib/sync');
+  const key = 'k'.repeat(43), raw = Buffer.from('conversation '.repeat(50000)), aad = 't|abc|1|2';
+  assert.deepEqual(await unsealAsync(key, await sealAsync(key, raw, aad), aad), raw);
+  assert.deepEqual(unseal(key, await sealAsync(key, raw, aad), aad), raw, 'lu par une version précédente');
+  assert.deepEqual(await unsealAsync(key, seal(key, raw, aad), aad), raw, 'écrit par une version précédente');
+  await assert.rejects(unsealAsync(key, await sealAsync(key, raw, aad), 'autre'), 'données associées vérifiées');
+});
