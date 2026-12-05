@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.41] — 2026-12-05
+### Corrigé
+- Tests : le faux serveur de synchro coupe proprement ses connexions en fin de test (un « ECONNRESET » attendu faisait échouer la publication sous Windows). Reprend les 3.99.39 et 3.99.40 (ouverture sur « En cours », focus du terminal au choix d'une session).
 ## [3.99.40] — 2026-12-05
 ### Corrigé (app native Windows)
 - Choisir une session (clic dans la liste, même sur celle déjà affichée) met le focus dans la saisie de son terminal : on peut taper tout de suite.
