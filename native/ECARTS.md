@@ -35,11 +35,11 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 19 | Prompts : Insérer, file si occupée, {selection}, prompts d'extension | palette.js:287-354 | ✅ 3.99.29 : Insérer (collage sans Entrée), Envoyer (file si la session travaille), {selection} du terminal, variables anglaises, recherche approchante, étiquette en texte comme le serveur |
 | 20 | Palette : recherche approchante, récents, Ctrl+Entrée, sections, actions | palette.js | ✅ 3.99.29 : sections Sessions / Actions / Prompts (+ extensions) / Skills / Modèles / Conversations, > / @, terme surligné, récents, Ctrl+Entrée dans un panneau, actions de l'app web |
 | 21 | Envoyer à plusieurs sessions | palette.js:357-368 | ✅ 3.99.29 : Ctrl+Alt+B, palette et menu de session |
-| 22 | Centre d'attention complet | attention.js | ⬜ |
-| 23 | Oui / Toujours / Non dans l'en-tête d'un panneau | app.js:362-377 | ⬜ |
-| 24 | Panneaux : glisser une session, numéro, branche, bandeau d'aide | app.js:356-389 | ⬜ |
+| 22 | Centre d'attention complet | attention.js | ✅ 3.99.30 : autorisations (risque, lecture), questions (réponse directe, brouillon gardé), tâches terminées à relire, Autoriser les lectures seules, une seule fenêtre, compteur du bouton |
+| 23 | Oui / Toujours / Non dans l'en-tête d'un panneau | app.js:362-377 | ✅ 3.99.30 |
+| 24 | Panneaux : glisser une session, numéro, branche, bandeau d'aide | app.js:356-389 | ✅ 3.99.30 : dépôt sur l'en-tête ou un panneau vide (le terminal est une fenêtre Win32), numéro, ⎇ branche, bandeau masquable |
 | 25 | Mémoriser disposition, panneaux, filtre, session active | app.js:315-316, 768, 941 | ✅ 3.99.25 |
-| 26 | Marquer « vue » une session terminée affichée (/seen) | app.js:955 | ⬜ |
+| 26 | Marquer « vue » une session terminée affichée (/seen) | app.js:955 | ✅ 3.99.30 |
 | 27 | En-tête : badge file/quota, type d'extension, ⌨ dernière saisie, double-clic renommer | app.js:936-983 | ⬜ |
 | 28 | Titre « (n) Claude Sessions » et pastille de la barre des tâches | app.js:858-861 | ⏳ 3.99.27 : titre ; reste la pastille de la barre des tâches |
 | 29 | Toasts dans l'app | app.js:1117-1122 | ✅ 3.99.26 |

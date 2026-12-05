@@ -10,70 +10,7 @@ using System.Windows.Media;
 
 namespace CsmNative;
 
-// ------------------------------------------------------------------ À traiter : demandes de toutes les sessions
-public sealed class AttentionWindow : Screen
-{
-    static readonly Regex Risk = new(@"\b(git\s+push|push\s+--force|rm\s+-rf?|rmdir|del\s+/|drop\s+(table|database)|delete\s+from|truncate|deploy|publish|npm\s+publish|wrangler\s+deploy|kubectl|terraform\s+apply|format\s+[a-z]:|shutdown|curl[^|]*\|\s*(ba)?sh)\b", RegexOptions.IgnoreCase);
-    static readonly Regex Perm = new("permission|autoris|approv|proceed|Do you want", RegexOptions.IgnoreCase);
-    readonly StackPanel list = new();
-    readonly TextBlock count = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
-    readonly Border countBadge = new() { CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 1, 7, 1), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-    // Maquette « Attention » : en-tête (titre, compteur, Fermer, explication), cartes par session avec boutons de réponse
-    public AttentionWindow(MainWindow owner) : base(owner, "À traiter", 820, 760)
-    {
-        ShowInTaskbar = true;
-        countBadge.Child = count; countBadge.SetResourceReference(Border.BackgroundProperty, "WarnSoft"); count.SetResourceReference(TextBlock.ForegroundProperty, "WarnFg");
-        var title = Ui.H2("À traiter"); title.Margin = new Thickness(0); title.VerticalAlignment = VerticalAlignment.Center;
-        var close = Ui.Btn("Fermer", (_, _) => SafeClose()); close.Height = 30; close.Margin = new Thickness(0);
-        var top = new DockPanel(); DockPanel.SetDock(close, Dock.Right); top.Children.Add(close); top.Children.Add(Ui.Row(title, countBadge));
-        var hint = new TextBlock { Text = "Les demandes de toutes tes sessions : autorise, réponds ou relis sans changer de session. Les réponses sont envoyées comme au clavier (1 = oui, 2 = oui pour ce projet, Échap = non).", FontSize = 12, LineHeight = 18, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-        hint.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        var hs = new StackPanel(); hs.Children.Add(top); hs.Children.Add(hint);
-        list.Margin = new Thickness(0);
-        var root = new DockPanel();
-        var hb = Ui.Band(hs, 20, 16); DockPanel.SetDock(hb, Dock.Top); root.Children.Add(hb);
-        root.Children.Add(new ScrollViewer { Content = new Border { Padding = new Thickness(20, 12, 20, 20), Child = list }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        Content = root;
-        Render();
-        main.items.CollectionChanged += (_, _) => Dispatcher.Invoke(Render);
-        foreach (var it in main.items) it.PropertyChanged += (_, _) => Dispatcher.Invoke(Render);
-    }
-    void Render()
-    {
-        list.Children.Clear();
-        var asks = main.items.Where(s => s.Status == "attention" && !s.Locked).Select(s => (s, ctx: main.Context(s.Id))).OrderByDescending(x => Risk.IsMatch(x.ctx)).ToList();
-        count.Text = asks.Count.ToString(); countBadge.Visibility = asks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (asks.Count == 0) { list.Children.Add(Ui.Hint("Rien à traiter.")); return; }
-        foreach (var (s, ctx) in asks)
-        {
-            var perm = Perm.IsMatch($"{s.Message} {ctx[Math.Max(0, ctx.Length - 400)..]}");
-            var risky = perm && Risk.IsMatch(ctx);
-            var p = new StackPanel();
-            var show = Ui.Btn("Afficher la session", (_, _) => { main.ShowSession(s.Id); main.Activate(); }); show.Height = 26; show.Padding = new Thickness(10, 0, 10, 0); show.FontSize = 12; show.Margin = new Thickness(0); show.Background = Brushes.Transparent;
-            var head = new DockPanel(); DockPanel.SetDock(show, Dock.Right); head.Children.Add(show);
-            var who = new TextBlock { Text = s.Name, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            var grp = new TextBlock { Text = $"  {s.Group.Replace("/", " › ")}{(risky ? "  ⚠ action sensible" : "")}", FontSize = 12, VerticalAlignment = VerticalAlignment.Center }; grp.SetResourceReference(TextBlock.ForegroundProperty, risky ? "Warn" : "Muted");
-            var dot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center }; dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Warn");
-            head.Children.Add(Ui.Row(dot, who, grp));
-            p.Children.Add(head);
-            if (s.Message.Length > 0) p.Children.Add(new TextBlock { Text = s.Message, FontWeight = FontWeights.Medium, Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap });
-            var box = new TextBox { Text = ctx, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 10, 0, 0), MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(10, 8, 10, 8), MinHeight = 34 };
-            box.SetResourceReference(Control.FontFamilyProperty, "MonoFont"); box.SetResourceReference(Control.BackgroundProperty, "Term"); box.SetResourceReference(Control.BorderBrushProperty, "Line");
-            p.Children.Add(box);
-            var answer = Ui.Box(); answer.ToolTip = "Répondre autre chose…"; answer.Height = 32; answer.Padding = new Thickness(10, 0, 10, 0);
-            var row = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var btns = perm
-                ? Ui.Row(Ui.Btn("1 · Oui", async (_, _) => await main.server.Input(s.Id, "1"), "Primary"), Ui.Btn("2 · Oui pour ce projet", async (_, _) => await main.server.Input(s.Id, "2")), Ui.Btn("Échap · Non", async (_, _) => await main.server.Input(s.Id, "\x1b"), "Danger"))
-                : Ui.Row(Ui.Btn("Envoyer", async (_, _) => { if (answer.Text.Trim().Length > 0) { await main.server.Input(s.Id, answer.Text.Trim() + "\r"); answer.Clear(); } }, "Primary"));
-            foreach (var bt in btns.Children.OfType<Button>()) bt.Margin = new Thickness(0, 0, 8, 0);
-            btns.Margin = new Thickness(0, 0, 0, 0);
-            DockPanel.SetDock(btns, Dock.Left); row.Children.Add(btns); row.Children.Add(Ui.Placeholder(answer, "Répondre autre chose…"));
-            answer.KeyDown += async (_, e) => { if (e.Key == Key.Enter && answer.Text.Trim().Length > 0) { await main.server.Input(s.Id, answer.Text.Trim() + "\r"); answer.Clear(); } };
-            p.Children.Add(row);
-            var card = Card(p, 14); card.Margin = new Thickness(0, 0, 0, 10); card.CornerRadius = new CornerRadius(12); list.Children.Add(card);
-        }
-    }
-}
+// (centre d'attention : Attention.cs)
 
 // ------------------------------------------------------------------ Usage de Claude
 public sealed class UsageWindow : Screen

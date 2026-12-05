@@ -347,11 +347,11 @@ public partial class MainWindow : Window
         if (!viewMode.Add(it.Id)) viewMode.Remove(it.Id);
         RenderPanes();
     }
-    void OnAttention(object sender, RoutedEventArgs e) => new AttentionWindow(this).Show();
+    void OnAttention(object sender, RoutedEventArgs e) => AttentionWindow.Open(this);
     void OnUsage(object sender, System.Windows.Input.MouseButtonEventArgs e) => new UsageWindow(this).ShowDialog();
     void UpdateAttention()
     {
-        var n = items.Count(i => i.Status == "attention" && !i.Locked);
+        var all = AttentionWindow.Items(this); var n = all.Count; // autorisations, questions et tâches terminées à relire (comme #btnAttention)
         BtnAttention.Content = $"À traiter · {n}";
         BtnAttention.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -523,6 +523,9 @@ public partial class MainWindow : Window
         var at = Array.IndexOf(panes, id);
         if (at >= 0 && at < layout) activePane = at; else panes[activePane] = id;
         RenderPanes();
+        // tâche terminée affichée : marquée vue (comme select() de l'app web)
+        if (items.FirstOrDefault(x => x.Id == id) is { Status: "idle", Message: "terminé" } s && !(s.Locked && !unlocked.Contains(id)))
+            _ = server.Api(HttpMethod.Post, $"/api/sessions/{id}/seen").ContinueWith(_ => { }, TaskScheduler.Default);
     }
 
     // ---------------------------------------------------------------- terminaux et panneaux
@@ -702,7 +705,10 @@ public partial class MainWindow : Window
     readonly TextBlock[] paneTitles = new TextBlock[4], paneStates = new TextBlock[4];
     readonly Ellipse[] paneDots = new Ellipse[4];
     readonly CheckBox[] paneChecks = new CheckBox[4];
-    readonly Border[] paneHeads = new Border[4];
+    readonly Border[] paneHeads = new Border[4], paneNums = new Border[4];
+    readonly TextBlock[] paneBranches = new TextBlock[4];
+    readonly StackPanel[] panePerms = new StackPanel[4];
+    void OnPaneHintX(object sender, RoutedEventArgs e) { UiState.Set("paneHintOff", true); PaneHint.Visibility = Visibility.Collapsed; }
 
     void BuildPanes()
     {
@@ -715,14 +721,25 @@ public partial class MainWindow : Window
             var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
             var title = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var state = new TextBlock { FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            // numéro de la session dans la liste (Ctrl+Alt+n), branche du worktree, Oui / Toujours / Non (comme .phead)
+            var num = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), MinWidth = 16, Height = 16, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            num.SetResourceReference(Border.BackgroundProperty, "Panel2"); ((TextBlock)num.Child).SetResourceReference(TextBlock.ForegroundProperty, "Dim"); ((TextBlock)num.Child).SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+            var branch = new TextBlock { FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            branch.SetResourceReference(TextBlock.ForegroundProperty, "Branch"); branch.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+            var perm = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+            foreach (var (label, choice, style) in new[] { ("Oui", "yes", "Primary"), ("Toujours", "always", (string?)null), ("Non", "no", "Danger") })
+            {
+                var pb = Ui.Btn(label, (_, _) => { if (panes[idx] is { } pid && AttentionWindow.Answer(this, pid, AttentionWindow.Choice(choice))) Dispatcher.BeginInvoke(async () => { await Task.Delay(400); RenderPaneHeaders(); }); }, style);
+                pb.Height = 24; pb.FontSize = 12; pb.Padding = new Thickness(9, 0, 9, 0); pb.Margin = new Thickness(4, 0, 0, 0); perm.Children.Add(pb);
+            }
             var max = new Button { Content = "⤢", Width = 26, Height = 24, Padding = new Thickness(0), Style = (Style)FindResource("Ghost"), ToolTip = "Agrandir ce panneau" };
             max.Click += (_, _) => { activePane = idx; if (panes[idx] is { } id) { panes[0] = id; activePane = 0; } SetLayout(1); };
             var x = new Button { Content = "✕", Width = 26, Height = 24, Padding = new Thickness(0), Style = (Style)FindResource("Ghost"), ToolTip = "Retirer de la grille" };
             x.Click += (_, _) => { panes[idx] = null; RenderPanes(); };
-            var right = new StackPanel { Orientation = Orientation.Horizontal }; right.Children.Add(max); right.Children.Add(x);
+            var right = new StackPanel { Orientation = Orientation.Horizontal }; right.Children.Add(perm); right.Children.Add(max); right.Children.Add(x);
             var headRow = new DockPanel(); DockPanel.SetDock(right, Dock.Right); headRow.Children.Add(right);
             var left = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var c in new UIElement[] { check, dot, title, state }) left.Children.Add(c);
+            foreach (var c in new UIElement[] { check, num, dot, title, branch, state }) left.Children.Add(c);
             headRow.Children.Add(left);
             state.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             var head = new Border { Height = 36, Padding = new Thickness(10, 0, 4, 0), BorderThickness = new Thickness(0, 0, 0, 1), Child = headRow };
@@ -731,7 +748,19 @@ public partial class MainWindow : Window
             var box = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Margin = new Thickness(4), ClipToBounds = true, Child = dock };
             box.SetResourceReference(Border.BackgroundProperty, "Term");
             box.PreviewMouseDown += (_, _) => { if (activePane != idx) { activePane = idx; RenderPaneHeaders(); ShowHeader(); SyncListSelection(); } };
-            paneBoxes[i] = box; paneHosts[i] = host; paneTitles[i] = title; paneStates[i] = state; paneDots[i] = dot; paneChecks[i] = check; paneHeads[i] = head;
+            // session glissée depuis la liste sur un panneau (en-tête ou panneau vide : le terminal est une fenêtre Win32)
+            box.AllowDrop = true;
+            box.DragOver += (_, e) => { if (e.Data.GetDataPresent("csm-session")) { e.Effects = DragDropEffects.Move; e.Handled = true; box.SetResourceReference(Border.BorderBrushProperty, "Accent"); } };
+            box.DragLeave += (_, _) => RenderPaneHeaders();
+            box.Drop += (_, e) =>
+            {
+                if (e.Data.GetData("csm-session") is not string sid) return;
+                e.Handled = true;
+                var old = Array.IndexOf(panes, sid);
+                if (old >= 0 && old != idx) panes[old] = panes[idx];
+                panes[idx] = sid; activePane = idx; ShowSession(sid);
+            };
+            paneBoxes[i] = box; paneNums[i] = num; paneBranches[i] = branch; panePerms[i] = perm; paneHosts[i] = host; paneTitles[i] = title; paneStates[i] = state; paneDots[i] = dot; paneChecks[i] = check; paneHeads[i] = head;
             Panes.Children.Add(box);
         }
         SetLayout(1);
@@ -816,10 +845,16 @@ public partial class MainWindow : Window
     }
     void RenderPaneHeaders()
     {
+        PaneHint.Visibility = layout > 1 && !UiState.Bool("paneHintOff") ? Visibility.Visible : Visibility.Collapsed;
+        var order = Sorted();
         for (var i = 0; i < layout; i++)
         {
             var it = panes[i] is { } id ? items.FirstOrDefault(x => x.Id == id) : null;
-            paneTitles[i].Text = it?.Name ?? "Glisse ou choisis une session";
+            paneTitles[i].Text = it?.Name ?? "(vide — glisser une session ici)";
+            paneNums[i].Visibility = it != null ? Visibility.Visible : Visibility.Collapsed;
+            ((TextBlock)paneNums[i].Child).Text = it != null ? (order.IndexOf(it) + 1).ToString() : "";
+            paneBranches[i].Text = it?.Branch is { Length: > 0 } br ? "⎇ " + br : "";
+            panePerms[i].Visibility = AttentionWindow.PaneAsk(this, it) ? Visibility.Visible : Visibility.Collapsed;
             paneStates[i].Text = it?.StatusLabel ?? "";
             paneDots[i].Fill = it?.Dot ?? Brushes.Transparent;
             paneChecks[i].IsChecked = it != null && !excluded.Contains(it.Id);
@@ -1281,7 +1316,7 @@ public partial class MainWindow : Window
             case Key.P: side.Toggle("prompts"); return true;
             case Key.K: new SkillsWindow(this).ShowDialog(); return true;
             case Key.E: if (Current is { } ed) await Post(ed.Id, "open", new { target = "editor" }); return true;
-            case Key.I: new AttentionWindow(this).Show(); return true;
+            case Key.I: AttentionWindow.Open(this); return true;
             case Key.U: new UsageWindow(this).ShowDialog(); return true;
             case Key.F: ToggleFocusMode(); return true; // mode focus
             case Key.B: new BroadcastWindow(this).ShowDialog(); return true;
