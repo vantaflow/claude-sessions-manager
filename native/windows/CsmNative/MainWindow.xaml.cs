@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         Closing += (_, e) => { if (!quitting) { e.Cancel = true; Hide(); tray.Hint(); } }; // fermer la fenêtre : l'app reste dans la zone de notification
         Closed += async (_, _) => { tray.Dispose(); await server.DisposeAsync(); };
         PreviewKeyDown += OnKeys;
+        System.Windows.Interop.ComponentDispatcher.ThreadPreprocessMessage += OnThreadKey;
         // durées « depuis 4 min » de la liste : remises à jour comme dans l'app web, sans reconstruire la liste
         new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(30), System.Windows.Threading.DispatcherPriority.Background, (_, _) => { if (IsVisible) foreach (var i in items) i.Tick(); }, Dispatcher).Start();
         BuildPanes();
@@ -461,6 +462,24 @@ public partial class MainWindow : Window
         while (size > 2_000_000 && l.Count > 1) { size -= l[0].Length; l.RemoveAt(0); }
     }
 
+    // Ctrl+V dans un terminal : le composant de Windows Terminal colle lui-même le texte du presse-papiers et ne
+    // transmet jamais la touche (une image ou des fichiers copiés ne donnaient rien). La touche est donc vue ici,
+    // avant lui : image ou fichiers → leur chemin tapé dans la saisie de la session ; texte → collage du terminal.
+    const int WM_KEYDOWN = 0x0100, VK_V = 0x56;
+    static readonly bool AssumeCtrl = Environment.GetEnvironmentVariable("CSM_TEST_ASSUME_CTRL") == "1";
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetKeyState(int key);
+    void OnThreadKey(ref System.Windows.Interop.MSG msg, ref bool handled)
+    {
+        if (handled || msg.message != WM_KEYDOWN || (int)msg.wParam != VK_V) return;
+        bool Down(int vk) => GetKeyState(vk) < 0 || (vk == 0x11 && AssumeCtrl); // AssumeCtrl : test (touche envoyée par PostMessage)
+        if (!Down(0x11) || Down(0x12)) return; // Ctrl sans Alt (Ctrl+Maj+V accepté aussi)
+        var hwnd = msg.hwnd;
+        var id = terms.FirstOrDefault(kv => kv.Value.Box.Owns(hwnd)).Key;
+        if (id == null) return;
+        if (SessionConnection.FilesOrImage() is not { } paths) return; // texte : collage normal du terminal
+        handled = true;
+        _ = server.Input(id, paths);
+    }
     TerminalControl TermFor(string id)
     {
         if (terms.TryGetValue(id, out var t)) return t.Term;
@@ -644,7 +663,9 @@ public partial class MainWindow : Window
         BtnDesign.Visibility = it != null && designUrls.ContainsKey(it.Id) ? Visibility.Visible : Visibility.Collapsed;
         BtnView.Visibility = it?.Data["typeInfo"] is JsonObject ? Visibility.Visible : Visibility.Collapsed;
         BtnView.IsChecked = it != null && viewMode.Contains(it.Id);
-        BtnView.Content = BtnView.IsChecked == true ? "Terminal" : "Affichage";
+        // icône de ce qu'on obtient au clic : terminal depuis l'affichage, affichage depuis le terminal
+        BtnView.Content = BtnView.IsChecked == true ? "" : "";
+        BtnView.ToolTip = BtnView.IsChecked == true ? "Afficher le terminal de la session" : "Afficher la vue de l'extension (Affichage)";
         BtnRestart.ToolTip = it?.Alive == true ? "Relancer la conversation" : "Reprendre la conversation";
         System.Windows.Automation.AutomationProperties.SetName(BtnRestart, it?.Alive == true ? "Relancer" : "Reprendre");
     }

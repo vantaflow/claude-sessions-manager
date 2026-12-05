@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.15] — 2026-12-05
+### Corrigé (app native Windows)
+- Ctrl+V colle enfin les images et fichiers copiés : le composant terminal collait lui-même le texte et ne transmettait jamais la touche (la 3.99.11 ne l'interceptait donc pas). Ctrl+V est maintenant vu avant lui ; le texte garde le collage du terminal.
+- Bouton Affichage / Terminal des sessions d'extension : icône dans le groupe des outils, au lieu d'une pastille de texte.
+
 ## [3.99.14] — 2026-12-05
 ### Modifié
 - App native Windows : icône à fond orange (même dessin), pour la distinguer de l'app Electron dans la barre des tâches et Alt+Tab.

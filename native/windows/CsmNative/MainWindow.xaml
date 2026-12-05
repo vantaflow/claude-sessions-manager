@@ -184,12 +184,13 @@
                   <TextBlock Text="&#xE70D;" FontSize="8" Opacity="0.55" Margin="4,1,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
-              <ToggleButton x:Name="BtnView" Style="{StaticResource Chip}" Content="Affichage" Click="OnViewMode" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Session d'une extension : Affichage ou Terminal"/>
               <Button x:Name="BtnDesign" Content="Aperçu design" Click="OnDesign" Margin="0,0,6,0" Visibility="Collapsed" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource AccentLine}" Foreground="{DynamicResource AccentFg}"
                       ToolTip="Le design Claude Design publié par cette session, en direct"/>
               <!-- outils de la session regroupés en icônes (3.99.3), libellés en infobulle -->
               <Border Background="{DynamicResource Panel2}" BorderBrush="{DynamicResource Line2}" BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,8,0" AutomationProperties.Name="Outils de la session">
                 <StackPanel Orientation="Horizontal">
+                  <!-- session d'une extension : Affichage ⇄ Terminal, en icône comme les autres outils (libellé en infobulle) -->
+                  <ToggleButton x:Name="BtnView" Style="{StaticResource BarToggle}" Content="&#xE8A1;" Click="OnViewMode" Visibility="Collapsed" ToolTip="Afficher le terminal de la session" AutomationProperties.Name="Affichage ou terminal"/>
                   <Button x:Name="BtnChanges" Style="{StaticResource BarIcon}" Content="&#xE8AB;" Click="OnChanges" ToolTip="Modifications (git), Chronologie, Consommation, Prompts, Mémoire" AutomationProperties.Name="Modifications"/>
                   <Button x:Name="BtnOpen" Style="{StaticResource BarIcon}" Content="&#xE8A7;" Click="OnOpenIn" ToolTip="Ouvrir le dossier dans…" AutomationProperties.Name="Ouvrir dans"/>
                   <Button x:Name="BtnAttach" Style="{StaticResource BarIcon}" Content="&#xE723;" Click="OnAttach" ToolTip="Joindre un fichier" AutomationProperties.Name="Joindre un fichier"/>

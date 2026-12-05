@@ -42,6 +42,14 @@ public sealed class TermBox : Grid
         }
     }
 
+    // fenêtre Win32 du terminal (ou une de ses filles) : pour reconnaître la cible d'une touche dans la boucle de messages
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr child);
+    public bool Owns(IntPtr hwnd)
+    {
+        if (container is not System.Windows.Interop.HwndHost h || h.Handle == IntPtr.Zero) return false;
+        return hwnd == h.Handle || IsChild(h.Handle, hwnd);
+    }
+
     static Button Btn(string glyph, string tip, Action click)
     {
         // bouton bordé (style par défaut de l'app) : visible sans chercher, à côté de la barre de défilement
