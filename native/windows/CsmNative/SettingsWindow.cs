@@ -211,10 +211,64 @@ public sealed class SettingsWindow : Screen
         scroller.ScrollToTop();
     }
 
+    Border? editorCmdRow;
+    bool fillingEditors;
+    async Task FillEditors(ComboBox combo, List<string[]> opts, string cur)
+    {
+        JsonArray eds; try { eds = await main.server.Api(HttpMethod.Get, "/api/editors") as JsonArray ?? []; } catch { return; }
+        fillingEditors = true;
+        try
+        {
+            opts.Clear(); opts.Add(["auto", "Automatique"]);
+            foreach (var e in eds.OfType<JsonObject>()) opts.Add([(string?)e["id"] ?? "", (string?)e["label"] ?? (string?)e["id"] ?? ""]);
+            opts.Add(["custom", "Commande personnalisée…"]);
+            combo.ItemsSource = opts.Select(o => o[1]).ToList();
+            combo.SelectedIndex = Math.Max(0, opts.FindIndex(o => o[0] == (cur.Length > 0 ? cur : "auto")));
+        }
+        finally { fillingEditors = false; }
+    }
+    // réglages lus par Claude Code au démarrage : proposer de relancer les sessions ouvertes (offerApply de l'app web)
+    static readonly string[] StartupKeys = ["replyLanguage", "memoryEngine", "memoryAI", "autoCompactWindow", "statusLine", "commitSignature", "classicTerminal", "rtk"];
+    async Task OfferApply()
+    {
+        await Task.Delay(400);
+        JsonNode? s; try { s = await main.server.Api(HttpMethod.Get, "/api/apply-settings"); } catch { return; }
+        var n = (int?)s?["count"] ?? 0; if (n == 0) return;
+        if (MessageBox.Show(this, $"{n} session(s) ouverte(s) utilisent encore l’ancien réglage (Claude Code ne le lit qu’au démarrage). Les relancer maintenant ? La conversation reprend là où elle en était ; une session en plein travail sera relancée dès qu’elle aura fini.", "Réglages", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        await main.Try(async () => { var r = await main.server.Api(HttpMethod.Post, "/api/apply-settings"); main.ShowToast($"{r?["now"]} relancée(s), {r?["later"]} à la fin de leur tour"); });
+    }
     async Task Set(string key, JsonNode? value)
     {
+        if (fillingEditors) return;
         st[key] = value?.DeepClone();
         await main.Try(async () => main.ApplySettings(await main.server.Api(HttpMethod.Put, "/api/settings", new JsonObject { [key] = value?.DeepClone() })));
+        if (key == "editor" && editorCmdRow != null) editorCmdRow.Visibility = (string?)value == "custom" ? Visibility.Visible : Visibility.Collapsed;
+        if (StartupKeys.Contains(key)) _ = OfferApply();
+        if (key == "rtk") _ = RenderRtk((bool?)value == true ? 4000 : 300);
+        if (key == "sonar") _ = RenderSonar();
+    }
+    // états des programmes installés par l'app (renderRtk / renderSonar de l'app web)
+    TextBlock rtkState = Ui.Hint(""), sonarState = Ui.Hint("");
+    async Task RenderRtk(int delay = 0)
+    {
+        if (delay > 0) await Task.Delay(delay);
+        JsonNode? r; try { r = await main.server.Api(HttpMethod.Get, "/api/rtk"); } catch { rtkState.Text = ""; return; }
+        bool B(string k) => (bool?)r?[k] == true;
+        var err = (string?)r?["error"] ?? "";
+        rtkState.SetResourceReference(TextBlock.ForegroundProperty, err.Length > 0 ? "Warn" : "Muted");
+        rtkState.Text = !B("on") ? "" : err.Length > 0 ? $"RTK : erreur : {err}" : B("busy") || (!B("installed") && r?["at"] == null) ? "RTK : installation en cours…"
+            : B("installed") ? $"RTK actif · {(string?)r?["version"]}{(B("userHook") ? " · ton hook RTK est déjà dans ~/.claude/settings.json : celui de l’app n’est pas ajouté" : "")}" : "";
+    }
+    async Task RenderSonar()
+    {
+        JsonNode? s; try { s = await main.server.Api(HttpMethod.Get, "/api/sonar"); } catch { return; }
+        bool B(string k) => (bool?)s?[k] == true;
+        if (!B("supported")) { sonarState.Text = "Pas disponible sur ce système."; return; }
+        var csharp = B("dotnet") ? "" : " C# : SDK .NET introuvable (dotnet), les fichiers C# ne sont pas analysés.";
+        sonarState.Text = B("installing") ? $"Installation du moteur… {s?["progress"]} %"
+            : (string?)s?["error"] is { Length: > 0 } e ? $"⚠ {e}"
+            : B("installed") ? $"Moteur installé (SonarQube for IDE {s?["version"]}, règles C# {s?["csharp"]}). Langages : C#, JavaScript, TypeScript, Python, Java, Go, PHP, HTML, XML. Kotlin n’est pas couvert.{csharp}"
+            : "Le moteur s’installe à la première activation (environ 250 Mo, une seule fois).";
     }
 
     static TextBlock PageTitle(string t) => new() { Text = t, FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 2) };
@@ -255,6 +309,11 @@ public sealed class SettingsWindow : Screen
                 var ic = new TextBlock { Text = "\uE192", FontFamily = PaletteWindow.Icons, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
                 var login = Ui.Btn("", (_, _) => new AuthWindow(main).ShowDialog()); login.Content = Ui.Row(ic, new TextBlock { Text = "Se connecter à Claude…", VerticalAlignment = VerticalAlignment.Center });
                 login.HorizontalAlignment = HorizontalAlignment.Left; blocks.Add(login); break;
+            case "Sessions": rtkState = Ui.Hint(""); rtkState.Margin = new Thickness(4, 6, 0, 0); blocks.Add(rtkState); _ = RenderRtk(); break;
+            case "Qualité du code":
+                sonarState = Ui.Hint(""); sonarState.Margin = new Thickness(4, 6, 0, 0); blocks.Add(sonarState); _ = RenderSonar();
+                var retry = Ui.Btn("Réessayer l’installation du moteur", async (_, _) => { await main.Try(() => main.server.Api(HttpMethod.Post, "/api/sonar/install")); await RenderSonar(); }); retry.HorizontalAlignment = HorizontalAlignment.Left;
+                blocks.Add(retry); break;
             case "Sécurité": blocks.Add(Security.Panel(main, this)); break; // ordinateur perdu, Mon compte, Tout effacer (replié)
             case "Mémoire": blocks.Add(SettingsParts.Memory(main, this)); break;
             case "Modèles de session": blocks.Add(SettingsParts.Templates(main, this)); break;
@@ -344,6 +403,7 @@ public sealed class SettingsWindow : Screen
         }
         var row = new Border { Padding = new Thickness(16, 12, 16, 12), BorderThickness = new Thickness(0, sep ? 1 : 0, 0, 0), Child = g };
         row.SetResourceReference(Border.BorderBrushProperty, "Hover");
+        if (d.Key == "editorCommand") { editorCmdRow = row; row.Visibility = (string?)st["editor"] == "custom" ? Visibility.Visible : Visibility.Collapsed; } // comme #editorCmdRow
         return row;
     }
 
@@ -360,6 +420,7 @@ public sealed class SettingsWindow : Screen
                 var opts = d.Opts.Split('|').Select(o => o.Split('=', 2)).ToList();
                 var cur = v?.ToString() ?? "";
                 var combo = Ui.Combo(opts.Select(o => o[1]), Math.Max(0, opts.FindIndex(o => o[0] == cur))); combo.Height = 32; combo.Width = 240; combo.SetResourceReference(BackgroundProperty, "Panel2");
+                if (d.Key == "editor") _ = FillEditors(combo, opts, cur); // éditeurs réellement installés (/api/editors)
                 combo.SelectionChanged += async (_, _) =>
                 {
                     var raw = opts[combo.SelectedIndex][0];
