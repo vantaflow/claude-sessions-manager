@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.21] — 2026-12-05
+### Corrigé (app native Windows)
+- Copier depuis le terminal : Ctrl+C copie le texte sélectionné à la souris (comme l'app web) ; sans sélection, Ctrl+C reste l'interruption de Claude.
+
 ## [3.99.20] — 2026-12-05
 ### Corrigé (app native Windows)
 - Ctrl+V colle aussi le texte : le terminal avalait la touche sans rien coller ; le texte passe maintenant par la même interception que les images (collage « bracketed »).
