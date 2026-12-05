@@ -30,6 +30,7 @@ public sealed class SessionItem : INotifyPropertyChanged
     public bool Paused => B("paused");
     public bool NoSleep => B("noSleep");
     public bool Remote => B("remote");
+    public Visibility RemoteVisibility => Remote ? Visibility.Visible : Visibility.Collapsed;
     public bool Locked => B("locked");
     public bool Muted => Data["alerts"]?["mute"] is JsonValue m && m.TryGetValue<bool>(out var x) && x;
     public JsonObject? Worktree => Data["worktree"] as JsonObject;
@@ -75,7 +76,7 @@ public sealed class SessionItem : INotifyPropertyChanged
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetShortPathName(string l, System.Text.StringBuilder s, int n);
     static string ShortPath(string p) { var b = new System.Text.StringBuilder(512); return GetShortPathName(p, b, 512) > 0 ? b.ToString() : ""; }
     public static Func<string, bool>? Shared; // partagée avec un contact (Collab.cs) : 🤝
-    public string Badges => string.Join(" ", new[] { Shared?.Invoke(Id) == true ? "🤝" : "", Remote ? "📱" : "", Locked ? "🔒" : "", Muted ? "🔕" : "" }.Where(x => x.Length > 0));
+    public string Badges => string.Join(" ", new[] { Shared?.Invoke(Id) == true ? "🤝" : "", Locked ? "🔒" : "", Muted ? "🔕" : "" }.Where(x => x.Length > 0));
     public Brush Dot => Locked ? OffB : Status switch { "working" => WorkB, "attention" => WarnB, "idle" => OkB, _ => OffB };
     public Brush StateBrush => Status switch { "working" => WorkB, "attention" => WarnB, "idle" => OkB, _ => MutedB };
     public Brush NameBrush => Alive || Status == "starting" ? FgB : DimB;

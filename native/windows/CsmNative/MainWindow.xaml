@@ -176,7 +176,11 @@
                       <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                     <TextBlock Text="{Binding Branch}" Foreground="{DynamicResource Branch}" FontSize="11" FontFamily="{StaticResource MonoFont}" Visibility="{Binding BranchVisibility}"/>
-                    <TextBlock Text="{Binding Detail}" Foreground="{Binding DetailBrush}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                    <DockPanel Margin="0,2,0,0">
+                    <!-- accessible depuis l'app Claude : petit téléphone au trait, comme .remoteIc de l'app web -->
+                    <TextBlock DockPanel.Dock="Left" Text="&#xE8EA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Margin="0,1,5,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Visibility="{Binding RemoteVisibility}" ToolTip="Accessible depuis l'app Claude (téléphone)" AutomationProperties.Name="Accessible depuis l'app Claude"/>
+                    <TextBlock Text="{Binding Detail}" Foreground="{Binding DetailBrush}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
                   </StackPanel>
                 </DockPanel>
               </DataTemplate>
