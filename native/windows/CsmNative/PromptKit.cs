@@ -183,6 +183,49 @@ public partial class MainWindow
         StaleBar.Visibility = stale ? Visibility.Visible : Visibility.Collapsed;
         if (stale) StaleMsg.Text = $"Le serveur tourne {(srv.Length > 0 ? "la version " + srv : "une ancienne version")} (application : {expected}) : certaines fonctions ne marchent pas. Redémarrer le relance avec le bon code ; les sessions ouvertes reviennent toutes seules. Commande : csm restart";
     }
+    // ---- connexion de Claude Code (comme public/auth.js) : bandeau quand elle expire bientôt, notification une fois par jour
+    JsonObject? auth;
+    System.Windows.Threading.DispatcherTimer? authTimer;
+    static string AuthLeft(double ms)
+    {
+        if (ms <= 0) return "a expiré";
+        var d = (int)Math.Floor(ms / 86400e3); var h = (int)Math.Floor(ms % 86400e3 / 3600e3);
+        return d >= 1 ? $"expire dans {d} {(d > 1 ? "jours" : "jour")}" : $"expire dans {Math.Max(1, h)} h";
+    }
+    static double Num(JsonNode? n) => n is JsonValue v && v.TryGetValue<double>(out var d) ? d : 0;
+    internal async Task LoadAuth()
+    {
+        authTimer ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMinutes(5), System.Windows.Threading.DispatcherPriority.Background, async (_, _) => { if ((bool?)auth?["renewing"] != true) await LoadAuth(); }, Dispatcher);
+        try { ApplyAuth(await server.Api(HttpMethod.Get, "/api/auth") as JsonObject); } catch { /* serveur sans connexion gérée : pas de bandeau */ }
+    }
+    internal void ApplyAuth(JsonObject? st)
+    {
+        if (st == null) return;
+        auth = st;
+        bool B(string k) => (bool?)st[k] == true;
+        var laterAt = double.TryParse(UiState.Str("authLater"), out var la) ? la : 0; // « Plus tard » : masqué 24 h
+        var show = B("enabled") && (B("warn") || B("renewing")) && (B("expired") || B("renewing") || DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - laterAt > 86400e3);
+        AuthBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show)
+        {
+            AuthText.Text = "🔑 " + (B("renewing") ? "Connexion à Claude en cours de renouvellement…" : $"Ta connexion à Claude {AuthLeft(Num(st["msLeft"]))}.");
+            AuthLater.Visibility = B("expired") || B("renewing") ? Visibility.Collapsed : Visibility.Visible;
+            AuthBar.SetResourceReference(Border.BackgroundProperty, B("expired") ? "WarnLine" : "WarnSoft");
+        }
+        // notification système : une fois par jour quand l'expiration approche
+        if (B("enabled") && B("warn") && (bool?)settings["dnd"] != true && (bool?)settings["notifications"] != false)
+        {
+            var last = double.TryParse(UiState.Str("authNotified"), out var l) ? l : 0;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (now - last >= 86400e3)
+            {
+                UiState.Set("authNotified", now.ToString());
+                tray.Toast("Claude Sessions", $"Ta connexion à Claude {AuthLeft(Num(st["msLeft"]))} — clique pour la renouveler", () => { Reveal(); new AuthWindow(this).ShowDialog(); });
+            }
+        }
+    }
+    void OnAuthRenew(object sender, RoutedEventArgs e) => new AuthWindow(this).ShowDialog();
+    void OnAuthLater(object sender, RoutedEventArgs e) { UiState.Set("authLater", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString()); if (auth != null) ApplyAuth(auth); }
     // nom de cette machine dans la synchro : « ⇄ autre machine » sur les sessions venues d'ailleurs
     internal async Task LoadSyncMachine()
     {

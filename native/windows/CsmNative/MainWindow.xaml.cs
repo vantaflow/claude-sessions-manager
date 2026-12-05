@@ -203,6 +203,7 @@ public partial class MainWindow : Window
             await LoadQuota();
             _ = SyncLoop();
             _ = LoadSyncMachine();
+            _ = LoadAuth();
             var st = await server.Api(HttpMethod.Get, "/api/settings");
             ApplySettings(st);
             _ = ExternalLoop();
@@ -305,6 +306,10 @@ public partial class MainWindow : Window
                 break;
             case "view":
                 foreach (var h in paneHosts) if (h.Content is ExtensionView ev && ev.Id == (string?)m["id"]) _ = ev.Load();
+                break;
+            case "auth": // connexion de Claude Code : état (renouvellement, expiration)
+                ApplyAuth(m["status"] as JsonObject);
+                if ((bool?)m["done"] == true) ShowToast("Connexion à Claude renouvelée");
                 break;
             case "quotastop": // session mise en pause par son plafond de quota (comme quotastop.js)
                 if (items.FirstOrDefault(x => x.Id == (string?)m["id"]) is { } qs)

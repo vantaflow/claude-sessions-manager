@@ -274,6 +274,14 @@
 
         <!-- panneau latéral ancré (Modifications, Chronologie, Consommation, Prompts, Mémoire : SidePanel.cs) -->
         <ContentControl x:Name="PanelHost" DockPanel.Dock="Right" Focusable="False"/>
+        <!-- connexion de Claude Code qui expire bientôt : renouvellement en un clic (comme #authBanner) -->
+        <Border x:Name="AuthBar" DockPanel.Dock="Top" Visibility="Collapsed" Padding="14,6" BorderThickness="0,0,0,1" Background="{DynamicResource WarnSoft}" BorderBrush="{DynamicResource WarnLine}">
+          <DockPanel>
+            <Button x:Name="AuthLater" DockPanel.Dock="Right" Content="Plus tard" Height="26" Padding="12,0" Margin="6,0,0,0" Click="OnAuthLater"/>
+            <Button DockPanel.Dock="Right" Content="Renouveler" Style="{StaticResource Primary}" Height="26" Padding="12,0" Click="OnAuthRenew"/>
+            <TextBlock x:Name="AuthText" FontSize="12.5" Foreground="{DynamicResource WarnFg}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+        </Border>
         <!-- serveur d'une autre version que l'app (il survit aux mises à jour) : comme #stale -->
         <Border x:Name="StaleBar" DockPanel.Dock="Top" Visibility="Collapsed" Padding="14,7" BorderThickness="0,0,0,1" Background="{DynamicResource WarnSoft}" BorderBrush="{DynamicResource WarnLine}">
           <TextBlock x:Name="StaleMsg" FontSize="12" Foreground="{DynamicResource WarnFg}" TextWrapping="Wrap"/>

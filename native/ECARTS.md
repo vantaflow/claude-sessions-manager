@@ -48,7 +48,7 @@ près, sans régression ». À chaque lot : rendu vérifié à l'écran sur une 
 | 32 | Réglages appliqués en direct (message settings) | app.js:480-484 | ✅ 3.99.32 : thème, barre compacte, groupes ; Réglages ouverts pas encore rafraîchis |
 | 33 | Interface en anglais | i18n.js | ⬜ |
 | 34 | Reverrouillage (lockOnHide, autoLockMinutes, relocked) | lock.js | ✅ 3.99.24 |
-| 35 | Bandeau d'expiration de la connexion à Claude | auth.js | ⬜ |
+| 35 | Bandeau d'expiration de la connexion à Claude | auth.js | ✅ 3.99.33 : bandeau (Renouveler, Plus tard 24 h), notification une fois par jour, état en direct |
 | 36 | Pilotage dans la fenêtre, bandeau « Pilotée depuis », Couper, accès web | remote.js | ⬜ |
 | 37 | Synchro : code masqué/affiché ✅ 3.99.24, machines, place, Changer de code | settings.js | ⏳ |
 | 38 | Synchro : plugins reçus, fichiers de Claude reçus | settings.js:140-160, 585-608 | ⬜ |

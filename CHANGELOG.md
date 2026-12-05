@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.33] — 2026-12-05
+### Ajouté (app native Windows, comme l'app web)
+- Bandeau quand la connexion à Claude expire bientôt (Renouveler, Plus tard pendant 24 h) et notification une fois par jour.
+- Bandeau quand le serveur tourne une autre version que l'app (revérifié à chaque reconnexion).
+- Ligne de session comme l'app web : ⇄ machine d'origine, ⏸ reprise après quota, ⏳ prompts en attente, état, crayon au survol et double-clic pour renommer.
 ## [3.99.32] — 2026-12-05
 ### Ajouté (app native Windows, comme l'app web)
 - Réglages changés ailleurs (autre fenêtre, autre machine) appliqués aussitôt : thème, barre compacte, groupes.

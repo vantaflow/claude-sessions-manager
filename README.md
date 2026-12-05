@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.33** : app native : bandeaux d'expiration de la connexion et de version du serveur, ligne de session comme l'app web.
 - **3.99.32** : app native : réglages appliqués en direct, Modèle › Lancer pré-remplit la nouvelle session, notification de plafond de quota.
 - **3.99.31** : app native : en-tête de session (file, quota, type d'extension), Skills et barre compacte, pastille de la barre des tâches.
 - **3.99.30** : app native : centre d'attention et Oui / Toujours / Non dans les panneaux comme l'app web.
