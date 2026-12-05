@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.16** : app native : menu de disposition à 4 choix avec icônes, dont « Deux l'une sous l'autre ».
 - **3.99.15** : app native : Ctrl+V colle vraiment les captures d'écran et fichiers ; bouton Affichage / Terminal en icône.
 - **3.99.14** : l'app native Windows a sa propre icône (fond orange), distincte de l'app Electron.
 - **3.99.13** : app native : boutons « Tout en haut » / « Tout en bas » à côté du terminal, connexion plus rapide et étape affichée.

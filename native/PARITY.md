@@ -28,7 +28,7 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Notifications système (attend ta réponse, terminé) | attention.js | ✅ | ⬜ |
 | Icône de la zone de notification, réduire, quitter | electron/main.js | ✅ | ⬜ |
 | Barre d'état des quotas (5 h, 7 jours) | sidestatus.js | ✅ | ⬜ |
-| Dispositions 2 et 4 panneaux | app.js | ✅ | ⬜ |
+| Dispositions 1, 2 côte à côte, 2 l'une sous l'autre (3.99.16) et 4 panneaux, menu avec icônes | app.js | ✅ | ⬜ |
 | Palette de commandes (Ctrl+K) | palette.js | ✅ | ⬜ |
 | Envoi groupé à plusieurs panneaux | app.js | ✅ | ⬜ |
 | File d'attente, plafond de quota | app.js, quotastop.js | ✅ | ⬜ |

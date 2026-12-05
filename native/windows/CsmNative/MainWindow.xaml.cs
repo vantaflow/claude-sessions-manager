@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     bool quitting;
     // Panneaux : 1, 2 ou 4 sessions affichées ; la session choisie dans la liste va dans le panneau actif
     int layout = 1, activePane;
+    bool stacked; // 2 panneaux l'un sous l'autre (« Deux l'une sous l'autre ») au lieu de côte à côte
     readonly string?[] panes = new string?[4];
     readonly HashSet<string> excluded = []; // panneaux décochés pour l'envoi groupé
 
@@ -534,13 +535,12 @@ public partial class MainWindow : Window
         SetLayout(1);
     }
 
-    void SetLayout(int n)
+    void SetLayout(int n, bool rows2 = false)
     {
-        layout = n;
-        L1.IsChecked = n == 1; L2.IsChecked = n == 2; L4.IsChecked = n == 4;
-        LayoutIc.Text = n == 1 ? "▢" : n == 2 ? "◫" : "⊞"; // icône de la vue en cours (3.99.3)
+        layout = n; stacked = n == 2 && rows2;
+        LayoutIc.Content = LayoutIcon(LayoutKey); // icône de la vue en cours (3.99.3)
         Panes.RowDefinitions.Clear(); Panes.ColumnDefinitions.Clear();
-        var cols = n == 1 ? 1 : 2; var rows = n == 4 ? 2 : 1;
+        var cols = n == 1 || stacked ? 1 : 2; var rows = n == 4 || stacked ? 2 : 1;
         for (var c = 0; c < cols; c++) Panes.ColumnDefinitions.Add(new ColumnDefinition());
         for (var r = 0; r < rows; r++) Panes.RowDefinitions.Add(new RowDefinition());
         if (activePane >= n) activePane = 0;
@@ -553,12 +553,32 @@ public partial class MainWindow : Window
         }
         RenderPanes();
     }
-    void OnLayout(object sender, RoutedEventArgs e) => SetLayout(int.Parse((string)((FrameworkElement)sender).Tag));
-    // disposition (3.99.3) : le bouton ouvre ses choix sous lui, aligné à droite
+    string LayoutKey => layout == 1 ? "1" : layout == 4 ? "4" : stacked ? "2r" : "2c";
+    // icône d'une disposition (comme l'app web) : cadre arrondi, séparation verticale, horizontale ou les deux
+    static UIElement LayoutIcon(string key)
+    {
+        var c = new Canvas { Width = 16, Height = 16 };
+        System.Windows.Shapes.Shape Add(System.Windows.Shapes.Shape s) { s.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Fg"); s.StrokeThickness = 1.4; c.Children.Add(s); return s; }
+        var frame = Add(new System.Windows.Shapes.Rectangle { Width = 13, Height = 13, RadiusX = 2, RadiusY = 2 }); Canvas.SetLeft(frame, 1.5); Canvas.SetTop(frame, 1.5);
+        if (key is "2c" or "4") Add(new System.Windows.Shapes.Line { X1 = 8, Y1 = 1.5, X2 = 8, Y2 = 14.5 });
+        if (key is "2r" or "4") Add(new System.Windows.Shapes.Line { X1 = 1.5, Y1 = 8, X2 = 14.5, Y2 = 8 });
+        return c;
+    }
+    // disposition (3.99.3) : le bouton ouvre ses 4 choix sous lui, aligné à droite ; le choix en cours surligné
     void OnLayoutMenu(object sender, RoutedEventArgs e)
     {
-        var m = BtnLayout.ContextMenu; m.PlacementTarget = BtnLayout; m.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-        m.HorizontalOffset = BtnLayout.ActualWidth - 200; m.MinWidth = 200; m.IsOpen = true;
+        var m = new ContextMenu { PlacementTarget = BtnLayout, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, MinWidth = 230 };
+        foreach (var (key, label) in new[] { ("1", "Une session"), ("2c", "Deux côte à côte"), ("2r", "Deux l’une sous l’autre"), ("4", "Quatre (2×2)") })
+        {
+            var on = key == LayoutKey;
+            var mi = new MenuItem { Header = label, Icon = LayoutIcon(key), FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, Padding = new Thickness(6, 6, 6, 6) };
+            if (on) mi.SetResourceReference(BackgroundProperty, "Sel");
+            System.Windows.Automation.AutomationProperties.SetName(mi, label + (on ? " (en cours)" : ""));
+            mi.Click += (_, _) => SetLayout(key == "1" ? 1 : key == "4" ? 4 : 2, key == "2r");
+            m.Items.Add(mi);
+        }
+        m.Loaded += (_, _) => m.HorizontalOffset = BtnLayout.ActualWidth - m.ActualWidth;
+        m.IsOpen = true;
     }
 
     void RenderPanes()
@@ -568,8 +588,8 @@ public partial class MainWindow : Window
         {
             var on = i < layout;
             paneBoxes[i].Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-            Grid.SetColumn(paneBoxes[i], layout == 1 ? 0 : i % 2);
-            Grid.SetRow(paneBoxes[i], layout == 4 ? i / 2 : 0);
+            Grid.SetColumn(paneBoxes[i], layout == 1 || stacked ? 0 : i % 2);
+            Grid.SetRow(paneBoxes[i], layout == 4 ? i / 2 : stacked ? i : 0);
             paneHeads[i].Visibility = layout == 1 ? Visibility.Collapsed : Visibility.Visible;
             var id = on ? panes[i] : null;
             if (paneHosts[i].Content is TermBox old && (id == null || !terms.TryGetValue(id, out var t) || t.Box != old)) paneHosts[i].Content = null;

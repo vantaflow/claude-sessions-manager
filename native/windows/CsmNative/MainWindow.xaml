@@ -172,15 +172,8 @@
               <!-- disposition (3.99.3) : une icône, la vue en cours, qui ouvre les choix -->
               <Button x:Name="BtnLayout" Style="{StaticResource BarIcon}" Width="44" Margin="0,0,8,0" Click="OnLayoutMenu" ToolTip="Disposition des panneaux"
                       AutomationProperties.Name="Disposition des panneaux">
-                <Button.ContextMenu>
-                  <ContextMenu Placement="Bottom">
-                    <MenuItem x:Name="L1" Header="Une session" Tag="1" Click="OnLayout" IsCheckable="False"/>
-                    <MenuItem x:Name="L2" Header="Deux côte à côte" Tag="2" Click="OnLayout" IsCheckable="False"/>
-                    <MenuItem x:Name="L4" Header="Quatre (2×2)" Tag="4" Click="OnLayout" IsCheckable="False"/>
-                  </ContextMenu>
-                </Button.ContextMenu>
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock x:Name="LayoutIc" Text="▢" FontFamily="Segoe UI Symbol" FontSize="14" VerticalAlignment="Center"/>
+                  <ContentControl x:Name="LayoutIc" Width="16" Height="16" VerticalAlignment="Center" Focusable="False"/>
                   <TextBlock Text="&#xE70D;" FontSize="8" Opacity="0.55" Margin="4,1,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
