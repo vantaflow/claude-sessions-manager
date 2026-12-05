@@ -50,7 +50,7 @@ public partial class MainWindow : Window
             live.LiveFilteringProperties.Add(nameof(SessionItem.Status)); live.LiveFilteringProperties.Add(nameof(SessionItem.Alive));
         }
         List.ItemsSource = view;
-        tray = new Tray(this, () => { quitting = true; Close(); });
+        tray = new Tray(this, () => { quitting = true; Updater.InstallOnExit(); Close(); }); // Quitter : une mise à jour prête s'installe
         Loaded += async (_, _) => await Start();
         Closing += (_, e) => { if (!quitting) { e.Cancel = true; Hide(); tray.Hint(); } }; // fermer la fenêtre : l'app reste dans la zone de notification
         Closed += async (_, _) => { tray.Dispose(); await server.DisposeAsync(); };
@@ -244,7 +244,7 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- mise à jour de l'app native
-    internal void OfferUpdate(string version) { BtnUpdate.Content = $"Mettre à jour (version {version})"; BtnUpdate.Visibility = Visibility.Visible; tray.Toast("Claude Sessions", $"La version {version} est prête : clique « Mettre à jour »."); }
+    internal void OfferUpdate(string version) { BtnUpdate.Content = $"Redémarrer pour installer la {version}"; BtnUpdate.Visibility = Visibility.Visible; tray.Toast("Claude Sessions", $"La version {version} est prête : elle s'installera toute seule dès que la fenêtre sera en arrière-plan, ou en quittant l'application."); }
     async void OnUpdate(object sender, RoutedEventArgs e) { BtnUpdate.IsEnabled = false; BtnUpdate.Content = "Téléchargement…"; await Updater.Install(this); BtnUpdate.IsEnabled = true; }
     internal void QuitForUpdate() { quitting = true; Close(); }
 
