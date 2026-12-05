@@ -90,7 +90,7 @@
               <StackPanel x:Name="ExtList"/>
             </StackPanel>
           </Border>
-          <ListBox x:Name="List" Background="Transparent" BorderThickness="0" Margin="8,0" SelectionChanged="OnSelect"
+          <ListBox x:Name="List" Background="Transparent" BorderThickness="0" Margin="8,0" SelectionChanged="OnSelect" MouseDoubleClick="OnListDouble"
                    VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled" ContextMenuOpening="OnMenu">
             <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
@@ -161,6 +161,17 @@
                   <StackPanel>
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Num}" Foreground="{DynamicResource Muted}" FontSize="11" Margin="6,0,0,0"/>
+                  <!-- crayon au survol de la ligne (comme .acts .ren de l'app web) -->
+                  <Button DockPanel.Dock="Right" Content="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Width="20" Height="18" Padding="0" Margin="4,0,0,0" Click="OnRowRename" ToolTip="Renommer" AutomationProperties.Name="Renommer" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Muted}" Cursor="Hand">
+                    <Button.Style>
+                      <Style TargetType="Button">
+                        <Setter Property="Opacity" Value="0"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter Property="Opacity" Value="1"/></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Button.Style>
+                  </Button>
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Badges}" Foreground="{DynamicResource Muted}" FontSize="11" Margin="6,0,0,0"/>
                       <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>

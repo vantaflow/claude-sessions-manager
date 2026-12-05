@@ -202,6 +202,7 @@ public partial class MainWindow : Window
             StatusText.Text = "";
             await LoadQuota();
             _ = SyncLoop();
+            _ = LoadSyncMachine();
             var st = await server.Api(HttpMethod.Get, "/api/settings");
             ApplySettings(st);
             _ = ExternalLoop();
