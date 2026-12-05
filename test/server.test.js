@@ -1117,7 +1117,12 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
     wss.handleUpgrade(q, sock, head, ws => { const l = { ws, key, client: q.headers['x-csm-client'] || '', msgs: [] }; ws.on('message', m => l.msgs.push(String(m))); lives.push(l); });
   });
   const close = srv.close.bind(srv);
-  srv.close = cb => { for (const l of lives) l.ws.terminate(); wss.close(); return close(cb); };
+  // fermeture du faux serveur en fin de test : les connexions encore ouvertes par CSM (temps réel, requête de synchro
+  // en cours) sont coupées ; leur « ECONNRESET » est attendu et ne doit pas faire échouer le test suivant
+  const socks = new Set();
+  srv.on('connection', s => { socks.add(s); s.on('error', () => { }); s.on('close', () => socks.delete(s)); });
+  srv.on('clientError', (_, s) => { try { s.destroy(); } catch { } });
+  srv.close = cb => { for (const l of lives) { try { l.ws.on?.('error', () => { }); l.ws.terminate(); } catch { } } wss.close(); for (const s of socks) s.destroy(); return close(cb); };
   const { openJson } = require('../lib/sync');
   const rowsOf = k => spaces.get(idOf(k)) || new Map();
   return new Promise(res => srv.listen(0, '127.0.0.1', () => res({

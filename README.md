@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.41** : publication réparée (test de synchro) ; reprend les 3.99.39 et 3.99.40.
 - **3.99.40** : app native : focus dans le terminal dès qu'on choisit une session.
 - **3.99.39** : ouverture toujours sur « En cours ».
 - **3.99.38** : app native : barre latérale compacte lisible (initiales, bouton de mise à jour).
