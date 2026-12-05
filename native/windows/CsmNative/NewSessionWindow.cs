@@ -145,12 +145,13 @@ public sealed class NewSessionWindow : Window
             try
             {
                 await LoadTemplates();
-                if (preset != null) { tplSel = (string?)preset["id"] ?? ""; ApplyTemplate(preset); RenderCards(); } // modèle choisi dans la palette (openNew(x))
-                var st =await main.server.Api(HttpMethod.Get, "/api/settings");
+                var st = await main.server.Api(HttpMethod.Get, "/api/settings");
                 model.SelectedIndex = Math.Max(0, Array.IndexOf(Models, (string?)st?["defaultModel"] ?? "opus"));
                 mode.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, (string?)st?["defaultMode"] ?? ""));
                 worktree.IsChecked = (bool?)st?["worktreeDefault"] == true;
                 remote.IsChecked = (bool?)st?["remoteAll"] == true;
+                // modèle choisi dans la palette ou Réglages › Modèles › Lancer (openNew(x)) : après les valeurs par défaut
+                if (preset != null) { tplSel = (string?)preset["id"] ?? ""; ApplyTemplate(preset); RenderCards(); }
             }
             catch { }
         };

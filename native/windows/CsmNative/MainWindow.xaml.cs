@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         UiState.Load(server.Port);
+        termMode = new(UiState.List("termMode").OfType<string>());
         // état de la dernière fois, lu avant que la disposition par défaut ne l'écrase
         savedLayout = UiState.Str("layout"); savedPanes = UiState.List("panes"); savedActive = UiState.Int("activePane"); savedFilter = UiState.Str("filter");
         InitializeComponent();
@@ -266,7 +267,9 @@ public partial class MainWindow : Window
 
     // Sessions verrouillées déverrouillées dans cette fenêtre ; sessions d'extension affichées en mode « Affichage »
     internal readonly HashSet<string> unlocked = [];
-    internal readonly HashSet<string> viewMode = [];
+    // session d'une extension : Affichage par défaut, Terminal si choisi (mémorisé par session, comme csm.view.<id>)
+    HashSet<string> termMode = [];
+    internal bool InView(string id) => !termMode.Contains(id);
     void OnRaw(JsonObject m)
     {
         switch ((string?)m["t"])
@@ -301,6 +304,14 @@ public partial class MainWindow : Window
                 break;
             case "view":
                 foreach (var h in paneHosts) if (h.Content is ExtensionView ev && ev.Id == (string?)m["id"]) _ = ev.Load();
+                break;
+            case "quotastop": // session mise en pause par son plafond de quota (comme quotastop.js)
+                if (items.FirstOrDefault(x => x.Id == (string?)m["id"]) is { } qs)
+                {
+                    var body = $"Quota {m["quota"]} : {m["pct"]} %" + ((bool?)m["resume"] == true ? " — reprise automatique à la réinitialisation" : " — « Reprendre » pour continuer");
+                    ShowToast($"{qs.Name} : en pause (plafond de quota)");
+                    AlertUser(qs, "en pause (plafond de quota)", body);
+                }
                 break;
             case "settings": // réglages changés ailleurs (autre fenêtre, autre machine) : appliqués ici (comme l'app web)
                 if (m["settings"] is JsonObject ns)
@@ -355,7 +366,8 @@ public partial class MainWindow : Window
     void OnViewMode(object sender, RoutedEventArgs e)
     {
         if (Current is not { } it) return;
-        if (!viewMode.Add(it.Id)) viewMode.Remove(it.Id);
+        if (!termMode.Add(it.Id)) termMode.Remove(it.Id);
+        UiState.Set("termMode", new JsonArray(termMode.Select(x => (JsonNode?)x).ToArray()));
         RenderPanes();
     }
     void OnAttention(object sender, RoutedEventArgs e) => AttentionWindow.Open(this);
@@ -846,7 +858,7 @@ public partial class MainWindow : Window
             if (panes[i] is not { } id) { paneHosts[i].Content = null; continue; }
             var it = items.FirstOrDefault(x => x.Id == id);
             if (it?.Locked == true && !unlocked.Contains(id)) { if (paneHosts[i].Content is not LockView lv || lv.Id != id) paneHosts[i].Content = new LockView(this, it); }
-            else if (viewMode.Contains(id) && it?.Data["typeInfo"] is JsonObject) { if (paneHosts[i].Content is not ExtensionView ev || ev.Id != id) paneHosts[i].Content = new ExtensionView(this, it); }
+            else if (InView(id) && it?.Data["typeInfo"] is JsonObject) { if (paneHosts[i].Content is not ExtensionView ev || ev.Id != id) paneHosts[i].Content = new ExtensionView(this, it); }
             else paneHosts[i].Content = BoxFor(id);
         }
         RenderPaneHeaders();
@@ -954,7 +966,7 @@ public partial class MainWindow : Window
         BtnPause.IsEnabled = it?.Alive == true;
         BtnDesign.Visibility = it != null && designUrls.ContainsKey(it.Id) ? Visibility.Visible : Visibility.Collapsed;
         BtnView.Visibility = it?.Data["typeInfo"] is JsonObject ? Visibility.Visible : Visibility.Collapsed;
-        BtnView.IsChecked = it != null && viewMode.Contains(it.Id);
+        BtnView.IsChecked = it != null && InView(it.Id);
         // icône de ce qu'on obtient au clic : terminal depuis l'affichage, affichage depuis le terminal
         BtnView.Content = BtnView.IsChecked == true ? "" : "";
         BtnView.ToolTip = BtnView.IsChecked == true ? "Afficher le terminal de la session" : "Afficher la vue de l'extension (Affichage)";
