@@ -99,6 +99,18 @@ function ensureTerm(id) {
   const thumbs = document.createElement('div');
   thumbs.className = 'thumbs'; thumbs.hidden = true;
   el.appendChild(thumbs);
+  // raccourci « tout en bas » : visible dès qu'on a remonté dans la conversation, ramène au dernier message
+  const down = document.createElement('button');
+  down.type = 'button'; down.className = 'toBottom'; down.hidden = true;
+  // « t » (traduction) est masqué ici par une variable locale déclarée plus bas : fonction globale
+  down.title = globalThis.t ? globalThis.t('Tout en bas (dernier message)') : 'Tout en bas (dernier message)';
+  down.setAttribute('aria-label', down.title);
+  down.innerHTML = '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+  down.onclick = () => { term.scrollToBottom(); term.focus(); down.hidden = true; };
+  el.appendChild(down);
+  const syncDown = () => { const b = term.buffer.active; down.hidden = b.viewportY >= b.baseY; };
+  term.onScroll(syncDown);
+  term.onWriteParsed?.(syncDown);
   // clic / focus dans un panneau de la vue partagée : ce panneau devient le panneau actif
   term.textarea?.addEventListener('focus', () => {
     const i = panes.indexOf(id);

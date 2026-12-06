@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.49] — 2026-12-06
+### Ajouté
+- Terminal : bouton « ↓ tout en bas » en bas à droite, visible dès qu'on remonte dans la conversation ; un clic ramène au dernier message.
+
 ## [3.99.48] — 2026-12-05
 ### Amélioré (app native Windows)
 - Démarrage après une mise à jour plus rapide : le serveur embarqué de la nouvelle version est extrait dès le téléchargement, en arrière-plan (avant : à la première ouverture, une vingtaine de secondes avec l'examen de l'antivirus).

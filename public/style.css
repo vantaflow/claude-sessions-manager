@@ -996,3 +996,7 @@ dialog.settings { height: min(760px, calc(100vh - 32px)); max-height: none; }
 }
 /* Mémoire : la zone de recherche n'est plus en haut de la page ; elle ne remonte plus sur la carte Mémoire IA (3.98.7) */
 #dlgSettings .setCard.memChoice + .memTop { margin-top: 0; padding-top: 6px; }
+/* raccourci « tout en bas » d'un terminal remonté dans la conversation */
+.term .toBottom { position: absolute; right: 18px; bottom: 14px; z-index: 6; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--line2, var(--line)); background: var(--panel2); color: var(--fg); box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
+.term .toBottom:hover { border-color: var(--accent); color: var(--accent); }
+.term .toBottom[hidden] { display: none; }

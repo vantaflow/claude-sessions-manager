@@ -504,7 +504,7 @@ const EN = {
   'Le serveur tourne': 'The server is running', 'la version': 'version', 'une ancienne version': 'an old version', 'application': 'app',
   'certaines fonctions ne marchent pas. Redémarrer le relance avec le bon code ; les sessions ouvertes reviennent toutes seules.': 'some features don’t work. Restarting relaunches it with the right code; open sessions come back on their own.',
   'Commande': 'Command', 'Redémarrage…': 'Restarting…', 'Le serveur ne redémarre pas — voir le journal': 'The server won’t restart — see the log',
-  'Ramener': 'Bring', 'sessions dans csm': 'sessions into csm', 'sessions travaillent': 'sessions are working', 'Cette session travaille': 'This session is working',
+  'Ramener': 'Bring', 'Tout en bas (dernier message)': 'To the bottom (latest message)', 'sessions dans csm': 'sessions into csm', 'sessions travaillent': 'sessions are working', 'Cette session travaille': 'This session is working',
   'en ce moment : « Déplacer » l’arrête dans le terminal, puis la tâche reprend toute seule dans csm. « Copier » ne l’interrompt pas.': 'right now: “Move” stops it in the terminal, then the task resumes on its own in csm. “Copy” doesn’t interrupt it.',
   'Cliquer pour la ramener dans csm': 'Click to bring it into csm', 'prête': 'ready',
   'Envoi de': 'Sending', 'fichiers': 'files', 'fichiers ajoutés': 'files added', 'Échec': 'Failed', 'Sélecteur indisponible': 'Picker unavailable', 'Renommage impossible': 'Rename failed',
