@@ -574,6 +574,23 @@ public sealed class SettingsWindow : Screen
         restart.HorizontalAlignment = HorizontalAlignment.Left; restart.Margin = new Thickness(0, 10, 0, 0);
         sep.Click += (_, _) => { NativeConfig.SeparateAccount = sep.IsChecked == true; hint.Text = "Pris en compte au prochain démarrage du moteur : « Redémarrer le moteur du natif »."; };
         p.Children.Add(sep); p.Children.Add(restart); p.Children.Add(hint);
+        // Windows plus fluide : exclusions de l'antivirus Defender (lib/windefender.js), avec l'autorisation de Windows
+        var defTitle = new TextBlock { Text = "WINDOWS : PLUS FLUIDE", FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 6) }; defTitle.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        var defHint = Ui.Hint("L’antivirus Defender examine chaque programme que lancent CSM et Claude Code, et chaque fichier qu’ils lisent ou écrivent : c’est ce qui ralentit le plus sous Windows. Windows demande ton autorisation (administrateur).");
+        var defState = Ui.Hint("");
+        var def = Ui.Btn("Exclure CSM et Claude Code de l’examen de l’antivirus…", async (_, _) =>
+        {
+            defState.Text = "Autorise la demande de Windows (fenêtre administrateur)…";
+            try
+            {
+                var r = await main.server.Api(HttpMethod.Post, "/api/win/defender");
+                defState.Text = (bool?)r?["ok"] == true ? "Exclusions ajoutées : CSM et Claude Code ne sont plus ralentis par l’antivirus." : $"Non fait : {(string?)r?["error"]}";
+            }
+            catch (Exception e) { defState.Text = e.Message; }
+        });
+        def.HorizontalAlignment = HorizontalAlignment.Left; def.Margin = new Thickness(0, 8, 0, 0);
+        foreach (var e in new UIElement[] { defTitle, defHint, def, defState }) p.Children.Add(e);
+        _ = Task.Run(async () => { try { var d = await main.server.Api(HttpMethod.Get, "/api/win/defender"); if (d?["doneAt"] is JsonValue v && v.TryGetValue<double>(out var ms) && ms > 0) await Dispatcher.InvokeAsync(() => defState.Text = $"Exclusions ajoutées le {DateTimeOffset.FromUnixTimeMilliseconds((long)ms).LocalDateTime:g}."); } catch { } });
         return SettingsParts.CardOf(p);
     }
     // Diagnostic (loadDiag de l'app web) : rapport lisible, Actualiser, Copier pour une issue GitHub

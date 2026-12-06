@@ -238,6 +238,9 @@ function createWindow({ hidden = false } = {}) {
   win = new BrowserWindow({
     x: st.x, y: st.y, width: st.width || 1400, height: st.height || 900, minWidth: 760, minHeight: 480,
     title: 'Claude Sessions', icon: ICON, show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#16181c' : '#f4f1ec', autoHideMenuBar: true,
+    // Windows : barre de titre fondue dans la barre de l'app (boutons Réduire / Agrandir / Fermer dessinés par Windows
+    // dans la barre de session, à ses couleurs, mises à jour par la page : csm:titlebar)
+    ...(IS_WIN ? { titleBarStyle: 'hidden', titleBarOverlay: { color: nativeTheme.shouldUseDarkColors ? '#16181c' : '#f4f1ec', symbolColor: nativeTheme.shouldUseDarkColors ? '#e8e6e3' : '#1f1d1a', height: 46 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
@@ -452,6 +455,13 @@ function registerIpc() {
     for (const k of Object.keys(prefs)) if (typeof p[k] === 'boolean') prefs[k] = p[k];
   });
   ipcMain.on('csm:focus', e => { if (trusted(e)) showWindow(); });
+  // couleurs et hauteur de la barre de titre (Windows) : celles de la barre de l'app, suivies au changement de thème
+  ipcMain.on('csm:titlebar', (e, o) => {
+    if (!trusted(e) || !IS_WIN || !win || win.isDestroyed() || !o || typeof o !== 'object') return;
+    const col = v => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
+    const h = Math.round(Number(o.height));
+    try { win.setTitleBarOverlay({ color: col(o.color), symbolColor: col(o.symbolColor), ...(h >= 28 && h <= 80 ? { height: h } : {}) }); } catch { }
+  });
   ipcMain.on('csm:pilot-origin', (e, origin) => { if (trusted(e) && typeof origin === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(origin)) pilotAllowed = origin; });
   // pas d'icône dans la zone de notification (création impossible) : réduite dans la barre des tâches plutôt que rien
   ipcMain.on('csm:to-tray', e => { if (!trusted(e)) return; if (tray) toTray(true); else if (win && !win.isDestroyed()) win.minimize(); });

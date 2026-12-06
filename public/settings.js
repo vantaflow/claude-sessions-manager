@@ -711,3 +711,26 @@
   }
   window.addEventListener('csm:ready', () => setTimeout(aiWelcome, 2500));
 })();
+
+// Windows : exclusions Defender (lib/windefender.js), proposées dans Réglages › Général
+(() => {
+  const box = document.querySelector('#winPerf'), btn = document.querySelector('#winDefBtn'), st = document.querySelector('#winDefState');
+  if (!box || !btn) return;
+  const show = d => {
+    box.hidden = !d.supported;
+    st.textContent = d.doneAt ? `${t('Exclusions ajoutées le')} ${new Date(d.doneAt).toLocaleString()}.` : '';
+    btn.title = [...(d.paths || []), ...(d.procs || [])].join('\n');
+  };
+  const load = () => api('GET', '/api/win/defender').then(show).catch(() => { });
+  document.querySelector('#dlgSettings')?.addEventListener('focusin', () => { if (!load.at || Date.now() - load.at > 10000) { load.at = Date.now(); load(); } });
+  load();
+  btn.onclick = async () => {
+    btn.disabled = true; st.textContent = t('Autorise la demande de Windows (fenêtre administrateur)…');
+    try {
+      const r = await api('POST', '/api/win/defender');
+      if (r.ok) { toast(t('Exclusions ajoutées : CSM et Claude Code ne sont plus ralentis par l’antivirus')); load(); }
+      else st.textContent = `${t('Non fait')} : ${t(r.error || '')}`;
+    } catch (e) { st.textContent = e.message; }
+    finally { btn.disabled = false; }
+  };
+})();

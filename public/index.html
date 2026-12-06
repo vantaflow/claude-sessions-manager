@@ -450,6 +450,12 @@
           <label class="check"><input type="checkbox" data-set="autoUpdate"> <span>Mises à jour automatiques</span></label>
           <label data-sub="1" class="check app-only"><input type="checkbox" data-set="autoRestart"> <span><b>Installer la mise à jour et redémarrer tout seul</b><small class="setHint">Fenêtre réduite, en arrière-plan ou après 5 min d'inactivité ; jamais pendant qu'une session travaille</small></span></label>
         </div>
+        <div class="setCard" id="winPerf" hidden>
+          <h3>Windows : plus fluide</h3>
+          <p class="hint">L’antivirus Defender examine chaque programme que lancent CSM et Claude Code, et chaque fichier qu’ils lisent ou écrivent : c’est ce qui ralentit le plus sous Windows. Exclure leurs dossiers et programmes de l’examen en temps réel rend l’app nettement plus fluide. Windows demande ton autorisation (administrateur).</p>
+          <button type="button" id="winDefBtn">Exclure CSM et Claude Code de l’examen de l’antivirus…</button>
+          <p class="hint" id="winDefState"></p>
+        </div>
       </section>
       <section data-st="sessions" hidden>
         <p class="setLead">Comment les nouvelles sessions démarrent et vivent.</p>

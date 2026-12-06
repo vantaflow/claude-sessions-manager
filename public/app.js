@@ -1749,3 +1749,25 @@ $('#btnStale').onclick = async () => {
   const ok = await window.csmNative.restartServer();
   if (!ok) { $('#btnStale').disabled = false; $('#btnStale').textContent = t('Redémarrer le serveur'); toast(t('Le serveur ne redémarre pas — voir le journal'), true); }
 };
+
+// ------------------------------------------------------------------ Windows : barre de titre fondue dans la barre de l'app
+// Les boutons Réduire / Agrandir / Fermer de Windows sont dessinés dans la barre de session (electron/main.js) : même
+// hauteur et mêmes couleurs que la barre, place réservée à droite, barre et en-tête de la liste servent de poignée.
+(() => {
+  if (window.csmNative?.platform !== 'win32' || !window.csmNative.setTitleBar) return;
+  document.body.classList.add('winTitle');
+  const bar = $('#bar');
+  const hex = c => { const m = String(c).match(/\d+(\.\d+)?/g); return m && m.length >= 3 ? '#' + m.slice(0, 3).map(x => Math.round(+x).toString(16).padStart(2, '0')).join('') : ''; };
+  let last = '';
+  const sync = () => {
+    if (!bar) return;
+    const cs = getComputedStyle(bar), bg = hex(cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.body).backgroundColor : cs.backgroundColor);
+    const o = { height: Math.round(bar.getBoundingClientRect().height), color: bg, symbolColor: hex(cs.color) };
+    const k = JSON.stringify(o); if (k === last) return; last = k;
+    window.csmNative.setTitleBar(o);
+  };
+  new ResizeObserver(() => requestAnimationFrame(sync)).observe(bar);
+  new MutationObserver(() => requestAnimationFrame(sync)).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+  new MutationObserver(() => requestAnimationFrame(sync)).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+  requestAnimationFrame(sync);
+})();

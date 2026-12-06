@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.52] — 2026-12-06
+### Amélioré (Windows)
+- Plus fluide : les hooks de Claude Code (un par action de Claude) passent par curl.exe, fourni avec Windows, au lieu de lancer Node à chaque fois ; le garde-fou des sessions partagées reste sur hook.js. Les fichiers écrits par Claude sont aussi transmis à l'analyse Sonar (le suivi ajouté en 3.99.46 ne les recevait pas).
+- Réglages › Général › « Windows : plus fluide » : exclure CSM et Claude Code de l'examen en temps réel de l'antivirus Defender (dossiers et programmes), avec l'autorisation administrateur de Windows ; aussi dans l'app native.
+- Fenêtre : barre de titre fondue dans la barre de l'app (boutons Réduire / Agrandir / Fermer dans la barre de session, à ses couleurs) ; la barre sert de poignée.
+
 ## [3.99.51] — 2026-12-06
 ### Ajouté
 - Connexion à Claude expirée : CSM lance le renouvellement tout seul ; le navigateur s'ouvre sur la page de Claude, il ne reste qu'à autoriser. Un essai abandonné n'est pas relancé avant 2 h. Réglage « Renouveler tout seul une connexion expirée » (Réglages › Quotas), actif par défaut.

@@ -125,6 +125,17 @@ function nodeRunner(script) {
   return `"${fwd(file)}"`;
 }
 const HOOK_RUNNER = nodeRunner('hook.js');
+const hookdata = require('./lib/hookdata');
+// Windows : hooks appelés par curl.exe (fourni avec Windows 10 et 11) au lieu de lancer Node à chaque action de Claude
+// (lancement de processus coûteux sous Windows, surtout avec l'antivirus). Le garde-fou des sessions partagées reste
+// sur hook.js (il demande à l'utilisateur si CSM ne répond pas). Sans curl : hook.js comme ailleurs.
+const CURL = process.env.CSM_HOOK_NODE === '1' ? '' // CSM_HOOK_NODE=1 : toujours hook.js ; CSM_HOOK_CURL=1 : curl partout (tests)
+  : IS_WIN ? (() => { const f = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe'); return fs.existsSync(f) ? f : ''; })()
+  : process.env.CSM_HOOK_CURL === '1' ? which('curl') || '' : '';
+const curlHook = (s, ev) => [{ hooks: [{ type: 'command', timeout: ev === 'idle' ? 600 : 15,
+  command: `"${fwd(CURL)}" -s -m ${ev === 'idle' ? 590 : 8} -X POST -H "X-CSM-Token: ${HOOK_TOKEN}" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${PORT}/api/hook/raw?id=${s.id}&e=${ev}" || exit 0` }] }];
+const hooksFor = s => (CURL && s ? { SessionStart: curlHook(s, 'start'), UserPromptSubmit: curlHook(s, 'working'), PreToolUse: curlHook(s, 'working'),
+  Notification: curlHook(s, 'attention'), Stop: curlHook(s, 'idle'), SessionEnd: curlHook(s, 'end') } : null);
 // fin de tour (idle) : jusqu'à 10 min, le temps d'une analyse Sonar (lib/sonar.js) ; réponse immédiate sinon
 const hookCmd = (ev) => [{ hooks: [{ type: 'command', command: `${HOOK_RUNNER} ${ev}`, timeout: ev === 'idle' ? 600 : 15 }] }];
 // garde-fou des sessions partagées avec un contact (3.96, lib/salons.js collabGuard) : chaque outil est soumis à CSM,
@@ -426,12 +437,13 @@ const DARIJA_VERBS = [
   "Dreb l hdid ma hdou skhoun",
   "Li darha bidih yfekha b snih",
 ];
-function sessionSettings(withStatusLine, collab = false) {
+function sessionSettings(withStatusLine, collab = false, s = null) {
   const st = ctx.getSettings?.() || {};
   const engine = st.memoryEngine || 'native';
   // RTK (lib/rtk.js) : hook « rtk hook claude » sur les commandes Bash, en plus de ceux de CSM
   const rtk = ctx.rtkHooks?.() || [];
-  const o = { hooks: rtk.length ? { ...HOOKS, PreToolUse: [...HOOKS.PreToolUse, ...rtk] } : HOOKS };
+  const base = hooksFor(s) || HOOKS; // Windows : hooks par curl, propres à la session
+  const o = { hooks: rtk.length ? { ...base, PreToolUse: [...base.PreToolUse, ...rtk] } : base };
   if (collab) o.hooks = { ...o.hooks, PreToolUse: [GUARD_HOOK, ...o.hooks.PreToolUse] };
   if (withStatusLine) o.statusLine = withStatusLine === 'relay' ? STATUS_RELAY : STATUS_LINE;
   // claude-mem : coupé pour les sessions de l'app quand la mémoire IA est active (lib/memai)
@@ -473,7 +485,7 @@ function userHasStatusLine(cwd) {
   return files.some(f => { try { return !!JSON.parse(fs.readFileSync(f, 'utf8')).statusLine; } catch { return false; } });
 }
 const collabOf = s => !!ctx.salonsOf?.(s.id)?.length; // session partagée avec un contact : garde-fous (lib/salons.js)
-const settingsFor = s => sessionSettings(userHasStatusLine(s.cwd) ? 'relay' : ctx.getSettings?.().statusLine !== false, collabOf(s));
+const settingsFor = s => sessionSettings(userHasStatusLine(s.cwd) ? 'relay' : ctx.getSettings?.().statusLine !== false, collabOf(s), s);
 
 // ---------------------------------------------------------------- sessions gérées
 const STORE = path.join(DATA, 'sessions.json');
@@ -1190,6 +1202,8 @@ function hostOk(req) {
   return h === `127.0.0.1:${PORT}` || h === `localhost:${PORT}`;
 }
 
+// réponse JSON (nommée ainsi pour la route des hooks, où « json » est remplacé pour la variante curl)
+const jsonReply = (res, code, body) => json(res, code, body);
 function json(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -1262,7 +1276,7 @@ const server = http.createServer(async (req, res) => {
   if (!p.startsWith('/api/')) { res.writeHead(404); return res.end(); }
   const tk = String(req.headers['x-csm-token'] || '');
   // jeton des hooks : le hook, et la lecture de la mémoire IA par le serveur MCP csm-memoire (lib/memai/mcp.js)
-  const hookOk = p === '/api/hook' || (req.method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p))
+  const hookOk = p === '/api/hook' || p === '/api/hook/raw' || (req.method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p))
     || (req.method === 'GET' && p === '/api/peers') || (req.method === 'POST' && p === '/api/peers/wake')
     || (req.method === 'GET' && p === '/api/salons/mine') || (req.method === 'POST' && p === '/api/salons/send') // salons entre utilisateurs (lib/salons.js); // sessions entre elles (lib/peers.js)
     || (req.method === 'POST' && p === '/api/vault/from-session') // outil `coffre` : ajout d'un secret donné dans la session, jamais de lecture (lib/vault)
@@ -1293,8 +1307,14 @@ const server = http.createServer(async (req, res) => {
       const file = await saveUpload(req, String(req.headers['x-filename'] || ''));
       return json(res, 200, { path: file });
     }
-    if (p === '/api/hook' && req.method === 'POST') {
-      const { csm, event, data } = await readBody(req);
+    if ((p === '/api/hook' || p === '/api/hook/raw') && req.method === 'POST') {
+      // /api/hook/raw : hook appelé directement par curl (sans lancer Node, bien plus rapide sous Windows) ; l'entrée est
+      // celle de Claude Code, la réponse le texte qu'il attend sur la sortie du hook (même mise en forme que hook.js)
+      const rawHook = p === '/api/hook/raw';
+      const q = rawHook ? new URL(req.url, 'http://x').searchParams : null;
+      const { csm, event, data } = rawHook ? { csm: q.get('id'), event: q.get('e'), data: hookdata.shape(q.get('e'), await readBody(req)) } : await readBody(req);
+      // eslint-disable-next-line no-shadow
+      const json = rawHook ? (r, code, v) => { r.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); r.end(hookdata.output(event, v)); } : jsonReply;
       let hookOut = {};
       const s = sessions.get(csm);
       if (!s) return json(res, 404, {});
@@ -1656,7 +1676,8 @@ ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle
 // session lancée avec d'autres réglages que ceux qu'elle doit avoir maintenant (ex. garde-fous de collaboration, lib/salons.js)
 ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
-for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe']) {
+ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
+for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
   // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log

@@ -2208,6 +2208,29 @@ test('connexion Claude expirée : renouvellement lancé tout seul, pas relancé 
   }
 });
 
+test('Windows plus fluide : exclusions Defender proposées seulement sous Windows', async () => {
+  const d = await api('GET', '/api/win/defender');
+  assert.equal(d.supported, process.platform === 'win32');
+  if (process.platform !== 'win32') assert.equal((await req('POST', '/api/win/defender')).status, 400, 'pas hors Windows');
+});
+
+test('hooks : route directe (curl) au même format que hook.js', async () => {
+  const c = await wsClient();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'hook-direct' });
+  try {
+    await idle(S.id);
+    const tok = (await new Promise(r => { const t0 = Date.now(), f = () => { const m = /JETON:(\w+)/.exec(c.out[S.id] || ''); if (m) r(m[1]); else if (Date.now() - t0 < 10000) setTimeout(f, 100); else r(''); }; c.ws.send(JSON.stringify({ t: 'input', id: S.id, d: 'montre-jeton\r' })); f(); }));
+    assert.ok(tok, 'jeton des hooks');
+    const raw = (e, body) => fetch(`http://127.0.0.1:${PORT}/api/hook/raw?id=${S.id}&e=${e}`, { method: 'POST', headers: { 'X-CSM-Token': tok, 'Content-Type': 'application/json', Host: `127.0.0.1:${PORT}` }, body: JSON.stringify(body) });
+    const w = await raw('working', { session_id: 'x', tool_name: 'Edit', tool_input: { file_path: path.join(WORK, 'a.txt'), new_string: 'secret' } });
+    assert.equal(w.status, 200); assert.equal(await w.text(), '', 'rien à dire pendant le travail');
+    assert.equal((await api('GET', '/api/sessions')).find(x => x.id === S.id).status, 'working');
+    const i = await raw('idle', { session_id: 'x' });
+    assert.equal(i.status, 200);
+    await waitFor(async () => (await api('GET', '/api/sessions')).find(x => x.id === S.id).status === 'idle', 5000, 'prête après la fin de tour');
+  } finally { await api('DELETE', `/api/sessions/${S.id}`).catch(() => { }); c.ws.close(); }
+});
+
 test('RTK fourni avec CSM : hook et PATH dans toutes les sessions (anciennes comprises), sauf réglage coupé ou hook de l’utilisateur', async () => {
   const dir = path.join(TMP, 'rtk-bin'), bin = path.join(dir, process.platform === 'win32' ? 'rtk.cmd' : 'rtk');
   fs.mkdirSync(dir, { recursive: true });
