@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.50** : « Mon compte » s'ouvre directement sur ton espace.
 - **3.99.49** : bouton « tout en bas » dans le terminal.
 - **3.99.48** : app native : démarrage rapide après une mise à jour (serveur préparé dès le téléchargement).
 - **3.99.47** : app native : plus de fausse « mise à jour du serveur ».
