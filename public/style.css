@@ -1000,3 +1000,9 @@ dialog.settings { height: min(760px, calc(100vh - 32px)); max-height: none; }
 .term .toBottom { position: absolute; right: 18px; bottom: 14px; z-index: 6; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--line2, var(--line)); background: var(--panel2); color: var(--fg); box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
 .term .toBottom:hover { border-color: var(--accent); color: var(--accent); }
 .term .toBottom[hidden] { display: none; }
+/* Windows : barre de titre fondue (boutons de Windows dessinés à droite de la barre de session, environ 138 px) */
+body.winTitle #bar { padding-right: 150px; -webkit-app-region: drag; }
+body.winTitle #side header { -webkit-app-region: drag; }
+body.winTitle #bar :is(button, input, select, a, .name, .cwd, .qbadge, .branch, .sonarBadge, .stIc),
+body.winTitle #side header :is(button, input, select, a) { -webkit-app-region: no-drag; }
+body.winTitle .srvDown, body.winTitle .authBanner, body.winTitle #stale { padding-right: 150px; }
