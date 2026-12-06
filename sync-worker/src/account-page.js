@@ -351,5 +351,10 @@ document.addEventListener('click', async function (e) {
     await load();
   } catch (x2) { toast(x2.message, 'bad'); }
 });
-$('#code').focus();
+// ouverte depuis CSM (« Mon compte ») : le code arrive dans le fragment #code=… (jamais envoyé au serveur), effacé
+// aussitôt de l'adresse et de l'historique, puis l'espace s'ouvre tout seul
+var fromApp = (/^#code=([^&]+)$/.exec(location.hash) || [])[1];
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+if (fromApp) { try { $('#code').value = decodeURIComponent(fromApp); } catch (e) { } $('#loginForm').requestSubmit(); }
+else $('#code').focus();
 </script></body></html>`;

@@ -317,3 +317,12 @@
     renderSalon().catch(() => { });
   });
 })();
+
+// « Mon compte » : la page s'ouvre directement sur ton espace (code de synchro passé dans le fragment #code=…, jamais
+// envoyé au serveur, effacé aussitôt par la page). À distance ou sans synchro : page de connexion habituelle.
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('#coAccount, #accountLink');
+  if (!a || !a.href) return;
+  e.preventDefault();
+  api('GET', '/api/sync/account-link').then(r => window.open(r.url, '_blank', 'noopener')).catch(() => window.open(a.href, '_blank', 'noopener'));
+});
