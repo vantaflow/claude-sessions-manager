@@ -2189,6 +2189,25 @@ test('connexion Claude : expiration proche signalée, renouvellement depuis l’
   }
 });
 
+test('connexion Claude expirée : renouvellement lancé tout seul, pas relancé en boucle', async () => {
+  const f = path.join(HOME, '.claude', '.credentials.json');
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  const old = fs.existsSync(f) ? fs.readFileSync(f) : null;
+  try {
+    fs.writeFileSync(f, JSON.stringify({ claudeAiOauth: { accessToken: 'a', refreshToken: 'b', expiresAt: Date.now() - 3600e3, refreshTokenExpiresAt: Date.now() - 60e3 } }));
+    // simple lecture de l'état : la connexion est vue expirée, le renouvellement démarre sans clic
+    const st = await waitFor(async () => { const x = await api('GET', '/api/auth'); return x.expired && x.renewing && x.url && x; }, 10000, 'renouvellement automatique');
+    assert.match(st.url, /^https:\/\/claude\.com\/cai\/oauth\/authorize/);
+    await api('POST', '/api/auth/cancel');
+    await waitFor(async () => !(await api('GET', '/api/auth')).renewing, 10000, 'abandon');
+    // abandonné : pas relancé aussitôt (2 h d'attente)
+    await new Promise(r => setTimeout(r, 1500));
+    assert.equal((await api('GET', '/api/auth')).renewing, false, 'pas de boucle');
+  } finally {
+    if (old) fs.writeFileSync(f, old); else fs.rmSync(f, { force: true });
+  }
+});
+
 test('RTK fourni avec CSM : hook et PATH dans toutes les sessions (anciennes comprises), sauf réglage coupé ou hook de l’utilisateur', async () => {
   const dir = path.join(TMP, 'rtk-bin'), bin = path.join(dir, process.platform === 'win32' ? 'rtk.cmd' : 'rtk');
   fs.mkdirSync(dir, { recursive: true });

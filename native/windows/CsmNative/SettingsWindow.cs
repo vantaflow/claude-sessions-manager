@@ -60,6 +60,7 @@ public sealed class SettingsWindow : Screen
         ("Quotas", "File d’attente", "queueResumeAfterLimit", "Relancer les sessions coupées par la limite", "bool", "", "À la réinitialisation, elles reçoivent « continue »."),
         ("Quotas", "Connexion à Claude", "authReminder", "Prévenir avant l'expiration de la connexion à Claude", "bool", "", "Et la renouveler en un clic."),
         ("Quotas", "Connexion à Claude", "authWarnDays", "Prévenir combien de jours avant", "int", "1,30", ""),
+        ("Quotas", "Connexion à Claude", "authAutoRenew", "Renouveler tout seul une connexion expirée", "bool", "", "Le navigateur s’ouvre sur la page de Claude : il ne reste qu’à autoriser."),
 
         ("Synchronisation", "Quoi synchroniser", "syncTranscripts", "Conversations", "bool", "", "Historique et contexte, chiffrés."),
         ("Synchronisation", "Quoi synchroniser", "syncGroups", "Groupes", "bool", "", "Groupes vides compris, dans l'ordre."),
