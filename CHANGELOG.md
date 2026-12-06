@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.51] — 2026-12-06
+### Ajouté
+- Connexion à Claude expirée : CSM lance le renouvellement tout seul ; le navigateur s'ouvre sur la page de Claude, il ne reste qu'à autoriser. Un essai abandonné n'est pas relancé avant 2 h. Réglage « Renouveler tout seul une connexion expirée » (Réglages › Quotas), actif par défaut.
+
 ## [3.99.50] — 2026-12-06
 ### Ajouté
 - « Mon compte » (Réglages › Collaboration et Sécurité) s'ouvre directement sur ton espace, sans retaper le code de synchro : le code passe dans le fragment de l'adresse (#…), jamais envoyé au serveur, et la page l'efface aussitôt de l'adresse et de l'historique. Lien réservé à cette machine (pas en pilotage à distance).
