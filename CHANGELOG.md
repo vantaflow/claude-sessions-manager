@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.50] — 2026-12-06
+### Ajouté
+- « Mon compte » (Réglages › Collaboration et Sécurité) s'ouvre directement sur ton espace, sans retaper le code de synchro : le code passe dans le fragment de l'adresse (#…), jamais envoyé au serveur, et la page l'efface aussitôt de l'adresse et de l'historique. Lien réservé à cette machine (pas en pilotage à distance).
+
 ## [3.99.49] — 2026-12-06
 ### Ajouté
 - Terminal : bouton « ↓ tout en bas » en bas à droite, visible dès qu'on remonte dans la conversation ; un clic ramène au dernier message.
