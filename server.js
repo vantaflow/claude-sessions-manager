@@ -1690,7 +1690,7 @@ ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle
 ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
 ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
-for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender']) {
+for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
   // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log
@@ -1714,6 +1714,7 @@ async function shutdown() {
   shuttingDown = true;
   if (ctx.isWiping?.()) process.exit(0); // autodestruction : ni sauvegarde ni dernière synchro
   persist(); // avant de tuer : les sessions ouvertes seront restaurées au prochain démarrage
+  ctx.partyShutdown?.(); // débats du mode party en cours : mis en pause (lib/party.js)
   for (const s of sessions.values()) killSession(s);
   // fin des processus : la conversation est entièrement écrite avant l'envoi (≤ 3 s)
   for (let i = 0; i < 30 && [...sessions.values()].some(s => s.pty); i++) await new Promise(r => setTimeout(r, 100));
