@@ -2,6 +2,16 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.101.0] — 2026-12-08
+### Ajouté
+- Party mode : chaque débat est une entrée de la liste des sessions (état, groupe, menu clic droit) et s'ouvre dans la zone principale, à la place du terminal ; plus de fenêtre par-dessus l'app.
+- « Débattre de… » depuis une session en cours (menu de la session, palette, bouton de la barre) : sujet prérempli avec la sélection du terminal, dossier de la session ; le débat s'affiche sous la session et dans un onglet « Débat » de son panneau, et sa synthèse est envoyée à la session à la fin (case cochée par défaut ; session arrêtée ou en veille : bouton « Envoyer à la session »). Sessions verrouillées protégées.
+- Messages des agents et synthèse mis en forme (Markdown : titres, gras, listes, citations, code, liens), renvois « #n » cliquables, en-têtes lisibles ; rendu sûr et rapide même sur un texte piégé.
+- Pastille Sonar : le clic affiche le détail des problèmes restants (Claude les corrige seul en fin de tour), avec Copier et Relancer l'analyse.
+### Corrigé
+- Barre latérale : « Rechercher, agir… » sur une seule ligne ; bouton Party de la même taille que Skills.
+- Qualité (SonarCloud) : promesses non traitées et attente de boucle corrigées.
+
 ## [3.100.0] — 2026-12-07
 ### Ajouté
 - **Party mode** : des agents de Claude et de Mistral (Vibe) débattent d'un sujet sur un dossier, tour par tour (propositions, critique croisée avec objection argumentée, position finale), puis une synthèse neutre liste les accords, les désaccords et les risques ; alerte « consensus mou ». Tu peux écrire dans le débat à tout moment, mettre en pause, ajouter un tour, arrêter, et envoyer la synthèse à une session (sur ton clic). Réglages › Outils › Party mode ; palette, menu d'une session, bouton de la barre latérale.
