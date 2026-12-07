@@ -190,7 +190,8 @@
       return { key: li.dataset.key, ai: li.querySelector('[name=ai]').value, role, brief: li.querySelector('[name=brief]').value.trim() };
     });
   }
-  // estimation avant lancement : appels prévus (agents × tours + synthèse), cas courant et plafond (pire cas)
+  // estimation avant lancement : appels prévus (agents × tours + synthèse), cas courant et plafond (pire cas). Appel
+  // Claude sans état : ≈ 15 000 jetons comptés (prompt système et outils écrits dans le cache à chaque appel), approximatif.
   function estimate() {
     const f = $('#pt-new'), agents = readAgents(), rounds = Math.max(1, Math.min(10, Number(f.rounds.value) || 1));
     const nC = agents.filter(a => a.ai === 'claude').length, nV = agents.length - nC;
@@ -198,7 +199,7 @@
     const callsC = nC * rounds + (agents.length && !synthVibe ? 1 : 0), callsV = nV * rounds + (synthVibe ? 1 : 0);
     const cap = Number(f.claudeTokens.value) || 0;
     const parts = [];
-    if (callsC) parts.push(`${callsC} ${t('appels Claude')} (≈ ${kTok(Math.min(cap || Infinity, callsC * 8000))} ${t('jetons')} ; ${t('au pire')} ${kTok(cap)} : ${t('plafond, aucun appel au-delà')})`);
+    if (callsC) parts.push(`${callsC} ${t('appels Claude')} (≈ ${kTok(Math.min(cap || Infinity, callsC * 15000))} ${t('jetons')}, ${t('approximatif')} ; ${t('au pire')} ${kTok(cap)} : ${t('plafond, aucun appel au-delà')})`);
     if (callsV) parts.push(`${callsV} ${t('appels Mistral')} (0 $ ; ${t('au plus')} ${Number(f.vibeCalls.value) || 0} ${t('appels')})`);
     $('#ptEstimate').textContent = agents.length ? `${t('Estimation')} : ${parts.join(' · ')}` : t('Ajoute au moins un agent.');
     $('#ptStart').disabled = !agents.length;
@@ -236,11 +237,14 @@
     const f = e.target, agents = readAgents();
     if (agents.some(a => !a.role)) { $('#ptNewErr').textContent = t('Donne un nom à chaque rôle personnalisé.'); return; }
     $('#ptStart').disabled = true; $('#ptNewErr').textContent = '';
+    let d;
     try {
-      const d = await api('POST', '/api/party', { topic: f.topic.value.trim(), cwd: f.cwd.value.trim(), agents, rounds: Number(f.rounds.value),
+      d = await api('POST', '/api/party', { topic: f.topic.value.trim(), cwd: f.cwd.value.trim(), agents, rounds: Number(f.rounds.value),
         budget: { claudeTokens: Number(f.claudeTokens.value), vibeCalls: Number(f.vibeCalls.value), vibeSeconds: Number(f.vibeSeconds.value) } });
-      await openDebate(d.id);
-    } catch (err) { $('#ptNewErr').textContent = errMsg(err); } finally { $('#ptStart').disabled = false; }
+    } catch (err) { $('#ptNewErr').textContent = errMsg(err); $('#ptStart').disabled = false; return; }
+    // débat créé : jamais de seconde création depuis ce formulaire (bouton laissé désactivé) ; fil illisible → débat
+    // affiché quand même avec ce que POST a renvoyé, le fil arrive par la WebSocket
+    try { await openDebate(d.id); } catch (err) { showDebate(d, []); toast(errMsg(err), true); }
   };
 
   // ---------------------------------------------------------------- débats passés
@@ -249,7 +253,7 @@
     const ul = $('#ptPast');
     let list = [];
     try { list = await api('GET', '/api/party'); } catch (e) { ul.replaceChildren(el('li', { class: 'empty', text: errMsg(e) })); return; }
-    ul.replaceChildren(...(list.length ? list.map(x => el('li', { 'data-id': x.id, tabindex: '0', onclick: () => openDebate(x.id), onkeydown: e => { if (e.key === 'Enter') openDebate(x.id); } }, [
+    ul.replaceChildren(...(list.length ? list.map(x => el('li', { 'data-id': x.id, tabindex: '0', onclick: () => openPast(x.id), onkeydown: e => { if (e.key === 'Enter') openPast(x.id); } }, [
       el('b', { text: x.topic }),
       el('small', { text: `${new Date(x.createdAt).toLocaleString()} · ${phaseText({ phase: x.phase })} · ${t('tour')} ${x.round || 0}/${x.rounds || '?'} · ${x.cwd || ''}` }),
     ])) : [el('li', { class: 'empty', text: t('Aucun débat pour l\'instant.') })]));
@@ -262,11 +266,15 @@
     if (s.phase === 'done') return `${t('terminé')}${s.stopReason && STOP[s.stopReason] ? ` (${t(STOP[s.stopReason])})` : ''}`;
     return s.phase || '';
   }
+  const openPast = id => openDebate(id).catch(e => toast(errMsg(e), true));
   async function openDebate(id) {
     const r = await api('GET', `/api/party/${id}`);
-    cur = { id, d: r.debate, log: [], seen: new Set() };
+    showDebate(r.debate, r.log);
+  }
+  function showDebate(debate, log) {
+    cur = { id: debate.id, d: debate, log: [], seen: new Set() };
     $('#ptLog').replaceChildren();
-    for (const e of r.log) addEntry(e, false);
+    for (const e of log) addEntry(e, false);
     renderSynth();
     show('debate');
     renderState();

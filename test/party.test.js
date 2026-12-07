@@ -95,12 +95,14 @@ test('party adaptateurs : claudeArgs lecture seule, sans MCP ni réglages de l\'
 
 test('party adaptateurs : vibeArgs gratuit, lecture seule, arrêt avant l\'échéance de l\'appel', () => {
   const a = adapters.vibeArgs({ promptFile: 'p.txt', cwd: '/d', model: 'devstral', timeLimitS: 120, maxTurns: 4, outputDir: '/o' });
-  for (const x of ['--max-price', '0', '--trust', '--prompt-file', '--workdir', '--time-limit', '--max-turns', '--output-dir']) assert.ok(a.includes(x), x);
+  for (const x of ['--max-price', '0', '--prompt-file', '--workdir', '--time-limit', '--max-turns', '--output-dir']) assert.ok(a.includes(x), x);
+  assert.ok(!a.includes('--trust'), 'jamais --trust : la config de projet de Vibe (.vibe/) est ignorée');
   assert.equal(a[a.indexOf('--time-limit') + 1], '110');
   assert.equal(a[a.indexOf('--workdir') + 1], '/d');
   assert.equal(a[a.indexOf('--max-price') + 1], '0');
   const tools = a.flatMap((x, i) => x === '--enabled-tools' ? [a[i + 1]] : []);
   assert.deepEqual(tools, adapters.VIBE_READ_TOOLS);
+  assert.deepEqual(tools, ['read_file'], 'grep inconnu de Vibe en headless');
   assert.ok(!tools.some(t => /bash|powershell|write|edit|web|task/.test(t)));
   hasNone(a, ['-c', '--resume', '--continue']);
 });
@@ -119,7 +121,8 @@ test('party adaptateurs : run claude (faux CLI) → texte, jetons, cache, prompt
   const r = await adapters.run({ ai: 'claude', bin: fakeBin, args, promptFile: pf, cwd: dir, timeoutMs: 10000, env: fakeEnv('ok', { FAKE_PARTY_DUMP: dump }) });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.text, 'réponse claude');
-  assert.equal(r.tokensIn, 120); assert.equal(r.tokensOut, 40); assert.equal(r.cacheRead, 1000); assert.equal(r.cost, 0.01);
+  // entrée = input_tokens + cache_creation_input_tokens (écriture du cache facturée) ; lecture du cache à part
+  assert.equal(r.tokensIn, 150); assert.equal(r.tokensOut, 40); assert.equal(r.cacheRead, 1000); assert.equal(r.cost, 0.01);
   const d = JSON.parse(fs.readFileSync(dump, 'utf8'));
   assert.equal(d.prompt, 'Sujet : « café »');
   assert.equal(d.args[d.args.indexOf('--setting-sources') + 1], ''); // l'argument vide arrive bien au CLI
@@ -133,6 +136,33 @@ test('party adaptateurs : run vibe (faux CLI) → texte et jetons de export.json
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.text, 'réponse vibe');
   assert.equal(r.tokensIn, 100); assert.equal(r.tokensOut, 30); assert.equal(r.cost, 0);
+});
+
+test('party adaptateurs : Vibe, sortie vide avec le code 0 → échec expliqué (plafond de prix), raison de export.json', async () => {
+  const dir = tmp(), out = path.join(dir, 'out'), pf = path.join(dir, 'prompt.txt');
+  fs.writeFileSync(pf, 'bonjour');
+  const args = adapters.vibeArgs({ promptFile: pf, cwd: dir, timeLimitS: 60, maxTurns: 2, outputDir: out });
+  const r = await adapters.run({ ai: 'vibe', bin: fakeBin, args, cwd: dir, timeoutMs: 10000, env: fakeEnv('empty') });
+  assert.equal(r.ok, false); assert.equal(r.error, 'exit');
+  assert.match(r.text, /réponse vide \(plafond de prix atteint \? plan Mistral payant\)/);
+  assert.match(r.text, /max_price/); assert.equal(r.detail, r.text);
+});
+
+test('party adaptateurs : interruption (AbortSignal) → aborted, processus arrêté', async () => {
+  const dir = tmp(), beat = path.join(dir, 'beat.txt'), pf = path.join(dir, 'prompt.txt');
+  fs.writeFileSync(pf, 'x');
+  const ac = new AbortController();
+  const p = adapters.run({ ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), promptFile: pf, cwd: dir, timeoutMs: 20000, env: fakeEnv('slow', { FAKE_PARTY_BEAT: beat }), signal: ac.signal });
+  await new Promise(res => setTimeout(res, 400));
+  ac.abort();
+  const r = await p;
+  assert.equal(r.ok, false); assert.equal(r.error, 'aborted');
+  assert.ok(r.ms < 5000);
+  const size = fs.existsSync(beat) ? fs.statSync(beat).size : 0;
+  await new Promise(res => setTimeout(res, 300));
+  assert.equal(fs.existsSync(beat) ? fs.statSync(beat).size : 0, size, 'plus aucun battement');
+  // signal déjà interrompu : rien n'est lancé
+  assert.equal((await adapters.run({ ai: 'claude', bin: fakeBin, args: [], promptFile: pf, cwd: dir, env: fakeEnv('ok'), signal: ac.signal })).error, 'aborted');
 });
 
 test('party adaptateurs : accents intacts (octets décodés en UTF-8)', async () => {
@@ -198,7 +228,8 @@ test('party adaptateurs : Claude installé par npm seul (node.exe + cli.js, ou s
   assert.equal(adapters.resolveBin('claude', { env: {}, claudePath: () => node }), null); // cli.js inconnu
   assert.equal(adapters.resolveBin('claude', { env: {}, claudePath: () => String.raw`C:\npm\claude.cmd` }), null);
   assert.equal(adapters.resolveBin('claude', { env: {}, claudePath: () => String.raw`C:\npm\claude.BAT` }), null);
-  assert.deepEqual(adapters.resolveBin('claude', { env: { CSM_PARTY_CLAUDE: `"${node}" ${FAKE}` } }), { cmd: node, preArgs: [FAKE] });
+  // surcharge : chemin absolu existant (un chemin absent = CLI non installée, null)
+  assert.deepEqual(adapters.resolveBin('claude', { env: { CSM_PARTY_CLAUDE: `"${process.execPath}" ${FAKE}` } }), { cmd: process.execPath, preArgs: [FAKE] });
 });
 
 test('party adaptateurs : Claude sans fichier de prompt → exit explicite, sans lancer le CLI', async () => {
@@ -209,8 +240,9 @@ test('party adaptateurs : Claude sans fichier de prompt → exit explicite, sans
 });
 
 test('party adaptateurs : minimalEnv garde proxy, certificats et réglages de connexion de Claude', () => {
+  // USER / LOGNAME : trousseau macOS de Claude (sans eux, « Not logged in »)
   const keep = { http_proxy: 'a', HTTPS_PROXY: 'b', No_Proxy: 'c', NODE_EXTRA_CA_CERTS: 'd', CLAUDE_CONFIG_DIR: 'e', CLAUDE_CODE_GIT_BASH_PATH: 'f',
-    SystemRoot: 'g', TEMP: 'h', Path: 'i' };
+    SystemRoot: 'g', TEMP: 'h', Path: 'i', USER: 'j', LOGNAME: 'k' };
   const e = adapters.minimalEnv({ ...keep, GITHUB_TOKEN: 'x', CSM_SYNC_TOKEN: 'x', MY_PAT: 'x', ANTHROPIC_API_KEY_HELPER: 'x', HOOK_TOKEN: 'x' });
   assert.deepEqual(Object.keys(e).sort(), [...Object.keys(keep), 'PYTHONIOENCODING', 'PYTHONUTF8'].sort());
 });
@@ -388,38 +420,69 @@ test('party guardSettings : un seul hook PreToolUse Read|Grep|Glob, node absolu,
   if (process.platform === 'win32') assert.throws(() => guardSettings(R + '%PATH%', data));
 });
 
-test('party prepareVibeDir : copie filtrée, liens non suivis, limites', (t) => {
+test('party prepareVibeDir : copie filtrée, liens non suivis, limites', async (t) => {
   const R = gRoot(), out = tmp(), dest = path.join(tmp(), 'copie');
   fs.writeFileSync(path.join(R, 'src', 'sub', 'b.md'), 'bonjour');
   fs.writeFileSync(path.join(R, 'a.js'), 'x');
   for (const f of ['.env', '.env.local', 'cle.pem', 'id_rsa', 'secrets.json']) fs.writeFileSync(path.join(R, f), 's');
   fs.mkdirSync(path.join(R, 'node_modules', 'm'), { recursive: true }); fs.writeFileSync(path.join(R, 'node_modules', 'm', 'i.js'), 'n');
-  fs.mkdirSync(path.join(R, '.git')); fs.writeFileSync(path.join(R, '.git', 'config'), 'g');
+  fs.mkdirSync(path.join(R, '.git')); fs.writeFileSync(path.join(R, '.git', 'config'), 'g'); // pas un dépôt : parcours
+  // configuration de projet de Vibe et de Claude : jamais copiée (sinon Vibe la lit)
+  for (const d of ['.vibe', '.claude']) { fs.mkdirSync(path.join(R, d)); fs.writeFileSync(path.join(R, d, 'config.toml'), 'c'); }
   fs.writeFileSync(path.join(out, 'dehors.txt'), 'secret');
   const j = tryLink(out, path.join(R, 'jonction'), 'junction');
   const l = tryLink(path.join(out, 'dehors.txt'), path.join(R, 'lien.txt'), 'file');
-  const r = prepareVibeDir(R, dest);
+  const r = await prepareVibeDir(R, dest);
   assert.equal(r.ok, true); assert.equal(r.dir, dest);
   assert.equal(fs.readFileSync(path.join(dest, 'src', 'sub', 'b.md'), 'utf8'), 'bonjour');
   assert.ok(fs.existsSync(path.join(dest, 'a.js')));
   assert.equal(r.files, 2); assert.equal(r.bytes, 8);
-  for (const f of ['.env', '.env.local', 'cle.pem', 'id_rsa', 'secrets.json', 'node_modules', '.git', 'jonction', 'lien.txt'])
+  for (const f of ['.env', '.env.local', 'cle.pem', 'id_rsa', 'secrets.json', 'node_modules', '.git', '.vibe', '.claude', 'jonction', 'lien.txt'])
     assert.ok(!fs.existsSync(path.join(dest, f)), f);
-  assert.deepEqual(prepareVibeDir(path.join(R, 'absent'), path.join(tmp(), 'c')), { ok: false, reason: 'introuvable' });
+  assert.deepEqual(await prepareVibeDir(path.join(R, 'absent'), path.join(tmp(), 'c')), { ok: false, reason: 'introuvable' });
   const d2 = path.join(tmp(), 'c2');
-  assert.deepEqual(prepareVibeDir(R, d2, { maxFiles: 1 }), { ok: false, reason: 'trop gros' });
+  assert.deepEqual(await prepareVibeDir(R, d2, { maxFiles: 1 }), { ok: false, reason: 'trop gros' });
   assert.ok(!fs.existsSync(d2));
   const d3 = path.join(tmp(), 'c3');
-  assert.deepEqual(prepareVibeDir(R, d3, { maxBytes: 5 }), { ok: false, reason: 'trop gros' });
+  assert.deepEqual(await prepareVibeDir(R, d3, { maxBytes: 5 }), { ok: false, reason: 'trop gros' });
   assert.ok(!fs.existsSync(d3));
   // dossier cible existant : non vide refusé ; vidé mais gardé en cas d'échec (Mistral)
   const d4 = tmp(); fs.writeFileSync(path.join(d4, 'garde.txt'), 'g');
-  assert.throws(() => prepareVibeDir(R, d4));
+  await assert.rejects(prepareVibeDir(R, d4));
   assert.ok(fs.existsSync(path.join(d4, 'garde.txt')));
   const d5 = tmp();
-  assert.deepEqual(prepareVibeDir(R, d5, { maxFiles: 1 }), { ok: false, reason: 'trop gros' });
+  assert.deepEqual(await prepareVibeDir(R, d5, { maxFiles: 1 }), { ok: false, reason: 'trop gros' });
   assert.ok(fs.existsSync(d5)); assert.deepEqual(fs.readdirSync(d5), []);
   if (!j && !l) t.diagnostic('liens non créés : non-suivi vérifié sans lien');
+});
+
+test('party prepareVibeDir : dépôt git → fichiers suivis et non ignorés seulement ; sans git → dossiers de build exclus', async (t) => {
+  const R = gRoot();
+  fs.writeFileSync(path.join(R, 'a.js'), 'x');
+  fs.writeFileSync(path.join(R, 'src', 'sub', 'b.md'), 'non suivi, non ignoré');
+  fs.writeFileSync(path.join(R, '.gitignore'), 'ignore.log\nsortie/\n');
+  fs.writeFileSync(path.join(R, 'ignore.log'), 'journal');
+  fs.mkdirSync(path.join(R, 'sortie')); fs.writeFileSync(path.join(R, 'sortie', 'gros.bin'), 'b');
+  fs.writeFileSync(path.join(R, '.env'), 'SECRET=1'); // ni ignoré ni suivi : listé par git, refusé par le filtre
+  for (const d of ['dist', '.venv', '__pycache__', 'obj']) { fs.mkdirSync(path.join(R, d)); fs.writeFileSync(path.join(R, d, 'f.txt'), 'b'); }
+  const git = spawnSync('git', ['init', '-q'], { cwd: R });
+  if (git.status !== 0) { t.skip('git absent'); return; }
+  spawnSync('git', ['add', 'a.js', '.gitignore'], { cwd: R });
+  const dest = path.join(tmp(), 'c');
+  const r = await prepareVibeDir(R, dest);
+  assert.equal(r.ok, true);
+  for (const f of ['a.js', '.gitignore', path.join('src', 'sub', 'b.md'), path.join('dist', 'f.txt')]) assert.ok(fs.existsSync(path.join(dest, f)), f);
+  for (const f of ['ignore.log', 'sortie', '.env', '.git']) assert.ok(!fs.existsSync(path.join(dest, f)), `${f} absent (ignoré par git ou protégé)`);
+  // sans .git : parcours, dossiers de build et de dépendances exclus
+  const R2 = gRoot();
+  fs.writeFileSync(path.join(R2, 'a.js'), 'x');
+  for (const d of ['dist', 'build', '.venv', 'venv', '__pycache__', 'target', 'bin', 'obj', '.next', 'coverage', 'Pods', '.gradle', '.dart_tool', '.idea', '.vs']) {
+    fs.mkdirSync(path.join(R2, d)); fs.writeFileSync(path.join(R2, d, 'f.txt'), 'b');
+  }
+  const d2 = path.join(tmp(), 'c2');
+  const r2 = await prepareVibeDir(R2, d2);
+  assert.equal(r2.ok, true);
+  assert.deepEqual(fs.readdirSync(d2), ['a.js']); // dossiers vides non recopiés
 });
 
 // ---- Tâche 4, correctifs de revue ----
@@ -455,6 +518,22 @@ test('party guard : sous Electron, la commande du hook lance bien Node (pas l\'a
   const node = `"${process.execPath.replace(/\\/g, '/')}"`;
   assert.ok(nodeRunner(HOOK, { dataDir: dir, electron: true, sysNode: process.execPath }).startsWith(node));
   assert.ok(nodeRunner(HOOK, { dataDir: dir, electron: false }).startsWith(node));
+});
+
+test('noderunner : renommage du lanceur refusé → écriture directe ; écriture impossible → aucune exception (journal)', (t) => {
+  const dir = tmp(), IS_W = process.platform === 'win32';
+  const launcher = path.join(dir, IS_W ? 'guard-hook.cmd' : 'guard-hook.sh');
+  const rename = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); };
+  const cmd = nodeRunner(HOOK, { dataDir: dir, electron: true, sysNode: null, rename });
+  assert.equal(cmd, `"${launcher.replace(/\\/g, '/')}"`);
+  assert.match(fs.readFileSync(launcher, 'utf8'), /ELECTRON_RUN_AS_NODE=1/);
+  assert.deepEqual(fs.readdirSync(dir).filter(n => n.endsWith('.tmp')), [], 'fichier temporaire retiré');
+  // dossier de données impossible à créer (un fichier porte son nom) : pas d'exception au chargement du serveur
+  const blocked = path.join(dir, 'fichier');
+  fs.writeFileSync(blocked, 'x');
+  const errors = t.mock.method(console, 'error', () => {});
+  assert.doesNotThrow(() => nodeRunner(HOOK, { dataDir: path.join(blocked, 'sous'), electron: true, sysNode: null }));
+  assert.ok(errors.mock.callCount() >= 1, 'échec journalisé');
 });
 
 test('party guard-hook : UNC refusé sans accès réseau, « .. » caché dans un motif refusé', () => {
@@ -497,18 +576,18 @@ test('party guard : Windows, points et espaces finaux ignorés pour les noms pro
     assert.equal(allowedPath(R, path.join(R, f)), false, JSON.stringify(f));
 });
 
-test('party prepareVibeDir : fichier verrouillé ou illisible ignoré', () => {
+test('party prepareVibeDir : fichier verrouillé ou illisible ignoré', async () => {
   const R = gRoot(), dest = path.join(tmp(), 'c');
   fs.writeFileSync(path.join(R, 'a.txt'), 'a'); fs.writeFileSync(path.join(R, 'verrou.txt'), 'v');
   for (const code of ['EBUSY', 'EACCES', 'EPERM']) {
     const d = dest + code;
     const copy = (src, to) => { if (src.endsWith('verrou.txt')) throw Object.assign(new Error(code), { code }); fs.copyFileSync(src, to); };
-    const r = prepareVibeDir(R, d, { copy });
+    const r = await prepareVibeDir(R, d, { copy });
     assert.equal(r.ok, true); assert.equal(r.files, 1); assert.equal(r.bytes, 1);
     assert.ok(fs.existsSync(path.join(d, 'a.txt'))); assert.ok(!fs.existsSync(path.join(d, 'verrou.txt')));
   }
   // autre erreur : remontée
-  assert.throws(() => prepareVibeDir(R, dest + 'x', { copy: () => { throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }); } }));
+  await assert.rejects(prepareVibeDir(R, dest + 'x', { copy: () => { throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }); } }));
 });
 
 // --- Orchestrateur ---
@@ -827,6 +906,54 @@ test('party : abortAll → en pause, plus aucun appel', async () => {
   assert.equal(run.calls.length, 2); assert.equal(store.get(d.id).state.phase, 'paused');
 });
 
+test('party : arrêt pendant des appels → réponses tardives ignorées (ni entrée, ni budget), release appelé', async () => {
+  const gate = deferred(), released = [];
+  const run = fakeRun((a, p, n) => gate.p.then(() => okRes(`réponse ${n} de ${a.key}`, { tokensIn: 500, tokensOut: 100 })));
+  const { store, engine } = mkEngine(run, { release: id => released.push(id) });
+  const d = engine.start(input([ag('a', 'claude'), ag('b', 'vibe')]));
+  await tick();
+  assert.equal(run.calls.length, 2);
+  engine.stop(d.id);
+  assert.deepEqual(released, [d.id], 'appels en cours interrompus à l\'arrêt');
+  gate.resolve();
+  await engine.settled(d.id);
+  const st = store.get(d.id).state, log = store.log(d.id);
+  assert.equal(st.phase, 'done'); assert.equal(st.stopReason, 'utilisateur');
+  assert.equal(log.filter(e => e.type === 'agent').length, 0, 'aucune réponse tardive ajoutée');
+  assert.ok(!log.some(e => /indisponible/.test(e.text || '')), 'pas d\'entrée d\'échec non plus');
+  assert.deepEqual(st.used, { claudeTokens: 0, vibeCalls: 0, vibeMs: 0 });
+});
+
+test('party : appel interrompu (aborted) pendant une pause → rien d\'ajouté, rejoué à la reprise', async () => {
+  let n0 = 0;
+  const gate = deferred();
+  const run = fakeRun((a, p, n) => { n0 = n; return n <= 1 ? gate.p.then(() => ({ ok: false, error: 'aborted', text: '', ms: 3 })) : okRes(`réponse ${n} de ${a.key}`); });
+  const { store, engine } = mkEngine(run);
+  const d = engine.start(input([ag('a', 'claude')], { rounds: 1 }));
+  await tick();
+  engine.abortAll();
+  gate.resolve();
+  await engine.settled(d.id);
+  let st = store.get(d.id).state;
+  assert.equal(st.phase, 'paused'); assert.deepEqual(st.queue, ['a']);
+  assert.equal(store.log(d.id).filter(e => e.type === 'agent' || /indisponible/.test(e.text || '')).length, 0);
+  assert.equal(st.used.claudeTokens, 0);
+  engine.resume(d.id);
+  await engine.settled(d.id);
+  st = store.get(d.id).state;
+  assert.equal(st.phase, 'done'); assert.ok(n0 >= 3);
+  assert.equal(store.log(d.id).filter(e => e.type === 'agent' && e.agent === 'a').length, 1);
+});
+
+test('party : échec avec détail (réponse vide de Mistral) → raison affichée dans l\'entrée système', async () => {
+  const detail = 'réponse vide (plafond de prix atteint ? plan Mistral payant)';
+  const run = fakeRun((a, p, n) => (a.key === 'b' ? { ok: false, error: 'exit', text: detail, detail, ms: 2 } : okRes(`réponse ${n} de ${a.key}`)));
+  const { store, engine } = mkEngine(run);
+  const d = engine.start(input([ag('a', 'claude'), ag('b', 'vibe')], { rounds: 1 }));
+  await engine.settled(d.id);
+  assert.ok(store.log(d.id).some(e => e.type === 'system' && /indisponible : erreur de la CLI — réponse vide \(plafond de prix/.test(e.text)));
+});
+
 test('party : quota Claude bloqué en cours de débat → pause, aucun appel de plus', async () => {
   let blocked = false;
   const run = fakeRun((a, p, n) => { if (n === 2) blocked = true; return okRes(`réponse ${n} de ${a.key}`); });
@@ -891,6 +1018,60 @@ test('party createRunner : garde inopérante → préparation refusée, aucun ap
   assert.equal(calls, 0);
   assert.equal(engine.get(dbt.id).state.phase, 'done');
   assert.ok(store.log(dbt.id).some(e => e.type === 'system' && /garde de lecture inopérante/.test(e.text)));
+});
+
+test('party createRunner : copie filtrée supprimée à la fin du débat, refaite à la reprise ; appels interrompus à l\'arrêt', async () => {
+  const src = gRoot(), data = tmp();
+  fs.writeFileSync(path.join(src, 'notes.md'), 'x');
+  const runner = createRunner({ dataDir: data, smoke: async () => true });
+  const store = createStore(path.join(data, 'debats'));
+  const seen = [];
+  const runAgent = async (agent, prompt, dbt) => { seen.push(fs.existsSync(path.join(data, dbt.id, 'files', 'notes.md'))); return { ok: true, text: `avis ${seen.length}`, ms: 1 }; };
+  const engine = createEngine({ store, prepare: runner.prepare, runAgent, release: runner.release });
+  const dbt = engine.start({ topic: 'Sujet', cwd: src, agents: [{ key: 'a', ai: 'vibe', role: 'r' }], rounds: 1 });
+  await engine.settled(dbt.id);
+  await runner.released(dbt.id);
+  assert.deepEqual(seen, [true, true], 'copie présente pendant les appels');
+  assert.ok(!fs.existsSync(path.join(data, dbt.id, 'files')), 'copie supprimée à la fin');
+  assert.equal(runner.prepared.size, 0);
+  engine.moreRound(dbt.id); // repart : copie refaite
+  await engine.settled(dbt.id);
+  await runner.released(dbt.id);
+  assert.deepEqual(seen, [true, true, true, true]);
+  assert.ok(!fs.existsSync(path.join(data, dbt.id, 'files')));
+  // limites citées dans le refus d'un dossier trop gros
+  const big = createRunner({ dataDir: data, smoke: async () => true, copyLimits: { maxFiles: 0 } });
+  assert.match((await big.prepare({ id: 'c'.repeat(16), cwd: src })).error, /dossier trop gros.*200 Mo.*20 000 fichiers/);
+  // signal d'interruption passé à chaque appel ; release / abortAll l'interrompent
+  const sigs = [];
+  const r2 = createRunner({ dataDir: data, smoke: async () => true, run: async o => { sigs.push(o.signal); return { ok: true, text: 'x' }; },
+    resolveBin: () => ({ cmd: 'x', preArgs: [] }) });
+  const id2 = 'd'.repeat(16);
+  assert.equal((await r2.prepare({ id: id2, cwd: src })).ok, true);
+  await r2.runAgent({ key: 'a', ai: 'vibe' }, 'p', { id: id2 });
+  assert.equal(sigs[0].aborted, false);
+  r2.abortAll();
+  assert.equal(sigs[0].aborted, true, 'arrêt du serveur : appel interrompu');
+  await r2.runAgent({ key: 'a', ai: 'vibe' }, 'p', { id: id2 });
+  assert.equal(sigs[1].aborted, false, 'nouveau signal après interruption');
+  r2.release(id2);
+  assert.equal(sigs[1].aborted, true, 'arrêt du débat : appel interrompu');
+  await r2.released(id2);
+});
+
+test('party hookShell : shell de la sonde = celui des hooks de Claude (Git Bash sous Windows)', () => {
+  const { hookShell } = require('../lib/party');
+  const has = (...ok) => f => ok.includes(f);
+  assert.equal(hookShell({ platform: 'darwin', env: {} }), true);
+  const gb = String.raw`D:\Outils\Git\bin\bash.exe`;
+  assert.equal(hookShell({ platform: 'win32', env: { CLAUDE_CODE_GIT_BASH_PATH: gb }, exists: has(gb) }), gb);
+  const pf = String.raw`C:\Program Files\Git\bin\bash.exe`;
+  assert.equal(hookShell({ platform: 'win32', env: { ProgramFiles: String.raw`C:\Program Files` }, exists: has(pf), which: () => null }), pf);
+  // git.exe dans le PATH (…\Git\cmd\git.exe) → …\Git\bin\bash.exe
+  const g2 = String.raw`E:\G\bin\bash.exe`;
+  assert.equal(hookShell({ platform: 'win32', env: {}, exists: has(g2), which: () => String.raw`E:\G\cmd\git.exe` }), g2);
+  // variable vers un fichier absent : ignorée ; aucun bash → cmd (true)
+  assert.equal(hookShell({ platform: 'win32', env: { CLAUDE_CODE_GIT_BASH_PATH: gb }, exists: () => false, which: () => null }), true);
 });
 
 // ---------------------------------------------------------------- activation et installation de Vibe (vibe-setup)
@@ -972,7 +1153,7 @@ test('party setup : install : échec → step error avec la commande à copier',
   assert.ok(err, JSON.stringify(frames));
   assert.match(err.error, /uv/);
   assert.match(err.error, /réseau injoignable/);
-  assert.match(err.command, /uv tool install mistral-vibe/);
+  assert.match(err.command, /uv(\.exe)?"? tool install mistral-vibe/);
   assert.match(err.command, process.platform === 'win32' ? /install\.ps1/ : /curl -LsSf https:\/\/astral\.sh\/uv\/install\.sh \| sh/);
   assert.ok(!frames.some(f => f.step === 'vibe' || f.step === 'done'), 'arrêt à la première étape en échec');
   assert.equal(frames[frames.length - 1].step, 'error');
@@ -1031,7 +1212,7 @@ test('party setup : install : surcharge de test introuvable → erreur, rien n\'
   assert.equal(frames.length, 1, JSON.stringify(frames));
   assert.equal(frames[0].step, 'error');
   assert.match(frames[0].error, /installeur de test introuvable/);
-  assert.match(frames[0].command, /uv tool install mistral-vibe/);
+  assert.match(frames[0].command, /uv(\.exe)?"? tool install mistral-vibe/);
   assert.ok(!fs.existsSync(path.join(env.HOME, '.local', 'bin')), 'aucun installeur réel lancé');
 });
 

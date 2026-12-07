@@ -2,7 +2,8 @@
 // Faux CLI pour les tests du mode party : imite `claude -p --output-format json` (prompt sur l'entrée standard) et
 // `vibe --prompt-file` (texte sur la sortie, export.json dans --output-dir). Mode lu dans FAKE_PARTY, à défaut dans
 // $HOME/.fake-party-mode (l'environnement minimal ne transmet pas FAKE_PARTY : tests du serveur) : ok, slow (battement
-// toutes les 50 ms, sans fin), slowok (réponse ok après 1,5 s), auth, crash, accents, forge. --version : « vibe 3.2.1 ». FAKE_PARTY_DUMP : fichier où
+// toutes les 50 ms, sans fin), slowok (réponse ok après 1,5 s), auth, crash, accents, forge, empty (sortie vide, code 0, export.json avec
+// stop_reason). --version : « vibe 3.2.1 ». FAKE_PARTY_DUMP : fichier où
 // écrire { args, prompt } reçus ; FAKE_PARTY_BEAT : fichier où ajouter un battement (mode slow).
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +26,10 @@ if (process.env.FAKE_PARTY_DUMP) fs.writeFileSync(process.env.FAKE_PARTY_DUMP, J
 const seenDir = isVibe ? opt('--output-dir') : opt('--settings') && path.dirname(opt('--settings'));
 if (seenDir) {
   fs.mkdirSync(seenDir, { recursive: true });
-  fs.appendFileSync(path.join(seenDir, 'fake-seen.jsonl'), JSON.stringify({ ai: isVibe ? 'vibe' : 'claude', cwd: process.cwd(), args }) + '\n');
+  // ls : contenu du dossier de travail (copie filtrée) au moment de l'appel
+  let ls = [];
+  try { ls = fs.readdirSync(process.cwd()); } catch { }
+  fs.appendFileSync(path.join(seenDir, 'fake-seen.jsonl'), JSON.stringify({ ai: isVibe ? 'vibe' : 'claude', cwd: process.cwd(), args, ls }) + '\n');
 }
 
 const texts = {
@@ -48,6 +52,13 @@ if (mode === 'slow') {
 } else if (mode === 'crash') {
   process.stderr.write('Traceback: plantage simulé\n');
   process.exit(2);
+} else if (mode === 'empty') {
+  const out = opt('--output-dir');
+  if (out) {
+    fs.mkdirSync(out, { recursive: true });
+    fs.writeFileSync(path.join(out, 'export.json'), JSON.stringify({ usage: { prompt_tokens: 100, completion_tokens: 0 }, cost: 0, stop_reason: 'max_price' }));
+  }
+  process.exit(0);
 } else if (mode === 'slowok') {
   setTimeout(() => answer(texts.ok), 1500);
 } else answer(texts[mode] || texts.ok);
@@ -62,6 +73,6 @@ function answer(text) {
     process.stdout.write(text + '\n');
   } else {
     process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: text,
-      usage: { input_tokens: 120, output_tokens: 40, cache_read_input_tokens: 1000 }, total_cost_usd: 0.01 }) + '\n');
+      usage: { input_tokens: 120, output_tokens: 40, cache_read_input_tokens: 1000, cache_creation_input_tokens: 30 }, total_cost_usd: 0.01 }) + '\n');
   }
 }

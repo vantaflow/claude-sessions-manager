@@ -805,6 +805,7 @@ const EN = {
   "Tour": "Round",
   "Vibe introuvable : réinstalle-le.": "Vibe not found: reinstall it.",
   "Vérification (appel test à Mistral)…": "Checking (test call to Mistral)…",
+  "approximatif": "approximate",
   "appels Claude": "Claude calls",
   "appels Mistral": "Mistral calls",
   "appels": "calls",
