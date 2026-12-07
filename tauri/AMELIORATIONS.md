@@ -3,6 +3,8 @@
 Améliorations possibles de l'app Tauri (Windows et macOS). Electron et le natif Windows ont chacun leur propre
 liste. Plan complet et inventaire : `PLAN.md`.
 
+**En pause depuis le 07/12** (gain mesuré trop faible, voir PLAN.md § 2.4).
+
 💡 idée de l'utilisateur (à faire quand il le demande) · ⏳ en cours · 🔎 à vérifier · ✅ fait
 
 | État | Amélioration | Détails |
