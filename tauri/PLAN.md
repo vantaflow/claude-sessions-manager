@@ -78,7 +78,11 @@ Toutes ces fonctions ne répondent qu'à la page du serveur local de Tauri (mêm
 ### 3.2 Fenêtre
 - [ ] Taille, position et « agrandie » mémorisées (`app-window.json`) ; position ignorée si hors de tout écran ; 1400×900 par défaut, minimum 760×480.
 - [ ] Couleur de fond selon le thème système avant le chargement (`#16181c` sombre, `#f4f1ec` clair) : pas de flash blanc.
-- [ ] Windows : pas de barre de menus ; barre de titre fondue dans la barre de l'app (Réduire / Agrandir / Fermer à ses couleurs, hauteur 46, mise à jour à chaque changement de thème). Tauri n'a pas d'équivalent direct de `titleBarOverlay` : soit fenêtre sans bordure avec boutons dessinés par la page (+ zone de déplacement, double-clic = agrandir, dispositions d'ancrage de Windows 11 à préserver), soit barre native colorée. Choix à valider sur le PC.
+- [ ] **Barre de titre propre à CSM, sous Windows comme sous macOS** (décision de l'utilisateur, 07/12) : plus de barre du système, la barre de session de l'app sert de barre de titre, à ses couleurs et suit le thème.
+  - Windows : fenêtre sans bordure ; Réduire / Agrandir-Restaurer / Fermer dessinés par CSM à droite de la barre (survol rouge pour Fermer) ; zone de déplacement sur la barre (`data-tauri-drag-region`), double-clic = agrandir / restaurer ; bords redimensionnables ; ombre de fenêtre gardée ; dispositions d'ancrage de Windows 11 (survol du bouton Agrandir, Win+flèches, glisser contre un bord) à préserver ; pas de barre de menus.
+  - macOS : barre de CSM jusqu'en haut de la fenêtre (`titleBarStyle: Overlay`, titre masqué), les trois boutons de macOS placés dans la barre de CSM et alignés sur elle, place réservée à gauche (comme le `padding-right` de Windows aujourd'hui) ; déplacement et double-clic (zoom) sur la barre ; plein écran natif gardé. Les boutons restent ceux de macOS (remplacés, on perdrait le plein écran, le zoom et l'ancrage de macOS).
+  - Les éléments cliquables de la barre (boutons, champs) ne déplacent pas la fenêtre.
+  - Remplace `setTitleBar` (couleurs envoyées à Windows) : sous Tauri, c'est la page qui dessine tout.
 - [ ] Terminal réactif fenêtre en arrière-plan (pas de ralentissement des minuteurs), correcteur d'orthographe coupé.
 - [ ] F5 = recharger (Windows) ; Cmd+R = recharger (macOS) ; Ctrl+R reste à Claude.
 - [ ] Navigation verrouillée sur le serveur local ; tout lien externe (http, https, mailto) part dans le navigateur par défaut ; aucune nouvelle fenêtre.
@@ -166,4 +170,4 @@ Toutes ces fonctions ne répondent qu'à la page du serveur local de Tauri (mêm
 - Deux moteurs web : xterm.js (rendu WebGL, sélection, presse-papiers) à vérifier dans WebKit (macOS) et WebView2 (Windows).
 - macOS sans signature Apple : notifications refusées par le système comme pour Electron : repli par AppleScript à reprendre.
 - Taille : Node embarqué ajoute environ 40 Mo compressés (toujours bien moins qu'Electron).
-- Barre de titre Windows : pas d'équivalent direct, voir 3.2.
+- Barre de titre propre à CSM : boutons Windows et ancrage de Windows 11 à vérifier sur le PC, place des boutons macOS à vérifier sur le Mac (3.2).
