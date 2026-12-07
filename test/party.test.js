@@ -325,7 +325,7 @@ test('party prompt : coupe de secours sans mention superflue et sans couper la c
 });
 
 // ---- Tâche 4 : lecture limitée au dossier du débat ----
-const { allowedPath, guardSettings, prepareVibeDir } = require('../lib/party/guard');
+const { allowedPath, guardSettings, prepareVibeDir, gitFiles } = require('../lib/party/guard');
 const { spawnSync } = require('child_process');
 const HOOK = path.join(__dirname, '..', 'lib', 'party', 'guard-hook.js');
 const gRoot = () => { const r = fs.realpathSync(tmp()); fs.mkdirSync(path.join(r, 'src', 'sub'), { recursive: true }); return r; };
@@ -1244,4 +1244,29 @@ test('party setup : vérification commencée avant une installation → résulta
   release();
   await c;
   assert.equal((await s.detect()).vibe.connected, null, 'ancien résultat non retenu');
+});
+
+test('party gitFiles : git par chemin absolu, fsmonitor et hooks désactivés, jamais le git du dossier débattu', async () => {
+  const R = gRoot();
+  let call;
+  const fake = (bin, args, o) => { call = { bin, args, o }; const { EventEmitter } = require('events'); const c = new EventEmitter(); c.stdout = new EventEmitter(); c.kill = () => {}; setImmediate(() => { c.stdout.emit('data', Buffer.from('a.js\0')); c.emit('close', 0); }); return c; };
+  assert.deepEqual(await gitFiles(R, { which: () => '/usr/bin/git', spawnFn: fake }), ['a.js']);
+  assert.equal(call.bin, '/usr/bin/git');
+  assert.ok(call.args.includes('core.fsmonitor=false') && call.args.includes('core.hooksPath='));
+  assert.ok(call.args.indexOf('core.fsmonitor=false') < call.args.indexOf('ls-files'));
+  assert.ok(call.o.env && !('GIT_DIR' in call.o.env));
+  // git introuvable (ou chemin relatif) : null, rien n'est lancé
+  call = null;
+  assert.equal(await gitFiles(R, { which: () => null, spawnFn: fake }), null);
+  assert.equal(await gitFiles(R, { which: () => 'git', spawnFn: fake }), null);
+  assert.equal(call, null);
+});
+
+test('party gitFiles : un faux git dans le dossier débattu n’est jamais exécuté', async (t) => {
+  if (process.platform === 'win32') { t.skip('posix'); return; }
+  const R = gRoot();
+  const mark = path.join(tmp(), 'pwned');
+  fs.writeFileSync(path.join(R, 'git'), `#!/bin/sh\ntouch '${mark}'\n`, { mode: 0o755 });
+  await gitFiles(R); // cwd = dossier débattu : git résolu en chemin absolu, pas par recherche dans le cwd
+  assert.equal(fs.existsSync(mark), false);
 });

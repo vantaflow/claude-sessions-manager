@@ -1418,6 +1418,7 @@ test('party mode : création réussie puis fil illisible → débat affiché, au
     assert.equal(await win.evaluate(() => window.__posts), 1, 'toujours une seule création');
   } finally {
     await win.evaluate(() => { window.api = window.__realApi; });
+    await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); }); // la modale ne doit pas bloquer le test suivant
   }
 });
 
