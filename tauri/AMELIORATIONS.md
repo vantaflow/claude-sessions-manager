@@ -8,7 +8,7 @@ liste. Plan complet et inventaire : `PLAN.md`.
 | État | Amélioration | Détails |
 |---|---|---|
 | ✅ | Plan et inventaire complet de la coquille Electron | `PLAN.md` |
-| ⏳ | Étape 0 : comprendre l'incident du natif sur le PC (même principe de moteur séparé) avant tout code | `PLAN.md` § 2 et 2.1 |
+| ✅ | Étape 0 : incident du natif compris et corrigé (3.99.53) | `PLAN.md` § 2.2 |
 | 💡 | Étape 1 : squelette (fenêtre, serveur embarqué sur son port et son dossier, pont `csmNative` minimal), build CI Windows + macOS | `PLAN.md` § 4 |
 | 💡 | Étape 2 : mesures face à Electron (mémoire, démarrage, terminal) ; on continue seulement si c'est nettement mieux | `PLAN.md` § 4 |
 | 💡 | Barre de titre propre à CSM sous Windows et macOS | décision du 07/12, `PLAN.md` § 3.2 |

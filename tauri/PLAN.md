@@ -1,8 +1,8 @@
 # CSM Tauri : plan
 
-> **Où on en est (07/12/2026)** : plan et inventaire écrits, décision prise sur la barre de titre (3.2). Aucun code
-> Tauri encore. **Prochaine action : étape 0 sur le PC** (section 2.1), le PC étant le seul à avoir les données de
-> l'incident. Puis étape 1. Mettre ce bloc à jour à chaque reprise.
+> **Où on en est (07/12/2026, PC)** : plan et inventaire écrits, barre de titre décidée (3.2). **Étape 0 faite**
+> (cause trouvée et corrigée en 3.99.53, section 2.2). Aucun code Tauri encore. **Prochaine action : étape 1.**
+> Mettre ce bloc à jour à chaque reprise.
 
 Nouvelle coquille de bureau pour Windows et macOS, à côté de l'app Electron (qui ne change pas) et du natif WPF.
 Tauri utilise le moteur web du système (WebView2 sous Windows, WebKit sous macOS) au lieu d'embarquer Chromium :
@@ -100,6 +100,35 @@ afficher sa valeur), `sync-state.json`, `machine-id`, `server.log` (+ `.1`), `se
 « deux moteurs, même machine, même code de synchro » (`test/sync.test.js` : deux serveurs de test sur deux ports
 et deux dossiers, jamais 7890), publier le correctif, puis passer à l'étape 1. Restaurer les sessions perdues de
 CSM normal seulement avec l'accord de l'utilisateur, après lui avoir montré ce qui serait remis.
+
+### 2.2 Résultat de l'étape 0 (07/12, sur le PC, lecture seule)
+
+Chronologie du 05/12 au soir (heures UTC, journaux `server.log` et `update.log` des deux moteurs) :
+- 22:31 et 22:47 : CSM normal s'installe en 3.99.46 puis 3.99.48 (mises à jour automatiques, serveur 7890 arrêté
+  et relancé proprement : pas le natif).
+- 22:48:53 : le natif (3.99.48) démarre **son propre moteur** sur 7892, dossier `%APPDATA%\claude-sessions-native`
+  neuf (le portable avait pris 7891, dossier `Downloads\CSM-natif-data`, aucune session).
+- ~22:50 : le moteur natif reçoit **9 sessions** (ANY, Ticket WFC, BCT CIRCULAIRE, UTV, ANY JASMIN, DEVOTEAMS, CSM,
+  BAAS, ANY IBIS), toutes sans groupe : exactement des sessions de CSM normal.
+- 22:56 : arrêt du moteur natif. 22:59 à 23:03 : le serveur de CSM normal redémarre (sans arrêt journalisé),
+  se fige jusqu'à 25 s, 488 Mo, coffre « powershell : délai dépassé ».
+
+Causes :
+1. **Sessions disparues de CSM normal** : le moteur natif voyait les `claude` lancés par CSM normal dans le registre
+   de Claude Code (`~/.claude/sessions`) comme des « sessions ouvertes dans un terminal » et les a **ramenées** :
+   ramener arrête la session là où elle tourne et la relance chez soi. Corrigé en **3.99.53** : chaque moteur publie
+   les sessions qu'il gère (`%TEMP%\csm-engines\<pid>.json`), aucun ne présente plus celles d'un autre (test
+   « ramener : une session gérée par un autre moteur CSM n'est pas proposée »). Les 9 sessions sont revenues dans
+   CSM normal avec leurs groupes (vérifié le 07/12) : rien à restaurer.
+2. **Sans groupes** : conséquence de 1 (une session ramenée d'un terminal n'a pas de groupe).
+3. **« Synchro désactivée »** : moteur neuf, pas de code de synchro (`settings.json` sans `syncCode`) : attendu, mais
+   jamais expliqué. Amélioration listée dans `native/AMELIORATIONS.md` ; même règle pour Tauri (section 1).
+4. **Aperçu Claude Design** : s'ouvrait tout seul sur un lien vu dans un terminal ; coupé en 3.99.53.
+5. **PC bloqué** : 9 `claude` de plus dans le natif, en plus de ceux de CSM normal relancés par ses mises à jour ;
+   serveur de CSM normal figé pendant la synchro. Pas de cause propre au natif au-delà de 1.
+
+Pour Tauri : le correctif 1 est dans le serveur, donc commun à tous les moteurs ; le test « deux moteurs, même
+code de synchro » reste à écrire avec l'étape 4 (synchro entre moteurs).
 
 ## 3. Inventaire complet de CSM Electron à reproduire
 
