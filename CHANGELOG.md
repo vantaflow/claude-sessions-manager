@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.100.0] — 2026-12-07
+### Ajouté
+- **Party mode** : des agents de Claude et de Mistral (Vibe) débattent d'un sujet sur un dossier, tour par tour (propositions, critique croisée avec objection argumentée, position finale), puis une synthèse neutre liste les accords, les désaccords et les risques ; alerte « consensus mou ». Tu peux écrire dans le débat à tout moment, mettre en pause, ajouter un tour, arrêter, et envoyer la synthèse à une session (sur ton clic). Réglages › Outils › Party mode ; palette, menu d'une session, bouton de la barre latérale.
+- Activation guidée : installation de Mistral Vibe (avec uv) seulement sur ton clic, après affichage de ce qui sera installé et des limites ; connexion vérifiée par un vrai appel.
+- Sécurité : les deux IA lisent une copie filtrée du dossier (sans secrets, `.git`, `.vibe`, `.claude`, fichiers ignorés par git ni dossiers de build), Claude avec en plus une garde qui refuse toute lecture hors de la copie (vérifiée avant chaque débat) ; lecture seule ; environnement sans secrets ; jamais à distance. Budgets : jetons Claude, appels et temps Mistral (0 $ imposé).
+### Corrigé
+- Barre latérale réduite : les groupes restent visibles (nom abrégé, nom complet au survol).
+- Réglages › Général › « Windows : plus fluide » : bouton aligné.
+
 ## [3.99.53] — 2026-12-07
 ### Corrigé
 - Plusieurs moteurs CSM sur la même machine (CSM normal, app native installée ou portable) : chacun annonce les sessions qu'il gère, et aucun ne présente plus celles d'un autre comme « ouvertes dans un terminal ». « Ramener » ne peut donc plus arrêter une session de CSM normal depuis l'app native (sessions disparues de CSM normal le 06/12).
