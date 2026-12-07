@@ -1023,8 +1023,29 @@ body.winTitle #bar :is(button, input, select, a, .name, .cwd, .qbadge, .branch, 
 body.winTitle #side header :is(button, input, select, a) { -webkit-app-region: no-drag; }
 body.winTitle .srvDown, body.winTitle .authBanner, body.winTitle #stale { padding-right: 150px; }
 /* ---- party mode (public/party.js) : même allure que la vue d'un salon */
-.partyView { width: min(1040px, 96vw); height: min(860px, 92vh); padding: 0; display: none; }
-.partyView[open] { display: flex; flex-direction: column; }
+/* zone principale, à la place du terminal (spec 8.1) : barre de session, panneaux et barre d'envoi masqués */
+.partyView { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+.partyView[hidden] { display: none; }
+body.partyOn #bar, body.partyOn #work, body.partyOn #splitBar, body.partyOn #paneHint, body.partyOn #empty { display: none !important; }
+/* liste des sessions : débats (icône, retrait sous la session rattachée) */
+#list li.party .n { display: flex; align-items: center; gap: 4px; }
+#list li.party .partyIc { flex: none; color: var(--dim); }
+#list li.party.psub { margin-left: calc(14px + var(--gd, 0) * 12px); padding-top: 4px; padding-bottom: 4px; }
+body.compact #list li.party.psub { margin-left: 0; }
+body.compact #list li.party .dot { border-radius: 8px; }
+.ptAttach, .ptAttachRow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; font-size: 13px; }
+.ptAttachRow { margin: 0; }
+.ptNew .ptAttach label.check { flex-direction: row; align-items: center; margin: 0; }
+/* onglet « Débat » du panneau latéral */
+#tab-party:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+.ptTabDebate { flex: 1; min-height: 0; }
+.ptTabHead { display: flex; align-items: center; gap: 8px; padding: 6px 4px; }
+.ptTabName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptTabCtl { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 4px 6px; border-bottom: 1px solid var(--line); }
+.ptTabDebate .ptLog { padding: 8px 4px; gap: 10px; }
+.ptTabDebate .ptMsg { max-width: 100%; }
+.ptTabSayRow { display: flex; gap: 6px; align-items: flex-end; padding-top: 6px; border-top: 1px solid var(--line); }
+.ptTabSayRow textarea { flex: 1; min-width: 0; resize: none; }
 .partyView > header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .partyView > header .ptTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .partyView > header .acts { display: flex; gap: 6px; }

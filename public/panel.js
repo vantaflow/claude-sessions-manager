@@ -3,7 +3,7 @@
 (() => {
   const F = window.csmFeatures;
   let tab = LS.get('csm.panelTab', 'changes');
-  if (!['changes', 'timeline', 'usage', 'prompts', 'memory'].includes(tab)) tab = 'changes'; // ex. onglet Skills (3.70), devenu une fenêtre
+  if (!['changes', 'timeline', 'usage', 'prompts', 'memory', 'party'].includes(tab)) tab = 'changes'; // ex. onglet Skills (3.70), devenu une fenêtre
   let open = LS.get('csm.panelOpen', false);
   let gitState = null, selFile = null, busy = false;
 
@@ -16,7 +16,7 @@
     LS.set('csm.panelOpen', open); LS.set('csm.panelTab', tab);
     $('#panel').hidden = !open;
     document.querySelectorAll('.ptabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory']) $(`#tab-${n}`).hidden = n !== tab;
+    for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory', 'party']) $(`#tab-${n}`).hidden = n !== tab;
     $('#btnChanges').classList.toggle('on', open && tab === 'changes');
     requestAnimationFrame(() => fitAll(true));
     if (open) refresh();
@@ -30,7 +30,7 @@
   function refresh() {
     if (F.isLockedHere?.(active)) {
       $('#changesCount').textContent = t('Modifications'); $('#btnChanges').classList.remove('has'); $('#btnChanges').dataset.n = '';
-      for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory']) $(`#tab-${n}`).innerHTML = `<p class="hint">🔒 ${t('Session verrouillée')}</p>`;
+      for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory', 'party']) $(`#tab-${n}`).innerHTML = `<p class="hint">🔒 ${t('Session verrouillée')}</p>`;
       return;
     }
     if (tab === 'changes' || !open) loadChanges().catch(() => { }); // compteur de la barre toujours à jour
@@ -39,6 +39,7 @@
     if (tab === 'usage') loadUsage().catch(() => { });
     if (tab === 'prompts') loadPrompts().catch(() => { });
     if (tab === 'memory') loadMemory().catch(() => { });
+    if (tab === 'party') F.renderPartyTab?.(); // débat rattaché à la session (public/party.js)
   }
 
   // ---------------------------------------------------------------- Modifications
@@ -237,6 +238,7 @@
     });
   }
   F.showMemory = () => setOpen(true, 'memory');
+  F.showPartyTab = () => setOpen(true, 'party');
 
   window.addEventListener('csm:memai', e => { if (open && tab === 'memory' && e.detail === sessions.get(active)?.claudeSessionId) debounce1(loadMemory); });
   let memT; const debounce1 = fn => { clearTimeout(memT); memT = setTimeout(fn, 300); };

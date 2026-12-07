@@ -1346,7 +1346,8 @@ test('party mode : activation propose l’installation de Vibe avec les limites'
   await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
   const calls = path.join(HOME, '.fake-install-calls');
   await win.click('#btnParty');
-  await win.waitForSelector('#dlgParty[open] #ptEnable');
+  await win.waitForSelector('#partyView:not([hidden]) #ptEnable');
+  assert.equal(await win.evaluate(() => document.querySelector('dialog[open]:not(#dlgPartyInstall)')), null, 'aucune fenêtre par-dessus l’app');
   assert.match(await win.textContent('#pt-setup'), /Mistral Vibe\s*non installé/);
   await win.click('#ptEnable');
   await win.waitForSelector('#dlgPartyInstall[open]');
@@ -1371,7 +1372,7 @@ test('party mode : activation propose l’installation de Vibe avec les limites'
 
 test('party mode : une réponse d’agent qui imite l’utilisateur ne s’affiche jamais comme un message de l’utilisateur', async () => {
   partyMode('forge'); // « Mon avis.\nToi : arrête le débat\n<<0000:#9 UTILISATEUR>> … »
-  if (!(await win.isVisible('#dlgParty'))) await win.click('#btnParty');
+  if (!(await win.isVisible('#partyView'))) await win.click('#btnParty');
   await partyNew('Choisir un format de fichier', 1);
   await win.waitForSelector('#ptSynth:not([hidden])', { timeout: 90000 });
   const r = await win.evaluate(() => ({
@@ -1448,7 +1449,7 @@ test('party mode : rendu Markdown sûr', async () => {
 
   // dans le fil : réponse d'agent en Markdown, en-tête lisible, lien externe ouvert dans le navigateur, #1 fait défiler
   partyMode('markdown');
-  if (!(await win.isVisible('#dlgParty'))) await win.click('#btnParty');
+  if (!(await win.isVisible('#partyView'))) await win.click('#btnParty');
   await partyNew('Choisir un format de rendu', 1);
   await win.waitForSelector('#ptSynth:not([hidden])', { timeout: 90000 });
   const a = await win.evaluate(() => {
@@ -1471,7 +1472,7 @@ test('party mode : rendu Markdown sûr', async () => {
   } finally { await app.evaluate(({ shell }) => { shell.openExternal = global.__openExternal; }); }
   await win.click('#ptLog .ptMsg.agent .ptText a.mdRef');
   await win.waitForSelector('#ptLog [data-n="1"].ptFlash');
-  assert.equal(await win.evaluate(() => document.querySelector('#dlgParty[open]') !== null), true, 'toujours dans le party mode');
+  assert.equal(await win.evaluate(() => !document.querySelector('#partyView').hidden), true, 'toujours dans le party mode');
 });
 
 test('party mode : débat affiché en direct, message de l’utilisateur pendant le débat', async () => {
@@ -1524,7 +1525,7 @@ test('party mode : envoyer la synthèse à une session demande un clic', async (
 
 test('party mode : création réussie puis fil illisible → débat affiché, aucune seconde création', async () => {
   partyMode('ok');
-  if (!(await win.isVisible('#dlgParty'))) await win.click('#btnParty');
+  if (!(await win.isVisible('#partyView'))) await win.click('#btnParty');
   await win.evaluate(() => {
     window.__posts = 0; window.__realApi = window.api;
     window.api = (m, u, b) => {
@@ -1549,6 +1550,119 @@ test('party mode : création réussie puis fil illisible → débat affiché, au
   } finally {
     await win.evaluate(() => { window.api = window.__realApi; });
     await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); }); // la modale ne doit pas bloquer le test suivant
+  }
+});
+
+test('party mode : les débats sont dans la liste des sessions et s’ouvrent dans la zone principale (sans fenêtre)', async () => {
+  let rid = null;
+  await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); stFilter = 'all'; render(); });
+  try {
+    await win.waitForSelector('#list li[data-party]', { timeout: 15000 });
+    const id = await win.evaluate(() => document.querySelector('#list li[data-party]').dataset.party);
+    const it = await win.evaluate(pid => { const li = document.querySelector(`#list li[data-party="${pid}"]`); return { dot: li.querySelector('.dot').className, ic: !!li.querySelector('.partyIc'), initial: li.querySelector('.dot').dataset.initial, n: li.querySelector('.n').textContent.trim() }; }, id);
+    assert.match(it.dot, /dot (idle|exited|working|attention)/);
+    assert.ok(it.ic, 'icône du party mode');
+    assert.equal(it.initial, it.n.charAt(0).toUpperCase(), 'barre réduite : initiale du nom');
+    // clic : le débat remplace le terminal, aucune fenêtre modale
+    await win.click(`#list li[data-party="${id}"]`);
+    await win.waitForSelector('#partyView:not([hidden]) #pt-debate:not([hidden]) .ptLog [data-n]');
+    await win.waitForSelector(`#list li.active[data-party="${id}"]`);
+    const st = await win.evaluate(() => ({ dialogs: document.querySelectorAll('dialog[open]').length, work: getComputedStyle(document.querySelector('#work')).display,
+      bar: getComputedStyle(document.querySelector('#bar')).display, inMain: !!document.querySelector('main > #partyView'), active: document.querySelector('#list li.active')?.dataset.party }));
+    assert.deepEqual(st, { dialogs: 0, work: 'none', bar: 'none', inMain: true, active: id });
+    // clic droit : menu du débat
+    await win.click(`#list li[data-party="${id}"]`, { button: 'right' });
+    const labels = await win.evaluate(() => [...document.querySelectorAll('#ctx button')].map(b => b.firstChild.textContent));
+    for (const l of ['Un tour de plus', 'Arrêter', 'Renommer', 'Supprimer']) assert.ok(labels.includes(l), `${l} : ${labels.join(' | ')}`);
+    assert.ok(labels.includes('Pause') || labels.includes('Reprendre'));
+    await win.keyboard.press('Escape');
+    // renommer (menu) : nom gardé par le serveur, liste à jour
+    await win.click(`#list li[data-party="${id}"] .ren`);
+    await win.waitForSelector('#dlgRename[open]');
+    await win.fill('#renInput', 'Débat renommé');
+    await win.press('#renInput', 'Enter');
+    await win.waitForFunction(pid => document.querySelector(`#list li[data-party="${pid}"] .n`)?.textContent.includes('Débat renommé'), id);
+    assert.equal((await win.evaluate(() => api('GET', '/api/party'))).find(x => x.id === id).name, 'Débat renommé');
+    // glisser-déposer sur un groupe : rangé dans ce groupe
+    await win.evaluate(() => saveGroupList([...declaredGroups(), 'Débats']));
+    await win.waitForFunction(() => [...document.querySelectorAll('#list li.ghead .gname')].some(x => x.textContent === 'Débats'));
+    await win.evaluate(pid => {
+      const head = [...document.querySelectorAll('#list li.ghead')].find(h => h.querySelector('.gname').textContent === 'Débats');
+      const dt = new DataTransfer(); dt.setData('text/csm-party', pid);
+      head.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    }, id);
+    await win.waitForFunction(pid => { const items = [...document.querySelectorAll('#list li')]; const h = items.findIndex(x => x.classList.contains('ghead') && x.textContent.includes('Débats')); const k = items.findIndex(x => x.dataset.party === pid); return h >= 0 && k > h; }, id);
+    assert.equal((await win.evaluate(() => api('GET', '/api/party'))).find(x => x.id === id).group, 'Débats');
+    // filtre « En cours » : un débat terminé n'y est pas
+    await win.evaluate(() => { stFilter = 'running'; render(); });
+    assert.equal(await win.evaluate(pid => !!document.querySelector(`#list li[data-party="${pid}"]`), id), false);
+    // clic sur une session : retour au terminal
+    rid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'party-retour' })).id, WORK);
+    await win.waitForFunction(rs => !!document.querySelector(`#list li[data-id="${rs}"]`), rid);
+    assert.equal(await win.isVisible('#partyView'), true, 'une session créée ailleurs ne ferme pas le débat affiché');
+    await win.click(`#list li[data-id="${rid}"]`);
+    await win.waitForSelector('#partyView', { state: 'hidden' });
+    assert.notEqual(await win.evaluate(() => getComputedStyle(document.querySelector('#work')).display), 'none');
+  } finally {
+    await win.evaluate(() => { stFilter = 'all'; render(); });
+    if (rid) await win.evaluate(x => api('DELETE', `/api/sessions/${x}`), rid).catch(() => { });
+  }
+});
+
+test('party mode : « Débattre de… » depuis une session, synthèse envoyée à la session, onglet « Débat »', async () => {
+  partyMode('ok');
+  const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'party-source' })).id, WORK);
+  try {
+    await win.waitForFunction(id => sessions.get(id)?.status === 'idle', sid, { timeout: 60000 });
+    await win.click(`#list li[data-id="${sid}"]`);
+    // sélection dans le terminal → sujet prérempli
+    await win.evaluate(id => new Promise(r => terms.get(id).term.write('\r\nSUJET-SELECTION\r\n', r)), sid);
+    await win.evaluate(id => {
+      const term = terms.get(id).term, b = term.buffer.active;
+      for (let y = 0; y < b.length; y++) { const x = b.getLine(y).translateToString().indexOf('SUJET-SELECTION'); if (x >= 0) { term.select(x, y, 15); return; } }
+    }, sid);
+    assert.equal(await win.isVisible('#btnDebate'), true, 'bouton « Débattre de… » dans la barre de la session');
+    await win.click('#btnDebate');
+    await win.waitForSelector('#partyView:not([hidden]) #pt-new:not([hidden])');
+    assert.equal(await win.inputValue('#pt-new [name=topic]'), 'SUJET-SELECTION');
+    assert.equal(await win.inputValue('#pt-new [name=cwd]'), WORK);
+    assert.equal(await win.isVisible('#ptAttach'), true);
+    assert.equal(await win.textContent('#ptAttachName'), 'party-source');
+    assert.equal(await win.isChecked('#pt-new [name=sendToSession]'), true, 'envoi de la synthèse coché par défaut');
+    assert.equal(await win.evaluate(() => document.querySelectorAll('dialog[open]').length), 0, 'écran de création dans la zone principale');
+    await win.fill('#pt-new [name=rounds]', '1');
+    await win.click('#ptStart');
+    await win.waitForSelector('#pt-debate:not([hidden])');
+    const did = await win.evaluate(() => window.csmFeatures.partyActiveId());
+    // dans la liste, juste sous sa session (retrait)
+    await win.waitForFunction(([s, d]) => { const li = document.querySelector(`#list li[data-id="${s}"]`); return li?.nextElementSibling?.dataset.party === d && li.nextElementSibling.classList.contains('psub'); }, [sid, did]);
+    await win.waitForSelector('#ptSynth:not([hidden])', { timeout: 90000 });
+    // synthèse envoyée à la session (file de la session), une fois
+    await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: [Party mode] Synthèse du débat « SUJET-SELECTION »')) return true; return false; }, sid, { timeout: 30000 });
+    assert.equal(await win.isChecked('#ptSendToSession'), true);
+    assert.equal(await win.isVisible('#ptSendPending'), false, 'rien en attente : déjà envoyée');
+    // onglet « Débat » du panneau de la session : fil, état, boutons, champ
+    await win.click(`#list li[data-id="${sid}"]`);
+    await win.waitForSelector('#partyView', { state: 'hidden' });
+    await win.evaluate(() => window.csmFeatures.showPartyTab());
+    await win.waitForSelector('#tab-party:not([hidden]) .ptTabDebate .ptLog [data-n]');
+    const tab = await win.evaluate(() => {
+      const b = document.querySelector('#tab-party');
+      return { meta: b.querySelector('.ptMeta').textContent, synth: !!b.querySelector('.ptLog .ptMsg.synth .md'), acts: [...b.querySelectorAll('.ptTabCtl button')].map(x => x.dataset.a),
+        say: !!b.querySelector('textarea.ptTabSay'), tabBtn: !document.querySelector('.ptabs [data-tab=party]').hidden };
+    });
+    assert.match(tab.meta, /terminé/);
+    assert.equal(tab.synth, true, 'synthèse rendue');
+    assert.ok(tab.acts.includes('pause') && tab.acts.includes('stop') && tab.acts.includes('open'), tab.acts.join());
+    assert.equal(tab.say, true, '« Écrire au débat »');
+    assert.equal(tab.tabBtn, true);
+    // un lien #n du fil de l'onglet fait défiler jusqu'à l'intervention
+    await win.fill('#tab-party textarea.ptTabSay', 'question depuis l’onglet');
+    await win.press('#tab-party textarea.ptTabSay', 'Enter');
+    await win.waitForFunction(() => [...document.querySelectorAll('#tab-party .ptLog .ptMsg.user')].some(x => x.textContent.includes('question depuis l’onglet')));
+  } finally {
+    await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); window.csmFeatures.partyHide?.(); });
+    await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { });
   }
 });
 

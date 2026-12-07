@@ -1,13 +1,15 @@
 'use strict';
-// Party mode (spec 5.6, 5.7) : activation et installation guidée de Mistral Vibe, création d'un débat, suivi en direct
-// (trames { t: 'party' } relayées par app.js), message de l'utilisateur à tout moment, synthèse (copier, .md, envoyer à
-// une session au clic). Les textes venus des IA sont posés en textContent ou rendus en Markdown sûr (public/mdview.js,
+// Party mode (spec 5.6, 5.7, 8.1, 8.2) : activation et installation guidée de Mistral Vibe, création d'un débat, suivi en
+// direct (trames { t: 'party' } relayées par app.js), message de l'utilisateur à tout moment, synthèse (copier, .md,
+// envoyer à une session au clic). Les débats sont des entrées de la liste des sessions (F.partyItem, rendu par app.js)
+// et s'ouvrent dans la zone principale, à la place du terminal (#partyView) ; un débat lancé depuis une session lui est
+// rattaché (onglet « Débat » du panneau latéral, synthèse envoyée à la session à la fin). Les textes venus des IA sont posés en textContent ou rendus en Markdown sûr (public/mdview.js,
 // éléments construits un à un, jamais innerHTML) : un agent qui écrit « Toi : … »
 // reste dans sa bulle ; seule une entrée de type 'user' s'affiche comme un message de l'utilisateur.
 (() => {
   const F = window.csmFeatures = window.csmFeatures || {};
-  const dlg = $('#dlgParty');
-  if (!dlg) return;
+  const view = $('#partyView');
+  if (!view) return;
   const IS_WIN = /Win/i.test(navigator.platform || navigator.userAgent);
   const AI = { claude: 'Claude', vibe: 'Mistral' };
   const ROLES = [
@@ -39,15 +41,34 @@
   let setup = null; // dernier GET /api/party/setup
   let cur = null; // débat affiché : { id, d (définition + state), log, seen }
   let pane = null;
+  let newFor = null; // session à laquelle le débat en création sera rattaché
 
+  // zone principale : le party mode prend la place du terminal (barre de session, panneaux, barre d'envoi masqués)
+  const shown = () => !view.hidden;
   function show(name) {
     pane = name;
+    const was = shown();
+    view.hidden = false;
+    document.body.classList.add('partyOn');
     for (const p of ['setup', 'list', 'new', 'debate']) $(`#pt-${p}`).hidden = p !== name;
-    $('#ptHeadTopic').textContent = name === 'debate' && cur ? `« ${cur.d.topic} »` : '';
+    $('#ptHeadTopic').textContent = name === 'debate' && cur ? `« ${nameOf(cur.d)} »` : '';
     $('#ptBtnList').classList.toggle('on', name === 'list');
     $('#ptBtnSetup').classList.toggle('on', name === 'setup');
     for (const b of [$('#ptBtnList'), $('#ptBtnNew')]) b.disabled = !setup?.enabled;
+    if (!was || name !== 'debate' || !cur || cur.id !== lastShownId) renderList();
+    lastShownId = name === 'debate' && cur ? cur.id : null;
   }
+  let lastShownId = null;
+  // retour au terminal de la session active
+  function closeView() {
+    if (!shown()) return;
+    view.hidden = true; pane = null;
+    document.body.classList.remove('partyOn');
+    renderList();
+    requestAnimationFrame(() => { try { fitAll(true); } catch { /* aucun terminal */ } });
+  }
+  F.partyHide = closeView;
+  F.partyActiveId = () => (shown() && pane === 'debate' && cur ? cur.id : null);
 
   // ---------------------------------------------------------------- activation et installation de Vibe (5.7)
   async function loadSetup() { setup = await api('GET', '/api/party/setup'); return setup; }
@@ -106,7 +127,7 @@
   // inDialog : appelé depuis la fenêtre du party mode (sinon depuis Réglages : seule l'installation est proposée)
   async function activate(inDialog = true) {
     try { await api('POST', '/api/party/setup/enable', { on: true }); SETTINGS.partyMode = true; await loadSetup(); } catch (e) { toast(errMsg(e), true); return false; }
-    renderSettingsCard(); renderSetup();
+    renderSettingsCard(); renderSetup(); void loadDebates();
     if (!setup.vibe?.installed) { if (inDialog) show('setup'); openInstall(); } else if (inDialog) openNew();
     return true;
   }
@@ -154,7 +175,7 @@
       try { await loadSetup(); } catch { }
       if (inst.open) inst.close();
       renderSetup(); renderSettingsCard();
-      if (dlg.open && pane !== 'debate') show('setup'); // un débat affiché n'est pas remplacé
+      if (shown() && pane !== 'debate') show('setup'); // un débat affiché n'est pas remplacé
       toast(t('Mistral Vibe installé : connecte-toi à Mistral'));
     }
   });
@@ -210,6 +231,12 @@
     f.reset();
     f.topic.value = prefill.topic || '';
     f.cwd.value = prefill.cwd || (sessions.get(active)?.cwd || '');
+    // lancé depuis une session (spec 8.2) : débat rattaché, synthèse envoyée à la session à la fin (case cochée)
+    const sess = prefill.sessionId && sessions.get(prefill.sessionId);
+    newFor = sess ? sess.id : null;
+    $('#ptAttach').hidden = !sess;
+    $('#ptAttachName').textContent = sess ? sess.name : '';
+    f.sendToSession.checked = true;
     f.rounds.value = SETTINGS.partyRounds || 3;
     f.claudeTokens.value = SETTINGS.partyClaudeTokens || 60000;
     f.vibeCalls.value = SETTINGS.partyVibeCalls || 30;
@@ -241,8 +268,10 @@
     let d;
     try {
       d = await api('POST', '/api/party', { topic: f.topic.value.trim(), cwd: f.cwd.value.trim(), agents, rounds: Number(f.rounds.value),
-        budget: { claudeTokens: Number(f.claudeTokens.value), vibeCalls: Number(f.vibeCalls.value), vibeSeconds: Number(f.vibeSeconds.value) } });
+        budget: { claudeTokens: Number(f.claudeTokens.value), vibeCalls: Number(f.vibeCalls.value), vibeSeconds: Number(f.vibeSeconds.value) },
+        ...(newFor && sessions.has(newFor) ? { sessionId: newFor, sendToSession: f.sendToSession.checked } : {}) });
     } catch (err) { $('#ptNewErr').textContent = errMsg(err); $('#ptStart').disabled = false; return; }
+    remember(d);
     // débat créé : jamais de seconde création depuis ce formulaire (bouton laissé désactivé) ; fil illisible → débat
     // affiché quand même avec ce que POST a renvoyé, le fil arrive par la WebSocket
     try { await openDebate(d.id); } catch (err) { showDebate(d, []); toast(errMsg(err), true); }
@@ -255,7 +284,7 @@
     let list = [];
     try { list = await api('GET', '/api/party'); } catch (e) { ul.replaceChildren(el('li', { class: 'empty', text: errMsg(e) })); return; }
     ul.replaceChildren(...(list.length ? list.map(x => el('li', { 'data-id': x.id, tabindex: '0', onclick: () => openPast(x.id), onkeydown: e => { if (e.key === 'Enter') openPast(x.id); } }, [
-      el('b', { text: x.topic }),
+      el('b', { text: nameOf(x) }),
       el('small', { text: `${new Date(x.createdAt).toLocaleString()} · ${phaseText({ phase: x.phase })} · ${t('tour')} ${x.round || 0}/${x.rounds || '?'} · ${x.cwd || ''}` }),
     ])) : [el('li', { class: 'empty', text: t('Aucun débat pour l\'instant.') })]));
   }
@@ -268,12 +297,25 @@
     return s.phase || '';
   }
   const openPast = id => openDebate(id).catch(e => toast(errMsg(e), true));
+  // trames reçues pendant la lecture du fil : la WebSocket peut doubler la réponse HTTP (connexions distinctes) ; si
+  // une trame est arrivée entre-temps, le fil est relu une fois (entrées manquantes ajoutées, état le plus récent)
+  let loading = null; // { id, frames }
   async function openDebate(id) {
-    const r = await api('GET', `/api/party/${id}`);
-    showDebate(r.debate, r.log);
+    const mine = { id, frames: 0 };
+    loading = mine;
+    try {
+      const r = await api('GET', `/api/party/${id}`);
+      showDebate(r.debate, r.log);
+      if (mine.frames) {
+        const r2 = await api('GET', `/api/party/${id}`);
+        remember(r2.debate);
+        if (cur?.id === id) { for (const e of r2.log) addEntry(e, false); cur.d = r2.debate; renderState(); renderSynth(); scrollEnd(true); }
+      }
+    } finally { if (loading === mine) loading = null; }
   }
   function showDebate(debate, log) {
     cur = { id: debate.id, d: debate, log: [], seen: new Set() };
+    remember(debate);
     $('#ptLog').replaceChildren();
     for (const e of log) addEntry(e, false);
     renderSynth();
@@ -282,10 +324,10 @@
     scrollEnd(true);
     $('#ptSay').focus();
   }
-  const agentOf = key => cur.d.agents.find(a => a.key === key);
-  function who(e) {
+  // c : débat affiché ({ d, seen }) — zone principale (cur) ou onglet « Débat » du panneau (tab)
+  function who(e, c = cur) {
     if (e.type === 'synthesis') return `${t('Synthèse')} (${AI[e.ai] || e.ai || '?'})`;
-    const a = agentOf(e.agent);
+    const a = c?.d.agents.find(x => x.key === e.agent);
     return `${e.role || a?.role || e.agent || '?'} (${AI[e.ai || a?.ai] || e.ai || '?'})`;
   }
   // durée, puis jetons et coût s'ils sont connus (Mistral : pas de jetons rapportés → rien d'affiché)
@@ -297,8 +339,8 @@
     return parts.join(' · ');
   }
   // texte d'agent ou de synthèse : Markdown rendu élément par élément (public/mdview.js), #n lié aux interventions du fil
-  const mdBody = text => el('div', { class: 'ptText md' }, [window.renderMarkdown(text, { refs: cur?.seen })]);
-  function entryNode(e) {
+  const mdBody = (text, c) => el('div', { class: 'ptText md' }, [window.renderMarkdown(text, { refs: c?.seen })]);
+  function entryNode(e, c = cur) {
     if (e.type === 'system') return el('div', { class: 'ptSys', 'data-n': e.n, text: `#${e.n} · ${e.text}` });
     if (e.type === 'user') {
       return el('div', { class: 'ptMsg user', 'data-n': e.n }, [el('small', { class: 'ptEntryHead', text: `#${e.n} · ${t('Toi')}` }), el('div', { class: 'ptText', text: e.text })]);
@@ -307,11 +349,11 @@
     const ai = e.ai === 'vibe' ? 'vibe' : 'claude';
     const round = e.type === 'synthesis' ? '' : `${t('Tour')} ${e.round || '?'} · `;
     const head = el('small', { class: 'ptEntryHead' }, [el('span', { class: 'ptNum', text: `#${e.n}` }), ` · ${round}`,
-      el('b', { class: `ptWho ai-${ai}`, text: who(e) })]);
+      el('b', { class: `ptWho ai-${ai}`, text: who(e, c) })]);
     if (e.objection) head.append(' ', el('span', { class: 'ptObj', text: t('objection') }));
-    const c = costText(e);
-    if (c) head.append(el('span', { class: 'ptCost', text: ` · ${c}` }));
-    return el('div', { class: `ptMsg ${e.type === 'synthesis' ? 'synth' : 'agent'} ai-${ai}${e.objection ? ' obj' : ''}`, 'data-n': e.n }, [head, mdBody(e.text)]);
+    const cost = costText(e);
+    if (cost) head.append(el('span', { class: 'ptCost', text: ` · ${cost}` }));
+    return el('div', { class: `ptMsg ${e.type === 'synthesis' ? 'synth' : 'agent'} ai-${ai}${e.objection ? ' obj' : ''}`, 'data-n': e.n }, [head, mdBody(e.text, c)]);
   }
   function addEntry(e, live = true) {
     if (!cur || !e || cur.seen.has(e.n)) return;
@@ -340,24 +382,42 @@
       if (!removed && s.phase !== 'done') chip.append(el('button', { type: 'button', class: 'ptRm', title: t('Retirer cet agent du débat'), 'aria-label': t('Retirer'), text: '✕', onclick: () => removeAgent(a) }));
       return chip;
     }), s.step === 'synthesis' && s.phase === 'running' ? el('small', { class: 'ptChip busy', text: t('synthèse en cours…') }) : '');
-    const ctl = name => dlg.querySelector(`#pt-debate [data-a=${name}]`);
+    const ctl = name => view.querySelector(`#pt-debate [data-a=${name}]`);
     ctl('pause').hidden = s.phase !== 'running';
     ctl('resume').hidden = s.phase !== 'paused';
     ctl('more').disabled = s.phase !== 'done';
     ctl('stop').disabled = s.phase === 'done';
-    $('#ptHeadTopic').textContent = `« ${d.topic} »`;
+    $('#ptHeadTopic').textContent = `« ${nameOf(d)} »`;
+    // session rattachée : nom, case « envoyer la synthèse » (modifiable pendant le débat), envoi manuel en attente
+    const sess = d.sessionId && sessions.get(d.sessionId);
+    $('#ptAttachRow').hidden = !d.sessionId;
+    $('#ptAttachSess').textContent = sess ? sess.name : t('session introuvable');
+    $('#ptSendToSession').checked = !!d.sendToSession;
+    $('#ptSendPending').hidden = !(d.sessionId && s.pendingSend);
   }
   async function removeAgent(a) {
     if (!confirm(`${t('Retirer')} « ${a.role} (${AI[a.ai] || a.ai}) » ${t('du débat ?')}`)) return;
     try { cur.d = await api('DELETE', `/api/party/${cur.id}/agents/${a.key}`); renderState(); } catch (e) { toast(errMsg(e), true); }
   }
-  dlg.querySelectorAll('#pt-debate [data-a]').forEach(b => {
-    b.onclick = async () => {
-      if (!cur) return;
-      if (b.dataset.a === 'stop' && !confirm(t('Arrêter le débat ? Aucun nouvel appel ne sera fait.'))) return;
-      try { cur.d = await api('POST', `/api/party/${cur.id}/${b.dataset.a}`); renderState(); } catch (e) { toast(errMsg(e), true); }
-    };
-  });
+  // Pause / Reprendre / Un tour de plus / Arrêter (zone principale, onglet « Débat », menu de la liste)
+  async function act(id, a) {
+    if (a === 'stop' && !confirm(t('Arrêter le débat ? Aucun nouvel appel ne sera fait.'))) return;
+    try {
+      const d = await api('POST', `/api/party/${id}/${a}`);
+      remember(d);
+      if (cur?.id === id) { cur.d = d; renderState(); }
+    } catch (e) { toast(errMsg(e), true); }
+  }
+  view.querySelectorAll('#pt-debate [data-a]').forEach(b => { b.onclick = () => { if (cur) void act(cur.id, b.dataset.a); }; });
+  $('#ptSendToSession').onchange = async e => {
+    if (!cur) return;
+    try { const d = await api('PATCH', `/api/party/${cur.id}`, { sendToSession: e.target.checked }); remember(d); cur.d = { ...cur.d, ...d }; } catch (err) { e.target.checked = !e.target.checked; toast(errMsg(err), true); }
+  };
+  // « Envoyer à la session » : synthèse gardée (session arrêtée ou en veille à la fin du débat)
+  async function sendPending(id) {
+    try { const d = await api('POST', `/api/party/${id}/send`); remember(d); if (cur?.id === id) { cur.d = d; renderState(); } toast(t('Synthèse envoyée à la session')); } catch (e) { toast(errMsg(e), true); }
+  }
+  $('#ptSendPending').onclick = () => { if (cur) void sendPending(cur.id); };
   // message de l'utilisateur, à tout moment (même pendant un appel) : lu par chaque agent à son prochain appel
   let saying = false; // un envoi à la fois : deux Entrée rapides ne postent pas deux fois le même message
   async function say() {
@@ -380,6 +440,7 @@
       e.warning ? el('p', { class: 'ptWarn', text: `⚠ ${t('Synthèse rédigée par une IA de la même famille que les débatteurs.')}` }) : null,
     ].filter(Boolean));
     $('#ptSynthText').replaceChildren(window.renderMarkdown(e.text, { refs: cur.seen }));
+    $('#ptSendPending').hidden = !(cur.d.sessionId && cur.d.state?.pendingSend);
   }
   function markdown() {
     const d = cur.d, e = lastSynth();
@@ -429,31 +490,236 @@
   let listT = null;
   window.addEventListener('csm:party', e => {
     const m = e.detail || {};
+    if (m.t !== 'party') return;
+    track(m);
+    if (loading && loading.id === m.id) loading.frames++;
     if (cur && m.id === cur.id) {
+      if (m.deleted) { cur = null; if (pane === 'debate') closeView(); return; }
       if (m.entry) addEntry(m.entry);
       if (m.state) { cur.d = { ...cur.d, state: m.state }; renderState(); }
+      if (m.meta) { cur.d = { ...cur.d, ...m.meta }; renderState(); }
     }
-    if (dlg.open && pane === 'list') { clearTimeout(listT); listT = setTimeout(() => { openList().catch(() => { }); }, 500); }
+    tabFrame(m);
+    if (shown() && pane === 'list') { clearTimeout(listT); listT = setTimeout(() => { if (shown() && pane === 'list') openList().catch(() => { }); }, 500); } // encore sur la liste à l'échéance
   });
+
+  // ---------------------------------------------------------------- débats dans la liste des sessions (spec 8.1)
+  const debates = new Map(); // id -> résumé (GET /api/party, tenu à jour par les trames)
+  function nameOf(x) {
+    if (x?.name) return x.name;
+    const topic = String(x?.topic || '').replace(/\s+/g, ' ').trim();
+    return topic.length > 60 ? `${topic.slice(0, 59)}…` : topic || t('Débat');
+  }
+  // résumé d'un débat complet (réponse de l'API) ou d'une ligne de GET /api/party
+  function summary(d) {
+    const s = d.state || d;
+    return { id: d.id, topic: d.topic, cwd: d.cwd, rounds: d.rounds, createdAt: d.createdAt, name: d.name || '', group: d.group || '', sessionId: d.sessionId || null,
+      sendToSession: !!d.sendToSession, phase: s.phase, round: s.round, pendingSend: s.pendingSend || null, stopReason: s.stopReason || null, pauseReason: s.pauseReason || null };
+  }
+  let listRaf = 0;
+  function renderList() {
+    if (listRaf) return;
+    listRaf = requestAnimationFrame(() => { listRaf = 0; try { render(); } catch { /* liste pas encore prête */ } });
+  }
+  function remember(d) { if (d?.id) { debates.set(d.id, summary(d)); renderList(); } }
+  let loadT = null;
+  // bouton « Débattre de… » de la barre de session et onglet « Débat » : party mode activé seulement
+  function syncChrome() {
+    const on = !!SETTINGS.partyMode, b = $('#btnDebate'), tb = document.querySelector('.ptabs [data-tab=party]');
+    if (b && b.hidden === on) { b.hidden = !on; try { fitBar(); } catch { /* barre pas encore prête */ } }
+    if (tb) tb.hidden = !on;
+  }
+  async function loadDebates() {
+    syncChrome();
+    if (!SETTINGS.partyMode) { if (debates.size) { debates.clear(); renderList(); } return; }
+    let list;
+    try { list = await api('GET', '/api/party'); } catch { return; }
+    debates.clear();
+    for (const x of list) debates.set(x.id, x);
+    renderList();
+    renderTab();
+  }
+  // trame { t: 'party', id, entry? | state? | meta? | deleted? } : résumé à jour ; débat inconnu (créé ailleurs) : liste relue
+  function track(m) {
+    if (m.deleted) { if (debates.delete(m.id)) renderList(); return; }
+    const x = debates.get(m.id);
+    if (!x) { if (m.state || m.meta) { clearTimeout(loadT); loadT = setTimeout(() => { void loadDebates(); }, 300); } return; }
+    if (m.meta) { Object.assign(x, m.meta); renderList(); }
+    if (m.state) {
+      const before = `${x.phase}|${x.pendingSend}|${x.round}`;
+      Object.assign(x, { phase: m.state.phase, round: m.state.round, pendingSend: m.state.pendingSend || null, stopReason: m.state.stopReason || null, pauseReason: m.state.pauseReason || null });
+      if (before !== `${x.phase}|${x.pendingSend}|${x.round}`) renderList();
+    }
+  }
+  F.partyDebates = () => (SETTINGS.partyMode ? [...debates.values()] : []);
+  // pastille : travaille pendant un appel, attend en pause, terminé, arrêté
+  const dotOf = x => (x.phase === 'running' ? 'working' : x.phase === 'paused' ? 'attention' : x.stopReason === 'utilisateur' ? 'exited' : 'idle');
+  const PARTY_ICON = 'M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z|M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1';
+  // entrée de la liste (appelée par render() d'app.js) ; sub : débat rattaché, sous sa session
+  F.partyItem = (x, { depth = 0, sub = false } = {}) => {
+    const dot = dotOf(x);
+    const li = el('li', { class: `party ${dot}${sub ? ' psub' : ''}${F.partyActiveId() === x.id ? ' active' : ''}`, 'data-party': x.id, draggable: 'true',
+      title: `${nameOf(x)}\n${x.topic}\n${x.cwd || ''}\n${phaseText(x)}` });
+    if (depth) li.style.setProperty('--gd', depth);
+    const ic = svgIcon(PARTY_ICON, 12); ic.classList.add('partyIc');
+    li.append(
+      el('span', { class: `dot ${dot}`, 'data-initial': (nameOf(x).trim().charAt(0) || '?').toUpperCase() }),
+      el('span', { class: 'n' }, [ic, ' ', nameOf(x)]),
+      el('span', { class: 'acts' }, [el('button', { type: 'button', class: 'ren', title: t('Renommer'), 'aria-label': t('Renommer'), text: '✎', onclick: e => { e.stopPropagation(); void renameDebate(x.id); } })]),
+      el('span', { class: 'sub', text: `${t('Débat')} · ${phaseText(x)}${x.pendingSend && x.sessionId ? ` · ${t('synthèse à envoyer')}` : ''}` }),
+    );
+    li.onclick = () => openPast(x.id);
+    li.ondblclick = () => { void renameDebate(x.id); };
+    li.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); showMenu(debateItems(x.id), e.clientX, e.clientY); };
+    li.ondragstart = e => e.dataTransfer.setData('text/csm-party', x.id);
+    return li;
+  };
+  function debateItems(id) {
+    const x = debates.get(id); if (!x) return [];
+    return [
+      [t('Ouvrir'), () => openPast(id)],
+      x.phase === 'paused' ? [t('Reprendre'), () => act(id, 'resume')] : [t('Pause'), () => act(id, 'pause'), { disabled: x.phase !== 'running' }],
+      [t('Un tour de plus'), () => act(id, 'more'), { disabled: x.phase !== 'done' }],
+      [t('Arrêter'), () => act(id, 'stop'), { disabled: x.phase === 'done' }],
+      ...(x.pendingSend && x.sessionId ? [[t('Envoyer à la session'), () => sendPending(id)]] : []),
+      '-',
+      [t('Renommer'), () => renameDebate(id)],
+      [t('Déplacer vers le groupe'), () => showMenu(moveItemsOf(id), ...lastMenuPos), { disabled: !!(x.sessionId && sessions.has(x.sessionId)) }],
+      '-',
+      [t('Supprimer'), () => deleteDebate(id), { danger: true }],
+    ];
+  }
+  async function patch(id, fields) {
+    try { const d = await api('PATCH', `/api/party/${id}`, fields); remember(d); if (cur?.id === id) { cur.d = { ...cur.d, ...d }; renderState(); } return d; } catch (e) { toast(errMsg(e), true); return null; }
+  }
+  async function renameDebate(id) {
+    const x = debates.get(id); if (!x) return;
+    const name = await askName(t('Renommer le débat'), nameOf(x), t('Nom affiché dans la liste ; le sujet ne change pas.'));
+    if (name) await patch(id, { name });
+  }
+  F.partyMoveToGroup = (id, g) => patch(id, { group: gClean(g) });
+  function moveItemsOf(id) {
+    const g = gClean(debates.get(id)?.group);
+    return [
+      ...groupNames().map(x => [(g === x ? '✓ ' : '') + gIndent(x) + gLeaf(x), () => F.partyMoveToGroup(id, x), { disabled: g === x }]),
+      '-',
+      [t('Sans groupe'), () => F.partyMoveToGroup(id, ''), { disabled: !g }],
+    ];
+  }
+  async function deleteDebate(id) {
+    const x = debates.get(id); if (!x) return;
+    if (!confirm(`${t('Supprimer le débat')} « ${nameOf(x)} » ${t('et son fil ? La synthèse déjà envoyée reste dans la session.')}`)) return;
+    try { await api('DELETE', `/api/party/${id}`); } catch (e) { toast(errMsg(e), true); return; }
+    debates.delete(id); renderList();
+    if (cur?.id === id) { cur = null; if (pane === 'debate') closeView(); }
+    renderTab();
+  }
+
+  // ---------------------------------------------------------------- onglet « Débat » du panneau latéral (spec 8.2)
+  let tab = null; // débat rattaché affiché : { id, d, log, seen }
+  let tabLoading = null;
+  // débat rattaché à la session : celui en cours ou en pause d'abord, sinon le plus récent
+  const attachedTo = sid => [...debates.values()].filter(x => x.sessionId === sid)
+    .sort((a, b) => ((b.phase !== 'done') - (a.phase !== 'done')) || (b.createdAt || 0) - (a.createdAt || 0))[0];
+  const tabBox = () => $('#tab-party');
+  const tabOpen = () => { const b = tabBox(); return !!b && !b.hidden && !$('#panel').hidden; };
+  function renderTab() {
+    if (!tabOpen()) return;
+    const box = tabBox(), x = active && attachedTo(active);
+    if (!SETTINGS.partyMode) { tab = null; box.replaceChildren(el('p', { class: 'hint', text: t('Party mode désactivé (Réglages › Party mode).') })); return; }
+    if (!x) {
+      tab = null;
+      box.replaceChildren(el('p', { class: 'hint', text: t('Aucun débat rattaché à cette session.') }),
+        el('button', { type: 'button', class: 'primary', text: t('Débattre de…'), onclick: () => F.partyFromSession(active) }));
+      return;
+    }
+    if (tab?.id === x.id) return paintTab();
+    if (tabLoading === x.id) return;
+    tabLoading = x.id;
+    api('GET', `/api/party/${x.id}`).then(r => {
+      tab = { id: x.id, d: r.debate, log: [], seen: new Set() };
+      for (const e of r.log) { tab.seen.add(e.n); tab.log.push(e); }
+      paintTab(true);
+    }).catch(e => { box.replaceChildren(el('p', { class: 'err', text: errMsg(e) })); }).finally(() => { tabLoading = null; });
+  }
+  // squelette construit une fois par débat (le champ de saisie garde son texte) ; en-tête et fil mis à jour par trame
+  function paintTab(scroll) {
+    const box = tabBox();
+    if (tab.ui && box.contains(tab.ui.root)) { tabHead(); return; }
+    const log = el('div', { class: 'ptLog', 'aria-live': 'polite' }, tab.log.map(e => entryNode(e, tab)));
+    const say = el('textarea', { rows: '2', class: 'ptTabSay', placeholder: t('Écrire au débat…'), 'aria-label': t('Écrire au débat') });
+    const id = tab.id;
+    let saying = false;
+    const send = async () => {
+      const text = say.value.trim(); if (!text || saying) return;
+      saying = true;
+      try { await api('POST', `/api/party/${id}/say`, { text }); if (say.value.trim() === text) say.value = ''; } catch (e) { toast(errMsg(e), true); } finally { saying = false; }
+    };
+    say.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void send(); } });
+    const head = el('div', { class: 'ptTabHead' }), ctl = el('div', { class: 'row ptTabCtl' });
+    const root = el('div', { class: 'ptDebate ptTabDebate' }, [head, ctl, log,
+      el('div', { class: 'row ptTabSayRow' }, [say, el('button', { type: 'button', class: 'primary', text: t('Envoyer'), onclick: () => { void send(); } })])]);
+    tab.ui = { root, head, ctl, log };
+    box.replaceChildren(root);
+    tabHead();
+    if (scroll) log.scrollTop = log.scrollHeight;
+  }
+  function tabHead() {
+    const { head, ctl } = tab.ui, d = tab.d, s = d.state || {}, id = tab.id;
+    head.replaceChildren(
+      el('span', { class: `dot ${dotOf(summary(d))}` }),
+      el('b', { class: 'ptTabName', text: nameOf(d), title: d.topic }),
+      el('small', { class: 'ptMeta', text: `${t('Tour')} ${s.round || 0}/${(s.turns || []).length || d.rounds} · ${phaseText(s)}` }));
+    const btn = (label, a, o = {}) => el('button', { type: 'button', 'data-a': a, text: t(label), onclick: () => act(id, a), ...o });
+    ctl.replaceChildren(
+      s.phase === 'paused' ? btn('Reprendre', 'resume') : btn('Pause', 'pause', { disabled: s.phase !== 'running' }),
+      btn('Arrêter', 'stop', { class: 'danger', disabled: s.phase === 'done' }),
+      d.sessionId && s.pendingSend ? el('button', { type: 'button', class: 'primary', 'data-a': 'send', text: t('Envoyer à la session'), onclick: () => sendPending(id) }) : '',
+      el('button', { type: 'button', 'data-a': 'open', text: t('Ouvrir'), title: t('Ouvrir le débat dans la zone principale'), onclick: () => openPast(id) }));
+  }
+  function tabFrame(m) {
+    if (m.deleted && tab?.id === m.id) { tab = null; renderTab(); return; }
+    if (!tab || m.id !== tab.id) { if ((m.meta || m.state) && tabOpen()) renderTab(); return; }
+    let added = null;
+    if (m.entry && !tab.seen.has(m.entry.n)) { tab.seen.add(m.entry.n); tab.log.push(m.entry); added = m.entry; }
+    if (m.state) tab.d = { ...tab.d, state: m.state };
+    if (m.meta) tab.d = { ...tab.d, ...m.meta };
+    if (!tabOpen()) return;
+    if (m.meta && tab.d.sessionId !== active) { tab = null; renderTab(); return; } // détaché : plus affiché ici
+    if (!tab.ui || !tabBox().contains(tab.ui.root)) return paintTab(true);
+    if (added) {
+      const log = tab.ui.log, atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+      log.append(entryNode(added, tab));
+      if (atEnd) log.scrollTop = log.scrollHeight;
+    }
+    if (m.state || m.meta) tabHead();
+  }
+  F.renderPartyTab = () => { tab = tab && active && attachedTo(active)?.id === tab.id ? tab : null; renderTab(); };
 
   // ---------------------------------------------------------------- ouverture
   F.openParty = async (prefill = null) => {
-    if (!dlg.open) dlg.showModal();
     try { await loadSetup(); } catch (e) { $('#pt-setup').replaceChildren(el('p', { class: 'err', text: errMsg(e) })); show('setup'); return; }
     renderSetup();
     if (!setup.enabled) return show('setup');
     if (prefill) return openNew(prefill);
-    if (cur && pane === 'debate') return;
-    await openList();
-    if (!$('#ptPast [data-id]')) openNew();
+    if (cur && pane === 'debate') return show('debate');
+    openNew();
   };
   $('#ptBtnList').onclick = () => { openList().catch(() => { }); };
   $('#ptBtnNew').onclick = () => openNew();
   $('#ptBtnSetup').onclick = async () => { try { await loadSetup(); } catch { } renderSetup(); show('setup'); };
-  $('#ptClose').onclick = () => dlg.close();
+  $('#ptClose').onclick = () => { closeView(); if (active) select(active); };
   $('#btnParty').onclick = () => { void F.openParty(); };
-  // menu d'une session : dossier de la session prérempli
-  F.partyItems = sid => [[t('Party mode : faire débattre des agents ici…'), () => { void F.openParty({ cwd: sessions.get(sid)?.cwd || '' }); }]];
+  // Débattre de… depuis une session (spec 8.2) : sujet = sélection du terminal s'il y en a une, dossier de la session,
+  // débat rattaché à la session
+  F.partyFromSession = sid => {
+    const s = sessions.get(sid); if (!s) return;
+    let topic = '';
+    try { topic = (terms.get(sid)?.term.getSelection() || '').trim().slice(0, 4000); } catch { /* terminal pas encore créé */ }
+    void F.openParty({ cwd: s.cwd || '', topic, sessionId: sid });
+  };
+  F.partyItems = sid => (SETTINGS.partyMode || setup?.enabled ? [[t('Débattre de…'), () => F.partyFromSession(sid)]] : [[t('Party mode : faire débattre des agents ici…'), () => F.partyFromSession(sid)]]);
+  $('#btnDebate').onclick = () => { if (active) F.partyFromSession(active); };
 
   // ---------------------------------------------------------------- Réglages › Party mode
   function renderSettingsCard() {
@@ -465,9 +731,10 @@
   $('#partyOn')?.addEventListener('change', async e => {
     if (e.target.checked) { e.target.checked = await activate(false); return; }
     try { await api('POST', '/api/party/setup/enable', { on: false }); SETTINGS.partyMode = false; if (setup) setup.enabled = false; } catch (err) { toast(errMsg(err), true); e.target.checked = true; }
-    renderSettingsCard();
+    renderSettingsCard(); void loadDebates();
   });
   $('#partyOpenBtn')?.addEventListener('click', () => { $('#dlgSettings').close(); void F.openParty(); });
   window.addEventListener('csm:settings-page', e => { if (e.detail === 'party') { renderSettingsCard(); loadSetup().then(renderSettingsCard).catch(() => { }); } });
-  window.addEventListener('csm:settings', renderSettingsCard);
+  window.addEventListener('csm:settings', () => { renderSettingsCard(); void loadDebates(); });
+  window.addEventListener('csm:ready', () => { void loadDebates(); });
 })();
