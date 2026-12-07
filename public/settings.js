@@ -723,7 +723,7 @@
   };
   const load = () => api('GET', '/api/win/defender').then(show).catch(() => { });
   document.querySelector('#dlgSettings')?.addEventListener('focusin', () => { if (!load.at || Date.now() - load.at > 10000) { load.at = Date.now(); load(); } });
-  load();
+  load().catch(() => { });
   btn.onclick = async () => {
     btn.disabled = true; st.textContent = t('Autorise la demande de Windows (fenêtre administrateur)…');
     try {

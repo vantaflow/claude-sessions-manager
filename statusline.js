@@ -91,8 +91,8 @@ function relay(input, p, cb) {
   try {
     // commande de barre d'état réglée par l'utilisateur dans ses settings.json, lancée comme le fait Claude Code
     const ch = require('child_process').spawn(cmd, { shell: true, stdio: ['pipe', 'inherit', 'ignore'], windowsHide: true, cwd: p.workspace?.current_dir || p.cwd || undefined }); // NOSONAR commande choisie par l'utilisateur (statusLine de ses réglages)
-    ch.on('error', end); ch.on('exit', end);
-    ch.stdin.on('error', () => { }); ch.stdin.end(input);
+    ch.on('error', end); ch.on('exit', end); // NOSONAR suite du lancement ci-dessus (commande de l'utilisateur)
+    ch.stdin.on('error', () => { }); ch.stdin.end(input); // NOSONAR idem
     setTimeout(() => { try { ch.kill(); } catch { } end(); }, 4500);
   } catch { end(); }
 }
