@@ -4843,6 +4843,9 @@ test('party mode : setup — détection, disponible party mode coupé, refusé �
   const h = { headers: { 'X-CSM-Remote': 'pilote' } };
   assert.equal((await req('GET', '/api/party/setup', undefined, h)).status, 403);
   for (const p of ['install', 'check', 'enable']) assert.equal((await req('POST', `/api/party/setup/${p}`, { on: true }, h)).status, 403, p);
+  // réglages du mode party : réservés à cette machine, même par PUT /api/settings
+  assert.equal((await req('PUT', '/api/settings', { partyMode: true }, h)).status, 403);
+  assert.equal((await req('PUT', '/api/settings', { partyVibeCalls: 400 }, h)).status, 403);
   assert.equal((await api('GET', '/api/settings')).partyMode, false);
 });
 
@@ -4867,6 +4870,7 @@ test('party mode : setup — install : réussite (étapes diffusées) puis éche
     const uv = (await api('GET', '/api/party/setup')).vibe.uv;
     const r = await req('POST', '/api/party/setup/install', {});
     assert.equal(r.status, 202);
+    assert.equal((await req('POST', '/api/party/setup/check', {})).status, 409, 'vérification refusée pendant l\'installation');
     await waitFor(() => frames.some(f => f.step === 'done' || f.step === 'error'), 20000, 'fin de l\'installation');
     const steps = [...new Set(frames.map(f => f.step))];
     assert.deepEqual(steps, uv ? ['vibe', 'done'] : ['uv', 'vibe', 'done'], JSON.stringify(frames));
