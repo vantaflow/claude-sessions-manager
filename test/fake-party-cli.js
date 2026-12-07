@@ -17,6 +17,13 @@ function readStdin() {
 
 const prompt = isVibe ? fs.readFileSync(opt('--prompt-file'), 'utf8') : readStdin();
 if (process.env.FAKE_PARTY_DUMP) fs.writeFileSync(process.env.FAKE_PARTY_DUMP, JSON.stringify({ args, prompt }));
+// trace de l'appel (dossier de travail, arguments) à côté de ce que la CLI écrit déjà : --output-dir de Vibe, dossier
+// des réglages (--settings) de Claude ; lue par les tests du serveur (l'environnement minimal ne passe pas FAKE_PARTY_DUMP)
+const seenDir = isVibe ? opt('--output-dir') : opt('--settings') && path.dirname(opt('--settings'));
+if (seenDir) {
+  fs.mkdirSync(seenDir, { recursive: true });
+  fs.appendFileSync(path.join(seenDir, 'fake-seen.jsonl'), JSON.stringify({ ai: isVibe ? 'vibe' : 'claude', cwd: process.cwd(), args }) + '\n');
+}
 
 const texts = {
   ok: isVibe ? 'réponse vibe' : 'réponse claude',

@@ -1488,6 +1488,11 @@ function broadcast(msg) {
   let masked = null;
   for (const c of clients) if (wsReady(c)) c.send(c.csmRemote ? (masked = masked || JSON.stringify(hideCode(msg))) : data);
 }
+// diffusion aux fenêtres de cette machine seulement (pas aux pilotes distants) : mode party (lib/party.js)
+function broadcastLocal(msg) {
+  const data = JSON.stringify(msg);
+  for (const c of clients) if (wsReady(c) && !c.csmRemote) c.send(data);
+}
 function broadcastAll() { broadcast({ t: 'sessions', list: [...sessions.values()].map(publicView) }); }
 
 server.on('upgrade', (req, sock, head) => {
@@ -1679,7 +1684,7 @@ on('idle', s => {
 });
 
 const ctx = {
-  route, on, emit, json, readBody, sessions, publicView, persist, persistHooks, broadcast, createSession, killSession, spawnSession,
+  route, on, emit, json, readBody, sessions, publicView, persist, persistHooks, broadcast, broadcastLocal, createSession, killSession, spawnSession,
   renameSession, history, transcriptPath, setStatus, pauseAndSave, restartSession, liveRename, lockedResume, splitArgs, DATA, ROOT, PORT, VERSION, IS_WIN, IS_MAC, TOKEN_FILE, CLAUDE_INSTALL, HOOK_TOKEN, TOKEN,
 };
 // réglages de lancement changés sans passer par l'interface (RTK installé) : chaque session ouverte est relancée

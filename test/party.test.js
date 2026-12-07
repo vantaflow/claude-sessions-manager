@@ -844,3 +844,51 @@ test('party guard-hook : motif de glob commençant par « ~ » refusé (dossier 
     assert.ok(hook({ tool_name: 'Glob', tool_input: { pattern }, cwd: R }, R), pattern);
   assert.equal(hook({ tool_name: 'Glob', tool_input: { pattern: 'src/a~b/*' }, cwd: R }, R), null);
 });
+
+const { createRunner, smokeHook } = require('../lib/party');
+// réglages Claude avec un hook donné (commande lancée par un shell)
+const hookSettings = (dir, command) => {
+  const f = path.join(dir, 'reglages.json');
+  fs.writeFileSync(f, JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Read|Grep|Glob', hooks: [{ type: 'command', command }] }] } }));
+  return f;
+};
+// hook = petit script Node écrit dans dir, lancé comme la vraie garde (chemins entre guillemets, barres obliques)
+const nodeCmd = (dir, js) => {
+  const f = path.join(dir, `hook-${Math.random().toString(36).slice(2)}.js`);
+  fs.writeFileSync(f, js);
+  return [process.execPath, f].map(p => `"${p.replace(/\\/g, '/')}"`).join(' ');
+};
+
+test('party smokeHook : vrai hook accepté ; hook muet, qui refuse tout ou réglages illisibles refusés', async () => {
+  const R = gRoot(), d = tmp();
+  const inside = path.join(R, 'a.txt'), outside = path.join(d, 'x.txt');
+  assert.equal(await smokeHook(guardSettings(R, d), outside, inside), true);
+  assert.equal(await smokeHook(hookSettings(d, nodeCmd(d, 'process.stdin.resume();')), outside, inside), false, 'hook muet');
+  const denyAll = nodeCmd(d, "process.stdin.resume(); process.stdout.write(JSON.stringify({ hookSpecificOutput: { permissionDecision: 'deny' } }));");
+  assert.equal(await smokeHook(hookSettings(d, denyAll), outside, inside), false, 'hook qui refuse tout');
+  // refuse hors du dossier mais plante (code ≠ 0, rien sur la sortie) sur une lecture du dossier (Mistral)
+  const crashIn = nodeCmd(d, `let b = ''; process.stdin.on('data', c => { b += c; }).on('end', () => { if (b.includes(${JSON.stringify(path.basename(outside))})) process.stdout.write(JSON.stringify({ hookSpecificOutput: { permissionDecision: 'deny' } })); else process.exit(3); });`);
+  assert.equal(await smokeHook(hookSettings(d, crashIn), outside, inside), false, 'hook qui plante');
+  assert.equal(await smokeHook(path.join(d, 'absent.json'), outside, inside), false, 'réglages illisibles');
+  fs.writeFileSync(path.join(d, 'casse.json'), '{ pas du json');
+  assert.equal(await smokeHook(path.join(d, 'casse.json'), outside, inside), false);
+});
+
+test('party createRunner : garde inopérante → préparation refusée, aucun appel d\'agent', async () => {
+  const src = gRoot(), data = tmp();
+  fs.writeFileSync(path.join(src, 'notes.md'), 'x');
+  const runner = createRunner({ dataDir: data, smoke: async () => false });
+  const r = await runner.prepare({ id: 'b'.repeat(16), cwd: src });
+  assert.deepEqual(r, { ok: false, error: 'garde de lecture inopérante' });
+  assert.equal(runner.prepared.size, 0);
+  assert.equal((await runner.runAgent({ key: 'a', ai: 'claude' }, 'p', { id: 'b'.repeat(16) })).text, 'débat non préparé');
+  // débat complet : arrêté à la préparation, runAgent jamais appelé
+  let calls = 0;
+  const store = createStore(path.join(data, 'debats'));
+  const engine = createEngine({ store, prepare: runner.prepare, runAgent: async () => { calls++; return { ok: true, text: 'x' }; } });
+  const dbt = engine.start({ topic: 'Sujet', cwd: src, agents: [{ key: 'a', ai: 'claude', role: 'r' }], rounds: 1 });
+  await engine.settled(dbt.id);
+  assert.equal(calls, 0);
+  assert.equal(engine.get(dbt.id).state.phase, 'done');
+  assert.ok(store.log(dbt.id).some(e => e.type === 'system' && /garde de lecture inopérante/.test(e.text)));
+});
