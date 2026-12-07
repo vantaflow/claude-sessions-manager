@@ -4988,8 +4988,8 @@ test('party mode : session arrêtée → rien d\'envoyé (pendingSend) ; session
     assert.equal((await api('GET', `/api/party/${d.id}`)).debate.state.pendingSend, null);
     // session verrouillée : ni rattachement ni envoi sans accès
     await api('POST', `/api/sessions/${P.id}/lock`, { password: 'correct-horse' });
-    assert.equal((await req('POST', '/api/party', { topic: 'x', cwd: src, rounds: 1, sessionId: P.id, agents: [{ key: 'a', ai: 'claude', role: 'r' }] })).status, 403);
-    assert.equal((await req('POST', `/api/party/${d.id}/send`, {})).status, 403);
+    assert.equal((await req('POST', '/api/party', { topic: 'x', cwd: src, rounds: 1, sessionId: P.id, agents: [{ key: 'a', ai: 'claude', role: 'r' }] })).status, 423);
+    assert.equal((await req('POST', `/api/party/${d.id}/send`, {})).status, 423);
     await api('POST', `/api/sessions/${P.id}/unlock-remove`, { password: 'correct-horse' });
     // session supprimée : le débat devient libre
     await api('DELETE', `/api/sessions/${P.id}`);
