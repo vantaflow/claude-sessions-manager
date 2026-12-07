@@ -149,6 +149,17 @@ Débat à 3 agents (Architecte Claude ; Avocat du diable et Produit Mistral), 2 
   croisée insuffisamment traités.
 - Tests exigés avant de publier Tauri : « 3 moteurs en parallèle, zéro session perdue » (dont un moteur ancien qui
   ignore le registre) et le gel de 25 s du 05/12 en non-régression.
+### 2.4 Mesure de CSM Electron 3.99.53 sur le PC (07/12, avant tout code Tauri)
+Exclusions Defender appliquées (09:25), 5 sessions `claude` ouvertes.
+- Démarrage du serveur après la mise à jour : ~3,5 s (11:04:57 → 11:05:00), contre 6,5 à 17,7 s le 05/12.
+- Réponse du serveur (`/api/sessions`) : 9 ms en médiane.
+- Coût d'un hook : ~40 ms, que ce soit par `curl.exe` ou par Node (Electron en mode Node) : avec les exclusions
+  Defender, lancer Node ne coûte plus cher.
+- Mémoire privée : coquille Electron ~400 Mo (principal 74, GPU 195, page 119, aide 14), serveur 367 Mo, sessions
+  `claude` 1,6 Go pour 5 sessions, `mcp.js` de la mémoire 19 Mo par session.
+Ce que Tauri pourrait gagner : seulement la coquille (le serveur et les `claude` restent). WebView2 consomme lui
+aussi 150 à 250 Mo : gain estimé 150 à 250 Mo et un démarrage un peu plus rapide, sur ~2,4 Go au total.
+
 ## 3. Inventaire complet de CSM Electron à reproduire
 
 Tout ce qui est côté serveur et page (sessions, terminal, historique, synchro, coffre, Sonar, mémoire, quotas,
