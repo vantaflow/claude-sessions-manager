@@ -1,6 +1,6 @@
 # Party mode multi-IA : conception
 
-Date : 07/12/2026. Statut : conception seule, **aucun développement** tant que l'utilisateur ne le demande pas.
+Date : 07/12/2026. Statut : conception **terminée** (07/12), **aucun développement** tant que l'utilisateur ne le demande pas.
 Produit : CSM Electron et page web (le natif et Tauri suivront, chacun dans sa liste d'améliorations).
 Branche de développement : `feat/native` (c'est elle qui est publiée sur `main` et dans les versions d'Electron).
 Relu par : un relecteur Claude indépendant et Mistral (Vibe), qui a participé au débat ; leurs apports sont intégrés
@@ -127,6 +127,10 @@ Interface : `run({ prompt, cwd, readOnly, limits }) → { text, tokensIn, tokens
 - **Lecture limitée au dossier du débat** : `Read`/`Grep`/`Glob` de Claude peuvent lire tout le disque ; un hook
   de pré-outil propre au débat refuse tout chemin hors du dossier. Liste de refus même dans le dossier : `.env*`,
   clés (`*.pem`, `*.key`, `id_*`), `secrets*`, `node_modules`, `.git/` ; test dédié (relecture Mistral et Claude).
+- **Confidentialité (décision de l'utilisateur, 07/12 : option C)** : Vibe lit le dossier du débat comme Claude,
+  avec les mêmes limites (dossier du débat seulement, liste de refus ci-dessus). Options écartées : Vibe sans aucun
+  fichier, ou seulement dans des dossiers autorisés. L'écran de création rappelle, une ligne, que les fichiers lus
+  par une IA partent chez son fournisseur (Mistral pour Vibe, Anthropic pour Claude).
 - Le serveur CSM exécute des CLI : arguments passés en tableau (jamais une ligne de shell), dossier vérifié,
   délai et arrêt forcé du processus et de ses enfants (réponse à l'objection de Mistral sur l'approche A).
 - **Budget tenu par l'orchestrateur** (Claude n'a pas de plafond de coût) : plafond de jetons Claude par débat et
