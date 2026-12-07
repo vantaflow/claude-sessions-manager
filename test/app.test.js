@@ -1413,6 +1413,17 @@ test('party mode : rendu Markdown sûr', async () => {
     md('```\nnon fermé **x**'); out.open = box.querySelector('pre code')?.textContent;
     md('>'.repeat(50) + ' fond'); out.deep = box.textContent.includes('fond');
     const t0 = performance.now(); md(('*a* **b** _c_ `d` #1 http://x.y/z [e](https://f.g) * ** __ ` [ < \n').repeat(800) + '*'.repeat(5000)); out.ms = performance.now() - t0;
+    // entrées hostiles sur une seule ligne (rendu sur le fil de l'interface), juste sous le plafond de 100 Ko pour passer
+    // par l'analyse : chacune bien en dessous d'une seconde
+    out.hostile = {};
+    for (const [k, s] of Object.entries({ target: '[a]('.repeat(24000), parens: 'http://a' + ')'.repeat(90000), bare: 'http://['.repeat(12000),
+      strong: '**a '.repeat(24000), em: '*a '.repeat(32000), brackets: '['.repeat(95000), angle: '<http'.repeat(19000), ticks: '`a``'.repeat(24000),
+      quotes: '[a](b "'.repeat(13000) })) {
+      const t1 = performance.now(); md(s); out.hostile[k] = Math.round(performance.now() - t1);
+    }
+    // au-delà de 100 Ko : texte brut (un seul paragraphe, aucun élément rendu)
+    const big = '**gras** [l](https://a.b) '.repeat(5000); md(big);
+    out.big = { tags: tags(box), same: box.textContent === big };
     return out;
   });
   const allowed = new Set(['h1', 'h2', 'h3', 'h4', 'p', 'strong', 'em', 'code', 'pre', 'ul', 'ol', 'li', 'blockquote', 'a', 'hr']);
@@ -1432,6 +1443,8 @@ test('party mode : rendu Markdown sûr', async () => {
   assert.equal(r.open, 'non fermé **x**');
   assert.ok(r.deep, 'citations profondes : texte gardé');
   assert.ok(r.ms < 2000, `texte long rendu en ${Math.round(r.ms)} ms`);
+  for (const [k, ms] of Object.entries(r.hostile)) assert.ok(ms < 500, `entrée hostile ${k} : ${ms} ms`);
+  assert.deepEqual(r.big, { tags: ['p'], same: true }, 'texte de plus de 100 Ko rendu en texte brut');
 
   // dans le fil : réponse d'agent en Markdown, en-tête lisible, lien externe ouvert dans le navigateur, #1 fait défiler
   partyMode('markdown');
