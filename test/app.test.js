@@ -395,7 +395,7 @@ test('pastille Sonar : le clic affiche le détail des problèmes (sans relancer 
     renderBar();
   });
   try {
-    await win.waitForSelector('#curSonar:not([hidden])');
+    await win.waitForSelector('#curSonar:not([hidden])', { state: 'attached' }); // barre étroite de la fenêtre de test : la pastille peut être masquée par l'ajustement de la barre
     await win.evaluate(() => document.querySelector('#curSonar').click()); // barre étroite de la fenêtre de test : la pastille peut être recouverte
     await win.waitForSelector('#sonarPop:popover-open');
     const r = await win.evaluate(() => ({ items: [...document.querySelectorAll('#sonarPop .sonarList li')].map(li => li.textContent), bold: !!document.querySelector('#sonarPop b') }));
