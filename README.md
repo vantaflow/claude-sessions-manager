@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.99.53** : Ctrl+Entrée = « Envoyer maintenant », réponse aux sessions « à relire » depuis À traiter, sessions de CSM normal protégées de l'app native.
 - **3.99.52** : Windows plus fluide (hooks par curl, exclusions Defender proposées, barre de titre intégrée).
 - **3.99.51** : connexion à Claude expirée renouvelée toute seule.
 - **3.99.50** : « Mon compte » s'ouvre directement sur ton espace.

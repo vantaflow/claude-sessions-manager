@@ -813,6 +813,22 @@ test('ramener une session de terminal : le modèle de la conversation est conser
   await api('DELETE', `/api/sessions/${r.done[0].id}`);
 });
 
+test('ramener : une session gérée par un autre moteur CSM n’est pas proposée (elle n’est pas « dans un terminal »)', async () => {
+  const id = '99999999-2222-4333-8444-555555555555';
+  const reg = path.join(HOME, '.claude', 'sessions');
+  fs.mkdirSync(reg, { recursive: true });
+  fs.writeFileSync(path.join(reg, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: id, cwd: WORK, kind: 'interactive', entrypoint: 'cli', status: 'idle', startedAt: Date.now() }));
+  try {
+    assert.ok((await api('GET', '/api/external')).some(x => x.sessionId === id), 'sans autre moteur : proposée');
+    // un autre moteur vivant (ici le processus de test) déclare gérer cette session
+    const engines = path.join(os.tmpdir(), 'csm-engines');
+    fs.mkdirSync(engines, { recursive: true });
+    fs.writeFileSync(path.join(engines, `${process.pid}.json`), JSON.stringify({ pid: process.pid, port: 1, ids: [id], pids: [] }));
+    try { assert.ok(!(await api('GET', '/api/external')).some(x => x.sessionId === id), 'gérée par un autre moteur : pas proposée'); }
+    finally { fs.rmSync(path.join(engines, `${process.pid}.json`), { force: true }); }
+  } finally { fs.rmSync(path.join(reg, `${process.pid}.json`), { force: true }); }
+});
+
 test('groupes et épinglage', async () => {
   const v = await api('POST', `/api/sessions/${S.id}/meta`, { group: 'Projet A', pinned: true, color: '#ff8800' });
   assert.equal(v.group, 'Projet A'); assert.equal(v.pinned, true);

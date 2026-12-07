@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.99.53] — 2026-12-07
+### Corrigé
+- Plusieurs moteurs CSM sur la même machine (CSM normal, app native installée ou portable) : chacun annonce les sessions qu'il gère, et aucun ne présente plus celles d'un autre comme « ouvertes dans un terminal ». « Ramener » ne peut donc plus arrêter une session de CSM normal depuis l'app native (sessions disparues de CSM normal le 06/12).
+- App native : l'aperçu Claude Design ne s'ouvre plus tout seul quand un lien de design passe dans un terminal.
+- Réglages › Général › « Windows : plus fluide » : bouton aligné comme ceux des autres cartes.
+### Ajouté
+- À traiter : répondre à une session « à relire » (tour terminé) sans l'ouvrir, comme aux questions ; la carte passe en vue. Aussi dans l'app native.
+- Terminal : Ctrl+Entrée = « Envoyer maintenant » de Claude Code (le terminal le transmettait comme une simple Entrée ; CSM envoie Ctrl+X Ctrl+S). Aussi dans l'app native.
 ## [3.99.52] — 2026-12-06
 ### Amélioré (Windows)
 - Plus fluide : les hooks de Claude Code (un par action de Claude) passent par curl.exe, fourni avec Windows, au lieu de lancer Node à chaque fois ; le garde-fou des sessions partagées reste sur hook.js. Les fichiers écrits par Claude sont aussi transmis à l'analyse Sonar (le suivi ajouté en 3.99.46 ne les recevait pas).

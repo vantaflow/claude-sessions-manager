@@ -1081,9 +1081,39 @@ const REGISTRY = path.join(os.homedir(), '.claude', 'sessions');
 
 function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
 
+// Plusieurs moteurs CSM peuvent tourner sur la machine (CSM normal, app native installée, copies portables), chacun
+// avec ses données : chacun publie ici les sessions qu'il gère, et aucun ne présente celles d'un autre comme
+// « ouvertes dans un terminal » (sinon « Déplacer » les arrêtait chez l'autre).
+const ENGINES = path.join(os.tmpdir(), 'csm-engines');
+function publishEngine() {
+  try {
+    fs.mkdirSync(ENGINES, { recursive: true });
+    fs.writeFileSync(path.join(ENGINES, `${process.pid}.json`), JSON.stringify({
+      pid: process.pid, port: PORT,
+      ids: [...sessions.values()].map(s => s.claudeSessionId).filter(Boolean),
+      pids: [...sessions.values()].filter(s => s.pty).map(s => s.pty.pid),
+    }));
+  } catch { }
+}
+function otherEngines() {
+  const ids = new Set(), pids = new Set();
+  let files = []; try { files = fs.readdirSync(ENGINES).filter(f => /^\d+\.json$/.test(f)); } catch { }
+  for (const f of files) {
+    const owner = Number(f.slice(0, -5));
+    if (owner === process.pid) continue;
+    if (!pidAlive(owner)) { try { fs.unlinkSync(path.join(ENGINES, f)); } catch { } continue; }
+    try { const o = JSON.parse(fs.readFileSync(path.join(ENGINES, f), 'utf8')); (o.ids || []).forEach(x => ids.add(x)); (o.pids || []).forEach(x => pids.add(x)); } catch { }
+  }
+  return { ids, pids };
+}
+setInterval(publishEngine, 3000).unref?.();
+process.on('exit', () => { try { fs.unlinkSync(path.join(ENGINES, `${process.pid}.json`)); } catch { } });
+
 function externalSessions() {
-  const managedIds = new Set([...sessions.values()].map(s => s.claudeSessionId).filter(Boolean));
-  const managedPids = new Set([...sessions.values()].filter(s => s.pty).map(s => s.pty.pid));
+  publishEngine();
+  const others = otherEngines();
+  const managedIds = new Set([...sessions.values()].map(s => s.claudeSessionId).filter(Boolean).concat([...others.ids]));
+  const managedPids = new Set([...sessions.values()].filter(s => s.pty).map(s => s.pty.pid).concat([...others.pids]));
   let files = []; try { files = fs.readdirSync(REGISTRY).filter(f => /^\d+\.json$/.test(f)); } catch { }
   let titles = null; // historique lu seulement s'il y a une session extérieure à nommer
   const out = [];
