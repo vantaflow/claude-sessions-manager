@@ -385,29 +385,29 @@ test('barre latérale : « Rechercher, agir… » sur une ligne, boutons Skills 
 });
 
 test('pastille Sonar : le clic affiche le détail des problèmes (sans relancer l’analyse)', async () => {
-  const calls = [];
-  await win.exposeFunction('sonarApi', u => calls.push(u)).catch(() => { });
-  await win.evaluate(() => {
+  // tout dans la page, d'un seul tenant : une mise à jour de la session par le serveur entre deux étapes
+  // remplacerait l'état Sonar factice
+  const r = await win.evaluate(() => {
     const s = [...sessions.values()].find(x => x.name === 'e2e'); select(s.id);
-    window.__sonarBak = { st: s.sonarState, on: s.sonar }; s.sonar = true;
-    s.sonarState = { state: 'issues', n: 2, issues: [{ f: 'src/a.js', l: 12, r: 'S1481', m: '<b>variable</b> inutile' }, { f: 'src/b.js', l: 3, r: 'S3776', m: 'trop complexe' }] };
-    window.__realApi2 = window.api; window.api = (m, u, b) => { if (/sonar$/.test(u)) window.sonarApi(u); return window.__realApi2(m, u, b); };
-    renderBar();
+    const bak = { st: s.sonarState, on: s.sonar, api: window.api }; let calls = 0;
+    window.api = (m, u, b) => { if (/sonar$/.test(u)) calls++; return bak.api(m, u, b); };
+    try {
+      s.sonar = true;
+      s.sonarState = { state: 'issues', n: 2, issues: [{ f: 'src/a.js', l: 12, r: 'S1481', m: '<b>variable</b> inutile' }, { f: 'src/b.js', l: 3, r: 'S3776', m: 'trop complexe' }] };
+      renderBar();
+      document.querySelector('#curSonar').click();
+      const pop = document.querySelector('#sonarPop');
+      const out = { open: pop.matches(':popover-open'), items: [...pop.querySelectorAll('.sonarList li')].map(li => li.textContent), bold: !!pop.querySelector('b'), calls };
+      if (pop.matches(':popover-open')) pop.hidePopover();
+      return out;
+    } finally { window.api = bak.api; s.sonarState = bak.st; s.sonar = bak.on; renderBar(); }
   });
-  try {
-    await win.waitForSelector('#curSonar:not([hidden])', { state: 'attached' }); // barre étroite de la fenêtre de test : la pastille peut être masquée par l'ajustement de la barre
-    await win.evaluate(() => document.querySelector('#curSonar').click()); // barre étroite de la fenêtre de test : la pastille peut être recouverte
-    await win.waitForSelector('#sonarPop:popover-open');
-    const r = await win.evaluate(() => ({ items: [...document.querySelectorAll('#sonarPop .sonarList li')].map(li => li.textContent), bold: !!document.querySelector('#sonarPop b') }));
-    assert.equal(r.items.length, 2);
-    assert.match(r.items[0], /src\/a\.js:12 \[S1481\] <b>variable<\/b> inutile/);
-    assert.equal(r.bold, false, 'message affiché en texte');
-    assert.deepEqual(calls, [], 'le clic ne relance pas l’analyse');
-  } finally {
-    await win.evaluate(() => { const p = document.querySelector('#sonarPop'); if (p.matches(':popover-open')) p.hidePopover(); window.api = window.__realApi2; const s = [...sessions.values()].find(x => x.name === 'e2e'); s.sonarState = window.__sonarBak.st; s.sonar = window.__sonarBak.on; renderBar(); });
-  }
+  assert.equal(r.open, true, 'détail ouvert');
+  assert.equal(r.items.length, 2);
+  assert.match(r.items[0], /src\/a\.js:12 \[S1481\] <b>variable<\/b> inutile/);
+  assert.equal(r.bold, false, 'message affiché en texte');
+  assert.equal(r.calls, 0, 'le clic ne relance pas l’analyse');
 });
-
 test('groupes : créer un groupe vide, y glisser une session, le renommer, le supprimer', async () => {
   await win.click('#btnNewGroup');
   await win.waitForSelector('#dlgRename[open]');
