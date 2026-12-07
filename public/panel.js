@@ -239,6 +239,8 @@
   }
   F.showMemory = () => setOpen(true, 'memory');
   F.showPartyTab = () => setOpen(true, 'party');
+  // party mode coupé : l'onglet « Débat » disparaît, Modifications le remplace
+  F.panelTabFallback = () => { if (tab === 'party') setOpen(open, 'changes'); };
 
   window.addEventListener('csm:memai', e => { if (open && tab === 'memory' && e.detail === sessions.get(active)?.claudeSessionId) debounce1(loadMemory); });
   let memT; const debounce1 = fn => { clearTimeout(memT); memT = setTimeout(fn, 300); };

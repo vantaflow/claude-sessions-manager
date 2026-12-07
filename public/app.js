@@ -1730,6 +1730,8 @@ function globalShortcut(e) {
   if (k === 'n') { openNew(); return true; }
   if (k === 'h') { openHistory().catch(() => { }); return true; }
   if (k === 'r') { startRename(); return true; }
+  // débat affiché dans la zone principale : pas d'action sur la session cachée derrière (Fermer, panneaux)
+  if (document.body.classList.contains('partyOn') && ['w', 'g', 'p'].includes(k)) return true;
   if (k === 'w') { $('#btnClose').click(); return true; }
   // Chiffres par touche physique (AZERTY : 1 = « & »). Un caractère AltGr (@ # { [ | \ ^ ] }) n'est pas un raccourci.
   const digit = /^Digit[1-9]$/.test(e.code) && (/^[0-9&é"'(\-è_çà]$/.test(e.key)) ? +e.code.slice(5) : 0;

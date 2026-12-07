@@ -341,7 +341,7 @@
   // texte d'agent ou de synthèse : Markdown rendu élément par élément (public/mdview.js), #n lié aux interventions du fil
   const mdBody = (text, c) => el('div', { class: 'ptText md' }, [window.renderMarkdown(text, { refs: c?.seen })]);
   function entryNode(e, c = cur) {
-    if (e.type === 'system') return el('div', { class: 'ptSys', 'data-n': e.n, text: `#${e.n} · ${e.text}` });
+    if (e.type === 'system') return el('div', { class: 'ptSys', 'data-n': e.n, text: `#${e.n} · ${t(e.text)}` }); // texte de l'orchestrateur, jamais d'un agent
     if (e.type === 'user') {
       return el('div', { class: 'ptMsg user', 'data-n': e.n }, [el('small', { class: 'ptEntryHead', text: `#${e.n} · ${t('Toi')}` }), el('div', { class: 'ptText', text: e.text })]);
     }
@@ -528,6 +528,7 @@
     const on = !!SETTINGS.partyMode, b = $('#btnDebate'), tb = document.querySelector('.ptabs [data-tab=party]');
     if (b && b.hidden === on) { b.hidden = !on; try { fitBar(); } catch { /* barre pas encore prête */ } }
     if (tb) tb.hidden = !on;
+    if (!on) F.panelTabFallback?.(); // onglet « Débat » affiché : retour à Modifications
   }
   async function loadDebates() {
     syncChrome();
@@ -558,7 +559,9 @@
   // entrée de la liste (appelée par render() d'app.js) ; sub : débat rattaché, sous sa session
   F.partyItem = (x, { depth = 0, sub = false } = {}) => {
     const dot = dotOf(x);
-    const li = el('li', { class: `party ${dot}${sub ? ' psub' : ''}${F.partyActiveId() === x.id ? ' active' : ''}`, 'data-party': x.id, draggable: 'true',
+    // rattaché à une session existante : suit sa session, pas de glisser-déposer vers un groupe
+    const attached = !!(x.sessionId && sessions.has(x.sessionId));
+    const li = el('li', { class: `party ${dot}${sub ? ' psub' : ''}${F.partyActiveId() === x.id ? ' active' : ''}`, 'data-party': x.id, draggable: attached ? null : 'true',
       title: `${nameOf(x)}\n${x.topic}\n${x.cwd || ''}\n${phaseText(x)}` });
     if (depth) li.style.setProperty('--gd', depth);
     const ic = svgIcon(PARTY_ICON, 12); ic.classList.add('partyIc');
@@ -571,7 +574,7 @@
     li.onclick = () => openPast(x.id);
     li.ondblclick = () => { void renameDebate(x.id); };
     li.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); showMenu(debateItems(x.id), e.clientX, e.clientY); };
-    li.ondragstart = e => e.dataTransfer.setData('text/csm-party', x.id);
+    if (!attached) li.ondragstart = e => e.dataTransfer.setData('text/csm-party', x.id);
     return li;
   };
   function debateItems(id) {
@@ -625,6 +628,7 @@
   const tabOpen = () => { const b = tabBox(); return !!b && !b.hidden && !$('#panel').hidden; };
   function renderTab() {
     if (!tabOpen()) return;
+    if (F.isLockedHere?.(active)) { tab = null; tabBox().replaceChildren(el('p', { class: 'hint', text: `🔒 ${t('Session verrouillée')}` })); return; } // rien du débat
     const box = tabBox(), x = active && attachedTo(active);
     if (!SETTINGS.partyMode) { tab = null; box.replaceChildren(el('p', { class: 'hint', text: t('Party mode désactivé (Réglages › Party mode).') })); return; }
     if (!x) {
@@ -645,6 +649,7 @@
   // squelette construit une fois par débat (le champ de saisie garde son texte) ; en-tête et fil mis à jour par trame
   function paintTab(scroll) {
     const box = tabBox();
+    if (F.isLockedHere?.(active) || tab.d.sessionId !== active) return; // jamais le débat d'une autre session
     if (tab.ui && box.contains(tab.ui.root)) { tabHead(); return; }
     const log = el('div', { class: 'ptLog', 'aria-live': 'polite' }, tab.log.map(e => entryNode(e, tab)));
     const say = el('textarea', { rows: '2', class: 'ptTabSay', placeholder: t('Écrire au débat…'), 'aria-label': t('Écrire au débat') });
@@ -684,8 +689,8 @@
     if (m.entry && !tab.seen.has(m.entry.n)) { tab.seen.add(m.entry.n); tab.log.push(m.entry); added = m.entry; }
     if (m.state) tab.d = { ...tab.d, state: m.state };
     if (m.meta) tab.d = { ...tab.d, ...m.meta };
-    if (!tabOpen()) return;
-    if (m.meta && tab.d.sessionId !== active) { tab = null; renderTab(); return; } // détaché : plus affiché ici
+    if (!tabOpen() || F.isLockedHere?.(active)) return;
+    if (tab.d.sessionId !== active) { tab = null; renderTab(); return; } // détaché, ou autre session active : plus affiché ici
     if (!tab.ui || !tabBox().contains(tab.ui.root)) return paintTab(true);
     if (added) {
       const log = tab.ui.log, atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;

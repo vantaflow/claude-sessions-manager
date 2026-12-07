@@ -1379,3 +1379,43 @@ test('party : patch (nom, groupe, envoi) et suppression d\'un débat', async () 
   assert.throws(() => engine.get(d.id), /débat inconnu/);
   assert.ok(frames.some(f => f.id === d.id && f.deleted));
 });
+
+test('party : session verrouillée ou supprimée à la fin → entrée système, rien d\'envoyé ; envoi manuel forcé', async () => {
+  const calls = [];
+  let mode = 'locked';
+  const deliver = (sid, text, o) => { calls.push({ text, o }); return o.manual ? 'sent' : mode; };
+  const { store, engine } = mkEngine(fakeRun(), { deliver });
+  const d = engine.start(input([ag('a', 'claude')], { rounds: 1, sessionId: 's1' }));
+  await engine.settled(d.id);
+  const syn = store.log(d.id).find(e => e.type === 'synthesis');
+  assert.equal(store.get(d.id).state.pendingSend, syn.n);
+  assert.ok(store.log(d.id).some(e => e.type === 'system' && /^session verrouillée : synthèse non envoyée/.test(e.text)));
+  assert.equal(store.get(d.id).state.sentN ?? null, null, 'pas marquée envoyée');
+  engine.sendSynthesis(d.id); // clic : envoi forcé (manual)
+  assert.equal(calls.at(-1).o.manual, true);
+  assert.equal(store.get(d.id).state.sentN, syn.n);
+  // session supprimée : entrée système, détaché
+  mode = 'gone';
+  const d2 = engine.start(input([ag('a', 'claude')], { rounds: 1, sessionId: 's2' }));
+  await engine.settled(d2.id);
+  assert.ok(store.log(d2.id).some(e => e.type === 'system' && e.text === 'session supprimée : synthèse non envoyée'));
+  assert.equal(store.get(d2.id).sessionId, null);
+});
+
+test('party : sentN enregistré avant l\'envoi ; synthèse trop longue tronquée pour la file', async () => {
+  let seen = null;
+  const big = 'x'.repeat(30000);
+  const run = fakeRun(agent => okRes(agent.key === 'synthese' ? big : 'avis'));
+  const box = {};
+  const deliver = (sid, text) => { seen = { text, sentN: box.store.get(box.id).state.sentN }; return 'sent'; };
+  const { store, engine } = mkEngine(run, { deliver });
+  box.store = store;
+  const d = engine.start(input([ag('a', 'claude')], { rounds: 1, sessionId: 's1' }));
+  box.id = d.id;
+  await engine.settled(d.id);
+  const syn = store.log(d.id).find(e => e.type === 'synthesis');
+  assert.equal(seen.sentN, syn.n, 'état écrit avant l\'envoi');
+  assert.ok(seen.text.length <= 20000, `longueur ${seen.text.length}`);
+  assert.match(seen.text, /\(synthèse tronquée, texte complet dans le débat\)$/);
+  assert.match(seen.text, /^\[Party mode\] Synthèse du débat/);
+});

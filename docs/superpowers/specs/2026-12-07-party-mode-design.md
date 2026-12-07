@@ -240,7 +240,7 @@ Retours sur la première version (fenêtre par-dessus l'app) :
 ### 8.1 Un débat est une entrée de la liste des sessions
 - Chaque débat apparaît dans la liste des sessions de la barre latérale, comme une session : nom (sujet abrégé, renommable), pastille d'état (`travaille` pendant un appel, `attend` en pause, `terminé`, `arrêté`), icône propre au party mode, groupe (glisser-déposer dans un groupe comme une session), menu clic droit (Pause, Reprendre, Un tour de plus, Arrêter, Renommer, Supprimer).
 - Cliquer dessus l'ouvre **dans la zone principale**, à la place du terminal (même place qu'une session), plus dans une fenêtre modale. La fenêtre actuelle disparaît ; « Nouveau débat » ouvre l'écran de création dans la zone principale.
-- Les filtres de la liste s'appliquent (En cours = débat en cours ou en pause, Terminées = débats finis). Barre réduite : pastille avec l'initiale, comme une session.
+- Les filtres de la liste s'appliquent (En cours = débat en cours ou en pause, Terminées = débats finis). La liste n'ayant pas de filtre « Terminées », les débats finis sont rangés sous « En veille » (Travaillent = appel en cours, Attendent = en pause). Barre réduite : pastille avec l'initiale, comme une session.
 - Persistance : la liste vient de `GET /api/party` ; le groupe et le nom d'affichage du débat sont gardés côté serveur (champs `name`, `group` du débat, route `PATCH /api/party/:id`).
 
 ### 8.2 Lancer un débat depuis une session en cours (option A)
