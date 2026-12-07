@@ -74,3 +74,117 @@ test('party store : state.json absent → débat relu en pause, list() sans erre
   assert.equal(s.get(d.id).state.phase, 'paused');
   assert.equal(s.list()[0].phase, 'paused');
 });
+
+// --- Adaptateurs Claude et Vibe (faux CLI : test/fake-party-cli.js, jamais un vrai appel payant) ---
+const adapters = require('../lib/party/adapters');
+const FAKE = path.join(__dirname, 'fake-party-cli.js');
+const fakeBin = `node ${FAKE}`;
+const fakeEnv = (mode, extra = {}) => ({ ...adapters.minimalEnv(), FAKE_PARTY: mode, ...extra });
+const hasNone = (args, bad) => bad.forEach(b => assert.ok(!args.includes(b), `option interdite ${b}`));
+
+test('party adaptateurs : claudeArgs lecture seule, sans MCP ni réglages de l\'utilisateur, sans reprise', () => {
+  const a = adapters.claudeArgs({ promptFile: 'p.txt', model: 'sonnet', guardSettings: 'g.json' });
+  for (const x of ['-p', '--output-format', 'json', '--allowedTools', 'Read', 'Grep', 'Glob', '--strict-mcp-config']) assert.ok(a.includes(x), x);
+  assert.equal(a[a.indexOf('--setting-sources') + 1], '');
+  assert.equal(a[a.indexOf('--model') + 1], 'sonnet');
+  assert.equal(a[a.indexOf('--settings') + 1], 'g.json');
+  hasNone(a, ['-c', '--resume', '--continue']);
+  assert.ok(!adapters.claudeArgs({}).includes('--settings'));
+});
+
+test('party adaptateurs : vibeArgs gratuit, lecture seule, arrêt avant l\'échéance de l\'appel', () => {
+  const a = adapters.vibeArgs({ promptFile: 'p.txt', cwd: '/d', model: 'devstral', timeLimitS: 120, maxTurns: 4, outputDir: '/o' });
+  for (const x of ['--max-price', '0', '--trust', '--prompt-file', '--workdir', '--time-limit', '--max-turns', '--output-dir']) assert.ok(a.includes(x), x);
+  assert.equal(a[a.indexOf('--time-limit') + 1], '110');
+  assert.equal(a[a.indexOf('--workdir') + 1], '/d');
+  assert.equal(a[a.indexOf('--max-price') + 1], '0');
+  const tools = a.flatMap((x, i) => x === '--enabled-tools' ? [a[i + 1]] : []);
+  assert.deepEqual(tools, adapters.VIBE_READ_TOOLS);
+  assert.ok(!tools.some(t => /bash|powershell|write|edit|web|task/.test(t)));
+  hasNone(a, ['-c', '--resume', '--continue']);
+});
+
+test('party adaptateurs : minimalEnv garde le strict nécessaire, sans jetons', () => {
+  const e = adapters.minimalEnv({ PATH: 'p', HOME: 'h', USERPROFILE: 'u', HOOK_TOKEN: 'x', AZURE_DEVOPS_PAT: 'y', VIBE_HOME: 'v' });
+  assert.equal(e.PATH, 'p'); assert.equal(e.HOME, 'h'); assert.equal(e.USERPROFILE, 'u'); assert.equal(e.VIBE_HOME, 'v');
+  assert.equal(e.PYTHONIOENCODING, 'utf-8'); assert.equal(e.PYTHONUTF8, '1');
+  assert.ok(!('HOOK_TOKEN' in e)); assert.ok(!('AZURE_DEVOPS_PAT' in e));
+});
+
+test('party adaptateurs : run claude (faux CLI) → texte, jetons, cache, prompt par l\'entrée standard', async () => {
+  const dir = tmp(), dump = path.join(dir, 'dump.json'), pf = path.join(dir, 'prompt.txt');
+  fs.writeFileSync(pf, 'Sujet : « café »');
+  const args = adapters.claudeArgs({ promptFile: pf });
+  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args, stdin: pf, cwd: dir, timeoutMs: 10000, env: fakeEnv('ok', { FAKE_PARTY_DUMP: dump }) });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.text, 'réponse claude');
+  assert.equal(r.tokensIn, 120); assert.equal(r.tokensOut, 40); assert.equal(r.cacheRead, 1000); assert.equal(r.cost, 0.01);
+  const d = JSON.parse(fs.readFileSync(dump, 'utf8'));
+  assert.equal(d.prompt, 'Sujet : « café »');
+  assert.equal(d.args[d.args.indexOf('--setting-sources') + 1], ''); // l'argument vide arrive bien au CLI
+});
+
+test('party adaptateurs : run vibe (faux CLI) → texte et jetons de export.json', async () => {
+  const dir = tmp(), out = path.join(dir, 'out'), pf = path.join(dir, 'prompt.txt');
+  fs.writeFileSync(pf, 'bonjour');
+  const args = adapters.vibeArgs({ promptFile: pf, cwd: dir, timeLimitS: 60, maxTurns: 2, outputDir: out });
+  const r = await adapters.run({ ai: 'vibe', bin: fakeBin, args, cwd: dir, timeoutMs: 10000, env: fakeEnv('ok') });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.text, 'réponse vibe');
+  assert.equal(r.tokensIn, 100); assert.equal(r.tokensOut, 30); assert.equal(r.cost, 0);
+});
+
+test('party adaptateurs : accents intacts (octets décodés en UTF-8)', async () => {
+  const dir = tmp(), pf = path.join(dir, 'prompt.txt');
+  fs.writeFileSync(pf, 'x');
+  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), stdin: pf, cwd: dir, timeoutMs: 10000, env: fakeEnv('accents') });
+  assert.equal(r.text, '« éàç — ok »');
+  const out = path.join(dir, 'out');
+  const v = await adapters.run({ ai: 'vibe', bin: fakeBin, args: adapters.vibeArgs({ promptFile: pf, cwd: dir, timeLimitS: 60, maxTurns: 1, outputDir: out }), cwd: dir, timeoutMs: 10000, env: fakeEnv('accents') });
+  assert.equal(v.text, '« éàç — ok »');
+});
+
+test('party adaptateurs : échéance → timeout, processus arrêté (plus aucun battement)', async () => {
+  const dir = tmp(), beat = path.join(dir, 'beat.txt'), pf = path.join(dir, 'prompt.txt');
+  fs.writeFileSync(pf, 'x');
+  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), stdin: pf, cwd: dir, timeoutMs: 300, env: fakeEnv('slow', { FAKE_PARTY_BEAT: beat }) });
+  assert.equal(r.ok, false); assert.equal(r.error, 'timeout');
+  const size = fs.existsSync(beat) ? fs.statSync(beat).size : 0;
+  await new Promise(res => setTimeout(res, 300));
+  assert.equal(fs.existsSync(beat) ? fs.statSync(beat).size : 0, size);
+});
+
+test('party adaptateurs : non connecté → auth ; plantage → exit ; binaire introuvable → absent', async () => {
+  const dir = tmp(), pf = path.join(dir, 'prompt.txt');
+  fs.writeFileSync(pf, 'x');
+  const base = { ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), stdin: pf, cwd: dir, timeoutMs: 10000 };
+  assert.equal((await adapters.run({ ...base, env: fakeEnv('auth') })).error, 'auth');
+  const c = await adapters.run({ ...base, env: fakeEnv('crash') });
+  assert.equal(c.ok, false); assert.equal(c.error, 'exit');
+  assert.equal((await adapters.run({ ...base, bin: path.join(dir, 'introuvable.exe') })).error, 'absent');
+  assert.equal((await adapters.run({ ...base, bin: null })).error, 'absent');
+});
+
+test('party adaptateurs : resolveBin — surcharge de test, Vibe sous Windows dans %USERPROFILE%\\.local\\bin', () => {
+  const home = tmp(), bin = path.join(home, '.local', 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'vibe.exe'), '');
+  const none = () => null;
+  assert.equal(adapters.resolveBin('vibe', { env: { USERPROFILE: home, HOME: '/ailleurs' }, platform: 'win32', which: none, uvBinDir: none }), path.join(bin, 'vibe.exe'));
+  assert.equal(adapters.resolveBin('vibe', { env: { USERPROFILE: tmp() }, platform: 'win32', which: none, uvBinDir: none }), null);
+  assert.equal(adapters.resolveBin('vibe', { env: {}, platform: 'win32', which: none, uvBinDir: () => bin }), path.join(bin, 'vibe.exe'));
+  assert.equal(adapters.resolveBin('vibe', { env: { CSM_PARTY_VIBE: fakeBin } }), fakeBin);
+  assert.equal(adapters.resolveBin('claude', { env: {}, claudePath: () => '/x/claude' }), '/x/claude');
+  assert.equal(adapters.resolveBin('claude', { env: { CSM_PARTY_CLAUDE: fakeBin }, claudePath: () => '/x/claude' }), fakeBin);
+  assert.equal(adapters.resolveBin('autre', { env: {} }), null);
+});
+
+test('party adaptateurs : export.json réel de Vibe 3.2.1, motifs « auth » précis', () => {
+  assert.deepEqual(adapters.vibeUsage({ usage: { input_tokens: 14886, output_tokens: 6635, cached_input_tokens: 5760 }, cost_usd: 0 }),
+    { tokensIn: 14886, tokensOut: 6635, cacheRead: 5760, cost: 0 });
+  assert.deepEqual(adapters.vibeUsage(null), { tokensIn: 0, tokensOut: 0, cacheRead: 0, cost: 0 });
+  assert.ok(adapters.AUTH_RE.test('Not logged in · Please run /login'));
+  assert.ok(adapters.AUTH_RE.test('No API key found. Please run vibe --setup'));
+  assert.ok(!adapters.AUTH_RE.test('Je conteste #2 : stocker la clé api key dans le code est risqué (erreur 401 côté client)'));
+  assert.ok(adapters.claudeArgs({}).includes('--no-session-persistence'));
+});
