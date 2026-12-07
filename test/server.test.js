@@ -4979,7 +4979,18 @@ test('party mode : session arrêtée → rien d\'envoyé (pendingSend) ; session
     const s = await session(P.id);
     assert.ok(!s.alive, 'session pas relancée');
     assert.ok(!(s.queue || []).length, 'rien dans la file');
-    assert.equal((await req('POST', `/api/party/${d.id}/send`, {})).status, 409);
+    // clic « Envoyer à la session » : mis dans la file de la session même arrêtée (envoyé à son démarrage)
+    await api('POST', `/api/party/${d.id}/send`, {});
+    const q = (await session(P.id)).queue || [];
+    assert.equal(q.length, 1);
+    assert.equal(q[0].from, 'party');
+    assert.match(q[0].text, /^\[Party mode\] Synthèse du débat « Sujet hors ligne »/);
+    assert.equal((await api('GET', `/api/party/${d.id}`)).debate.state.pendingSend, null);
+    // session verrouillée : ni rattachement ni envoi sans accès
+    await api('POST', `/api/sessions/${P.id}/lock`, { password: 'correct-horse' });
+    assert.equal((await req('POST', '/api/party', { topic: 'x', cwd: src, rounds: 1, sessionId: P.id, agents: [{ key: 'a', ai: 'claude', role: 'r' }] })).status, 403);
+    assert.equal((await req('POST', `/api/party/${d.id}/send`, {})).status, 403);
+    await api('POST', `/api/sessions/${P.id}/unlock-remove`, { password: 'correct-horse' });
     // session supprimée : le débat devient libre
     await api('DELETE', `/api/sessions/${P.id}`);
     await waitFor(async () => (await api('GET', `/api/party/${d.id}`)).debate.sessionId === null, 10000, 'sessionId effacé');

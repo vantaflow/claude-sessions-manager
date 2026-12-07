@@ -1636,6 +1636,7 @@ test('party mode : « Débattre de… » depuis une session, synthèse envoyée 
     const did = await win.evaluate(() => window.csmFeatures.partyActiveId());
     // dans la liste, juste sous sa session (retrait)
     await win.waitForFunction(([s, d]) => { const li = document.querySelector(`#list li[data-id="${s}"]`); return li?.nextElementSibling?.dataset.party === d && li.nextElementSibling.classList.contains('psub'); }, [sid, did]);
+    assert.equal(await win.evaluate(d => document.querySelector(`#list li[data-party="${d}"]`).draggable, did), false, 'rattaché : suit sa session, pas de glisser-déposer');
     await win.waitForSelector('#ptSynth:not([hidden])', { timeout: 90000 });
     // synthèse envoyée à la session (file de la session), une fois
     await win.waitForFunction(id => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: [Party mode] Synthèse du débat « SUJET-SELECTION »')) return true; return false; }, sid, { timeout: 30000 });
