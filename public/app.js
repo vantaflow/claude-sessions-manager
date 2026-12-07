@@ -943,11 +943,13 @@ function sonarDetails(s) {
     for (const i of issues) { const li = el('li'); li.append(el('code', '', `${i.f}:${i.l}`), el('span', 'rule', ` [${i.r}] `), el('span', '', i.m)); ul.append(li); }
     pop.append(ul);
     if (st.n > issues.length) pop.append(el('p', 'hint', `… ${st.n - issues.length} ${t('autres')}`));
+    // la correction est automatique (fin de tour refusée tant qu'il reste des problèmes, au plus sonarMaxTries fois) :
+    // ce qui reste ici, Claude l'a laissé (faux positif expliqué, ou nombre de corrections atteint)
+    pop.append(el('p', 'hint', `${t('Claude corrige seul ces problèmes à la fin de chaque tour (au plus')} ${SETTINGS.sonarMaxTries || 3} ${t('fois par tour). Ceux qui restent ont été laissés : faux positif expliqué par Claude, ou nombre de corrections atteint.')}`));
   } else if (st.message) pop.append(el('p', 'hint', t(st.message)));
   if (st.note) pop.append(el('p', 'hint', `${t('Non vérifié')} : ${st.note}`));
   const acts = el('div', 'row');
   const btn = (label, fn, cls) => { const b = el('button', cls || '', label); b.type = 'button'; b.onclick = () => { pop.hidePopover(); fn(); }; acts.append(b); };
-  if (st.state === 'issues') btn(t('Demander à Claude de corriger'), () => window.csmFeatures.sendTo?.([s.id], `${t('Corrige ces problèmes Sonar sans changer le comportement (un faux positif : explique-le en une ligne)')} :\n${issues.map(sonarIssueLine).join('\n')}`, true).catch(e => toast(t(e.message), true)), 'primary');
   if (st.state === 'issues') btn(t('Copier'), () => clip.copy(issues.map(sonarIssueLine).join('\n')).then(() => toast(t('Copié'))));
   if (st.state !== 'running') btn(t('Relancer l’analyse'), () => sonarRerun(s));
   pop.append(acts);
