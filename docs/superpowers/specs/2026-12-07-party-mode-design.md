@@ -6,6 +6,10 @@ Branche de développement : `feat/native` (c'est elle qui est publiée sur `main
 Relu par : un relecteur Claude indépendant et Mistral (Vibe), qui a participé au débat ; leurs apports sont intégrés
 ci-dessous et marqués « (relecture) ».
 
+> **Règle de travail (utilisateur, 07/12)** : tout ce chantier, conception comme développement, se fait **avec
+> Mistral (Vibe) en même temps** : Claude et Mistral s'aident (relecture, propositions, critique, revue de code) à
+> chaque étape. Si la CLI `vibe` manque sur la machine : l'installer sans demander (`uv tool install mistral-vibe`).
+
 ## 1. Intention
 
 Le party mode classique fait débattre plusieurs agents d'un même modèle, chacun avec un rôle. Ici, ce sont des IA
