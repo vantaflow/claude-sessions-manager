@@ -1,8 +1,8 @@
 # CSM Tauri : plan
 
-> **Où on en est (07/12/2026, PC)** : plan et inventaire écrits, barre de titre décidée (3.2). **Étape 0 faite**
-> (cause trouvée et corrigée en 3.99.53, section 2.2). Aucun code Tauri encore. **Prochaine action : étape 1.**
-> Mettre ce bloc à jour à chaque reprise.
+> **EN PAUSE (07/12/2026, décision de l'utilisateur)** : CSM Electron est devenu fluide sur le PC (3.99.52-53,
+> exclusions Defender) ; gain mesuré de Tauri trop faible (§ 2.4). Étape 0 faite (§ 2.2), protections entre
+> moteurs notées (§ 2.3). Pour reprendre : étape 1 (§ 4). Aucun code Tauri.
 
 Nouvelle coquille de bureau pour Windows et macOS, à côté de l'app Electron (qui ne change pas) et du natif WPF.
 Tauri utilise le moteur web du système (WebView2 sous Windows, WebKit sous macOS) au lieu d'embarquer Chromium :
