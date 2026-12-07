@@ -742,6 +742,7 @@ function groupHead(g, count) {
   h.innerHTML = '<span class="gcar">▾</span><span class="gname"></span><span class="gacts"></span><span class="gcount"></span>';
   h.querySelector('.gname').textContent = g === '📌' ? t('Épinglées') : g ? gLeaf(g) : t('Sans groupe');
   h.querySelector('.gcount').textContent = count;
+  h.title = h.querySelector('.gname').textContent; // barre réduite : nom abrégé, nom complet au survol
   if (g && g !== '📌') {
     h.title = gLabel(g);
     h.style.setProperty('--gd', gDepth(g));
