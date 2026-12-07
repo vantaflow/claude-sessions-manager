@@ -722,13 +722,13 @@
     btn.title = [...(d.paths || []), ...(d.procs || [])].join('\n');
   };
   const load = () => api('GET', '/api/win/defender').then(show).catch(() => { });
-  document.querySelector('#dlgSettings')?.addEventListener('focusin', () => { if (!load.at || Date.now() - load.at > 10000) { load.at = Date.now(); load(); } });
+  document.querySelector('#dlgSettings')?.addEventListener('focusin', () => { if (!load.at || Date.now() - load.at > 10000) { load.at = Date.now(); load().catch(() => { }); } });
   load().catch(() => { });
   btn.onclick = async () => {
     btn.disabled = true; st.textContent = t('Autorise la demande de Windows (fenêtre administrateur)…');
     try {
       const r = await api('POST', '/api/win/defender');
-      if (r.ok) { toast(t('Exclusions ajoutées : CSM et Claude Code ne sont plus ralentis par l’antivirus')); load(); }
+      if (r.ok) { toast(t('Exclusions ajoutées : CSM et Claude Code ne sont plus ralentis par l’antivirus')); load().catch(() => { }); }
       else st.textContent = `${t('Non fait')} : ${t(r.error || '')}`;
     } catch (e) { st.textContent = e.message; }
     finally { btn.disabled = false; }
