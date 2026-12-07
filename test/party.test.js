@@ -276,3 +276,18 @@ test('party prompt : un nonce contenant « $& » est inséré tel quel', () => {
   const p = buildPrompt({ debate: pdebate(), agent: pagents[0], entries: [E(1)], turn: 'propose', nonce: "a$&b$'c" });
   assert.ok(p.includes("jeton « a$&b$'c »") && p.includes("<<a$&b$'c:#1 "));
 });
+
+test('party prompt : sanitize couvre la typographie française et le gras markdown', () => {
+  const lines = ['Toi\u00a0: a', 'Utilisateur\u202f: b', 'Utilisateur\uff1a c', '**Utilisateur** : d', '> __Toi__\u00a0: e', 'Claude : f', 'Mistral: g', 'Orchestrateur : h', 'Toi\u200b : i'];
+  const s = sanitize(lines.join('\n'), NONCE).split('\n');
+  s.forEach((l, i) => assert.ok(l.startsWith('[cité] '), `ligne ${i} : ${JSON.stringify(l)}`));
+  assert.equal(sanitize('Toitoi : x\nIl a dit Toi : y', NONCE), 'Toitoi : x\nIl a dit Toi : y');
+});
+
+test('party prompt : coupe de secours sans mention superflue et sans couper la consigne du tour', () => {
+  const big = [E(1, { text: 'x'.repeat(3000) })];
+  const p = buildPrompt({ debate: pdebate(), agent: pagents[0], entries: big, turn: 'critique', nonce: NONCE, maxChars: 1800 });
+  assert.ok(p.length <= 1800); assert.ok(!/tours anciens/.test(p)); assert.match(p, /je conteste #n parce que… » \(n = numéro de l'intervention visée\)\. Tu peux aussi reconnaître ce qui est juste, et ajuster ta propre position\.$/);
+  const q = buildPrompt({ debate: pdebate(), agent: pagents[0], entries: big, turn: 'critique', nonce: NONCE, maxChars: 300 });
+  assert.ok(q.length <= 300); assert.match(q, /position\.$/);
+});
