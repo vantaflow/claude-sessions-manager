@@ -67,3 +67,32 @@ PAUSE (utilisateur éteint le PC) : relecture ciblée des correctifs T6 (626afd0
 - Puis tâches 7 (activation/installation de Vibe), 8 (interface), 9 (doc + essai réel + publication), revue finale de toute la branche.
 - Méthode : un agent Claude par tâche + relecture Claude ; relecture Mistral (vibe) dans chaque tâche ; étiquettes « Claude · » / « Mistral · ».
 - Ne pas lancer `npm test` complet sur le PC (mémoire) : CI `gh workflow run release.yml --ref feat/party`.
+--- Reprise sur le Mac (07/12 15:40), worktree ~/Projects/csm-party, node_modules = lien vers ../csm-native/node_modules
+Task 6: fix round 1/5 (5 addressed, 0 open; 626afd0..9a11596) — relu sur le Mac
+Task 6: complete (commits bef462f..9a11596, review clean après 1 tour)
+Task 7: DONE_WITH_CONCERNS 78580b1. Ruling: ping via --prompt-file (contrainte globale) accepté ; connected en mémoire → T8 appelle /setup/check après vibe --setup ; Windows non essayé en vrai → vérif PC à prévoir (T9).
+Task 7: review → approved ; ⚠️ confirmé réel : partyMode absent de LOCAL_ONLY (un pilote distant peut l'activer par PUT /api/settings) → fix round 1 avec minors utiles (surcharge d'installeur introuvable → échec franc ; reason du check pour T8 ; cache version/connected vidé après installation ; check refusé pendant installation).
+Task 7: minor (deferred): guillemets de la commande à copier ; execFileSync synchrones dans detect ; remote() dupliqué ; mention de la modification du PATH par l'installeur de uv (→ T8 texte).
+Task 7: fix round 1/5 (5 addressed, 0 open; 78580b1..836fca6)
+Task 7: complete (commits 03989bc..836fca6, review clean après 1 tour). Interface : GET /api/party/setup → { enabled, claude:{ok}, vibe:{installed,path,version,connected,reason,uv} } ; POST /setup/install (202/409) ; POST /setup/check (409 pendant installation) ; POST /setup/enable {on} ; trames partySetup {step, line?, error?, command?} via broadcastLocal.
+Task 8: DONE_WITH_CONCERNS dd49d3a. Rulings : connexion par commande à copier (pas de terminal à commande libre dans CSM) accepté ; 8 000 jetons/appel en cas courant affiché « approximatif » accepté ; bouton visible en pilotage distant avec erreur 403 → minor.
+Task 8: complete (commits 836fca6..dd49d3a, review approved). minor (deferred, à trier en revue finale): double création de débat si openDebate échoue ; cwd prérempli perdu quand party mode coupé ; en-tête sujet réécrit hors écran débat ; commande Windows en guillemets doubles ; style #btnParty ; installing bloqué si trame perdue ; faux en-tête « Toi » dans l'export .md ; tests dépendants de l'ordre ; messages d'erreur non traduits.
+Task 9 (doc): f3db864. ⚠️ Mistral · a fait écrire « copie filtrée pour Mistral seul » : FAUX — Claude ET Vibe tournent sur la copie filtrée (ruling T4) → à corriger dans la vague de correctifs finale.
+CI 47863085654 (feat/party @dd49d3a, interface) : failure
+CI Windows serveur : 3 échecs, tous liés aux tests (pas au produit) → vague finale :
+- party.test.js:201 surcharge CSM_PARTY_CLAUDE avec un node.exe fictif (C:\nodejs) → splitBin null depuis T7 (chemin absolu inexistant) : utiliser process.execPath.
+- party.test.js:966 et :1027 : regex /uv tool install mistral-vibe/ ne matche pas la commande Windows `& "…\uv.exe" tool install mistral-vibe` : élargir la regex (uv(\.exe)?"? tool install).
+Revue finale (6bd0a76..f3db864) : NON prête. Critiques : C1 macOS sans USER → Claude « Not logged in » (essai réel) ; C2 .vibe/config.toml du projet + --trust → Vibe lit hors du dossier (essai réel). Importants I1-I6 (budget sans cache_creation ; copie filtrée trop petite/synchrone/jamais supprimée ; noderunner sans repli → CSM peut ne plus démarrer sous Windows ; sonde du hook pas dans le shell de Claude ; sortie vide de Vibe = succès ; stop ne tue pas l'appel).
+Ruling: retirer --trust (contraire à la spec 5.7) — la config de projet de Vibe est précisément ce qu'il faut ignorer (C2, essai réel) — coût : Vibe ignore aussi une config de projet légitime, sans effet utile ici.
+Ruling: copie filtrée = `git ls-files --cached --others --exclude-standard` quand .git existe, sinon parcours avec exclusions de build/dépendances ; copie asynchrone ; supprimée en fin de débat — coût : fichiers ignorés par git invisibles des agents (voulu).
+Ruling: une seule vague de correctifs pour toute la liste « à corriger avant publication » + 3 tests Windows de la CI + doc.
+Vague finale : 193fef2 (12 points faits, essais réels C1/C2 OK). Relecture Mistral REFUSÉE par la politique de permissions de la session (envoi du diff à vibe) — non contournée, à signaler à l'utilisateur. Ruling : global-constraints « --trust » remplacé par la décision de le retirer.
+Relecture de la vague finale (f3db864..193fef2) : 12/12 adressés, aucun critique/important. Résiduels :
+- Ruling à soumettre à l'utilisateur (sécurité, porteur) : guard.js:113 git lancé par son nom et sans -c core.fsmonitor=false → un .git/config piégé d'un dépôt téléchargé pourrait exécuter une commande pendant git ls-files ; correctif minime proposé.
+- Ruling à soumettre (première utilisation) : estimation 15 000 jetons/appel vs plafond par défaut 60 000 → l'écran annonce un plafond atteint dès 3 tours ; ajuster l'un ou l'autre.
+- parked : where git synchrone sous Windows ; release pendant prepare (rattrapé) ; copies files/ antérieures non migrées.
+CI 47867425485 (@193fef2) : failure
+CI 47867425485 : app tests KO sur Windows ET macOS, test 65 « bulle de mise à jour » : clic bloqué — le nouveau test M4 laisse #dlgParty (modale) ouverte. Correctif test.
+Ruling: git lancé par chemin absolu + `-c core.fsmonitor=false` (+ minimalEnv) dans la copie filtrée — sécurité, correctif minime — coût : aucun.
+Ruling: estimation affichée ramenée à ≈ 6 000 jetons par appel Claude (mesuré en réel ≈ 3,4 k d'entrée + sortie, fil qui grossit), plafond par défaut 60 000 inchangé — coût si faux : estimation trop basse, le plafond bloque quand même.
+Derniers correctifs : 6af0482 (test M4 ferme la fenêtre, git par chemin absolu + core.fsmonitor=false, estimation ≈ 6 000).
