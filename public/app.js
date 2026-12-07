@@ -461,7 +461,7 @@ function connect() {
       if (fresh) { for (const tt of terms.values()) { tt.term.reset(); tt.pos = null; } snaps.clear(); lastSubIds = new Set(); }
       fresh = false;
       if (!sessions.has(active)) active = sorted()[0]?.id || null;
-      render(); select(active); setLayout(layout);
+      render(); select(active, { keepParty: true }); setLayout(layout);
     } else if (m.t === 'act') {
       if (m.id !== active) bump(m.id);
     } else if (m.t === 'replay' || m.t === 'out') {
@@ -489,7 +489,7 @@ function connect() {
       notifyTransition(prev, m.s);
       window.dispatchEvent(new CustomEvent('csm:session', { detail: { prev, s: m.s } }));
       render();
-      if (!active) select(m.s.id);
+      if (!active) select(m.s.id, { keepParty: true });
       if (m.s.id === active) renderBar();
       if (panes.includes(m.s.id)) renderPaneFrames();
     } else if (m.t === 'settings') {
@@ -521,7 +521,7 @@ function connect() {
       removeLocal(m.id);
       panes = panes.map(x => (x === m.id ? null : x));
       if (active === m.id) active = visibleIds()[0] || sorted()[0]?.id || null;
-      render(); select(active);
+      render(); select(active, { keepParty: true });
     }
   };
 }
@@ -610,13 +610,15 @@ const gIndent = g => ' '.repeat(gDepth(g));
 const declaredGroups = () => String(SETTINGS.groupList || '').split('\n').map(gClean).filter(Boolean);
 // Tous les groupes, parents compris, en arbre : un sous-groupe suit son parent, dans l'ordre d'apparition.
 function groupNames() {
-  const flat = [...declaredGroups(), ...[...sessions.values()].sort((a, b) => (a.order || 0) - (b.order || 0)).map(gOf).filter(Boolean)];
+  const flat = [...declaredGroups(), ...[...sessions.values()].sort((a, b) => (a.order || 0) - (b.order || 0)).map(gOf).filter(Boolean),
+    ...partyDebates().map(gOf).filter(Boolean)]; // débats du party mode rangés dans un groupe (public/party.js)
   const all = [];
   for (const g of flat) { const p = g.split(GSEP); for (let i = 1; i <= p.length; i++) { const x = p.slice(0, i).join(GSEP); if (!all.includes(x)) all.push(x); } }
   const out = [], walk = parent => { for (const x of all.filter(y => gParent(y) === parent)) { out.push(x); walk(x); } };
   walk('');
   return out;
 }
+const partyDebates = () => window.csmFeatures?.partyDebates?.() || [];
 const saveGroupList = list => saveSettings({ groupList: [...new Set(list.map(gClean).filter(Boolean))].join('\n') });
 const moveToGroup = (id, g) => api('POST', `/api/sessions/${id}/meta`, { group: gClean(g) }).catch(e => toast(e.message, true));
 
@@ -660,6 +662,7 @@ async function repathGroup(from, to) {
   const list = declaredGroups();
   await saveGroupList(list.some(x => gUnder(x, from)) ? list.map(swap) : [...list, to]);
   await Promise.all([...sessions.values()].filter(s => gUnder(gOf(s), from)).map(s => moveToGroup(s.id, swap(gOf(s)))));
+  await Promise.all(partyDebates().filter(d => gUnder(gOf(d), from)).map(d => window.csmFeatures.partyMoveToGroup(d.id, swap(gOf(d)))));
   for (const g of [...collapsed]) if (gUnder(g, from)) { collapsed.delete(g); collapsed.add(swap(g)); }
   LS.set('csm.collapsed', [...collapsed]);
   render();
@@ -685,6 +688,7 @@ async function deleteGroup(g) {
   if (dest && !rest.some(x => gUnder(x, dest))) rest.push(dest); // le parent reste, même vide
   await saveGroupList(rest);
   await Promise.all(members.map(s => moveToGroup(s.id, dest)));
+  await Promise.all(partyDebates().filter(d => gUnder(gOf(d), g)).map(d => window.csmFeatures.partyMoveToGroup(d.id, dest)));
   render();
 }
 function moveItems(id) {
@@ -719,12 +723,14 @@ function groupItems(g) {
 function groupHeadEvents(el, g) {
   if (g === '📌') return;
   const types = e => [...e.dataTransfer.types];
-  el.ondragover = e => { if (types(e).includes('text/csm-session') || types(e).includes('text/csm-group')) { e.preventDefault(); el.classList.add('dragover'); } };
+  el.ondragover = e => { if (['text/csm-session', 'text/csm-group', 'text/csm-party'].some(x => types(e).includes(x))) { e.preventDefault(); el.classList.add('dragover'); } };
   el.ondragleave = () => el.classList.remove('dragover');
   el.ondrop = e => {
     el.classList.remove('dragover');
     const grp = e.dataTransfer.getData('text/csm-group');
     if (grp) { e.preventDefault(); e.stopPropagation(); if (grp !== g) moveGroup(grp, g).catch(() => { }); return; }
+    const pid = e.dataTransfer.getData('text/csm-party'); // débat du party mode : rangé dans ce groupe
+    if (pid) { e.preventDefault(); e.stopPropagation(); window.csmFeatures.partyMoveToGroup?.(pid, g); return; }
     const id = e.dataTransfer.getData('text/csm-session'); if (!id) return;
     e.preventDefault(); e.stopPropagation();
     moveToGroup(id, g).catch(() => { });
@@ -783,6 +789,9 @@ function ago(ts) {
 // « En cours » : sessions lancées (Claude tourne), quel que soit leur état ; ni arrêtées, ni en pause, ni en veille
 // « En veille » : toute session qui ne tourne pas (arrêtée, en pause ou endormie) ; En cours + En veille = total
 const ST_FILTERS = { all: () => true, running: s => !!s.alive, sleeping: s => !s.alive, working: s => s.status === 'working', attention: s => s.status === 'attention' };
+// débats du party mode (spec 8.1) : En cours = en cours ou en pause, En veille = terminés, Travaillent = appel en cours,
+// Attendent = en pause
+const PARTY_FILTERS = { all: () => true, running: d => d.phase !== 'done', sleeping: d => d.phase === 'done', working: d => d.phase === 'running', attention: d => d.phase === 'paused' };
 let stFilter = 'running'; // ouverture toujours sur « En cours » (le choix suivant vaut pour cette ouverture)
 for (const b of document.querySelectorAll('#stFilter button')) b.onclick = () => { stFilter = stFilter === b.dataset.f ? 'all' : b.dataset.f; LS.set('csm.filter', stFilter); render(); };
 function renderStFilter() {
@@ -790,7 +799,7 @@ function renderStFilter() {
   for (const b of document.querySelectorAll('#stFilter button')) {
     const f = b.dataset.f;
     b.textContent = t({ running: 'En cours', sleeping: 'En veille', working: 'Travaillent', attention: 'Attendent' }[f]);
-    const c = document.createElement('b'); c.textContent = all.filter(x => ST_FILTERS[f](x)).length; b.appendChild(c);
+    const c = document.createElement('b'); c.textContent = all.filter(x => ST_FILTERS[f](x)).length + partyDebates().filter(PARTY_FILTERS[f]).length; b.appendChild(c);
     b.title = f === stFilter ? t('Cliquer pour afficher toutes les sessions') : '';
     b.classList.toggle('on', f === stFilter); b.setAttribute('aria-pressed', f === stFilter ? 'true' : 'false');
   }
@@ -805,11 +814,16 @@ function render() {
   const full = sorted(), list = full.filter(x => ST_FILTERS[stFilter](x)), names = groupNames(), filtering = stFilter !== 'all';
   const keyOf = s => (s.pinned ? '📌' : gOf(s));
   const showHeads = names.length || list.some(x => x.pinned);
+  // débats : sous leur session si elle est affichée (retrait), sinon dans leur groupe
+  const dList = partyDebates().filter(PARTY_FILTERS[stFilter] || PARTY_FILTERS.all), listed = new Set(list.map(x => x.id));
+  const freeD = dList.filter(d => !d.sessionId || !listed.has(d.sessionId));
+  const attachedD = sid => dList.filter(d => d.sessionId === sid && listed.has(sid)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   // replié par un groupe parent : titre masqué
   const underClosed = g => { for (let p = gParent(g); p; p = gParent(p)) if (collapsed.has(p)) return true; return false; };
   for (const g of ['📌', ...names, '']) {
-    const own = list.filter(s => keyOf(s) === g);
-    const total = g === '📌' || !g ? own.length : list.filter(s => !s.pinned && gUnder(gOf(s), g)).length;
+    const own = list.filter(s => keyOf(s) === g), ownD = g === '📌' ? [] : freeD.filter(d => gOf(d) === g);
+    const nAtt = ss => ss.reduce((n, s) => n + attachedD(s.id).length, 0); // débats rattachés, comptés avec leur session
+    const total = g === '📌' || !g ? own.length + ownD.length + nAtt(own) : nAtt(list.filter(s => !s.pinned && gUnder(gOf(s), g))) + list.filter(s => !s.pinned && gUnder(gOf(s), g)).length + freeD.filter(d => gUnder(gOf(d), g)).length;
     if ((g === '📌' || !g || filtering) && !total) continue;
     const hidden = g !== '📌' && underClosed(g), closed = hidden || collapsed.has(g);
     if (showHeads && !hidden) {
@@ -831,9 +845,14 @@ function render() {
         ul.appendChild(hint);
       }
     }
-    for (const s of own) if (!closed || s.id === active) renderItem(s, full.indexOf(s), gDepth(g));
+    for (const s of own) {
+      if (closed && s.id !== active) continue;
+      renderItem(s, full.indexOf(s), gDepth(g));
+      for (const d of attachedD(s.id)) ul.appendChild(window.csmFeatures.partyItem(d, { depth: gDepth(g), sub: true }));
+    }
+    if (!closed) for (const d of ownD) ul.appendChild(window.csmFeatures.partyItem(d, { depth: gDepth(g) }));
   }
-  if (filtering && !list.length) {
+  if (filtering && !list.length && !dList.length) {
     const li = document.createElement('li'); li.className = 'gempty';
     li.textContent = t({ running: 'Aucune session en cours.', sleeping: 'Aucune session en veille.', working: 'Aucune session ne travaille.', attention: 'Aucune session n’attend de réponse.' }[stFilter]);
     ul.appendChild(li);
@@ -841,7 +860,7 @@ function render() {
   function renderItem(s, i, depth) {
     const li = document.createElement('li');
     if (depth) li.style.setProperty('--gd', depth);
-    li.className = `${s.id === active ? 'active' : ''} ${visibleIds().includes(s.id) ? 'shown' : ''} ${s.status}`;
+    li.className = `${s.id === active && !window.csmFeatures.partyActiveId?.() ? 'active' : ''} ${visibleIds().includes(s.id) ? 'shown' : ''} ${s.status}`;
     if (s.color) li.style.setProperty('--sc', s.color);
     li.draggable = true;
     li.dataset.id = s.id;
@@ -864,6 +883,8 @@ function render() {
     li.ondragleave = () => li.classList.remove('dragover');
     li.ondrop = e => {
       e.preventDefault(); li.classList.remove('dragover');
+      const pid = e.dataTransfer.getData('text/csm-party'); // débat déposé sur une session : rangé dans son groupe
+      if (pid) { if (!s.pinned) window.csmFeatures.partyMoveToGroup?.(pid, gOf(s)); return; }
       const from = e.dataTransfer.getData('text/plain'); if (!from || from === s.id) return;
       const src = sessions.get(from);
       if (src && !s.pinned && gOf(src) !== gOf(s)) moveToGroup(from, gOf(s)).catch(() => { });
@@ -990,7 +1011,10 @@ function renderBar() {
   window.dispatchEvent(new CustomEvent('csm:active', { detail: s }));
 }
 
-function select(id) {
+// keepParty : sélection automatique (connexion, première session, session retirée) — un débat affiché dans la zone
+// principale reste affiché ; une sélection par l'utilisateur ramène le terminal
+function select(id, { keepParty = false } = {}) {
+  if (!keepParty) window.csmFeatures.partyHide?.();
   if (!id || !sessions.has(id)) { active = null; LS.set('csm.active', null); render(); return; }
   active = id; LS.set('csm.active', id);
   recentTerms = [id, ...recentTerms.filter(x => x !== id)].slice(0, KEEP_TERMS);

@@ -93,6 +93,7 @@
       ['send', t('Envoyer à plusieurs sessions'), () => F.openBroadcast(), `${MOD}+Alt+B`],
       ['bell', t('Centre d’attention (demandes des sessions)'), () => F.openAttention?.(), `${MOD}+Alt+I`],
       ['chat', t('Party mode : faire débattre des agents'), () => F.openParty?.()],
+      ...(s && SETTINGS.partyMode ? [['chat', t('Débattre de…'), () => F.partyFromSession?.(s.id)]] : []), // débat rattaché à la session active (spec 8.2)
       ['chart', t('Usage de Claude (temps, coût, quota, tâches)'), () => F.openUsage?.(), `${MOD}+Alt+U`],
       ['book', t('Bibliothèque de prompts'), () => F.openPrompts(active)],
       ['diff', t('Panneau Modifications'), () => F.togglePanel('changes'), `${MOD}+Alt+G`],
@@ -377,7 +378,8 @@
   };
   function renderQueue() {
     const s = sessions.get(qId); const q = s?.queue || [];
-    $('#qList').innerHTML = q.length ? q.map((x, i) => `<li data-i="${i}"><span>${esc(x.text.slice(0, 300))}</span><span class="acts">
+    // élément venu du party mode (synthèse d'un débat rattaché, lib/party.js) : étiqueté
+    $('#qList').innerHTML = q.length ? q.map((x, i) => `<li data-i="${i}"><span>${x.from === 'party' ? `<b class="qFrom">${esc(t('party mode'))}</b> ` : ''}${esc(x.text.slice(0, 300))}</span><span class="acts">
       <button class="icon" data-a="up" title="${t('Monter')}" ${i ? '' : 'disabled'}>↑</button><button class="icon" data-a="del" title="${t('Retirer')}">✕</button></span></li>`).join('')
       : `<li class="hint">${t('File vide.')}</li>`;
     $('#qList').querySelectorAll('li[data-i]').forEach(li => {
