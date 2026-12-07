@@ -1,15 +1,18 @@
 'use strict';
 // Faux CLI pour les tests du mode party : imite `claude -p --output-format json` (prompt sur l'entrée standard) et
-// `vibe --prompt-file` (texte sur la sortie, export.json dans --output-dir). Mode lu dans FAKE_PARTY :
-// ok, slow (battement toutes les 50 ms, sans fin), auth, crash, accents, forge. FAKE_PARTY_DUMP : fichier où écrire
-// { args, prompt } reçus ; FAKE_PARTY_BEAT : fichier où ajouter un battement (mode slow).
+// `vibe --prompt-file` (texte sur la sortie, export.json dans --output-dir). Mode lu dans FAKE_PARTY, à défaut dans
+// $HOME/.fake-party-mode (l'environnement minimal ne transmet pas FAKE_PARTY : tests du serveur) : ok, slow (battement
+// toutes les 50 ms, sans fin), auth, crash, accents, forge. --version : « vibe 3.2.1 ». FAKE_PARTY_DUMP : fichier où
+// écrire { args, prompt } reçus ; FAKE_PARTY_BEAT : fichier où ajouter un battement (mode slow).
 const fs = require('fs');
 const path = require('path');
 
 const args = process.argv.slice(2);
 const opt = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
-const mode = process.env.FAKE_PARTY || 'ok';
+const modeFile = () => { try { return fs.readFileSync(path.join(process.env.HOME || process.env.USERPROFILE || '', '.fake-party-mode'), 'utf8').trim(); } catch { return ''; } };
+const mode = process.env.FAKE_PARTY || modeFile() || 'ok';
 const isVibe = args.includes('--prompt-file');
+if (args.includes('--version')) { process.stdout.write('vibe 3.2.1\n'); process.exit(0); }
 
 function readStdin() {
   try { return fs.readFileSync(0).toString('utf8'); } catch { return ''; }

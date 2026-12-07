@@ -892,3 +892,130 @@ test('party createRunner : garde inopérante → préparation refusée, aucun ap
   assert.equal(engine.get(dbt.id).state.phase, 'done');
   assert.ok(store.log(dbt.id).some(e => e.type === 'system' && /garde de lecture inopérante/.test(e.text)));
 });
+
+// ---------------------------------------------------------------- activation et installation de Vibe (vibe-setup)
+const { createSetup } = require('../lib/party/vibe-setup');
+const INSTALLER = path.join(__dirname, 'fake-party-install.js');
+const none = () => null;
+// machine sans Vibe ni uv : dossier personnel vide, rien dans le PATH
+const bareHome = () => { const h = tmp(); return { HOME: h, USERPROFILE: h }; };
+const setupFor = (env, extra = {}) => {
+  const frames = [];
+  const s = createSetup({ dataDir: tmp(), env, which: none, uvBinDir: none, findUv: none, broadcast: f => frames.push(f), ...extra });
+  return { s, frames };
+};
+
+test('party adaptateurs : resolveBin — surcharge vers un chemin absent → null (Vibe non installé)', () => {
+  const missing = path.join(tmp(), 'vibe-absent');
+  assert.equal(adapters.resolveBin('vibe', { env: { CSM_PARTY_VIBE: missing } }), null);
+  assert.equal(adapters.resolveBin('vibe', { env: { CSM_PARTY_VIBE: `"${missing}" --x` } }), null);
+  assert.deepEqual(adapters.resolveBin('vibe', { env: { CSM_PARTY_VIBE: `"${process.execPath}" ${FAKE}` } }), { cmd: process.execPath, preArgs: [FAKE] });
+});
+
+test('party adaptateurs : findUv — PATH, sinon ~/.local/bin, sinon ~/.cargo/bin', () => {
+  const h = tmp(), exe = process.platform === 'win32' ? 'uv.exe' : 'uv';
+  assert.equal(adapters.findUv({ env: { HOME: h, USERPROFILE: h }, which: none }), null);
+  assert.equal(adapters.findUv({ env: { HOME: h }, which: () => '/usr/bin/uv' }), '/usr/bin/uv');
+  fs.mkdirSync(path.join(h, '.cargo', 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(h, '.cargo', 'bin', exe), '');
+  assert.equal(adapters.findUv({ env: { HOME: h, USERPROFILE: h }, which: none }), path.join(h, '.cargo', 'bin', exe));
+  fs.mkdirSync(path.join(h, '.local', 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(h, '.local', 'bin', exe), '');
+  assert.equal(adapters.findUv({ env: { HOME: h, USERPROFILE: h }, which: none }), path.join(h, '.local', 'bin', exe));
+});
+
+test('party setup : vibe absent → installed false', async () => {
+  const { s } = setupFor(bareHome());
+  const d = await s.detect();
+  assert.deepEqual(d.vibe, { installed: false, path: null, version: null, connected: null, uv: false });
+  // vérification sans Vibe : aucun appel, connexion inconnue
+  assert.equal((await s.check()).vibe.connected, null);
+});
+
+test('party setup : Vibe présent → chemin, version (vibe --version), connexion inconnue avant vérification', async () => {
+  const { s } = setupFor({ ...process.env, ...bareHome(), CSM_PARTY_VIBE: `"${process.execPath}" ${FAKE}` });
+  const d = await s.detect();
+  assert.equal(d.vibe.installed, true);
+  assert.equal(d.vibe.path, process.execPath);
+  assert.equal(d.vibe.version, '3.2.1');
+  assert.equal(d.vibe.connected, null);
+});
+
+test('party setup : install : réussite → étapes uv/vibe/done diffusées, puis installed true', async () => {
+  const env = { ...process.env, ...bareHome(), CSM_PARTY_INSTALL_CMD: `"${process.execPath}" ${INSTALLER}` };
+  const { s, frames } = setupFor(env);
+  assert.equal((await s.detect()).vibe.installed, false);
+  await s.install();
+  const steps = [...new Set(frames.map(f => f.step))];
+  assert.deepEqual(steps, ['uv', 'vibe', 'done'], JSON.stringify(frames));
+  assert.ok(frames.every(f => f.t === 'partySetup'));
+  const lines = frames.filter(f => f.line).map(f => `${f.step}:${f.line}`);
+  assert.ok(lines.includes('uv:installation uv : téléchargement'), JSON.stringify(lines));
+  assert.ok(lines.includes('vibe:installation vibe : progression'), 'stderr lu, codes de couleur retirés');
+  assert.ok(lines.includes('vibe:installation vibe : terminé'));
+  assert.equal(fs.readFileSync(path.join(env.HOME, '.fake-install-calls'), 'utf8'), 'uv\nvibe\n');
+  const d = await s.detect();
+  assert.equal(d.vibe.installed, true);
+  assert.equal(d.vibe.path, path.join(env.HOME, '.local', 'bin', process.platform === 'win32' ? 'vibe.exe' : 'vibe'));
+  // uv déjà là : étape uv sautée
+  const { s: s2, frames: f2 } = setupFor(env, { findUv: () => '/opt/uv' });
+  await s2.install();
+  assert.deepEqual([...new Set(f2.map(f => f.step))], ['vibe', 'done']);
+});
+
+test('party setup : install : échec → step error avec la commande à copier', async () => {
+  const env = { ...process.env, ...bareHome(), CSM_PARTY_INSTALL_CMD: `"${process.execPath}" ${INSTALLER}` };
+  fs.writeFileSync(path.join(env.HOME, '.fake-install-fail'), '');
+  const { s, frames } = setupFor(env);
+  await s.install();
+  const err = frames.find(f => f.step === 'error');
+  assert.ok(err, JSON.stringify(frames));
+  assert.match(err.error, /uv/);
+  assert.match(err.error, /réseau injoignable/);
+  assert.match(err.command, /uv tool install mistral-vibe/);
+  assert.match(err.command, process.platform === 'win32' ? /install\.ps1/ : /curl -LsSf https:\/\/astral\.sh\/uv\/install\.sh \| sh/);
+  assert.ok(!frames.some(f => f.step === 'vibe' || f.step === 'done'), 'arrêt à la première étape en échec');
+  assert.equal(frames[frames.length - 1].step, 'error');
+  // commande à copier : uv présent → seulement l'installation de Vibe, avec le chemin de uv
+  assert.equal(require('../lib/party/vibe-setup').copyCommand({ platform: 'darwin', uv: '/x/uv' }), '"/x/uv" tool install mistral-vibe');
+  assert.equal(require('../lib/party/vibe-setup').copyCommand({ platform: 'win32', uv: 'C:\\u\\uv.exe' }), '& "C:\\u\\uv.exe" tool install mistral-vibe');
+  assert.match(require('../lib/party/vibe-setup').copyCommand({ platform: 'win32', uv: null }),
+    /^powershell -ExecutionPolicy ByPass -c "irm https:\/\/astral\.sh\/uv\/install\.ps1 \| iex"/);
+});
+
+test('party setup : install : deux clics → une seule installation', async () => {
+  const env = { ...process.env, ...bareHome(), CSM_PARTY_INSTALL_CMD: `"${process.execPath}" ${INSTALLER}` };
+  const { s } = setupFor(env);
+  const a = s.install(), b = s.install();
+  assert.equal(s.installing(), true);
+  await Promise.all([a, b]);
+  assert.equal(s.installing(), false);
+  assert.equal(fs.readFileSync(path.join(env.HOME, '.fake-install-calls'), 'utf8'), 'uv\nvibe\n');
+});
+
+test('party setup : check : connexion vérifiée par un appel (faux CLI mode auth → connected false)', async () => {
+  const env = { ...process.env, ...bareHome(), CSM_PARTY_VIBE: `"${process.execPath}" ${FAKE}` };
+  const { s } = setupFor(env);
+  fs.writeFileSync(path.join(env.HOME, '.fake-party-mode'), 'auth');
+  assert.equal((await s.check()).vibe.connected, false);
+  assert.equal((await s.detect()).vibe.connected, false, 'résultat retenu');
+  fs.writeFileSync(path.join(env.HOME, '.fake-party-mode'), 'ok');
+  const d = await s.check();
+  assert.equal(d.vibe.connected, true);
+  // vrai appel, gratuit et borné : prompt « ping », --max-price 0, --time-limit, un seul tour
+  const seen = fs.readFileSync(path.join(s.checkDir, 'out', 'fake-seen.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).pop();
+  const a = seen.args;
+  assert.equal(a[a.indexOf('--max-price') + 1], '0');
+  assert.equal(a[a.indexOf('--max-turns') + 1], '1');
+  assert.ok(Number(a[a.indexOf('--time-limit') + 1]) <= 30);
+  assert.equal(fs.readFileSync(a[a.indexOf('--prompt-file') + 1], 'utf8'), 'ping');
+});
+
+test('party setup : install : lancement impossible (spawn lève) → step error, pas d\'exception (Mistral)', async () => {
+  const { s, frames } = setupFor({ ...bareHome(), CSM_PARTY_INSTALL_CMD: 'inst\0allateur' });
+  await s.install();
+  const err = frames.find(f => f.step === 'error');
+  assert.ok(err, JSON.stringify(frames));
+  assert.match(err.error, /^installation de uv impossible : code /);
+  assert.equal(s.installing(), false);
+});

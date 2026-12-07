@@ -24,6 +24,7 @@ const ENV = {
   CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
   // mode party : faux CLI Claude et Vibe (aucune vraie CLI appelée par les tests)
   CSM_PARTY_CLAUDE: `"${process.execPath}" ${path.join(__dirname, 'fake-party-cli.js')}`, CSM_PARTY_VIBE: `"${process.execPath}" ${path.join(__dirname, 'fake-party-cli.js')}`,
+  CSM_PARTY_INSTALL_CMD: `"${process.execPath}" ${path.join(__dirname, 'fake-party-install.js')}`, // faux installeur de uv et de Vibe
   GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@example.com',
 };
 for (const k of Object.keys(ENV)) if (/^(CLAUDECODE|CLAUDE_CODE_)/.test(k)) delete ENV[k];
@@ -4819,6 +4820,78 @@ test('party mode : débat complet par l’API, diffusé sur la WebSocket', async
     ws.close(); rws.close();
     await api('PUT', '/api/settings', { partyMode: false });
   }
+});
+
+// activation et installation de Vibe (lib/party/vibe-setup.js) : faux installeur, faux CLI Vibe
+function setupFrames() {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${token}`, { headers: { Host: `127.0.0.1:${PORT}` } });
+  const frames = [];
+  ws.on('message', raw => { try { const m = JSON.parse(raw); if (m.t === 'partySetup') frames.push(m); } catch { } });
+  return new Promise(r => ws.on('open', () => r({ ws, frames })));
+}
+
+test('party mode : setup — détection, disponible party mode coupé, refusé à distance', async () => {
+  assert.equal((await api('GET', '/api/settings')).partyMode, false);
+  const d = await api('GET', '/api/party/setup');
+  assert.equal(d.enabled, false);
+  assert.equal(d.claude.ok, true);
+  assert.equal(d.vibe.installed, true);
+  assert.equal(d.vibe.path, process.execPath);
+  assert.equal(d.vibe.version, '3.2.1');
+  assert.equal(d.vibe.connected, null);
+  assert.equal(typeof d.vibe.uv, 'boolean');
+  const h = { headers: { 'X-CSM-Remote': 'pilote' } };
+  assert.equal((await req('GET', '/api/party/setup', undefined, h)).status, 403);
+  for (const p of ['install', 'check', 'enable']) assert.equal((await req('POST', `/api/party/setup/${p}`, { on: true }, h)).status, 403, p);
+  assert.equal((await api('GET', '/api/settings')).partyMode, false);
+});
+
+test('party mode : setup — enable : n\'installe rien', async () => {
+  const { ws, frames } = await setupFrames();
+  try {
+    assert.deepEqual(await api('POST', '/api/party/setup/enable', { on: true }), { enabled: true });
+    assert.equal((await api('GET', '/api/settings')).partyMode, true);
+    assert.equal((await api('GET', '/api/party/setup')).enabled, true);
+    await sleep(400);
+    assert.equal(frames.length, 0, 'aucune trame d\'installation');
+    assert.ok(!fs.existsSync(path.join(HOME, '.fake-install-calls')), 'installeur jamais lancé');
+    assert.ok(!fs.existsSync(path.join(DATA, 'party', 'setup-check')), 'aucun appel de vérification');
+    assert.deepEqual(await api('POST', '/api/party/setup/enable', { on: false }), { enabled: false });
+    assert.equal((await api('GET', '/api/settings')).partyMode, false);
+  } finally { ws.close(); await api('PUT', '/api/settings', { partyMode: false }); }
+});
+
+test('party mode : setup — install : réussite (étapes diffusées) puis échec (commande à copier)', async () => {
+  const { ws, frames } = await setupFrames();
+  try {
+    const uv = (await api('GET', '/api/party/setup')).vibe.uv;
+    const r = await req('POST', '/api/party/setup/install', {});
+    assert.equal(r.status, 202);
+    await waitFor(() => frames.some(f => f.step === 'done' || f.step === 'error'), 20000, 'fin de l\'installation');
+    const steps = [...new Set(frames.map(f => f.step))];
+    assert.deepEqual(steps, uv ? ['vibe', 'done'] : ['uv', 'vibe', 'done'], JSON.stringify(frames));
+    assert.ok(frames.some(f => f.step === 'vibe' && f.line === 'installation vibe : terminé'));
+    assert.equal((await api('GET', '/api/party/setup')).vibe.installed, true);
+    // échec : message, commande à copier
+    frames.length = 0;
+    fs.writeFileSync(path.join(HOME, '.fake-install-fail'), '');
+    assert.equal((await req('POST', '/api/party/setup/install', {})).status, 202);
+    const err = await waitFor(() => frames.find(f => f.step === 'error'), 20000, 'échec diffusé');
+    assert.match(err.error, /réseau injoignable/);
+    assert.match(err.command, /uv(\.exe)?"? tool install mistral-vibe/);
+  } finally { ws.close(); fs.rmSync(path.join(HOME, '.fake-install-fail'), { force: true }); fs.rmSync(path.join(HOME, '.fake-install-calls'), { force: true }); }
+});
+
+test('party mode : setup — check : connexion vérifiée par un vrai appel (faux CLI en mode auth → connected false)', async () => {
+  const mode = path.join(HOME, '.fake-party-mode');
+  try {
+    assert.equal((await api('POST', '/api/party/setup/check', {})).vibe.connected, true);
+    fs.writeFileSync(mode, 'auth');
+    assert.equal((await api('POST', '/api/party/setup/check', {})).vibe.connected, false);
+    assert.equal((await api('GET', '/api/party/setup')).vibe.connected, false, 'résultat retenu');
+    const seen = fs.readFileSync(path.join(DATA, 'party', 'setup-check', 'out', 'fake-seen.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).pop();
+    assert.equal(seen.args[seen.args.indexOf('--max-price') + 1], '0');
+  } finally { fs.rmSync(mode, { force: true }); }
 });
 
 test('party mode : refusé à distance (403)', async () => {
