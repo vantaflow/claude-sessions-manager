@@ -1,5 +1,9 @@
 # CSM Tauri : plan
 
+> **Où on en est (07/12/2026)** : plan et inventaire écrits, décision prise sur la barre de titre (3.2). Aucun code
+> Tauri encore. **Prochaine action : étape 0 sur le PC** (section 2.1), le PC étant le seul à avoir les données de
+> l'incident. Puis étape 1. Mettre ce bloc à jour à chaque reprise.
+
 Nouvelle coquille de bureau pour Windows et macOS, à côté de l'app Electron (qui ne change pas) et du natif WPF.
 Tauri utilise le moteur web du système (WebView2 sous Windows, WebKit sous macOS) au lieu d'embarquer Chromium :
 app plus légère, moins de mémoire, démarrage plus rapide. L'interface (`public/`) et le serveur (`server.js`, `lib/`)
@@ -44,6 +48,58 @@ l'étape 2, avec un test qui reproduit « deux moteurs sur la même machine, mê
 - les groupes sont visibles des deux côtés,
 - la synchro d'Electron reste active,
 - chaque session ne tourne que dans son moteur.
+
+### 2.1 Reprise sur le PC (Windows, machine KHALIL) : marche à suivre
+
+À faire par la session « CSM » du PC, après `git fetch` et `git worktree add ../csm-tauri feat/tauri` (ou checkout
+de `feat/tauri`). **Lecture seule d'abord** : ne rien supprimer, ne rien réécrire, ne pas arrêter CSM normal
+(port 7890) ni ses sessions. Copier les fichiers à examiner dans un dossier de travail avant de les lire.
+
+**Ce que l'utilisateur a vu (06/12, natif 3.99.46 à 3.99.48 environ) :**
+1. le natif affichait un aperçu « Claude Design » qu'il n'avait pas demandé ;
+2. « Synchro désactivée » alors qu'il n'avait rien désactivé ;
+3. ses sessions dans le natif, mais sans leurs groupes ;
+4. dans CSM normal (Electron), ses sessions avaient disparu ;
+5. le PC « a bugué » (lenteur ou blocage) pendant que le natif tournait.
+
+**Dossiers de données à comparer :**
+| Copie | Dossier | Port |
+|---|---|---|
+| CSM normal (Electron) | `%APPDATA%\claude-sessions` | 7890 |
+| Natif installé | `%APPDATA%\claude-sessions-native` | `native-port` dedans (7891…) |
+| Natif portable | `CSM-natif-data` à côté de l'exe, sinon `%APPDATA%\claude-sessions-native-portable-<empreinte>` | `native-port` |
+| État de l'interface du natif | `%LOCALAPPDATA%\claude-sessions-native` (`ui-state`, `server\<version>`, `webview-design`) | — |
+
+Dans chaque dossier de données : `sessions.json`, `settings.json` (clé `syncCode` = synchro active ; ne jamais
+afficher sa valeur), `sync-state.json`, `machine-id`, `server.log` (+ `.1`), `server-stderr.log`, `update.log`,
+`token`, `server.pid`, `native-port`.
+
+**Questions à trancher, dans l'ordre :**
+1. *Chronologie.* Dans `server.log` de CSM normal et du natif : heures de démarrage et d'arrêt des serveurs autour
+   du 06/12, version de chacun, qui a arrêté le serveur 7890 (`/api/shutdown` reçu ?). Les versions 3.99.43 et
+   3.99.44 du natif arrêtaient le serveur partagé 7890 pour le mettre à jour (corrigé en 3.99.45) : le PC a-t-il
+   tourné sur l'une d'elles ?
+2. *Sessions disparues de CSM normal.* `sessions.json` de `%APPDATA%\claude-sessions` : combien de sessions,
+   lesquelles marquées fermées / retirées / en veille, date de la dernière écriture. Comparer avec les sauvegardes
+   (`.bak`, `claude-sync-backup`, copies de l'historique) et avec ce que le Mac voit encore par la synchro. Un
+   serveur d'une autre version a-t-il réécrit ce fichier ? Une suppression ou une fermeture est-elle arrivée par la
+   synchro (`sync-state.json`, lignes « sync » de `server.log`) depuis le moteur du natif ?
+3. *Synchro désactivée.* `settings.json` du natif : `syncCode` présent ou non. Moteur neuf (3.99.45+) = dossier vide
+   = pas de code : « désactivée » attendu mais jamais expliqué à l'utilisateur. Ou le code a été effacé
+   (erreur de déchiffrement, code refusé : chercher « sync » dans `server.log`).
+4. *Sessions sans groupes.* D'où le natif tenait-il ces sessions avec un dossier neuf (copie de `sessions.json`,
+   synchro, historique de Claude Code `~/.claude/projects`) ? Les groupes voyagent dans le document de synchro
+   `csmcfg-groups` (`lib/sync.js`) : reçu ou non ?
+5. *Claude Design.* `MainWindow.xaml.cs` (vers la ligne 600) et `WebWindows.cs` ouvrent l'aperçu dès qu'un lien
+   `claude.ai/artifact/…` passe dans un terminal. Une session qui affiche un ancien lien (reprise d'une conversation)
+   suffit à l'ouvrir : l'ouvrir seulement sur un lien nouveau, ou au clic.
+6. *PC bloqué.* Nombre de processus `claude`, `node`, `CsmNative` au moment du problème (deux moteurs relançant
+   chacun les mêmes sessions = deux fois plus de `claude`) ; `server-stderr.log` des deux.
+
+**Ensuite :** écrire la cause ici, corriger dans le serveur / la synchro / le natif sur `feat/native`, ajouter le test
+« deux moteurs, même machine, même code de synchro » (`test/sync.test.js` : deux serveurs de test sur deux ports
+et deux dossiers, jamais 7890), publier le correctif, puis passer à l'étape 1. Restaurer les sessions perdues de
+CSM normal seulement avec l'accord de l'utilisateur, après lui avoir montré ce qui serait remis.
 
 ## 3. Inventaire complet de CSM Electron à reproduire
 
