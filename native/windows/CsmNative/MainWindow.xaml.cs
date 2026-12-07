@@ -598,7 +598,7 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- terminaux et panneaux
     // Aperçu Claude Design : dernier lien claude.ai/artifact/… vu dans le terminal de chaque session ; une nouvelle
-    // publication (sortie en direct, pas le contenu d'avant) ouvre l'aperçu tout seul
+    // publication est retenue ; l'aperçu ne s'ouvre plus tout seul
     static readonly System.Text.RegularExpressions.Regex ArtifactUrl = new(@"https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]{6,}", System.Text.RegularExpressions.RegexOptions.Compiled);
     readonly Dictionary<string, string> designUrls = [];
     readonly Dictionary<string, DesignWindow> designWindows = [];
@@ -607,10 +607,10 @@ public partial class MainWindow : Window
         var plain = System.Text.RegularExpressions.Regex.Replace(d, @"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)", "");
         var m = ArtifactUrl.Matches(plain).LastOrDefault();
         if (m == null || (designUrls.TryGetValue(id, out var old) && old == m.Value && replay)) return;
-        var isNew = !designUrls.TryGetValue(id, out var prev) || prev != m.Value || !replay;
         designUrls[id] = m.Value;
         if (Current?.Id == id) ShowHeader();
-        if (!replay && isNew) OpenDesign(id);
+        // plus d'ouverture automatique (06/12 : l'aperçu s'ouvrait sans demande) ; liens gardés pour la future liste
+        // des designs de la session (native/AMELIORATIONS.md)
     }
     void OpenDesign(string id)
     {
@@ -1027,7 +1027,7 @@ public partial class MainWindow : Window
         var has = it != null;
         foreach (var b in new[] { BtnRestart, BtnClose, BtnChanges, BtnOpen, BtnAttach, BtnMore }) b.IsEnabled = has;
         BtnPause.IsEnabled = it?.Alive == true;
-        BtnDesign.Visibility = it != null && designUrls.ContainsKey(it.Id) ? Visibility.Visible : Visibility.Collapsed;
+        BtnDesign.Visibility = Visibility.Collapsed; // aperçu design retiré (absent de l'app web, non demandé)
         BtnView.Visibility = it?.Data["typeInfo"] is JsonObject ? Visibility.Visible : Visibility.Collapsed;
         BtnView.IsChecked = it != null && InView(it.Id);
         // icône de ce qu'on obtient au clic : terminal depuis l'affichage, affichage depuis le terminal
