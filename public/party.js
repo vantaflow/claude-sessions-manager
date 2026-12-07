@@ -283,7 +283,7 @@
     const ul = $('#ptPast');
     let list = [];
     try { list = await api('GET', '/api/party'); } catch (e) { ul.replaceChildren(el('li', { class: 'empty', text: errMsg(e) })); return; }
-    ul.replaceChildren(...(list.length ? list.map(x => el('li', { 'data-id': x.id, tabindex: '0', onclick: () => openPast(x.id), onkeydown: e => { if (e.key === 'Enter') openPast(x.id); } }, [
+    ul.replaceChildren(...(list.length ? list.map(x => el('li', { 'data-id': x.id, tabindex: '0', onclick: () => openPast(x.id).catch(() => { }), onkeydown: e => { if (e.key === 'Enter') openPast(x.id).catch(() => { }); } }, [
       el('b', { text: nameOf(x) }),
       el('small', { text: `${new Date(x.createdAt).toLocaleString()} · ${phaseText({ phase: x.phase })} · ${t('tour')} ${x.round || 0}/${x.rounds || '?'} · ${x.cwd || ''}` }),
     ])) : [el('li', { class: 'empty', text: t('Aucun débat pour l\'instant.') })]));
@@ -571,7 +571,7 @@
       el('span', { class: 'acts' }, [el('button', { type: 'button', class: 'ren', title: t('Renommer'), 'aria-label': t('Renommer'), text: '✎', onclick: e => { e.stopPropagation(); void renameDebate(x.id); } })]),
       el('span', { class: 'sub', text: `${t('Débat')} · ${phaseText(x)}${x.pendingSend && x.sessionId ? ` · ${t('synthèse à envoyer')}` : ''}` }),
     );
-    li.onclick = () => openPast(x.id);
+    li.onclick = () => openPast(x.id).catch(() => { });
     li.ondblclick = () => { void renameDebate(x.id); };
     li.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); showMenu(debateItems(x.id), e.clientX, e.clientY); };
     if (!attached) li.ondragstart = e => e.dataTransfer.setData('text/csm-party', x.id);
@@ -580,7 +580,7 @@
   function debateItems(id) {
     const x = debates.get(id); if (!x) return [];
     return [
-      [t('Ouvrir'), () => openPast(id)],
+      [t('Ouvrir'), () => openPast(id).catch(() => { })],
       x.phase === 'paused' ? [t('Reprendre'), () => act(id, 'resume')] : [t('Pause'), () => act(id, 'pause'), { disabled: x.phase !== 'running' }],
       [t('Un tour de plus'), () => act(id, 'more'), { disabled: x.phase !== 'done' }],
       [t('Arrêter'), () => act(id, 'stop'), { disabled: x.phase === 'done' }],

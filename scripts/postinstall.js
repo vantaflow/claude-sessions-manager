@@ -7,5 +7,5 @@ let base;
 try { base = path.dirname(require.resolve('node-pty/package.json')); } catch { process.exit(0); }
 for (const dir of ['prebuilds/darwin-arm64', 'prebuilds/darwin-x64', 'build/Release']) {
   const f = path.join(base, dir, 'spawn-helper');
-  try { fs.chmodSync(f, 0o755); } catch { }
+  try { fs.chmodSync(f, 0o755); } catch { } // NOSONAR spawn-helper de node-pty doit être exécutable ; pas d'écriture pour les autres
 }

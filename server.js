@@ -1324,7 +1324,7 @@ const server = http.createServer(async (req, res) => {
       // /api/hook/raw : hook appelé directement par curl (sans lancer Node, bien plus rapide sous Windows) ; l'entrée est
       // celle de Claude Code, la réponse le texte qu'il attend sur la sortie du hook (même mise en forme que hook.js)
       const rawHook = p === '/api/hook/raw';
-      const q = rawHook ? new URL(req.url, 'http://x').searchParams : null;
+      const q = rawHook ? new URL(req.url, 'http://x').searchParams /* NOSONAR base factice pour lire la requête, aucun appel réseau */ : null;
       const { csm, event, data } = rawHook ? { csm: q.get('id'), event: q.get('e'), data: hookdata.shape(q.get('e'), await readBody(req)) } : await readBody(req);
       // eslint-disable-next-line no-shadow
       const json = rawHook ? (r, code, v) => { r.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); r.end(hookdata.output(event, v)); } : jsonReply;
