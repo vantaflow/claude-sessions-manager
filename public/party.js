@@ -191,7 +191,7 @@
     });
   }
   // estimation avant lancement : appels prévus (agents × tours + synthèse), cas courant et plafond (pire cas). Appel
-  // Claude sans état : ≈ 15 000 jetons comptés (prompt système et outils écrits dans le cache à chaque appel), approximatif.
+  // Claude sans état : ≈ 6 000 jetons comptés (prompt système et outils écrits dans le cache à chaque appel), approximatif.
   function estimate() {
     const f = $('#pt-new'), agents = readAgents(), rounds = Math.max(1, Math.min(10, Number(f.rounds.value) || 1));
     const nC = agents.filter(a => a.ai === 'claude').length, nV = agents.length - nC;
@@ -199,7 +199,7 @@
     const callsC = nC * rounds + (agents.length && !synthVibe ? 1 : 0), callsV = nV * rounds + (synthVibe ? 1 : 0);
     const cap = Number(f.claudeTokens.value) || 0;
     const parts = [];
-    if (callsC) parts.push(`${callsC} ${t('appels Claude')} (≈ ${kTok(Math.min(cap || Infinity, callsC * 15000))} ${t('jetons')}, ${t('approximatif')} ; ${t('au pire')} ${kTok(cap)} : ${t('plafond, aucun appel au-delà')})`);
+    if (callsC) parts.push(`${callsC} ${t('appels Claude')} (≈ ${kTok(Math.min(cap || Infinity, callsC * 6000))} ${t('jetons')}, ${t('approximatif')} ; ${t('au pire')} ${kTok(cap)} : ${t('plafond, aucun appel au-delà')})`);
     if (callsV) parts.push(`${callsV} ${t('appels Mistral')} (0 $ ; ${t('au plus')} ${Number(f.vibeCalls.value) || 0} ${t('appels')})`);
     $('#ptEstimate').textContent = agents.length ? `${t('Estimation')} : ${parts.join(' · ')}` : t('Ajoute au moins un agent.');
     $('#ptStart').disabled = !agents.length;
