@@ -253,13 +253,18 @@ body.compact #list li.gempty { display: none; }
 .palHint { margin: 8px 10px 2px; display: flex; align-items: center; gap: 8px; text-align: left; color: var(--dim); background: var(--bg); }
 .palHint kbd { margin-left: auto; }
 body.compact #side { width: 64px; min-width: 64px; }
-body.compact #side .lbl, body.compact #list .n, body.compact #list .sub, body.compact #list .acts, body.compact #list li.ghead, body.compact #ext, body.compact #side footer .conn { display: none; }
+body.compact #side .lbl, body.compact #list .n, body.compact #list .sub, body.compact #list .acts, body.compact #ext, body.compact #side footer .conn { display: none; }
 body.compact #list li { grid-template-columns: 1fr; justify-items: center; padding: 8px 0; }
 body.compact #list .dot { width: 28px; height: 28px; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #111; }
 body.compact #list .dot::after { content: attr(data-initial); }
 body.compact #list .dot.exited { color: var(--dim); }
 body.compact #side header, body.compact #side footer { flex-direction: column; gap: 6px; padding: 8px 4px; }
 body.compact .palHint { margin: 8px 6px; justify-content: center; }
+/* barre réduite : les groupes restent visibles (nom abrégé, nom complet en infobulle), repliables et cibles du glisser-déposer */
+body.compact #list li.ghead { flex-direction: column; gap: 0; padding: 8px 2px 2px; margin-top: 4px; border-top: 1px solid var(--line) !important; text-align: center; font-size: 9px; letter-spacing: 0; }
+body.compact #list li.ghead .gname { flex: none; max-width: 56px; }
+body.compact #list li.ghead .gcar { font-size: 8px; line-height: 1; }
+body.compact #list li.ghead .gacts, body.compact #list li.ghead .gcount, body.compact #list li.ghead:hover .gacts { display: none; }
 body.focusmode #side { display: none; }
 
 /* ---- boîtes de dialogue supplémentaires */
