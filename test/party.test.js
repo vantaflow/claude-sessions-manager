@@ -78,7 +78,8 @@ test('party store : state.json absent → débat relu en pause, list() sans erre
 // --- Adaptateurs Claude et Vibe (faux CLI : test/fake-party-cli.js, jamais un vrai appel payant) ---
 const adapters = require('../lib/party/adapters');
 const FAKE = path.join(__dirname, 'fake-party-cli.js');
-const fakeBin = `node ${FAKE}`;
+const fakeCmd = `node ${FAKE}`; // forme d'une surcharge CSM_PARTY_*
+const fakeBin = { cmd: process.execPath, preArgs: [FAKE] };
 const fakeEnv = (mode, extra = {}) => ({ ...adapters.minimalEnv(), FAKE_PARTY: mode, ...extra });
 const hasNone = (args, bad) => bad.forEach(b => assert.ok(!args.includes(b), `option interdite ${b}`));
 
@@ -115,7 +116,7 @@ test('party adaptateurs : run claude (faux CLI) → texte, jetons, cache, prompt
   const dir = tmp(), dump = path.join(dir, 'dump.json'), pf = path.join(dir, 'prompt.txt');
   fs.writeFileSync(pf, 'Sujet : « café »');
   const args = adapters.claudeArgs({ promptFile: pf });
-  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args, stdin: pf, cwd: dir, timeoutMs: 10000, env: fakeEnv('ok', { FAKE_PARTY_DUMP: dump }) });
+  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args, promptFile: pf, cwd: dir, timeoutMs: 10000, env: fakeEnv('ok', { FAKE_PARTY_DUMP: dump }) });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.text, 'réponse claude');
   assert.equal(r.tokensIn, 120); assert.equal(r.tokensOut, 40); assert.equal(r.cacheRead, 1000); assert.equal(r.cost, 0.01);
@@ -137,7 +138,7 @@ test('party adaptateurs : run vibe (faux CLI) → texte et jetons de export.json
 test('party adaptateurs : accents intacts (octets décodés en UTF-8)', async () => {
   const dir = tmp(), pf = path.join(dir, 'prompt.txt');
   fs.writeFileSync(pf, 'x');
-  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), stdin: pf, cwd: dir, timeoutMs: 10000, env: fakeEnv('accents') });
+  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), promptFile: pf, cwd: dir, timeoutMs: 10000, env: fakeEnv('accents') });
   assert.equal(r.text, '« éàç — ok »');
   const out = path.join(dir, 'out');
   const v = await adapters.run({ ai: 'vibe', bin: fakeBin, args: adapters.vibeArgs({ promptFile: pf, cwd: dir, timeLimitS: 60, maxTurns: 1, outputDir: out }), cwd: dir, timeoutMs: 10000, env: fakeEnv('accents') });
@@ -147,7 +148,7 @@ test('party adaptateurs : accents intacts (octets décodés en UTF-8)', async ()
 test('party adaptateurs : échéance → timeout, processus arrêté (plus aucun battement)', async () => {
   const dir = tmp(), beat = path.join(dir, 'beat.txt'), pf = path.join(dir, 'prompt.txt');
   fs.writeFileSync(pf, 'x');
-  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), stdin: pf, cwd: dir, timeoutMs: 300, env: fakeEnv('slow', { FAKE_PARTY_BEAT: beat }) });
+  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), promptFile: pf, cwd: dir, timeoutMs: 300, env: fakeEnv('slow', { FAKE_PARTY_BEAT: beat }) });
   assert.equal(r.ok, false); assert.equal(r.error, 'timeout');
   const size = fs.existsSync(beat) ? fs.statSync(beat).size : 0;
   await new Promise(res => setTimeout(res, 300));
@@ -157,11 +158,12 @@ test('party adaptateurs : échéance → timeout, processus arrêté (plus aucun
 test('party adaptateurs : non connecté → auth ; plantage → exit ; binaire introuvable → absent', async () => {
   const dir = tmp(), pf = path.join(dir, 'prompt.txt');
   fs.writeFileSync(pf, 'x');
-  const base = { ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), stdin: pf, cwd: dir, timeoutMs: 10000 };
+  const base = { ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), promptFile: pf, cwd: dir, timeoutMs: 10000 };
   assert.equal((await adapters.run({ ...base, env: fakeEnv('auth') })).error, 'auth');
   const c = await adapters.run({ ...base, env: fakeEnv('crash') });
   assert.equal(c.ok, false); assert.equal(c.error, 'exit');
   assert.equal((await adapters.run({ ...base, bin: path.join(dir, 'introuvable.exe') })).error, 'absent');
+  assert.equal((await adapters.run({ ...base, bin: { cmd: path.join(dir, 'introuvable.exe'), preArgs: [] } })).error, 'absent');
   assert.equal((await adapters.run({ ...base, bin: null })).error, 'absent');
 });
 
@@ -170,12 +172,12 @@ test('party adaptateurs : resolveBin — surcharge de test, Vibe sous Windows da
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'vibe.exe'), '');
   const none = () => null;
-  assert.equal(adapters.resolveBin('vibe', { env: { USERPROFILE: home, HOME: '/ailleurs' }, platform: 'win32', which: none, uvBinDir: none }), path.join(bin, 'vibe.exe'));
+  assert.deepEqual(adapters.resolveBin('vibe', { env: { USERPROFILE: home, HOME: '/ailleurs' }, platform: 'win32', which: none, uvBinDir: none }), { cmd: path.join(bin, 'vibe.exe'), preArgs: [] });
   assert.equal(adapters.resolveBin('vibe', { env: { USERPROFILE: tmp() }, platform: 'win32', which: none, uvBinDir: none }), null);
-  assert.equal(adapters.resolveBin('vibe', { env: {}, platform: 'win32', which: none, uvBinDir: () => bin }), path.join(bin, 'vibe.exe'));
-  assert.equal(adapters.resolveBin('vibe', { env: { CSM_PARTY_VIBE: fakeBin } }), fakeBin);
-  assert.equal(adapters.resolveBin('claude', { env: {}, claudePath: () => '/x/claude' }), '/x/claude');
-  assert.equal(adapters.resolveBin('claude', { env: { CSM_PARTY_CLAUDE: fakeBin }, claudePath: () => '/x/claude' }), fakeBin);
+  assert.deepEqual(adapters.resolveBin('vibe', { env: {}, platform: 'win32', which: none, uvBinDir: () => bin }), { cmd: path.join(bin, 'vibe.exe'), preArgs: [] });
+  assert.deepEqual(adapters.resolveBin('vibe', { env: { CSM_PARTY_VIBE: fakeCmd } }), { cmd: 'node', preArgs: [FAKE] });
+  assert.deepEqual(adapters.resolveBin('claude', { env: {}, claudePath: () => '/x/claude' }), { cmd: '/x/claude', preArgs: [] });
+  assert.deepEqual(adapters.resolveBin('claude', { env: { CSM_PARTY_CLAUDE: fakeCmd }, claudePath: () => '/x/claude' }), { cmd: 'node', preArgs: [FAKE] });
   assert.equal(adapters.resolveBin('autre', { env: {} }), null);
 });
 
@@ -187,4 +189,28 @@ test('party adaptateurs : export.json réel de Vibe 3.2.1, motifs « auth » pr�
   assert.ok(adapters.AUTH_RE.test('No API key found. Please run vibe --setup'));
   assert.ok(!adapters.AUTH_RE.test('Je conteste #2 : stocker la clé api key dans le code est risqué (erreur 401 côté client)'));
   assert.ok(adapters.claudeArgs({}).includes('--no-session-persistence'));
+});
+
+test('party adaptateurs : Claude installé par npm seul (node.exe + cli.js, ou shim .cmd) sous Windows', () => {
+  const cli = String.raw`C:\Program Files\npm\node_modules\@anthropic-ai\claude-code\cli.js`, node = String.raw`C:\nodejs\node.exe`;
+  assert.deepEqual(adapters.resolveBin('claude', { env: { CSM_CLAUDE_ARGS: `"${cli}" --verbose` }, claudePath: () => node }),
+    { cmd: node, preArgs: [cli] });
+  assert.equal(adapters.resolveBin('claude', { env: {}, claudePath: () => node }), null); // cli.js inconnu
+  assert.equal(adapters.resolveBin('claude', { env: {}, claudePath: () => String.raw`C:\npm\claude.cmd` }), null);
+  assert.equal(adapters.resolveBin('claude', { env: {}, claudePath: () => String.raw`C:\npm\claude.BAT` }), null);
+  assert.deepEqual(adapters.resolveBin('claude', { env: { CSM_PARTY_CLAUDE: `"${node}" ${FAKE}` } }), { cmd: node, preArgs: [FAKE] });
+});
+
+test('party adaptateurs : Claude sans fichier de prompt → exit explicite, sans lancer le CLI', async () => {
+  const dir = tmp(), dump = path.join(dir, 'dump.json');
+  const r = await adapters.run({ ai: 'claude', bin: fakeBin, args: adapters.claudeArgs({}), cwd: dir, timeoutMs: 10000, env: fakeEnv('ok', { FAKE_PARTY_DUMP: dump }) });
+  assert.equal(r.ok, false); assert.equal(r.error, 'exit'); assert.match(r.text, /prompt/i);
+  assert.ok(!fs.existsSync(dump));
+});
+
+test('party adaptateurs : minimalEnv garde proxy, certificats et réglages de connexion de Claude', () => {
+  const keep = { http_proxy: 'a', HTTPS_PROXY: 'b', No_Proxy: 'c', NODE_EXTRA_CA_CERTS: 'd', CLAUDE_CONFIG_DIR: 'e', CLAUDE_CODE_GIT_BASH_PATH: 'f',
+    SystemRoot: 'g', TEMP: 'h', Path: 'i' };
+  const e = adapters.minimalEnv({ ...keep, GITHUB_TOKEN: 'x', CSM_SYNC_TOKEN: 'x', MY_PAT: 'x', ANTHROPIC_API_KEY_HELPER: 'x', HOOK_TOKEN: 'x' });
+  assert.deepEqual(Object.keys(e).sort(), [...Object.keys(keep), 'PYTHONIOENCODING', 'PYTHONUTF8'].sort());
 });
