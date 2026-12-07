@@ -8,7 +8,8 @@ ci-dessous et marqués « (relecture) ».
 
 > **Règle de travail (utilisateur, 07/12)** : tout ce chantier, conception comme développement, se fait **avec
 > Mistral (Vibe) en même temps** : Claude et Mistral s'aident (relecture, propositions, critique, revue de code) à
-> chaque étape. Si la CLI `vibe` manque sur la machine **du développeur** : l'installer sans demander\n> (`uv tool install mistral-vibe`). Dans l'app, au contraire, rien ne s'installe sans le clic de l'utilisateur (5.7).
+> chaque étape. Si la CLI `vibe` manque sur la machine **du développeur** : l'installer sans demander
+> (`uv tool install mistral-vibe`). Dans l'app, au contraire, rien ne s'installe sans le clic de l'utilisateur (5.7).
 
 ## 1. Intention
 
@@ -192,7 +193,8 @@ Nouvelle fenêtre « Party mode » (même allure que la vue d'un salon) :
   avant toute installation :
   - ce qui sera installé : la ligne de commande Mistral Vibe (`mistral-vibe`, avec `uv` s'il manque) dans le dossier
     de l'utilisateur, sans droits administrateur ;
-  - **les limites** : l'usage de Vibe dépend du plan du compte Mistral de l'utilisateur (CSM ne promet pas la\n    gratuité, il l'impose seulement de son côté avec `--max-price 0`) ; les fichiers que
+  - **les limites** : l'usage de Vibe dépend du plan du compte Mistral de l'utilisateur (CSM ne promet pas la
+    gratuité, il l'impose seulement de son côté avec `--max-price 0`) ; les fichiers que
     Vibe lit partent chez Mistral (rappel de 5.5) ; plafonds posés par CSM sur chaque débat (coût 0 $ avec
     `--max-price 0`, temps par appel et par débat, nombre d'appels et de tours) ; lecture seule ;
   - boutons « Installer » / « Plus tard ». Rien n'est installé sans ce clic.
