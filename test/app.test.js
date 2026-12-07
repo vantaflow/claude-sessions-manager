@@ -1392,6 +1392,35 @@ test('party mode : envoyer la synthèse à une session demande un clic', async (
   }
 });
 
+test('party mode : création réussie puis fil illisible → débat affiché, aucune seconde création', async () => {
+  partyMode('ok');
+  if (!(await win.isVisible('#dlgParty'))) await win.click('#btnParty');
+  await win.evaluate(() => {
+    window.__posts = 0; window.__realApi = window.api;
+    window.api = (m, u, b) => {
+      if (m === 'POST' && u === '/api/party') window.__posts++;
+      if (m === 'GET' && /^\/api\/party\/[0-9a-f]{16}$/.test(u)) return Promise.reject(new Error('fil illisible'));
+      return window.__realApi(m, u, b);
+    };
+  });
+  try {
+    await partyNew('Choisir un cache', 1);
+    assert.equal(await win.evaluate(() => window.__posts), 1);
+    assert.equal(await win.isDisabled('#ptStart'), true, 'bouton de création laissé désactivé');
+    assert.match(await win.textContent('#ptMeta'), /Tour/);
+    // un débat passé illisible : erreur affichée, pas d'exception non gérée
+    await win.evaluate(() => { window.__unhandled = 0; window.addEventListener('unhandledrejection', () => { window.__unhandled++; }); });
+    await win.click('#ptBtnList');
+    await win.waitForSelector('#ptPast li[data-id]');
+    await win.click('#ptPast li[data-id]');
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(await win.evaluate(() => window.__unhandled), 0);
+    assert.equal(await win.evaluate(() => window.__posts), 1, 'toujours une seule création');
+  } finally {
+    await win.evaluate(() => { window.api = window.__realApi; });
+  }
+});
+
 test('zone de notification : choisie depuis un menu, plus d’option « réduire »', async () => {
   assert.equal(await win.evaluate(() => !!document.querySelector('[data-set=minimizeToTray]')), false);
   const labels = await win.evaluate(() => sessionItems([...sessions.keys()][0]).filter(Array.isArray).map(x => x[0]));

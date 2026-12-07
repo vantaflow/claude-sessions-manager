@@ -209,8 +209,8 @@ Nouvelle fenêtre « Party mode » (même allure que la vue d'un salon) :
   l'accueil propose la connexion. La connexion est **vérifiée par un vrai appel** (`vibe -p "ping"` avec
   `--max-price 0` et un délai court), pas par la fin de la commande (relecture Mistral). Identifiants lus par Vibe
   dans le trousseau du système ou `~/.vibe/.env` : l'environnement minimal de 5.4 garde `VIBE_HOME` s'il est défini.
-- **Confiance du dossier** : `vibe -p` ne pose pas de question ; le dossier du débat est passé avec `--trust` (pour cet
-  appel seulement), sinon Vibe ignore la configuration du projet et se comporte autrement que prévu (relecture Mistral).
+- **Confiance du dossier** : `--trust` retiré (revue finale, essai réel) : avec lui, Vibe applique la configuration du
+  projet (`.vibe/config.toml`), qui peut lui faire lire hors du dossier ; c'est précisément ce qu'il faut ignorer.
 - Vibe déjà installé : simple vérification (version, connexion par un appel test) puis activation.
 - Claude toujours disponible ; un party mode Claude seul reste possible (5.1), avec l'avertissement de synthèse.
 - Désactiver le party mode n'enlève pas Vibe (l'utilisateur peut s'en servir ailleurs).

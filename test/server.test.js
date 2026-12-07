@@ -4798,16 +4798,18 @@ test('party mode : débat complet par l’API, diffusé sur la WebSocket', async
     assert.ok(done.log.some(e => e.type === 'agent' && e.ai === 'vibe' && e.text === 'réponse vibe'));
     assert.ok(frames.some(f => f.id === d.id && f.entry), 'trame party (entrée) reçue');
     assert.ok(frames.some(f => f.id === d.id && f.state?.phase === 'done'), 'trame party (état) reçue');
-    // copie filtrée : fichier protégé absent
-    const files = path.join(DATA, 'party', d.id, 'files');
-    assert.ok(fs.existsSync(path.join(files, 'notes.md')));
-    assert.ok(!fs.existsSync(path.join(files, '.env')));
-    // Claude et Vibe lancés dans la copie filtrée ; Claude avec les réglages de garde (--settings)
-    const base = path.join(DATA, 'party', d.id), real = fs.realpathSync.native(files);
+    // Claude et Vibe lancés dans la copie filtrée (fichier protégé absent) ; Claude avec les réglages de garde (--settings)
+    const base = path.join(DATA, 'party', d.id), files = path.join(base, 'files');
     const seen = [path.join(base, 'fake-seen.jsonl'), ...(fs.existsSync(path.join(base, 'vibe-out')) ? fs.readdirSync(path.join(base, 'vibe-out')) : []).map(n => path.join(base, 'vibe-out', n, 'fake-seen.jsonl'))]
       .filter(f => fs.existsSync(f)).flatMap(f => fs.readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l)));
     for (const ai of ['claude', 'vibe']) assert.ok(seen.some(x => x.ai === ai), `appel ${ai} tracé`);
-    for (const x of seen) assert.equal(x.cwd.toLowerCase(), real.toLowerCase(), `${x.ai} lancé dans la copie filtrée`);
+    const real = path.join(fs.realpathSync.native(base), 'files');
+    for (const x of seen) {
+      assert.equal(x.cwd.toLowerCase(), real.toLowerCase(), `${x.ai} lancé dans la copie filtrée`);
+      assert.ok(x.ls.includes('notes.md') && !x.ls.includes('.env'), `copie filtrée vue par ${x.ai} : ${x.ls}`);
+    }
+    // copie filtrée supprimée à la fin du débat
+    await waitFor(() => !fs.existsSync(files), 10000, 'copie filtrée supprimée');
     for (const x of seen.filter(y => y.ai === 'claude')) assert.ok(x.args.includes('--settings'), 'Claude avec --settings');
     // pilote distant : aucune trame party, la fenêtre locale les reçoit
     assert.ok(remoteOther > 0, 'pilote distant bien connecté (autres trames reçues)');
