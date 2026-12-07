@@ -92,6 +92,7 @@
       ['search', t('Rechercher dans toutes les sessions'), () => F.openSearch(), `${MOD}+Maj+F`],
       ['send', t('Envoyer à plusieurs sessions'), () => F.openBroadcast(), `${MOD}+Alt+B`],
       ['bell', t('Centre d’attention (demandes des sessions)'), () => F.openAttention?.(), `${MOD}+Alt+I`],
+      ['chat', t('Party mode : faire débattre des agents'), () => F.openParty?.()],
       ['chart', t('Usage de Claude (temps, coût, quota, tâches)'), () => F.openUsage?.(), `${MOD}+Alt+U`],
       ['book', t('Bibliothèque de prompts'), () => F.openPrompts(active)],
       ['diff', t('Panneau Modifications'), () => F.togglePanel('changes'), `${MOD}+Alt+G`],

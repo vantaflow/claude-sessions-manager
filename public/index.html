@@ -29,6 +29,7 @@
   <div class="palRow">
     <button id="btnPalette" class="palHint" title="Palette de commandes"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> <span class="lbl">Rechercher, agir…</span> <kbd class="lbl" id="palKbd">Ctrl+K</kbd></button>
     <button id="btnSkills" class="icon" title="Skills disponibles : ce que fait chacun, les lancer, raccourcis (Ctrl+Alt+K)" aria-label="Skills"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H6v-4H4a2 2 0 1 1 0-4h2V6h4z"/></svg></button>
+    <button id="btnParty" class="icon" title="Party mode : faire débattre des agents Claude et Mistral" aria-label="Party mode"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg></button>
   </div>
   <div id="stFilter" class="stFilter" role="group" aria-label="Filtrer par état"><button data-f="running">En cours</button><button data-f="sleeping" title="Sessions arrêtées, en pause ou endormies">En veille</button><button data-f="working">Travaillent</button><button data-f="attention">Attendent</button></div>
   <ul id="list"></ul>
@@ -430,6 +431,7 @@
       <h6>Outils</h6>
       <button data-st="quality"><span class="ic">✓</span>Qualité du code</button>
       <button data-st="templates" data-grp="library"><span class="ic">☰</span>Bibliothèque</button>
+      <button data-st="party"><span class="ic">⚑</span>Party mode</button>
       <h6>Aide</h6>
       <button data-st="transfer" data-grp="maint"><span class="ic">⛭</span>Maintenance</button>
       <button data-st="about"><span class="ic">ⓘ</span>À propos</button>
@@ -528,6 +530,24 @@
             <label data-sub="1">Corrections demandées à Claude au plus, par tour <input type="number" min="1" max="10" data-set="sonarMaxTries"></label>
             <label>Règles ignorées <input data-set="sonarIgnore" placeholder="S1220,S3903" spellcheck="false"></label>
             <p class="hint" id="sonarState"></p>
+        </div>
+      </section>
+      <section data-st="party" hidden>
+        <p class="setLead">Faire débattre des agents Claude et Mistral Vibe sur une question, en lecture seule ; c’est toi qui tranches.</p>
+        <div class="setCard">
+          <h3>Party mode</h3>
+          <label class="check"><input type="checkbox" id="partyOn"> <span><b>Activer le party mode</b><small class="setHint">Vérifie les IA disponibles ; Mistral Vibe absent, CSM propose de l’installer (rien sans ton accord). Désactiver n’enlève pas Vibe.</small></span></label>
+          <p class="hint" id="partyState"></p>
+          <div class="row setRowBtn"><button type="button" id="partyOpenBtn">Ouvrir le party mode…</button></div>
+        </div>
+        <div class="setCard">
+          <h3>Plafonds par défaut d’un débat</h3>
+          <label>Nombre de tours <input type="number" min="1" max="10" data-set="partyRounds"></label>
+          <label>Jetons Claude par débat, au plus <input type="number" min="1000" max="2000000" step="1000" data-set="partyClaudeTokens"></label>
+          <label>Appels à Mistral Vibe par débat, au plus <input type="number" min="1" max="500" data-set="partyVibeCalls"></label>
+          <label>Durée cumulée des appels à Mistral Vibe par débat (s) <input type="number" min="30" max="36000" data-set="partyVibeSeconds"></label>
+          <label>Délai d’un appel d’agent (s) <input type="number" min="30" max="1800" data-set="partyCallTimeoutS"></label>
+          <p class="hint">Plafond atteint : aucun nouvel appel, le débat s’arrête. Mistral Vibe est toujours appelé avec --max-price 0.</p>
         </div>
       </section>
       <section data-st="terminal" hidden>
@@ -927,6 +947,74 @@
   </form>
 </dialog>
 <script src="salons.js"></script>
+<dialog id="dlgParty" class="partyView" aria-label="Party mode">
+  <header><div class="ptTitle"><b>Party mode</b> <span id="ptHeadTopic"></span></div>
+    <span class="acts"><button type="button" id="ptBtnList">Débats</button><button type="button" id="ptBtnNew" class="primary">+ Nouveau débat</button><button type="button" id="ptBtnSetup" title="Claude et Mistral Vibe : installation, connexion">IA</button><button type="button" id="ptClose" aria-label="Fermer">✕</button></span></header>
+  <div id="pt-setup" class="ptPane" hidden></div>
+  <div id="pt-list" class="ptPane" hidden><ul id="ptPast" class="ptPast"></ul></div>
+  <form id="pt-new" class="ptPane ptNew" hidden autocomplete="off">
+    <label>Sujet <textarea name="topic" rows="2" required maxlength="4000" placeholder="ex. Quelle base de données choisir pour ce projet ?"></textarea></label>
+    <label>Dossier (lecture seule) <span class="row"><input name="cwd" required spellcheck="false"><button type="button" id="ptPick">Choisir…</button></span></label>
+    <div class="ptAgentsEdit"><span>Agents</span><ul id="ptAgentList"></ul><button type="button" id="ptAddAgent">+ Ajouter un agent</button></div>
+    <p class="hint" id="ptVibeNote" hidden>Mistral Vibe n’est pas installé : agents Claude seulement (bouton « IA » pour l’installer).</p>
+    <div class="ptNums">
+      <label>Tours <input type="number" name="rounds" min="1" max="10" required></label>
+      <label>Jetons Claude au plus <input type="number" name="claudeTokens" min="1000" max="2000000" step="1000" required></label>
+      <label>Appels Mistral au plus <input type="number" name="vibeCalls" min="1" max="500" required></label>
+      <label>Durée Mistral (s) <input type="number" name="vibeSeconds" min="30" max="36000" required></label>
+    </div>
+    <p class="hint" id="ptEstimate"></p>
+    <p class="hint">Les fichiers lus par une IA partent chez son fournisseur (Anthropic pour Claude, Mistral pour Vibe).</p>
+    <p class="err" id="ptNewErr" role="alert"></p>
+    <menu><button type="submit" class="primary" id="ptStart">Lancer le débat</button></menu>
+  </form>
+  <div id="pt-debate" class="ptPane ptDebate" hidden>
+    <div class="ptHead"><div id="ptAgents" class="ptAgents"></div><small id="ptMeta" class="ptMeta"></small></div>
+    <div id="ptLog" class="ptLog" aria-live="polite"></div>
+    <section id="ptSynth" class="ptSynth" hidden>
+      <h4>Synthèse</h4>
+      <div id="ptSynthWarn"></div>
+      <div id="ptSynthText" class="ptText"></div>
+      <div class="row"><button type="button" id="ptCopy">Copier</button><button type="button" id="ptSave">Enregistrer en .md</button><button type="button" id="ptSendTo">Envoyer à une session…</button></div>
+    </section>
+    <footer>
+      <textarea id="ptSay" rows="2" placeholder="Écrire au débat…" aria-label="Écrire au débat"></textarea>
+      <button type="button" id="ptSend" class="primary">Envoyer</button>
+      <span class="ptCtl"><button type="button" data-a="pause">Pause</button><button type="button" data-a="resume">Reprendre</button><button type="button" data-a="more">Un tour de plus</button><button type="button" data-a="stop" class="danger">Arrêter</button></span>
+    </footer>
+  </div>
+</dialog>
+<dialog id="dlgPartyInstall" class="coDlg ptInstall">
+  <form method="dialog">
+    <h3>Installer Mistral Vibe</h3>
+    <p><b>Ce qui sera installé :</b> <span>la ligne de commande Mistral Vibe (mistral-vibe), avec uv s’il manque, dans ton dossier d’utilisateur, sans droits administrateur. L’installeur officiel de uv ajoute aussi son dossier à ton PATH (fichiers de démarrage de ton shell).</span></p>
+    <p><b>Les limites :</b></p>
+    <ul class="ptLimits">
+      <li>L’usage de Vibe dépend du plan de ton compte Mistral : CSM ne promet pas la gratuité, il l’impose seulement de son côté (coût 0 $ avec --max-price 0).</li>
+      <li>Plafonds posés par CSM sur chaque débat : temps par appel et par débat, nombre d’appels et de tours.</li>
+      <li>Lecture seule : les agents ne modifient aucun fichier et n’ont pas de terminal.</li>
+      <li>Les fichiers que Vibe lit partent chez Mistral.</li>
+    </ul>
+    <p class="hint" id="ptInstStep" aria-live="polite"></p>
+    <div id="ptInstLog" class="ptInstLog" hidden></div>
+    <div id="ptInstErr" class="ptInstErr" hidden>
+      <p class="err" id="ptInstErrText"></p>
+      <p class="hint">Pour l’installer toi-même, dans un terminal :</p>
+      <div class="ptCmd"><code id="ptInstCmd"></code><button type="button" id="ptInstCopy">Copier</button></div>
+    </div>
+    <menu><button value="later" id="ptInstLater" formnovalidate>Plus tard</button><button type="button" class="primary" id="ptInstGo">Installer</button></menu>
+  </form>
+</dialog>
+<dialog id="dlgPartySend" class="coDlg">
+  <form method="dialog">
+    <h3>Envoyer la synthèse à une session</h3>
+    <ul id="ptSendList" class="coPick"></ul>
+    <label>Message <textarea id="ptSendText" rows="8"></textarea></label>
+    <p class="hint">Rien n’est envoyé avant « Envoyer ». Session occupée : le message attend dans sa file.</p>
+    <menu><button value="cancel" formnovalidate>Annuler</button><button value="ok" class="primary" id="ptSendGo">Envoyer</button></menu>
+  </form>
+</dialog>
+<script src="party.js"></script>
 <script src="wipe.js"></script>
 <script src="remote.js"></script>
 <script src="quotastop.js"></script>
