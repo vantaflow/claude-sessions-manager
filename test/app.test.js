@@ -1387,6 +1387,80 @@ test('party mode : une réponse d’agent qui imite l’utilisateur ne s’affic
   }
 });
 
+test('party mode : rendu Markdown sûr', async () => {
+  // le rendu seul (public/mdview.js) : éléments de la liste blanche, texte jamais interprété
+  const r = await win.evaluate(() => {
+    const box = document.createElement('div');
+    const md = (s, refs = new Set()) => { box.replaceChildren(window.renderMarkdown(s, { refs })); return box; };
+    const tags = b => [...b.querySelectorAll('*')].map(x => x.tagName.toLowerCase());
+    const out = {};
+    md('# Titre\n\nUn **gras** et *ital* et _aussi_ et `code <b>`\n\n- a\n- b\n  - sous\n\n1. x\n2. y\n\n> cité\n\n```js\nlet a = 1 < 2;\n```\n\n---\n\n#### Petit');
+    out.tags = tags(box);
+    out.h1 = box.querySelector('h1')?.textContent; out.h4 = box.querySelector('h4')?.textContent;
+    out.strong = box.querySelector('strong')?.textContent; out.em = [...box.querySelectorAll('em')].map(x => x.textContent);
+    out.ul = box.querySelector('ul').children.length; out.nested = box.querySelector('ul ul > li')?.textContent; out.ol = box.querySelectorAll('ol > li').length;
+    out.quote = box.querySelector('blockquote')?.textContent.trim(); out.pre = box.querySelector('pre > code')?.textContent; out.code = box.querySelector('p code')?.textContent;
+    window.__pwn = 0;
+    md('<script>window.__pwn=1</script> <img src=x onerror="window.__pwn=1"> <b>x</b>');
+    out.evil = { tags: tags(box), text: box.textContent };
+    md('[x](javascript:window.__pwn=1) [y](data:text/html,1) [ok](https://example.com/a) et http://example.org/b.');
+    out.links = [...box.querySelectorAll('a')].map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, text: a.textContent }));
+    out.linkText = box.textContent;
+    md('voir #2 et #5, pas `#2`', new Set([1, 2]));
+    out.refs = [...box.querySelectorAll('a')].map(a => a.textContent);
+    out.refText = box.textContent;
+    // entrées tordues : bloc de code non fermé, citations très imbriquées, astérisques en série, texte long
+    md('```\nnon fermé **x**'); out.open = box.querySelector('pre code')?.textContent;
+    md('>'.repeat(50) + ' fond'); out.deep = box.textContent.includes('fond');
+    const t0 = performance.now(); md(('*a* **b** _c_ `d` #1 http://x.y/z [e](https://f.g) * ** __ ` [ < \n').repeat(800) + '*'.repeat(5000)); out.ms = performance.now() - t0;
+    return out;
+  });
+  const allowed = new Set(['h1', 'h2', 'h3', 'h4', 'p', 'strong', 'em', 'code', 'pre', 'ul', 'ol', 'li', 'blockquote', 'a', 'hr']);
+  for (const tag of r.tags) assert.ok(allowed.has(tag), tag);
+  assert.deepEqual([r.h1, r.h4, r.strong, r.em, r.ul, r.nested, r.ol, r.quote, r.pre, r.code], ['Titre', 'Petit', 'gras', ['ital', 'aussi'], 2, 'sous', 2, 'cité', 'let a = 1 < 2;', 'code <b>']);
+  for (const tag of ['blockquote', 'hr', 'pre']) assert.ok(r.tags.includes(tag), tag);
+  assert.ok(r.evil.tags.every(x => x === 'p'), r.evil.tags.join());
+  assert.match(r.evil.text, /<script>window.__pwn=1<\/script> <img src=x onerror="window.__pwn=1"> <b>x<\/b>/);
+  assert.equal(await win.evaluate(() => window.__pwn), 0);
+  assert.deepEqual(r.links, [
+    { href: 'https://example.com/a', target: '_blank', rel: 'noopener noreferrer', text: 'ok' },
+    { href: 'http://example.org/b', target: '_blank', rel: 'noopener noreferrer', text: 'http://example.org/b' },
+  ]);
+  assert.match(r.linkText, /\[x\]\(javascript:window.__pwn=1\) \[y\]\(data:text\/html,1\)/, 'lien refusé laissé en texte');
+  assert.deepEqual(r.refs, ['#2'], '#n est un lien seulement si l’intervention existe (et jamais dans du code)');
+  assert.equal(r.refText, 'voir #2 et #5, pas #2');
+  assert.equal(r.open, 'non fermé **x**');
+  assert.ok(r.deep, 'citations profondes : texte gardé');
+  assert.ok(r.ms < 2000, `texte long rendu en ${Math.round(r.ms)} ms`);
+
+  // dans le fil : réponse d'agent en Markdown, en-tête lisible, lien externe ouvert dans le navigateur, #1 fait défiler
+  partyMode('markdown');
+  if (!(await win.isVisible('#dlgParty'))) await win.click('#btnParty');
+  await partyNew('Choisir un format de rendu', 1);
+  await win.waitForSelector('#ptSynth:not([hidden])', { timeout: 90000 });
+  const a = await win.evaluate(() => {
+    const x = document.querySelector('#ptLog .ptMsg.agent'), body = x.querySelector('.ptText');
+    return { head: x.querySelector('small').textContent, h2: body.querySelector('h2')?.textContent, strong: body.querySelector('strong')?.textContent,
+      li: body.querySelectorAll('li').length, links: [...body.querySelectorAll('a')].map(l => l.textContent), img: !!body.querySelector('img'),
+      synth: !!document.querySelector('#ptSynthText h2'), left: x.getBoundingClientRect().left - document.querySelector('#ptLog').getBoundingClientRect().left };
+  });
+  assert.match(a.head, /^#\d+ · Tour 1 · (Architecte|Avocat du diable) \(Claude\) · \d+ s · 190 jetons/);
+  assert.deepEqual([a.h2, a.strong, a.li, a.img], ['Avis', 'Oui', 3, false]);
+  assert.deepEqual(a.links, ['#1', 'la doc'], '#99 n’existe pas, javascript: refusé');
+  assert.equal(a.synth, true, 'synthèse rendue en Markdown');
+  assert.ok(a.left < 40, 'agent à gauche');
+  assert.equal(await win.evaluate(() => window.__pwn || 0), 0);
+  await app.evaluate(({ shell }) => { global.__opened = []; global.__openExternal = shell.openExternal; shell.openExternal = async u => { global.__opened.push(u); }; });
+  try {
+    await win.click('#ptLog .ptMsg.agent .ptText a[href^="https:"]');
+    for (let i = 0; i < 20 && !(await app.evaluate(() => global.__opened.length)); i++) await new Promise(r => setTimeout(r, 100));
+    assert.deepEqual(await app.evaluate(() => global.__opened.splice(0)), ['https://example.com/doc']);
+  } finally { await app.evaluate(({ shell }) => { shell.openExternal = global.__openExternal; }); }
+  await win.click('#ptLog .ptMsg.agent .ptText a.mdRef');
+  await win.waitForSelector('#ptLog [data-n="1"].ptFlash');
+  assert.equal(await win.evaluate(() => document.querySelector('#dlgParty[open]') !== null), true, 'toujours dans le party mode');
+});
+
 test('party mode : débat affiché en direct, message de l’utilisateur pendant le débat', async () => {
   partyMode('slowok'); // chaque appel répond en 1,5 s
   await partyNew('Choisir une file de messages', 2);

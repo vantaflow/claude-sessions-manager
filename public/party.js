@@ -1,7 +1,8 @@
 'use strict';
 // Party mode (spec 5.6, 5.7) : activation et installation guidée de Mistral Vibe, création d'un débat, suivi en direct
 // (trames { t: 'party' } relayées par app.js), message de l'utilisateur à tout moment, synthèse (copier, .md, envoyer à
-// une session au clic). Les textes venus des IA sont toujours posés en textContent : un agent qui écrit « Toi : … »
+// une session au clic). Les textes venus des IA sont posés en textContent ou rendus en Markdown sûr (public/mdview.js,
+// éléments construits un à un, jamais innerHTML) : un agent qui écrit « Toi : … »
 // reste dans sa bulle ; seule une entrée de type 'user' s'affiche comme un message de l'utilisateur.
 (() => {
   const F = window.csmFeatures = window.csmFeatures || {};
@@ -287,25 +288,30 @@
     const a = agentOf(e.agent);
     return `${e.role || a?.role || e.agent || '?'} (${AI[e.ai || a?.ai] || e.ai || '?'})`;
   }
+  // durée, puis jetons et coût s'ils sont connus (Mistral : pas de jetons rapportés → rien d'affiché)
   function costText(e) {
     const tok = (e.tokensIn || 0) + (e.tokensOut || 0), parts = [];
+    if (e.ms) parts.push(`${Math.round(e.ms / 1000)} s`);
     if (tok) parts.push(`${kTok(tok)} ${t('jetons')}`);
     if (e.cost) parts.push(`${Number(e.cost).toFixed(3)} $`);
-    if (e.ms) parts.push(`${Math.round(e.ms / 1000)} s`);
     return parts.join(' · ');
   }
+  // texte d'agent ou de synthèse : Markdown rendu élément par élément (public/mdview.js), #n lié aux interventions du fil
+  const mdBody = text => el('div', { class: 'ptText md' }, [window.renderMarkdown(text, { refs: cur?.seen })]);
   function entryNode(e) {
     if (e.type === 'system') return el('div', { class: 'ptSys', 'data-n': e.n, text: `#${e.n} · ${e.text}` });
     if (e.type === 'user') {
-      return el('div', { class: 'ptMsg user', 'data-n': e.n }, [el('small', { text: `#${e.n} · ${t('Toi')}` }), el('div', { class: 'ptText', text: e.text })]);
+      return el('div', { class: 'ptMsg user', 'data-n': e.n }, [el('small', { class: 'ptEntryHead', text: `#${e.n} · ${t('Toi')}` }), el('div', { class: 'ptText', text: e.text })]);
     }
     // agent ou synthèse : jamais affiché comme l'utilisateur, quel que soit le texte
     const ai = e.ai === 'vibe' ? 'vibe' : 'claude';
-    const head = el('small', {}, [`#${e.n} · ${e.type === 'synthesis' ? '' : `${t('Tour')} ${e.round || '?'} · `}`, el('b', { class: `ptWho ai-${ai}`, text: who(e) })]);
+    const round = e.type === 'synthesis' ? '' : `${t('Tour')} ${e.round || '?'} · `;
+    const head = el('small', { class: 'ptEntryHead' }, [el('span', { class: 'ptNum', text: `#${e.n}` }), ` · ${round}`,
+      el('b', { class: `ptWho ai-${ai}`, text: who(e) })]);
     if (e.objection) head.append(' ', el('span', { class: 'ptObj', text: t('objection') }));
     const c = costText(e);
     if (c) head.append(el('span', { class: 'ptCost', text: ` · ${c}` }));
-    return el('div', { class: `ptMsg ${e.type === 'synthesis' ? 'synth' : 'agent'} ai-${ai}${e.objection ? ' obj' : ''}`, 'data-n': e.n }, [head, el('div', { class: 'ptText', text: e.text })]);
+    return el('div', { class: `ptMsg ${e.type === 'synthesis' ? 'synth' : 'agent'} ai-${ai}${e.objection ? ' obj' : ''}`, 'data-n': e.n }, [head, mdBody(e.text)]);
   }
   function addEntry(e, live = true) {
     if (!cur || !e || cur.seen.has(e.n)) return;
@@ -373,7 +379,7 @@
       e.consensusMou ? el('p', { class: 'ptWarn', text: `⚠ ${t('Consensus mou : aucun désaccord trouvé. C\'est un avertissement, pas une réussite : relance un tour ou ajoute un avocat du diable.')}` }) : null,
       e.warning ? el('p', { class: 'ptWarn', text: `⚠ ${t('Synthèse rédigée par une IA de la même famille que les débatteurs.')}` }) : null,
     ].filter(Boolean));
-    $('#ptSynthText').textContent = e.text;
+    $('#ptSynthText').replaceChildren(window.renderMarkdown(e.text, { refs: cur.seen }));
   }
   function markdown() {
     const d = cur.d, e = lastSynth();
