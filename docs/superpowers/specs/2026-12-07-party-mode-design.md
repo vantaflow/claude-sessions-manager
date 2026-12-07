@@ -232,3 +232,32 @@ Nouvelle fenêtre « Party mode » (même allure que la vue d'un salon) :
 - Party mode dans le natif Windows et dans Tauri (chacun dans sa liste).
 - Synthèse double (deux familles) comparée, si la synthèse unique se révèle partiale.
 - Lien avec la réservation de fichiers entre sessions (`AMELIORATIONS.md`) pour l'étape « appliquer ».
+
+## 8. Évolution après la 3.100.0 (décisions de l'utilisateur, 07/12 au soir)
+
+Retours sur la première version (fenêtre par-dessus l'app) :
+
+### 8.1 Un débat est une entrée de la liste des sessions
+- Chaque débat apparaît dans la liste des sessions de la barre latérale, comme une session : nom (sujet abrégé, renommable), pastille d'état (`travaille` pendant un appel, `attend` en pause, `terminé`, `arrêté`), icône propre au party mode, groupe (glisser-déposer dans un groupe comme une session), menu clic droit (Pause, Reprendre, Un tour de plus, Arrêter, Renommer, Supprimer).
+- Cliquer dessus l'ouvre **dans la zone principale**, à la place du terminal (même place qu'une session), plus dans une fenêtre modale. La fenêtre actuelle disparaît ; « Nouveau débat » ouvre l'écran de création dans la zone principale.
+- Les filtres de la liste s'appliquent (En cours = débat en cours ou en pause, Terminées = débats finis). Barre réduite : pastille avec l'initiale, comme une session.
+- Persistance : la liste vient de `GET /api/party` ; le groupe et le nom d'affichage du débat sont gardés côté serveur (champs `name`, `group` du débat, route `PATCH /api/party/:id`).
+
+### 8.2 Lancer un débat depuis une session en cours (option A)
+- Depuis une session ouverte (menu de la session, palette « Débattre de… » quand une session est active, bouton dans la barre de la session) : sujet prérempli (sélection du terminal s'il y en a une, sinon vide), dossier = celui de la session.
+- Le débat est **rattaché** à la session (`debate.sessionId`) : il apparaît dans la liste sous la session (retrait) et dans un nouvel onglet **« Débat »** du panneau latéral de la session, à côté du terminal (fil en lecture, état, boutons Pause / Arrêter, champ « Écrire au débat »).
+- **À la fin du débat, la synthèse est envoyée automatiquement à la session** comme un message de l'utilisateur, précédée d'une ligne « Synthèse du débat « … » (party mode) : » ; si la session travaille, elle passe par la file d'attente de la session (comme « Envoyer » de la palette) ; si la session est arrêtée ou en veille, la synthèse reste dans le débat avec un bouton « Envoyer à la session ».
+- Les agents du débat restent des agents à part (pas le Claude de la session). Option B (la session participe) : plus tard.
+
+### 8.3 Mise en forme
+- Les messages des agents et la synthèse sont affichés en **Markdown rendu** (titres, gras, italique, listes, citations, code, liens cliquables vers http/https seulement), construit élément par élément (jamais `innerHTML` avec du texte d'agent) ; les références `#n` deviennent des liens qui font défiler jusqu'à l'intervention citée.
+- Chaque intervention : en-tête lisible (numéro, rôle, IA en couleur, tour, durée, jetons), corps aéré, largeur de lecture limitée ; la synthèse est mise en évidence (encadré, sections Accords / Désaccords / Risques repérées par leurs titres).
+- Les messages de l'utilisateur à droite, ceux des agents à gauche ; défilement automatique vers le bas seulement si l'utilisateur est déjà en bas.
+
+### 8.4 Précisions après relecture de Mistral (07/12)
+- Envoi de la synthèse à la session : case « Envoyer la synthèse à la session à la fin » sur l'écran de création, **cochée par défaut** (choix de l'utilisateur), modifiable pendant le débat. Message envoyé : `[Party mode] Synthèse du débat « <sujet> » (pour information) :` puis la synthèse ; une seule synthèse par débat et par fin (un « tour de plus » en produit une nouvelle). File de la session : dans l'ordre d'arrivée, comme les autres messages en file ; l'élément de file affiche « party mode ». (Mistral voulait « manuel » par défaut : écarté, l'utilisateur a choisi l'envoi automatique.)
+- Session supprimée ou retirée : le débat rattaché devient un débat libre (`sessionId` effacé), rien n'est envoyé. Session arrêtée ou en veille à la fin : rien n'est envoyé, bouton « Envoyer à la session » dans le débat. App ou serveur fermés pendant le débat : le débat revient en pause (5.2) ; la synthèse est envoyée quand il se termine après reprise.
+- Supprimer un débat supprime son fil ; la synthèse déjà envoyée reste dans la conversation de la session.
+- `PATCH /api/party/:id` : `name` (texte, 1 à 120 caractères, sans caractère de contrôle), `group` (même règles que les groupes de sessions), `sendToSession` (booléen) ; local seulement (pas à distance), comme les autres routes.
+- Rendu Markdown : liste blanche d'éléments (h1-h4 rendus en titres de taille réduite, p, strong, em, code, pre, ul/ol/li, blockquote, a, hr) ; texte toujours posé par `textContent` ; liens seulement `http:`/`https:` (sinon texte brut), `target="_blank"` + `rel="noopener noreferrer"` (ouverts dans le navigateur par l'app) ; `#n` n'est un lien que si l'intervention n existe dans le fil.
+- Le dossier du débat est figé à la création (un changement de dossier de la session n'a pas d'effet).
