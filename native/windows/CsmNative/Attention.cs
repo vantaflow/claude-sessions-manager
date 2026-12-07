@@ -120,7 +120,7 @@ public sealed class AttentionWindow : Screen
         list.Children.Clear();
         if (items.Count == 0) { var e = Ui.Hint("Rien à traiter. Tes sessions travaillent."); e.Margin = new Thickness(0, 20, 0, 0); e.HorizontalAlignment = HorizontalAlignment.Center; list.Children.Add(e); }
         foreach (var x in items) list.Children.Add(Card(x));
-        foreach (var id in drafts.Keys.ToList()) if (!items.Any(x => x.S.Id == id && x.Kind == "question")) drafts.Remove(id);
+        foreach (var id in drafts.Keys.ToList()) if (!items.Any(x => x.S.Id == id && x.Kind != "perm")) drafts.Remove(id);
         if (sid != null && FindInput(sid) is { } box) { box.Focus(); box.CaretIndex = Math.Min(caret, box.Text.Length); }
     }
     TextBox? FindInput(string sid)
@@ -170,8 +170,11 @@ public sealed class AttentionWindow : Screen
             B("Toujours pour ce projet", () => { if (Answer(main, s.Id, "2")) Later(); else Render(true); });
             B("Refuser", () => { if (Answer(main, s.Id, "\x1b")) Later(); else Render(true); }, "Danger");
         }
-        else if (x.Kind == "question")
+        else
         {
+            // question : réponse à la demande ; à relire : message suivant à la session (tour fini, elle attend une
+            // nouvelle consigne), sans l'ouvrir
+            var review = x.Kind == "review";
             var inp = Ui.Box(drafts.GetValueOrDefault(s.Id, "")); inp.Tag = s.Id; inp.Width = 320; inp.Height = 30; inp.Padding = new Thickness(10, 0, 10, 0); inp.Margin = new Thickness(0, 0, 8, 0);
             System.Windows.Automation.AutomationProperties.SetName(inp, $"Réponse à {s.Name}");
             inp.TextChanged += (_, _) => drafts[s.Id] = inp.Text;
@@ -179,17 +182,24 @@ public sealed class AttentionWindow : Screen
             {
                 // texte libre : ni échappement (sortie du collage encadré) ni caractère de contrôle
                 var v = Regex.Replace(inp.Text, @"[\x00-\x1f\x7f-\x9f]", "").Trim(); if (v.Length == 0) return;
-                if (!Answer(main, s.Id, $"\x1b[200~{v}\x1b[201~")) { Render(true); return; }
+                var paste = $"\x1b[200~{v}\x1b[201~";
+                if (review)
+                {
+                    if (s.Status != "idle") { Render(true); return; } // la session a repris entre-temps
+                    _ = main.server.Input(s.Id, paste);
+                    s.SetUnread(false); _ = main.server.Api(HttpMethod.Post, $"/api/sessions/{s.Id}/seen");
+                }
+                else if (!Answer(main, s.Id, paste)) { Render(true); return; }
                 Dispatcher.BeginInvoke(async () => { await Task.Delay(120); await main.server.Input(s.Id, "\r"); });
                 inp.Text = ""; drafts.Remove(s.Id); Later();
             }
             inp.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Go(); } };
-            acts.Children.Add(Ui.Placeholder(inp, "Ta réponse…"));
+            acts.Children.Add(Ui.Placeholder(inp, review ? "Répondre à la session…" : "Ta réponse…"));
             B("Répondre", Go, "Primary");
         }
-        else
+        if (x.Kind == "review")
         {
-            B("Voir les modifications", () => { SafeClose(); main.ShowPanel(s, "changes"); main.Activate(); }, "Primary");
+            B("Voir les modifications", () => { SafeClose(); main.ShowPanel(s, "changes"); main.Activate(); });
             B("Marquer comme vu", () => { s.SetUnread(false); _ = main.server.Api(HttpMethod.Post, $"/api/sessions/{s.Id}/seen"); Render(true); });
         }
         var openB = B("Ouvrir la session", () => { SafeClose(); main.ShowSession(s.Id); main.Activate(); }); openB.Background = Brushes.Transparent;
