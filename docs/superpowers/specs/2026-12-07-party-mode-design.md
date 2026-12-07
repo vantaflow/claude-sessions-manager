@@ -8,7 +8,7 @@ ci-dessous et marqués « (relecture) ».
 
 > **Règle de travail (utilisateur, 07/12)** : tout ce chantier, conception comme développement, se fait **avec
 > Mistral (Vibe) en même temps** : Claude et Mistral s'aident (relecture, propositions, critique, revue de code) à
-> chaque étape. Si la CLI `vibe` manque sur la machine : l'installer sans demander (`uv tool install mistral-vibe`).
+> chaque étape. Si la CLI `vibe` manque sur la machine **du développeur** : l'installer sans demander\n> (`uv tool install mistral-vibe`). Dans l'app, au contraire, rien ne s'installe sans le clic de l'utilisateur (5.7).
 
 ## 1. Intention
 
@@ -184,6 +184,34 @@ Nouvelle fenêtre « Party mode » (même allure que la vue d'un salon) :
 - Lancement : depuis la palette, le menu d'une session (sujet prérempli avec le dossier de la session) ou un
   bouton de la barre latérale ; écran de création : sujet, dossier, agents (IA + rôle), nombre de tours, budget.
 - Débats passés : liste, relecture du fil et de la synthèse.
+
+### 5.7 Activation et installation de Vibe (décision de l'utilisateur, 07/12)
+- Le party mode est **désactivé par défaut** : réglage « Party mode » (Réglages › Outils) et bouton d'activation
+  sur l'écran du party mode tant qu'il est coupé.
+- Activer vérifie les IA disponibles. **Vibe absent : CSM propose de l'installer**, dans une fenêtre qui dit
+  avant toute installation :
+  - ce qui sera installé : la ligne de commande Mistral Vibe (`mistral-vibe`, avec `uv` s'il manque) dans le dossier
+    de l'utilisateur, sans droits administrateur ;
+  - **les limites** : l'usage de Vibe dépend du plan du compte Mistral de l'utilisateur (CSM ne promet pas la\n    gratuité, il l'impose seulement de son côté avec `--max-price 0`) ; les fichiers que
+    Vibe lit partent chez Mistral (rappel de 5.5) ; plafonds posés par CSM sur chaque débat (coût 0 $ avec
+    `--max-price 0`, temps par appel et par débat, nombre d'appels et de tours) ; lecture seule ;
+  - boutons « Installer » / « Plus tard ». Rien n'est installé sans ce clic.
+- Installation : `uv tool install mistral-vibe` (et, si `uv` manque, son installeur officiel pour l'utilisateur),
+  progression et journal affichés ; **échec** (réseau, installeur bloqué) : message clair, « Réessayer », et la
+  commande à copier pour l'installer soi-même. Mise à jour proposée plus tard : `uv tool upgrade mistral-vibe`.
+- **Chemin de `vibe`** : le serveur déjà lancé ne voit pas forcément le nouveau dossier dans son PATH. CSM retient le
+  chemin complet (dossier `bin` de `uv tool dir --bin`, sinon `~/.local/bin`) et gère « installé mais introuvable »
+  (relecture Mistral).
+- **Connexion** : `vibe --setup` (« Setup API key and exit », présent dans Vibe 3.2.1 : vérifié avec `vibe --help`,
+  Mistral pensait à tort qu'il n'existait pas) lancé dans un terminal de CSM ; repli : `vibe` interactif, dont
+  l'accueil propose la connexion. La connexion est **vérifiée par un vrai appel** (`vibe -p "ping"` avec
+  `--max-price 0` et un délai court), pas par la fin de la commande (relecture Mistral). Identifiants lus par Vibe
+  dans le trousseau du système ou `~/.vibe/.env` : l'environnement minimal de 5.4 garde `VIBE_HOME` s'il est défini.
+- **Confiance du dossier** : `vibe -p` ne pose pas de question ; le dossier du débat est passé avec `--trust` (pour cet
+  appel seulement), sinon Vibe ignore la configuration du projet et se comporte autrement que prévu (relecture Mistral).
+- Vibe déjà installé : simple vérification (version, connexion par un appel test) puis activation.
+- Claude toujours disponible ; un party mode Claude seul reste possible (5.1), avec l'avertissement de synthèse.
+- Désactiver le party mode n'enlève pas Vibe (l'utilisateur peut s'en servir ailleurs).
 
 ## 6. Ce qui reste au développeur
 - Texte exact des consignes communes, des rôles et des consignes de tour (s'inspirer du skill `forge`, fichier
