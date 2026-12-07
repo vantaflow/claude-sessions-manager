@@ -291,3 +291,133 @@ test('party prompt : coupe de secours sans mention superflue et sans couper la c
   const q = buildPrompt({ debate: pdebate(), agent: pagents[0], entries: big, turn: 'critique', nonce: NONCE, maxChars: 300 });
   assert.ok(q.length <= 300); assert.match(q, /position\.$/);
 });
+
+// ---- Tâche 4 : lecture limitée au dossier du débat ----
+const { allowedPath, guardSettings, prepareVibeDir } = require('../lib/party/guard');
+const { spawnSync } = require('child_process');
+const HOOK = path.join(__dirname, '..', 'lib', 'party', 'guard-hook.js');
+const gRoot = () => { const r = fs.realpathSync(tmp()); fs.mkdirSync(path.join(r, 'src', 'sub'), { recursive: true }); return r; };
+// lien symbolique ou jonction : null si la création échoue (Windows sans droits ni mode développeur)
+const tryLink = (target, at, type) => { try { fs.symlinkSync(target, at, type); return at; } catch { return null; } };
+const hook = (input, root) => {
+  const r = spawnSync(process.execPath, [HOOK, root], { input: typeof input === 'string' ? input : JSON.stringify(input), encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim() ? JSON.parse(r.stdout).hookSpecificOutput : null;
+};
+
+test('party guard : chemins du dossier autorisés, sorties et fichiers protégés refusés', () => {
+  const R = gRoot();
+  assert.equal(allowedPath(R, R + '/src/a.js'), true);
+  assert.equal(allowedPath(R, 'src/sub/b.md'), true);
+  assert.equal(allowedPath(R, R), true);
+  assert.equal(allowedPath(R, R + '/../x'), false);
+  assert.equal(allowedPath(R, path.dirname(R)), false);
+  assert.equal(allowedPath(R, os.homedir() + '/.ssh/id_rsa'), false);
+  assert.equal(allowedPath(R, '~/.ssh/id_rsa'), false);
+  for (const f of ['.env', '.env.local', 'cle.pem', 'a.key', 'id_ed25519', 'secrets.json', 'node_modules/x/index.js', '.git/config', 'src/.ENV', 'src/Secrets.yml', 'secrets/a.txt'])
+    assert.equal(allowedPath(R, path.join(R, f)), false, f);
+  assert.equal(allowedPath(R, ''), false); assert.equal(allowedPath('', R), false);
+  if (process.platform === 'win32') {
+    assert.equal(allowedPath(R.toUpperCase(), R + '/src/a.js'), true);
+    assert.equal(allowedPath(R, R.toLowerCase() + '\\src\\a.js'), true);
+  }
+});
+
+test('party guard : jonction et lien symbolique sortant du dossier refusés (realpath)', (t) => {
+  const R = gRoot(), out = tmp();
+  fs.writeFileSync(path.join(out, 'x.txt'), 'secret');
+  const j = tryLink(out, path.join(R, 'jonction'), 'junction');
+  if (j) assert.equal(allowedPath(R, path.join(j, 'x.txt')), false);
+  // lien interne vers un fichier protégé : refusé aussi
+  fs.writeFileSync(path.join(R, '.env'), 'K=1');
+  const l = tryLink(path.join(out, 'x.txt'), path.join(R, 'lien.txt'), 'file');
+  const l2 = tryLink(path.join(R, '.env'), path.join(R, 'anodin.txt'), 'file');
+  if (!j && !l) return t.skip('création de lien impossible sur cette machine');
+  if (l) assert.equal(allowedPath(R, l), false);
+  if (l2) assert.equal(allowedPath(R, l2), false);
+});
+
+test('party guard-hook : Read / Grep / Glob hors dossier refusés, dossier autorisé', () => {
+  const R = gRoot(), out = tmp();
+  const deny = (tool_name, tool_input) => {
+    const o = hook({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd: R }, R);
+    if (o) assert.deepEqual(o, { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'hors du dossier du débat ou fichier protégé' });
+    return !!o;
+  };
+  assert.equal(deny('Read', { file_path: path.join(out, 'x.txt') }), true);
+  assert.equal(deny('Read', { file_path: path.join(R, '.env') }), true);
+  assert.equal(deny('Read', { file_path: path.join(R, 'src', 'a.js') }), false);
+  assert.equal(deny('Grep', { pattern: 'mot', path: out }), true);
+  assert.equal(deny('Grep', { pattern: 'mot', path: path.join(R, '.git') }), true);
+  assert.equal(deny('Grep', { pattern: 'mot' }), false);
+  assert.equal(deny('Grep', { pattern: 'mot', path: path.join(R, 'src') }), false);
+  assert.equal(deny('Glob', { pattern: '*.js', path: out }), true);
+  assert.equal(deny('Glob', { pattern: path.join(out, '*.js') }), true);
+  assert.equal(deny('Glob', { pattern: '../**/*.js' }), true);
+  assert.equal(deny('Glob', { pattern: 'src/*/../../../*' }), true);
+  assert.equal(deny('Glob', { pattern: '**/*.js' }), false);
+  assert.equal(deny('Glob', { pattern: 'src/**/*.md', path: R }), false);
+  assert.equal(deny('Glob', { pattern: R.replace(/\\/g, '/') + '/src/*.js' }), false);
+  // dossier de travail de la session hors du dossier : Grep / Glob sans path refusés (Mistral)
+  assert.ok(hook({ tool_name: 'Grep', tool_input: { pattern: 'x' }, cwd: out }, R));
+  assert.equal(hook({ tool_name: 'Glob', tool_input: { pattern: '*' }, cwd: path.join(R, 'src') }, R), null);
+  // POSIX : « \ » échappe dans un motif de glob (.\./x = ../x) : refusé (Mistral)
+  if (process.platform !== 'win32') assert.equal(deny('Glob', { pattern: '.\\./*' }), true);
+  // entrée illisible ou dossier absent : refus (échec fermé)
+  assert.ok(hook('pas du json', R));
+  assert.ok(hook({ tool_name: 'Read', tool_input: { file_path: path.join(R, 'a') } }, ''));
+});
+
+test('party guardSettings : un seul hook PreToolUse Read|Grep|Glob, node absolu, chemins entre guillemets', () => {
+  const R = gRoot(), data = path.join(tmp(), 'données avec espace');
+  const f = guardSettings(R, data);
+  assert.ok(path.isAbsolute(f) && fs.existsSync(f));
+  const s = JSON.parse(fs.readFileSync(f, 'utf8'));
+  assert.deepEqual(Object.keys(s.hooks), ['PreToolUse']);
+  assert.equal(s.hooks.PreToolUse.length, 1);
+  assert.equal(s.hooks.PreToolUse[0].matcher, 'Read|Grep|Glob');
+  const h = s.hooks.PreToolUse[0].hooks;
+  assert.equal(h.length, 1); assert.equal(h[0].type, 'command');
+  const fwd = p => p.replace(/\\/g, '/');
+  assert.ok(h[0].command.includes(`"${fwd(process.execPath)}"`) || h[0].command.includes(`'${process.execPath}'`), h[0].command);
+  assert.ok(h[0].command.includes('guard-hook.js'));
+  // la commande lance bien le hook : exécutée par le shell du système, elle refuse une lecture hors dossier
+  const r = spawnSync(h[0].command, { shell: true, input: JSON.stringify({ tool_name: 'Read', tool_input: { file_path: os.homedir() + '/.ssh/id_rsa' } }), encoding: 'utf8' });
+  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny', r.stderr);
+  // un chemin de dossier impossible à citer sans risque est refusé
+  if (process.platform === 'win32') assert.throws(() => guardSettings(R + '%PATH%', data));
+});
+
+test('party prepareVibeDir : copie filtrée, liens non suivis, limites', (t) => {
+  const R = gRoot(), out = tmp(), dest = path.join(tmp(), 'copie');
+  fs.writeFileSync(path.join(R, 'src', 'sub', 'b.md'), 'bonjour');
+  fs.writeFileSync(path.join(R, 'a.js'), 'x');
+  for (const f of ['.env', '.env.local', 'cle.pem', 'id_rsa', 'secrets.json']) fs.writeFileSync(path.join(R, f), 's');
+  fs.mkdirSync(path.join(R, 'node_modules', 'm'), { recursive: true }); fs.writeFileSync(path.join(R, 'node_modules', 'm', 'i.js'), 'n');
+  fs.mkdirSync(path.join(R, '.git')); fs.writeFileSync(path.join(R, '.git', 'config'), 'g');
+  fs.writeFileSync(path.join(out, 'dehors.txt'), 'secret');
+  const j = tryLink(out, path.join(R, 'jonction'), 'junction');
+  const l = tryLink(path.join(out, 'dehors.txt'), path.join(R, 'lien.txt'), 'file');
+  const r = prepareVibeDir(R, dest);
+  assert.equal(r.ok, true); assert.equal(r.dir, dest);
+  assert.equal(fs.readFileSync(path.join(dest, 'src', 'sub', 'b.md'), 'utf8'), 'bonjour');
+  assert.ok(fs.existsSync(path.join(dest, 'a.js')));
+  assert.equal(r.files, 2); assert.equal(r.bytes, 8);
+  for (const f of ['.env', '.env.local', 'cle.pem', 'id_rsa', 'secrets.json', 'node_modules', '.git', 'jonction', 'lien.txt'])
+    assert.ok(!fs.existsSync(path.join(dest, f)), f);
+  assert.deepEqual(prepareVibeDir(path.join(R, 'absent'), path.join(tmp(), 'c')), { ok: false, reason: 'introuvable' });
+  const d2 = path.join(tmp(), 'c2');
+  assert.deepEqual(prepareVibeDir(R, d2, { maxFiles: 1 }), { ok: false, reason: 'trop gros' });
+  assert.ok(!fs.existsSync(d2));
+  const d3 = path.join(tmp(), 'c3');
+  assert.deepEqual(prepareVibeDir(R, d3, { maxBytes: 5 }), { ok: false, reason: 'trop gros' });
+  assert.ok(!fs.existsSync(d3));
+  // dossier cible existant : non vide refusé ; vidé mais gardé en cas d'échec (Mistral)
+  const d4 = tmp(); fs.writeFileSync(path.join(d4, 'garde.txt'), 'g');
+  assert.throws(() => prepareVibeDir(R, d4));
+  assert.ok(fs.existsSync(path.join(d4, 'garde.txt')));
+  const d5 = tmp();
+  assert.deepEqual(prepareVibeDir(R, d5, { maxFiles: 1 }), { ok: false, reason: 'trop gros' });
+  assert.ok(fs.existsSync(d5)); assert.deepEqual(fs.readdirSync(d5), []);
+  if (!j && !l) t.diagnostic('liens non créés : non-suivi vérifié sans lien');
+});
