@@ -130,6 +130,25 @@ Causes :
 Pour Tauri : le correctif 1 est dans le serveur, donc commun à tous les moteurs ; le test « deux moteurs, même
 code de synchro » reste à écrire avec l'étape 4 (synchro entre moteurs).
 
+### 2.3 Protections entre moteurs : débat du 07/12 (party mode Claude + Mistral, sur le PC)
+
+Débat à 3 agents (Architecte Claude ; Avocat du diable et Produit Mistral), 2 tours, synthèse par un Claude neutre.
+À reprendre dans l'étape 1 (dossier propre dès le départ) et l'étape 4 (synchro entre moteurs) :
+- **Grain = la session, pas la machine** : bail par session-id (pid + heure de démarrage du processus + battement
+  daté) ; pas de verrou global sur `~/.claude` ni de moteur « élu » (rejetés par les 3 agents).
+- **Propriétaire écrit dans les données** (`owner-engine` sur chaque session, et dans le Worker), jamais déduit d'un
+  scan de processus ; présent dans Tauri dès la v1.
+- **« Sans preuve, on ne touche à rien »** : une session d'un autre moteur (ou d'un moteur ancien, planté, ou absent
+  du registre) est affichée, jamais arrêtée ni relancée.
+- Registre `%TEMP%\csm-engines` : TTL et battement ; durée d'expiration d'un bail à fixer (PID réutilisé par
+  Windows, moteur figé).
+- Moteur neuf : expliquer « Synchro désactivée : aucun code » et proposer de rejoindre la synchro.
+- Fichiers partagés (coffre, mémoire, settings, hooks) : écriture atomique et verrou par fichier.
+- Hooks et quota : `CSM_ENGINE_ID` passé à chaque `claude` (événements filtrés par moteur), file d'attente de quota
+  visible dans l'interface. Désaccord resté ouvert : l'Avocat juge le double déclenchement des hooks et la relance
+  croisée insuffisamment traités.
+- Tests exigés avant de publier Tauri : « 3 moteurs en parallèle, zéro session perdue » (dont un moteur ancien qui
+  ignore le registre) et le gel de 25 s du 05/12 en non-régression.
 ## 3. Inventaire complet de CSM Electron à reproduire
 
 Tout ce qui est côté serveur et page (sessions, terminal, historique, synchro, coffre, Sonar, mémoire, quotas,
