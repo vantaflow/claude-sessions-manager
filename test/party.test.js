@@ -756,3 +756,84 @@ test('party : pause pendant la synthèse → une seule synthèse ; pause pendant
   assert.ok(e2.store.log(d2.id).some(e => e.type === 'agent' && e.agent === 'b'));
   assert.equal(e2.store.get(d2.id).state.phase, 'done');
 });
+
+test('party : sans apport puis moreRound → exactement un tour de plus, puis synthèse ; refusé si pas terminé', async () => {
+  const W = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima', 'mike', 'november', 'oscar', 'papa', 'quebec', 'romeo', 'sierra', 'tango', 'uniform', 'victor'];
+  const run = fakeRun((a, p, n) => okRes(`D'accord avec #1 : ${W[2 * n]} ${W[2 * n + 1]} ${a.key}`));
+  const { store, engine } = mkEngine(run);
+  const d = engine.start(input([ag('a', 'claude'), ag('b', 'vibe')], { rounds: 6 }));
+  await engine.settled(d.id);
+  assert.equal(store.get(d.id).state.stopReason, 'sans apport'); assert.equal(run.calls.length, 7);
+  engine.moreRound(d.id);
+  await engine.settled(d.id);
+  const log = store.log(d.id), st = store.get(d.id).state;
+  assert.equal(log.filter(e => e.type === 'agent' && e.round === 4).length, 2);
+  assert.ok(!log.some(e => e.type === 'agent' && e.round >= 5));
+  assert.equal(log.filter(e => e.type === 'synthesis').length, 2);
+  assert.equal(run.calls.length, 10); assert.equal(st.phase, 'done'); assert.deepEqual(st.turns.slice(3), ['critique']);
+  // débat en pause : refus, aucun changement d'état
+  const gate = deferred();
+  const run2 = fakeRun(() => gate.p.then(() => okRes('x')));
+  const e2 = mkEngine(run2);
+  const d2 = e2.engine.start(input([ag('a', 'claude')]));
+  await tick();
+  assert.throws(() => e2.engine.moreRound(d2.id), /non terminé/);
+  e2.engine.pause(d2.id);
+  const before = JSON.stringify(e2.store.get(d2.id).state);
+  assert.throws(() => e2.engine.moreRound(d2.id), /non terminé/);
+  assert.equal(JSON.stringify(e2.store.get(d2.id).state), before);
+  gate.resolve(); await e2.engine.settled(d2.id);
+});
+
+test('party : synthèse sans la famille indisponible (2 Claude + 1 Vibe absent → Claude)', async () => {
+  const run = fakeRun((a, p, n) => (a.ai === 'vibe' ? { ok: false, error: 'absent', text: '', ms: 0 } : okRes(`réponse ${n} de ${a.key}`)));
+  const { store, engine } = mkEngine(run);
+  const d = engine.start(input([ag('a', 'claude'), ag('b', 'claude'), ag('c', 'vibe')]));
+  await engine.settled(d.id);
+  const syn = store.log(d.id).find(e => e.type === 'synthesis');
+  assert.equal(syn.ai, 'claude'); assert.match(syn.warning, /même famille/);
+  assert.equal(run.calls.filter(c => c.ai === 'vibe').length, 1);
+  // aucun agent disponible pour la synthèse : fin sans synthèse
+  const run2 = fakeRun((a, p, n) => (a.key === 'b' ? { ok: false, error: 'auth', text: '', ms: 0 } : okRes(`réponse ${n} de ${a.key}`)));
+  const e2 = mkEngine(run2);
+  const d2 = e2.engine.start(input([ag('a', 'claude'), ag('b', 'vibe')], { rounds: 1 }));
+  e2.engine.removeAgent(d2.id, 'a');
+  await e2.engine.settled(d2.id);
+  assert.ok(!e2.store.log(d2.id).some(e => e.type === 'synthesis'));
+  assert.ok(e2.store.log(d2.id).some(e => e.type === 'system' && /sans synthèse/.test(e.text)));
+  assert.equal(e2.store.get(d2.id).state.phase, 'done');
+});
+
+test('party : délai dépassé → entrée « nouvel essai » avec l\'agent', async () => {
+  let once = true;
+  const run = fakeRun((a, p, n) => { if (a.key === 'b' && once) { once = false; return { ok: false, error: 'timeout', text: '', ms: 5 }; } return okRes(`réponse ${n} de ${a.key}`); });
+  const { store, engine } = mkEngine(run);
+  const d = engine.start(input([ag('a', 'claude'), ag('b', 'vibe')], { rounds: 1 }));
+  await engine.settled(d.id);
+  assert.equal(store.log(d.id).find(e => /nouvel essai/.test(e.text)).agent, 'b');
+});
+
+test('party : abortAll → en pause, plus aucun appel', async () => {
+  const gate = deferred();
+  const run = fakeRun((a, p, n) => gate.p.then(() => okRes(`réponse ${n} de ${a.key}`)));
+  const { store, engine } = mkEngine(run);
+  const d = engine.start(input([ag('a', 'claude'), ag('b', 'vibe')]));
+  await tick();
+  assert.equal(run.calls.length, 2);
+  engine.abortAll();
+  assert.equal(store.get(d.id).state.phase, 'paused');
+  gate.resolve();
+  await engine.settled(d.id);
+  assert.equal(run.calls.length, 2); assert.equal(store.get(d.id).state.phase, 'paused');
+});
+
+test('party : quota Claude bloqué en cours de débat → pause, aucun appel de plus', async () => {
+  let blocked = false;
+  const run = fakeRun((a, p, n) => { if (n === 2) blocked = true; return okRes(`réponse ${n} de ${a.key}`); });
+  const { store, engine } = mkEngine(run, { quotaBlocked: () => blocked });
+  const d = engine.start(input([ag('a', 'claude'), ag('b', 'claude')]));
+  await engine.settled(d.id);
+  const st = store.get(d.id).state;
+  assert.equal(st.phase, 'paused'); assert.equal(st.pauseReason, 'quota'); assert.equal(run.calls.length, 2);
+  assert.ok(store.log(d.id).some(e => e.type === 'system' && /quota Claude atteint/.test(e.text)));
+});
