@@ -96,19 +96,28 @@
         btn(t('Autoriser'), 'primary', () => { if (answer(s.id, '1')) done(); }),
         btn(t('Toujours pour ce projet'), '', () => { if (answer(s.id, '2')) done(); }),
         btn(t('Refuser'), 'danger', () => { if (answer(s.id, '\x1b')) done(); }));
-    } else if (x.kind === 'question') {
-      const inp = el('input'); inp.placeholder = t('Ta réponse…'); inp.setAttribute('aria-label', `${t('Réponse à')} ${s.name}`);
+    } else {
+      // question : réponse à la demande ; à relire : message suivant à la session (elle a fini son tour et attend
+      // une nouvelle consigne), sans ouvrir la session
+      const review = x.kind === 'review';
+      const inp = el('input'); inp.placeholder = review ? t('Répondre à la session…') : t('Ta réponse…');
+      inp.setAttribute('aria-label', `${t('Réponse à')} ${s.name}`);
       inp.value = drafts.get(s.id) || '';
       inp.addEventListener('input', () => drafts.set(s.id, inp.value));
       const go = () => {
         const v = clean(inp.value).trim(); if (!v) return;
-        if (!answer(s.id, `\x1b[200~${v}\x1b[201~`)) return;
+        if (review) {
+          if (sessions.get(s.id)?.status !== 'idle') { render(true); return; } // la session a repris entre-temps
+          keys(s.id, `\x1b[200~${v}\x1b[201~`);
+          unread.delete(s.id); api('POST', `/api/sessions/${s.id}/seen`).catch(() => { });
+        } else if (!answer(s.id, `\x1b[200~${v}\x1b[201~`)) return;
         setTimeout(() => keys(s.id, '\r'), 120); inp.value = ''; drafts.delete(s.id); done();
       };
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
       acts.append(inp, btn(t('Répondre'), 'primary', go));
-    } else {
-      acts.append(btn(t('Voir les modifications'), 'primary', () => { $('#dlgAttention').close(); select(s.id); F.showPanel?.('changes'); }));
+    }
+    if (x.kind === 'review') {
+      acts.append(btn(t('Voir les modifications'), '', () => { $('#dlgAttention').close(); select(s.id); F.showPanel?.('changes'); }));
       acts.append(btn(t('Marquer comme vu'), '', () => { unread.delete(s.id); api('POST', `/api/sessions/${s.id}/seen`).catch(() => { }); render(true); }));
     }
     acts.append(btn(t('Ouvrir la session'), 'ghost', () => { $('#dlgAttention').close(); select(s.id); }));
@@ -134,7 +143,7 @@
     const sid = typing ? f.closest('[data-sid]')?.dataset.sid : null;
     const sel = typing ? [f.selectionStart, f.selectionEnd] : null;
     box.replaceChildren(...(list.length ? list.map(card) : [el('p', 'atEmpty', t('Rien à traiter. Tes sessions travaillent.'))]));
-    for (const id of drafts.keys()) if (!list.some(x => x.s.id === id && x.kind === 'question')) drafts.delete(id);
+    for (const id of drafts.keys()) if (!list.some(x => x.s.id === id && x.kind !== 'perm')) drafts.delete(id);
     if (sid && typing) { const i = box.querySelector(`[data-sid="${CSS.escape(sid)}"] input`); if (i) { i.focus(); try { i.setSelectionRange(...sel); } catch { } } }
   }
   $('#atReadOnly').onclick = () => { for (const x of items().filter(y => y.readOnly)) if (stillAsks(x.s.id)) keys(x.s.id, '1'); setTimeout(() => render(true), 400); };
