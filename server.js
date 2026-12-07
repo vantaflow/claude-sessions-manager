@@ -104,26 +104,9 @@ function claudeBin() {
 const CLAUDE_INSTALL = IS_WIN ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash';
 
 // Hooks injectés via --settings : remontent l'état réel (travaille / attend / idle) et le session_id Claude.
-// Chemin absolu de node : le PATH d'un service (launchd, tâche planifiée) ne le contient pas forcément.
-// Barres obliques : valables pour le shell des hooks sous Windows (bash ou cmd) comme sous macOS.
+// Lancement par Node (ou Electron en mode Node via un petit lanceur) : lib/noderunner.js
 const fwd = p => p.replace(/\\/g, '/');
-// Dans l'application (Electron lancé en mode Node), l'exécutable n'est pas « node » : il faut
-// ELECTRON_RUN_AS_NODE=1, qu'on ne laisse pas fuiter dans l'environnement de claude (il casserait les
-// applications Electron lancées depuis une session, ex. `code`). Un petit lanceur le pose pour le script seul.
-function nodeRunner(script) {
-  const js = path.join(ROOT, script);
-  if (!process.versions.electron) return `"${fwd(process.execPath)}" "${fwd(js)}"`;
-  // Node du système s'il est installé : démarre bien plus vite qu'Electron (un hook par action de Claude).
-  const sysNode = stablePath(which(IS_WIN ? 'node.exe' : 'node'));
-  if (sysNode) return `"${fwd(sysNode)}" "${fwd(js)}"`;
-  const file = path.join(DATA, path.basename(script, '.js') + (IS_WIN ? '.cmd' : '.sh'));
-  const body = IS_WIN
-    ? `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${process.execPath}" "${js}" %*\r\n`
-    : `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec "${process.execPath}" "${js}" "$@"\n`;
-  fs.writeFileSync(file, body);
-  if (!IS_WIN) fs.chmodSync(file, 0o700);
-  return `"${fwd(file)}"`;
-}
+const nodeRunner = script => require('./lib/noderunner').nodeRunner(path.join(ROOT, script), { dataDir: DATA });
 const HOOK_RUNNER = nodeRunner('hook.js');
 const hookdata = require('./lib/hookdata');
 // Windows : hooks appelés par curl.exe (fourni avec Windows 10 et 11) au lieu de lancer Node à chaque action de Claude
