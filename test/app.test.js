@@ -376,6 +376,15 @@ test('groupes : créer un groupe vide, y glisser une session, le renommer, le su
   await win.click('#dlgRename button[value=ok]');
   // groupe vide visible, avec sa zone de dépôt
   await win.waitForFunction(() => [...document.querySelectorAll('#list li.ghead.empty .gname')].some(x => x.textContent === 'Clients'));
+  // barre latérale réduite : les groupes restent visibles (nom complet au survol)
+  const compact = await win.evaluate(() => {
+    document.body.classList.add('compact');
+    const h = [...document.querySelectorAll('#list li.ghead')].find(x => x.querySelector('.gname').textContent === 'Clients');
+    const r = { visible: !!h && h.getBoundingClientRect().height > 0, title: h?.title };
+    document.body.classList.remove('compact');
+    return r;
+  });
+  assert.deepEqual(compact, { visible: true, title: 'Clients' });
   const src = await win.evaluate(() => [...sessions.values()].find(s => s.name === 'e2e').id);
   // dépôt sur le groupe vide : événements de glisser-déposer envoyés dans la page (le glisser simulé au pointeur
   // est instable dans une fenêtre cachée) ; même gestionnaire que le vrai glisser
