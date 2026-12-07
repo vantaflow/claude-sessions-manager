@@ -17,6 +17,7 @@ le dire.
 | État | Quoi | Détails |
 |---|---|---|
 | 💡 | Claude Design : bouton qui ouvre la liste des designs publiés par la session (dans l'ordre, heure, titre), choix de celui à afficher ; jamais d'ouverture automatique. Page web : nouvel onglet | `native/PARITY.md` (ligne Claude Design) |
+| 💡 | Discussion multi-IA : sessions d'autres assistants en ligne de commande dans CSM (Mistral Vibe, OpenAI Codex, Gemini, Ollama en local), puis une discussion où Claude et ces IA se répondent sur un même sujet (comme les salons, mais entre IA de la même machine), avec garde-fous (nombre de tours, pause, l'utilisateur tranche) | idée du 07/12 ; les CLI tournent déjà dans un terminal CSM, l'état (travaille / attend) n'existe que pour Claude |
 | 🔎 | 3.99.52 sur le PC : bouton « Windows : plus fluide » (exclusions Defender, fenêtre UAC) et barre de titre intégrée | Réglages › Général |
 | ⬜ | Mesurer la fluidité sous Windows (option 4 proposée, pas encore choisie) | — |
 
