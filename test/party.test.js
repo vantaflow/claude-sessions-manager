@@ -927,7 +927,7 @@ test('party adaptateurs : findUv — PATH, sinon ~/.local/bin, sinon ~/.cargo/bi
 test('party setup : vibe absent → installed false', async () => {
   const { s } = setupFor(bareHome());
   const d = await s.detect();
-  assert.deepEqual(d.vibe, { installed: false, path: null, version: null, connected: null, uv: false });
+  assert.deepEqual(d.vibe, { installed: false, path: null, version: null, connected: null, reason: null, uv: false });
   // vérification sans Vibe : aucun appel, connexion inconnue
   assert.equal((await s.check()).vibe.connected, null);
 });
@@ -997,11 +997,15 @@ test('party setup : check : connexion vérifiée par un appel (faux CLI mode aut
   const env = { ...process.env, ...bareHome(), CSM_PARTY_VIBE: `"${process.execPath}" ${FAKE}` };
   const { s } = setupFor(env);
   fs.writeFileSync(path.join(env.HOME, '.fake-party-mode'), 'auth');
-  assert.equal((await s.check()).vibe.connected, false);
+  const bad = await s.check();
+  assert.equal(bad.vibe.connected, false);
+  assert.equal(bad.vibe.reason, 'auth', 'se connecter, pas un problème de réseau');
   assert.equal((await s.detect()).vibe.connected, false, 'résultat retenu');
+  assert.equal((await s.detect()).vibe.reason, 'auth');
   fs.writeFileSync(path.join(env.HOME, '.fake-party-mode'), 'ok');
   const d = await s.check();
   assert.equal(d.vibe.connected, true);
+  assert.equal(d.vibe.reason, null);
   // vrai appel, gratuit et borné : prompt « ping », --max-price 0, --time-limit, un seul tour
   const seen = fs.readFileSync(path.join(s.checkDir, 'out', 'fake-seen.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).pop();
   const a = seen.args;
@@ -1018,4 +1022,45 @@ test('party setup : install : lancement impossible (spawn lève) → step error,
   assert.ok(err, JSON.stringify(frames));
   assert.match(err.error, /^installation de uv impossible : code /);
   assert.equal(s.installing(), false);
+});
+
+test('party setup : install : surcharge de test introuvable → erreur, rien n\'est lancé (pas de repli vers curl | sh)', async () => {
+  const env = { ...process.env, ...bareHome(), CSM_PARTY_INSTALL_CMD: `"${path.join(tmp(), 'absent-installer')}" x` };
+  const { s, frames } = setupFor(env);
+  await s.install();
+  assert.equal(frames.length, 1, JSON.stringify(frames));
+  assert.equal(frames[0].step, 'error');
+  assert.match(frames[0].error, /installeur de test introuvable/);
+  assert.match(frames[0].command, /uv tool install mistral-vibe/);
+  assert.ok(!fs.existsSync(path.join(env.HOME, '.local', 'bin')), 'aucun installeur réel lancé');
+});
+
+test('party setup : check refusé pendant une installation ; connexion et version oubliées à la fin de l\'installation', async () => {
+  const env = { ...process.env, ...bareHome(), CSM_PARTY_VIBE: `"${process.execPath}" ${FAKE}`, CSM_PARTY_INSTALL_CMD: `"${process.execPath}" ${INSTALLER}` };
+  const { s } = setupFor(env);
+  assert.equal((await s.check()).vibe.connected, true);
+  const p = s.install();
+  await assert.rejects(s.check(), e => e.busy === true && /installation en cours/.test(e.message));
+  await p;
+  const d = await s.detect();
+  assert.equal(d.vibe.connected, null, 'connexion à revérifier après installation');
+  assert.equal(d.vibe.version, '3.2.1', 'version relue');
+  // échec aussi : connexion oubliée
+  assert.equal((await s.check()).vibe.connected, true);
+  fs.writeFileSync(path.join(env.HOME, '.fake-install-fail'), '');
+  await s.install();
+  assert.equal((await s.detect()).vibe.connected, null);
+});
+
+test('party setup : vérification commencée avant une installation → résultat ignoré à la fin (Mistral)', async () => {
+  const env = { ...process.env, ...bareHome(), CSM_PARTY_VIBE: `"${process.execPath}" ${FAKE}`, CSM_PARTY_INSTALL_CMD: `"${process.execPath}" ${INSTALLER}` };
+  let release;
+  const run = (o) => new Promise(r => { release = () => r(adapters.run(o)); });
+  const { s } = setupFor(env, { run });
+  const c = s.check();
+  await new Promise(r => setTimeout(r, 20));
+  await s.install();
+  release();
+  await c;
+  assert.equal((await s.detect()).vibe.connected, null, 'ancien résultat non retenu');
 });
