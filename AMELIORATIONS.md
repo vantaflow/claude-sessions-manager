@@ -1,6 +1,6 @@
 # CSM (Electron et page web) : ce qui peut se faire
 
-Améliorations possibles de l'app Electron et de la page web (serveur et synchro compris). Le natif Windows et
+Liste de la version Electron (branche `main`) et de la page web, serveur et synchro compris. Le natif Windows et
 Tauri ont chacun leur propre liste (`native/AMELIORATIONS.md`, `tauri/AMELIORATIONS.md` sur la branche `feat/tauri`).
 Tenue à jour à chaque idée de l'utilisateur et à chaque version.
 
@@ -10,7 +10,7 @@ Tenue à jour à chaque idée de l'utilisateur et à chaque version.
 |---|---|---|
 | 🔎 | Sessions disparues de CSM normal sur le PC après le lancement du natif : les retrouver et les remettre, avec l'accord de l'utilisateur après lui avoir montré ce qui serait remis | cause cherchée côté natif (`native/AMELIORATIONS.md`) |
 | 💡 | Claude Design : bouton dans la barre de la session qui ouvre la liste des designs qu'elle a publiés (dans l'ordre, heure, titre), choix de celui à afficher dans une fenêtre intégrée ; jamais d'ouverture automatique. Page web : nouvel onglet | idée du 07/12 |
-| 💡 | Discussion multi-IA : sessions d'autres assistants en ligne de commande (Mistral Vibe, OpenAI Codex, Gemini, Ollama en local), puis une discussion où Claude et ces IA se répondent sur un sujet (fil comme un salon), avec garde-fous : nombre de tours, pause, l'utilisateur tranche, aucune action sur les fichiers sans accord | idée du 07/12 ; l'état travaille / attend n'existe que pour Claude (hooks) |
+| 💡 | **Party mode multi-IA** : comme le party mode (plusieurs agents qui débattent d'un sujet, chacun avec son rôle), mais entre IA différentes au lieu d'agents Claude : Claude, ChatGPT (Codex), Mistral (Vibe), Gemini, Ollama en local. L'utilisateur pose le sujet, chaque IA répond à son tour en voyant les réponses des autres, fil affiché comme un salon ; garde-fous : nombre de tours, pause, l'utilisateur tranche, aucune action sur les fichiers sans accord. Chaque IA passe par sa propre CLI et le compte de l'utilisateur | idée du 07/12 ; base existante : salons (fil, garde-fous), skill `forge` (avis d'autres IA par leur mode non interactif) |
 | 🔎 | 3.99.52 sur le PC : bouton « Windows : plus fluide » (exclusions Defender, fenêtre UAC) et barre de titre intégrée | Réglages › Général |
 | 💡 | Mesurer la fluidité sous Windows (démarrage, mémoire, terminal) | proposé le 06/12, pas encore choisi |
 | 💡 | Domaine personnalisé (conseillé : vantaflow.dev chez Cloudflare) : site GitHub Pages (`csm.<domaine>`), Worker de synchro (`sync.<domaine>`), adresse par défaut de la synchro dans l'app (l'adresse workers.dev reste valable) | quand l'utilisateur aura acheté le domaine |
