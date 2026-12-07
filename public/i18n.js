@@ -241,6 +241,7 @@ const EN = {
   "Autoriser": "Allow",
   "Toujours pour ce projet": "Always for this project",
   "Ta réponse…": "Your answer…",
+  "Répondre à la session…": "Reply to the session…",
   "Réponse à": "Answer to",
   "Répondre": "Reply",
   "Marquer comme vu": "Mark as seen",

@@ -958,6 +958,31 @@ test('audit : centre d’attention — saisie gardée, réponse seulement si la 
   }
 });
 
+test('centre d’attention : répondre à une session « à relire » sans l’ouvrir', async () => {
+  const id = 'relireattn01';
+  const sent = [];
+  await win.exposeFunction('relireSent', m => sent.push(m)).catch(() => { });
+  await win.evaluate(id => {
+    window.__send = window.send; window.send = m => { window.relireSent(m); };
+    const e2e = [...sessions.values()].find(s => s.name === 'e2e');
+    sessions.set(id, { ...e2e, id, name: 'relire-audit', status: 'idle', message: 'terminé', alive: true, locked: false, statusSince: Date.now() });
+    unread.add(id);
+    window.csmFeatures.openAttention();
+  }, id);
+  try {
+    await win.waitForSelector('#dlgAttention[open] .atCard.review input');
+    await win.click('#dlgAttention .atCard.review input');
+    await win.keyboard.type('continue avec les tests');
+    await win.keyboard.press('Enter');
+    await new Promise(r => setTimeout(r, 400));
+    const keys = sent.filter(m => m.t === 'input' && m.id === id).map(m => m.d);
+    assert.deepEqual(keys, ['\x1b[200~continue avec les tests\x1b[201~', '\r'], 'message collé puis Entrée');
+    assert.equal(await win.evaluate(id => unread.has(id), id), false, 'marquée comme vue');
+  } finally {
+    await win.evaluate(id => { window.send = window.__send; sessions.delete(id); unread.delete(id); document.querySelector('#dlgAttention').close(); render(); }, id);
+  }
+});
+
 test('audit : Mes prompts — recherche gardée au rafraîchissement ; réglage numérique vidé non envoyé', async () => {
   await win.evaluate(() => select([...sessions.values()].find(s => s.name === 'e2e').id));
   await win.evaluate(() => window.csmFeatures.showPrompts());
