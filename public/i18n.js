@@ -832,6 +832,7 @@ const EN = {
   "introuvable": "not found",
   "jetons Claude": "Claude tokens",
   "jetons": "tokens",
+  "Aller à l’intervention": "Go to entry",
   "non installé": "not installed",
   "objection": "objection",
   "plafond, aucun appel au-delà": "cap, no call beyond it",
