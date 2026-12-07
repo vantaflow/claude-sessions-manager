@@ -1270,3 +1270,112 @@ test('party gitFiles : un faux git dans le dossier débattu n’est jamais exéc
   await gitFiles(R); // cwd = dossier débattu : git résolu en chemin absolu, pas par recherche dans le cwd
   assert.equal(fs.existsSync(mark), false);
 });
+
+// --- Spec 8.1 / 8.2 / 8.4 : débat rattaché à une session, nom, groupe, envoi de la synthèse ---
+test('party store : nom, groupe, session rattachée gardés ; updateDef et remove', () => {
+  const dir = tmp();
+  const s = createStore(dir);
+  const d = s.create({ ...debate(), name: 'Base', group: 'Projets/A', sessionId: 'abc123', sendToSession: true });
+  const l = s.list()[0];
+  assert.equal(l.name, 'Base'); assert.equal(l.group, 'Projets/A'); assert.equal(l.sessionId, 'abc123'); assert.equal(l.sendToSession, true);
+  s.updateDef(d.id, { name: 'Autre', sessionId: null });
+  const g = createStore(dir).get(d.id);
+  assert.equal(g.name, 'Autre'); assert.equal(g.sessionId, null); assert.equal(g.topic, 'Choisir une base de données');
+  assert.throws(() => s.updateDef('0123456789abcdef', { name: 'x' }), /débat inconnu/);
+  s.remove(d.id);
+  assert.equal(s.get(d.id), null); assert.equal(s.list().length, 0);
+  assert.ok(!fs.existsSync(path.join(dir, d.id)));
+});
+
+const SYNTH_MSG = /^\[Party mode\] Synthèse du débat « Choisir une base » \(pour information\) :\n/;
+test('party : débat rattaché, session vivante → synthèse envoyée une fois, entrée marquée', async () => {
+  const sent = [];
+  const deliver = (sid, text) => { sent.push({ sid, text }); return 'sent'; };
+  const { store, engine } = mkEngine(fakeRun(), { deliver });
+  const d = engine.start(input([ag('a', 'claude'), ag('b', 'vibe')], { rounds: 1, sessionId: 'sess1' }));
+  assert.equal(d.sendToSession, true, 'envoi coché par défaut quand le débat est rattaché');
+  await engine.settled(d.id);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].sid, 'sess1');
+  assert.match(sent[0].text, SYNTH_MSG);
+  const syn = store.log(d.id).find(e => e.type === 'synthesis');
+  assert.ok(sent[0].text.endsWith(syn.text));
+  const st = store.get(d.id).state;
+  assert.equal(st.sentN, syn.n); assert.equal(st.pendingSend || null, null);
+  // un tour de plus : nouvelle synthèse, nouvel envoi (une seule fois)
+  engine.moreRound(d.id);
+  await engine.settled(d.id);
+  assert.equal(sent.length, 2);
+  // envoi manuel d'une synthèse déjà envoyée : refusé
+  assert.throws(() => engine.sendSynthesis(d.id), /déjà envoyée/);
+  assert.equal(sent.length, 2);
+});
+
+test('party : débat rattaché, sendToSession décoché → rien n\'est envoyé', async () => {
+  const sent = [];
+  const { engine } = mkEngine(fakeRun(), { deliver: (sid, text) => { sent.push(text); return 'sent'; } });
+  const d = engine.start(input([ag('a', 'claude')], { rounds: 1, sessionId: 'sess1', sendToSession: false }));
+  await engine.settled(d.id);
+  assert.equal(sent.length, 0);
+  // débat libre : rien non plus
+  const d2 = engine.start(input([ag('a', 'claude')], { rounds: 1 }));
+  await engine.settled(d2.id);
+  assert.equal(sent.length, 0);
+  assert.equal(d2.sendToSession, false);
+});
+
+test('party : session arrêtée à la fin → rien d\'envoyé, pendingSend, puis envoi manuel', async () => {
+  let alive = false;
+  const sent = [];
+  const deliver = (sid, text) => { if (!alive) return 'offline'; sent.push(text); return 'sent'; };
+  const { store, engine } = mkEngine(fakeRun(), { deliver });
+  const d = engine.start(input([ag('a', 'claude')], { rounds: 1, sessionId: 'sess1' }));
+  await engine.settled(d.id);
+  assert.equal(sent.length, 0);
+  const syn = store.log(d.id).find(e => e.type === 'synthesis');
+  assert.equal(store.get(d.id).state.pendingSend, syn.n);
+  assert.equal(store.list()[0].pendingSend, syn.n);
+  assert.throws(() => engine.sendSynthesis(d.id), /arrêtée ou en veille/);
+  alive = true;
+  engine.sendSynthesis(d.id);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], SYNTH_MSG);
+  const st = store.get(d.id).state;
+  assert.equal(st.pendingSend, null); assert.equal(st.sentN, syn.n);
+});
+
+test('party : session supprimée → sessionId effacé, rien n\'est envoyé', async () => {
+  const sent = [];
+  const frames = [];
+  const { store, engine } = mkEngine(fakeRun(), { deliver: (sid, text) => { sent.push(text); return 'sent'; }, onEvent: f => frames.push(f) });
+  const d = engine.start(input([ag('a', 'claude')], { rounds: 1, sessionId: 'sess1' }));
+  const d2 = engine.start(input([ag('a', 'claude')], { rounds: 1, sessionId: 'sess2' }));
+  engine.detachSession('sess1');
+  assert.equal(engine.get(d.id).sessionId, null);
+  assert.equal(engine.get(d2.id).sessionId, 'sess2');
+  assert.ok(frames.some(f => f.id === d.id && f.meta && f.meta.sessionId === null), 'trame meta diffusée');
+  await engine.settled(d.id); await engine.settled(d2.id);
+  assert.equal(sent.length, 1, 'seul le débat encore rattaché envoie sa synthèse');
+  assert.equal(store.get(d.id).sessionId, null);
+  // session disparue au moment de l'envoi (deliver → gone) : détaché aussi
+  const { engine: e2 } = mkEngine(fakeRun(), { deliver: () => 'gone' });
+  const d3 = e2.start(input([ag('a', 'claude')], { rounds: 1, sessionId: 'sess3' }));
+  await e2.settled(d3.id);
+  assert.equal(e2.get(d3.id).sessionId, null);
+  assert.equal(e2.get(d3.id).state.pendingSend || null, null);
+});
+
+test('party : patch (nom, groupe, envoi) et suppression d\'un débat', async () => {
+  const frames = [];
+  const { store, engine } = mkEngine(fakeRun(() => new Promise(() => {})), { onEvent: f => frames.push(f) });
+  const d = engine.start(input([ag('a', 'claude')], { rounds: 1, sessionId: 's1' }));
+  const v = engine.patch(d.id, { name: 'Mon débat', group: 'G', sendToSession: false });
+  assert.equal(v.name, 'Mon débat'); assert.equal(v.group, 'G'); assert.equal(v.sendToSession, false);
+  assert.equal(store.get(d.id).name, 'Mon débat');
+  assert.ok(frames.some(f => f.id === d.id && f.meta?.name === 'Mon débat'));
+  assert.throws(() => engine.patch('0123456789abcdef', { name: 'x' }), /débat inconnu/);
+  engine.remove(d.id);
+  assert.equal(store.get(d.id), null);
+  assert.throws(() => engine.get(d.id), /débat inconnu/);
+  assert.ok(frames.some(f => f.id === d.id && f.deleted));
+});

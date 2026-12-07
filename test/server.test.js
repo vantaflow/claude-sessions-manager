@@ -4909,3 +4909,80 @@ test('party mode : refusé à distance (403)', async () => {
     assert.equal((await req('POST', '/api/party/0123456789abcdef/stop', {}, h)).status, 403);
   } finally { await api('PUT', '/api/settings', { partyMode: false }); }
 });
+
+// ---------------------------------------------------------------- party mode : débats rattachés à une session (spec 8.1, 8.2, 8.4)
+test('party mode : PATCH /api/party/:id — validation, local seulement', async () => {
+  const src = path.join(WORK, 'party-patch');
+  fs.mkdirSync(src, { recursive: true });
+  await api('PUT', '/api/settings', { partyMode: true });
+  try {
+    const d = await api('POST', '/api/party', { topic: 'Renommer un débat', cwd: src, rounds: 1, agents: [{ key: 'a', ai: 'claude', role: 'r' }] });
+    assert.equal(d.sessionId, null); assert.equal(d.sendToSession, false);
+    const ok = await api('PATCH', `/api/party/${d.id}`, { name: '  Mon débat  ', group: ' Projets / A ', sendToSession: true });
+    assert.equal(ok.name, 'Mon débat'); assert.equal(ok.group, 'Projets/A'); assert.equal(ok.sendToSession, true);
+    const l = (await api('GET', '/api/party')).find(x => x.id === d.id);
+    assert.equal(l.name, 'Mon débat'); assert.equal(l.group, 'Projets/A');
+    assert.ok('sessionId' in l && 'pendingSend' in l && 'sendToSession' in l, 'nouveaux champs dans la liste');
+    for (const bad of [{ name: '' }, { name: '   ' }, { name: 'x'.repeat(121) }, { name: 'a\u0007b' }, { name: 3 }, { group: 'g'.repeat(121) }, { group: 'a\nb' }, { group: 5 },
+      { sendToSession: 'oui' }, {}, { sessionId: 'abc' }]) {
+      assert.equal((await req('PATCH', `/api/party/${d.id}`, bad)).status, 400, JSON.stringify(bad));
+    }
+    assert.equal((await api('PATCH', `/api/party/${d.id}`, { group: '' })).group, '', 'groupe vidé = sans groupe');
+    assert.equal((await req('PATCH', '/api/party/0123456789abcdef', { name: 'x' })).status, 404);
+    assert.equal((await req('PATCH', `/api/party/${d.id}`, { name: 'x' }, { headers: { 'X-CSM-Remote': 'pilote' } })).status, 403);
+    assert.equal((await req('DELETE', `/api/party/${d.id}`, undefined, { headers: { 'X-CSM-Remote': 'pilote' } })).status, 403);
+    // session inconnue au lancement : refus
+    assert.equal((await req('POST', '/api/party', { topic: 'x', cwd: src, sessionId: 'inconnue', agents: [{ key: 'a', ai: 'claude', role: 'r' }] })).status, 400);
+    // suppression : débat et fil effacés
+    await waitFor(async () => (await api('GET', `/api/party/${d.id}`)).debate.state.phase === 'done', 60000, 'débat terminé');
+    await api('DELETE', `/api/party/${d.id}`);
+    assert.equal((await req('GET', `/api/party/${d.id}`)).status, 404);
+    assert.ok(!fs.existsSync(path.join(DATA, 'party', d.id)));
+  } finally { await api('PUT', '/api/settings', { partyMode: false }); }
+});
+
+test('party mode : débat rattaché à une session vivante → synthèse mise dans sa file, envoyée une fois', async () => {
+  const src = path.join(WORK, 'party-attach');
+  fs.mkdirSync(src, { recursive: true });
+  const P = await api('POST', '/api/sessions', { cwd: src, name: 'party-vivante' });
+  await idle(P.id);
+  await api('PUT', '/api/settings', { partyMode: true });
+  const c = await wsClient();
+  try {
+    const d = await api('POST', '/api/party', { topic: 'Sujet rattaché', cwd: src, rounds: 1, sessionId: P.id, agents: [{ key: 'a', ai: 'claude', role: 'r' }] });
+    assert.equal(d.sessionId, P.id); assert.equal(d.sendToSession, true);
+    await waitFor(async () => (await api('GET', `/api/party/${d.id}`)).debate.state.phase === 'done', 60000, 'débat terminé');
+    await waitFor(() => (c.out[P.id] || '').includes('echo: [Party mode] Synthèse du débat « Sujet rattaché » (pour information) :'), 20000, 'synthèse reçue par la session');
+    await sleep(1500);
+    assert.equal((c.out[P.id].match(/\[Party mode\] Synthèse du débat/g) || []).length, 1, 'une seule fois');
+    const g = await api('GET', `/api/party/${d.id}`);
+    const syn = g.log.find(e => e.type === 'synthesis');
+    assert.equal(g.debate.state.sentN, syn.n);
+    assert.equal((await req('POST', `/api/party/${d.id}/send`, {})).status, 409, 'déjà envoyée');
+  } finally { c.ws.close(); await api('PUT', '/api/settings', { partyMode: false }); await api('DELETE', `/api/sessions/${P.id}`); }
+});
+
+test('party mode : session arrêtée → rien d\'envoyé (pendingSend) ; session supprimée → sessionId effacé', async () => {
+  const src = path.join(WORK, 'party-stopped');
+  fs.mkdirSync(src, { recursive: true });
+  const P = await api('POST', '/api/sessions', { cwd: src, name: 'party-arretee' });
+  await idle(P.id);
+  await api('POST', `/api/sessions/${P.id}/kill`);
+  await waitFor(async () => !(await session(P.id)).alive, 10000, 'session arrêtée');
+  await api('PUT', '/api/settings', { partyMode: true });
+  try {
+    const d = await api('POST', '/api/party', { topic: 'Sujet hors ligne', cwd: src, rounds: 1, sessionId: P.id, agents: [{ key: 'a', ai: 'claude', role: 'r' }] });
+    const g = await waitFor(async () => { const x = await api('GET', `/api/party/${d.id}`); return x.debate.state.phase === 'done' ? x : null; }, 60000, 'débat terminé');
+    const syn = g.log.find(e => e.type === 'synthesis');
+    assert.equal(g.debate.state.pendingSend, syn.n);
+    assert.equal((await api('GET', '/api/party')).find(x => x.id === d.id).pendingSend, syn.n);
+    const s = await session(P.id);
+    assert.ok(!s.alive, 'session pas relancée');
+    assert.ok(!(s.queue || []).length, 'rien dans la file');
+    assert.equal((await req('POST', `/api/party/${d.id}/send`, {})).status, 409);
+    // session supprimée : le débat devient libre
+    await api('DELETE', `/api/sessions/${P.id}`);
+    await waitFor(async () => (await api('GET', `/api/party/${d.id}`)).debate.sessionId === null, 10000, 'sessionId effacé');
+    assert.equal((await api('GET', '/api/party')).find(x => x.id === d.id).sessionId, null);
+  } finally { await api('PUT', '/api/settings', { partyMode: false }); }
+});
