@@ -50,6 +50,8 @@ Maquette de référence (20 écrans, Claude Design) : https://claude.ai/artifact
 | Extensions : import (fichier, lien), activation, mise à jour, modèles, prompts, types de session, secrets | extensions.js | ✅ | ⬜ |
 | Vues des extensions (format structuré : dessinées en natif, sans fenêtre web) | extensions.js | ✅ | ⬜ |
 | Aperçu Claude Design d'une session (nouveau, natif d'abord) | — | ✅ | ⬜ |
+
+> **Claude Design : fonctionnement voulu par l'utilisateur (07/12, idée, pas encore à faire)** : un bouton dans la barre de la session ouvre la **liste des designs publiés par la session** (liens `claude.ai/artifact/…` vus dans son terminal, dans l'ordre, avec heure et titre) ; il choisit lequel afficher. Jamais d'ouverture automatique (le natif l'ouvre aujourd'hui tout seul, même sur un ancien lien : vu comme un bug sur le PC). À faire pareil dans le natif, Electron, la page web (nouvel onglet) et Tauri, quand l'utilisateur le demandera.
 | À traiter (demandes de toutes les sessions) | attention.js | ✅ | ⬜ |
 | Recherche dans les sessions (3.84 : `GET /api/search` pour les sessions sans terminal) | app.js | ✅ | ⬜ |
 | Bienvenue (premier lancement) | app.js | ✅ | ⬜ |
