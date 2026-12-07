@@ -733,6 +733,13 @@ public partial class MainWindow : Window
                 Dispatcher.BeginInvoke(async () => await Shortcut(k, mods));
                 return;
             }
+            // Ctrl+Entrée = « Envoyer maintenant » de Claude Code (chat:sendNow) : le terminal le transmettrait comme une
+            // simple Entrée ; on envoie l'autre raccourci de la même action, Ctrl+X Ctrl+S (comme l'app web)
+            if (msg.message == WM_KEYDOWN && (int)msg.wParam == 0x0D && mods == ModifierKeys.Control)
+            {
+                var sid = terms.FirstOrDefault(kv => kv.Value.Box.Owns(target)).Key;
+                if (sid != null) { handled = true; _ = server.Input(sid, "\x18\x13"); return; }
+            }
             // flèches et Tab : WPF s'en sert pour déplacer le focus entre ses contrôles (le curseur sortait du terminal
             // vers les boutons de la barre latérale). Remises directement à la fenêtre du terminal, sans passer par WPF :
             // le texte, l'historique et Maj+Tab (mode de Claude) marchent comme dans un vrai terminal.
