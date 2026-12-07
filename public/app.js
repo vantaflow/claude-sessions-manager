@@ -922,16 +922,47 @@ function renderSonarBadge(s) {
   const tail = st.state === 'running' ? '…' : st.state === 'ok' ? '✓' : st.state === 'issues' ? String(st.n) : st.state === 'error' ? '!' : st.state === 'none' ? '–' : '';
   b.innerHTML = SONAR_ICON + (tail ? `<span class="tail">${tail}</span>` : '');
   b.setAttribute('aria-label', 'Sonar ' + tail);
-  b.title = st.state === 'issues' ? (st.issues || []).map(i => `${i.f}:${i.l} [${i.r}] ${i.m}`).join('\n') + (st.n > (st.issues || []).length ? `\n… (${st.n})` : '') + '\n\n' + t('Cliquer pour relancer l’analyse')
-    : st.state === 'error' ? `${st.message || ''}\n\n${t('Cliquer pour relancer l’analyse')}`
+  b.title = st.state === 'issues' ? (st.issues || []).map(i => `${i.f}:${i.l} [${i.r}] ${i.m}`).join('\n') + (st.n > (st.issues || []).length ? `\n… (${st.n})` : '') + '\n\n' + t('Cliquer pour le détail')
+    : st.state === 'error' ? `${st.message || ''}\n\n${t('Cliquer pour le détail')}`
     : st.state === 'none' ? `${t('Rien analysé à la fin du dernier tour')} : ${t(st.message || '')}`
-    : t('Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour analyser maintenant les fichiers modifiés.');
+    : t('Analyse Sonar du code écrit par Claude à la fin de chaque tour. Cliquer pour le détail.');
   if (st.note) b.title += `\n\n${t('Non vérifié')} : ${st.note}`; // C# : projet qui ne compile pas sur cette machine…
 }
-$('#curSonar').onclick = () => {
+// Clic sur la pastille : détail de l'analyse (problèmes fichier:ligne [règle] message), relancer, copier, demander à
+// Claude de corriger. Contenu posé en textContent (messages de Sonar et chemins = données).
+const sonarRerun = s => api('POST', `/api/sessions/${s.id}/sonar`).catch(e => toast(t(e.message), true));
+const sonarIssueLine = i => `${i.f}:${i.l} [${i.r}] ${i.m}`;
+function sonarDetails(s) {
+  const st = s.sonarState || {}, issues = st.issues || [];
+  const pop = $('#sonarPop'), el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  pop.replaceChildren();
+  const head = st.state === 'issues' ? `${st.n} ${t(st.n > 1 ? 'problèmes' : 'problème')}` : st.state === 'ok' ? t('Aucun problème') : st.state === 'error' ? t('Analyse en erreur') : st.state === 'running' ? t('Analyse en cours…') : st.state === 'none' ? t('Rien analysé à la fin du dernier tour') : t('Pas encore analysé');
+  pop.append(el('h4', '', `Sonar · ${head}`));
+  if (st.state === 'issues') {
+    const ul = el('ul', 'sonarList');
+    for (const i of issues) { const li = el('li'); li.append(el('code', '', `${i.f}:${i.l}`), el('span', 'rule', ` [${i.r}] `), el('span', '', i.m)); ul.append(li); }
+    pop.append(ul);
+    if (st.n > issues.length) pop.append(el('p', 'hint', `… ${st.n - issues.length} ${t('autres')}`));
+  } else if (st.message) pop.append(el('p', 'hint', t(st.message)));
+  if (st.note) pop.append(el('p', 'hint', `${t('Non vérifié')} : ${st.note}`));
+  const acts = el('div', 'row');
+  const btn = (label, fn, cls) => { const b = el('button', cls || '', label); b.type = 'button'; b.onclick = () => { pop.hidePopover(); fn(); }; acts.append(b); };
+  if (st.state === 'issues') btn(t('Demander à Claude de corriger'), () => window.csmFeatures.sendTo?.([s.id], `${t('Corrige ces problèmes Sonar sans changer le comportement (un faux positif : explique-le en une ligne)')} :\n${issues.map(sonarIssueLine).join('\n')}`, true).catch(e => toast(t(e.message), true)), 'primary');
+  if (st.state === 'issues') btn(t('Copier'), () => clip.copy(issues.map(sonarIssueLine).join('\n')).then(() => toast(t('Copié'))));
+  if (st.state !== 'running') btn(t('Relancer l’analyse'), () => sonarRerun(s));
+  pop.append(acts);
+  pop.showPopover();
+  const r = $('#curSonar').getBoundingClientRect(), w = pop.getBoundingClientRect().width;
+  pop.style.left = `${Math.max(6, Math.min(r.left, innerWidth - w - 6))}px`;
+  pop.style.top = `${r.bottom + 6}px`;
+}
+$('#curSonar').onclick = e => {
   const s = sessions.get(active);
-  if (!s || s.sonarState?.state === 'running') return;
-  api('POST', `/api/sessions/${s.id}/sonar`).catch(e => toast(t(e.message), true));
+  if (!s) return;
+  const pop = $('#sonarPop');
+  if (pop.matches(':popover-open')) { pop.hidePopover(); return; }
+  e.stopPropagation();
+  sonarDetails(s);
 };
 
 function renderBar() {

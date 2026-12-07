@@ -384,6 +384,30 @@ test('barre latérale : « Rechercher, agir… » sur une ligne, boutons Skills 
   if (r.party) assert.deepEqual(r.party, r.skills, 'même taille que Skills');
 });
 
+test('pastille Sonar : le clic affiche le détail des problèmes (sans relancer l’analyse)', async () => {
+  const calls = [];
+  await win.exposeFunction('sonarApi', u => calls.push(u)).catch(() => { });
+  await win.evaluate(() => {
+    const s = [...sessions.values()].find(x => x.name === 'e2e'); select(s.id);
+    window.__sonarBak = { st: s.sonarState, on: s.sonar }; s.sonar = true;
+    s.sonarState = { state: 'issues', n: 2, issues: [{ f: 'src/a.js', l: 12, r: 'S1481', m: '<b>variable</b> inutile' }, { f: 'src/b.js', l: 3, r: 'S3776', m: 'trop complexe' }] };
+    window.__realApi2 = window.api; window.api = (m, u, b) => { if (/sonar$/.test(u)) window.sonarApi(u); return window.__realApi2(m, u, b); };
+    renderBar();
+  });
+  try {
+    await win.waitForSelector('#curSonar:not([hidden])');
+    await win.evaluate(() => document.querySelector('#curSonar').click()); // barre étroite de la fenêtre de test : la pastille peut être recouverte
+    await win.waitForSelector('#sonarPop:popover-open');
+    const r = await win.evaluate(() => ({ items: [...document.querySelectorAll('#sonarPop .sonarList li')].map(li => li.textContent), bold: !!document.querySelector('#sonarPop b') }));
+    assert.equal(r.items.length, 2);
+    assert.match(r.items[0], /src\/a\.js:12 \[S1481\] <b>variable<\/b> inutile/);
+    assert.equal(r.bold, false, 'message affiché en texte');
+    assert.deepEqual(calls, [], 'le clic ne relance pas l’analyse');
+  } finally {
+    await win.evaluate(() => { const p = document.querySelector('#sonarPop'); if (p.matches(':popover-open')) p.hidePopover(); window.api = window.__realApi2; const s = [...sessions.values()].find(x => x.name === 'e2e'); s.sonarState = window.__sonarBak.st; s.sonar = window.__sonarBak.on; renderBar(); });
+  }
+});
+
 test('groupes : créer un groupe vide, y glisser une session, le renommer, le supprimer', async () => {
   await win.click('#btnNewGroup');
   await win.waitForSelector('#dlgRename[open]');
