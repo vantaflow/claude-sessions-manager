@@ -511,6 +511,8 @@ function connect() {
       window.dispatchEvent(new CustomEvent('csm:sync', { detail: m.status }));
     } else if (m.t === 'memai') {
       window.dispatchEvent(new CustomEvent('csm:memai', { detail: m.id })); // onglet Mémoire du panneau
+    } else if (m.t === 'party' || m.t === 'partySetup') {
+      window.dispatchEvent(new CustomEvent(`csm:${m.t}`, { detail: m })); // party mode (public/party.js)
     } else if (m.t === 'templates' || m.t === 'prompts') {
       window.dispatchEvent(new CustomEvent(`csm:${m.t}`, { detail: m[m.t] }));
     } else if (m.t === 'sonar') {
@@ -1155,6 +1157,7 @@ function sessionItems(id) {
     ['Copier le chemin', () => clip.copy(s.cwd)],
     '-',
     ...(window.csmFeatures?.collabItems?.(id) || []), // collaboration (public/salons.js)
+    ...(window.csmFeatures?.partyItems?.(id) || []), // party mode, dossier de la session prérempli (public/party.js)
     '-',
     ...moreItems(id),
     ...(s.claudeSessionId ? [['Copier l’identifiant de session', () => clip.copy(s.claudeSessionId)]] : []),
