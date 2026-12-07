@@ -837,3 +837,10 @@ test('party : quota Claude bloqué en cours de débat → pause, aucun appel de 
   assert.equal(st.phase, 'paused'); assert.equal(st.pauseReason, 'quota'); assert.equal(run.calls.length, 2);
   assert.ok(store.log(d.id).some(e => e.type === 'system' && /quota Claude atteint/.test(e.text)));
 });
+
+test('party guard-hook : motif de glob commençant par « ~ » refusé (dossier personnel)', () => {
+  const R = gRoot();
+  for (const pattern of ['~/.ssh/*', '~', '~autre/x/*', String.raw`~\.aws\*`])
+    assert.ok(hook({ tool_name: 'Glob', tool_input: { pattern }, cwd: R }, R), pattern);
+  assert.equal(hook({ tool_name: 'Glob', tool_input: { pattern: 'src/a~b/*' }, cwd: R }, R), null);
+});

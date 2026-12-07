@@ -22,6 +22,8 @@ const ENV = {
   CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
   CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
   CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
+  // mode party : faux CLI Claude et Vibe (aucune vraie CLI appelée par les tests)
+  CSM_PARTY_CLAUDE: `"${process.execPath}" ${path.join(__dirname, 'fake-party-cli.js')}`, CSM_PARTY_VIBE: `"${process.execPath}" ${path.join(__dirname, 'fake-party-cli.js')}`,
   GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@example.com',
 };
 for (const k of Object.keys(ENV)) if (/^(CLAUDECODE|CLAUDE_CODE_)/.test(k)) delete ENV[k];
@@ -4755,4 +4757,60 @@ test('autodestruction : ordre à distance (serveur de synchro, cette machine seu
     fake.srv.close();
     if (!server) await startServer();
   }
+});
+
+// ---------------------------------------------------------------- mode party (lib/party.js)
+test('party mode : désactivé par défaut (409)', async () => {
+  assert.equal((await api('GET', '/api/settings')).partyMode, false);
+  const r = await req('GET', '/api/party');
+  assert.equal(r.status, 409);
+  assert.equal(r.body.error, 'party mode désactivé');
+  assert.equal((await req('POST', '/api/party', { topic: 'x', cwd: WORK, agents: [{ key: 'a', ai: 'claude', role: 'r' }] })).status, 409);
+});
+
+test('party mode : débat complet par l’API, diffusé sur la WebSocket', async () => {
+  const src = path.join(WORK, 'party-src');
+  fs.mkdirSync(src, { recursive: true });
+  fs.writeFileSync(path.join(src, 'notes.md'), 'contexte du débat');
+  fs.writeFileSync(path.join(src, '.env'), 'SECRET=1');
+  await api('PUT', '/api/settings', { partyMode: true });
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${token}`, { headers: { Host: `127.0.0.1:${PORT}` } });
+  const frames = [];
+  ws.on('message', raw => { try { const m = JSON.parse(raw); if (m.t === 'party') frames.push(m); } catch { } });
+  await new Promise(r => ws.on('open', r));
+  try {
+    const d = await api('POST', '/api/party', { topic: 'Choisir un format de fichier', cwd: src, rounds: 2,
+      agents: [{ key: 'pour', ai: 'claude', role: 'avocat du pour' }, { key: 'contre', ai: 'vibe', role: 'avocat du contre' }] });
+    assert.match(d.id, /^[0-9a-f]{16}$/);
+    assert.equal(d.budget.claudeTokens, 60000);
+    // CI Windows lente à lancer des processus : délai généreux
+    const done = await waitFor(async () => { const g = await api('GET', `/api/party/${d.id}`); return g.debate.state.phase === 'done' ? g : null; }, 60000, 'débat terminé');
+    const syn = done.log.find(e => e.type === 'synthesis');
+    assert.ok(syn, `synthèse présente : ${JSON.stringify(done.log.map(e => e.text))}`);
+    assert.ok(done.log.some(e => e.type === 'agent' && e.ai === 'claude' && e.text === 'réponse claude'));
+    assert.ok(done.log.some(e => e.type === 'agent' && e.ai === 'vibe' && e.text === 'réponse vibe'));
+    assert.ok(frames.some(f => f.id === d.id && f.entry), 'trame party (entrée) reçue');
+    assert.ok(frames.some(f => f.id === d.id && f.state?.phase === 'done'), 'trame party (état) reçue');
+    // copie filtrée : fichier protégé absent
+    const files = path.join(DATA, 'party', d.id, 'files');
+    assert.ok(fs.existsSync(path.join(files, 'notes.md')));
+    assert.ok(!fs.existsSync(path.join(files, '.env')));
+    assert.ok((await api('GET', '/api/party')).some(x => x.id === d.id));
+    assert.equal((await req('GET', '/api/party/0123456789abcdef')).status, 404);
+    // sujet manquant : refus clair
+    assert.equal((await req('POST', '/api/party', { topic: '', cwd: src, agents: [{ key: 'a', ai: 'claude', role: 'r' }] })).status, 400);
+  } finally {
+    ws.close();
+    await api('PUT', '/api/settings', { partyMode: false });
+  }
+});
+
+test('party mode : refusé à distance (403)', async () => {
+  await api('PUT', '/api/settings', { partyMode: true });
+  try {
+    const h = { headers: { 'X-CSM-Remote': 'pilote' } };
+    assert.equal((await req('GET', '/api/party', undefined, h)).status, 403);
+    assert.equal((await req('POST', '/api/party', { topic: 'x', cwd: WORK, agents: [{ key: 'a', ai: 'claude', role: 'r' }] }, h)).status, 403);
+    assert.equal((await req('POST', '/api/party/0123456789abcdef/stop', {}, h)).status, 403);
+  } finally { await api('PUT', '/api/settings', { partyMode: false }); }
 });
