@@ -421,3 +421,92 @@ test('party prepareVibeDir : copie filtrée, liens non suivis, limites', (t) => 
   assert.ok(fs.existsSync(d5)); assert.deepEqual(fs.readdirSync(d5), []);
   if (!j && !l) t.diagnostic('liens non créés : non-suivi vérifié sans lien');
 });
+
+// ---- Tâche 4, correctifs de revue ----
+const { nodeRunner } = require('../lib/noderunner');
+
+test('party guard : sous Electron, la commande du hook lance bien Node (pas l\'application)', () => {
+  const dir = tmp(), R = gRoot(), IS_W = process.platform === 'win32';
+  // faux « electron » : ne se comporte en Node que si ELECTRON_RUN_AS_NODE=1, sinon ne fait rien (comme l'appli graphique)
+  const fake = path.join(dir, IS_W ? 'electron.cmd' : 'electron.sh');
+  fs.writeFileSync(fake, IS_W
+    ? `@echo off\r\nif not "%ELECTRON_RUN_AS_NODE%"=="1" exit /b 0\r\n"${process.execPath}" %*\r\n`
+    : `#!/bin/sh\n[ "$ELECTRON_RUN_AS_NODE" = "1" ] || exit 0\nexec "${process.execPath}" "$@"\n`);
+  if (!IS_W) fs.chmodSync(fake, 0o700);
+  const runner = { electron: true, sysNode: null, execPath: fake };
+  const f = guardSettings(R, path.join(dir, 'data'), runner);
+  const cmd = JSON.parse(fs.readFileSync(f, 'utf8')).hooks.PreToolUse[0].hooks[0].command;
+  // un fichier de réglages par dossier de débat (Mistral)
+  const R2 = gRoot(), f2 = guardSettings(R2, path.join(dir, 'data'), runner);
+  assert.notEqual(f2, f); assert.ok(fs.readFileSync(f, 'utf8').includes(JSON.stringify(fs.realpathSync.native(R).replace(/\\/g, '/')).slice(1, -1)));
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'data')).filter(n => n.endsWith('.tmp')), []);
+  // pas de Node du système : lanceur écrit dans le dossier de données, qui pose ELECTRON_RUN_AS_NODE=1
+  const launcher = path.join(dir, 'data', IS_W ? 'guard-hook.cmd' : 'guard-hook.sh');
+  assert.ok(cmd.startsWith(`"${launcher.replace(/\\/g, '/')}" `), cmd);
+  assert.match(fs.readFileSync(launcher, 'utf8'), /ELECTRON_RUN_AS_NODE=1/);
+  const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+  const input = JSON.stringify({ tool_name: 'Read', tool_input: { file_path: os.homedir() + '/.ssh/id_rsa' } });
+  const r = spawnSync(cmd, { shell: true, env, input, encoding: 'utf8' });
+  assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny', `${cmd}\n${r.stderr}`);
+  // témoin : l'exécutable seul (ancienne commande) ne répond rien = lecture autorisée
+  const bad = spawnSync(`"${fake}" "${HOOK}" "${R}"`, { shell: true, env, input, encoding: 'utf8' });
+  assert.equal(bad.stdout.trim(), '');
+  // Node du système disponible : utilisé directement ; hors Electron : process.execPath
+  const node = `"${process.execPath.replace(/\\/g, '/')}"`;
+  assert.ok(nodeRunner(HOOK, { dataDir: dir, electron: true, sysNode: process.execPath }).startsWith(node));
+  assert.ok(nodeRunner(HOOK, { dataDir: dir, electron: false }).startsWith(node));
+});
+
+test('party guard-hook : UNC refusé sans accès réseau, « .. » caché dans un motif refusé', () => {
+  const R = gRoot();
+  const run = (ti) => hook({ tool_name: 'Glob', tool_input: ti, cwd: R }, R);
+  const t0 = Date.now();
+  assert.ok(run({ pattern: '//csm-hote-inexistant.invalid/partage/*' }));
+  assert.ok(run({ pattern: String.raw`\\csm-hote-inexistant.invalid\partage\*` }));
+  assert.ok(Date.now() - t0 < 2000, 'aucun accès réseau (realpath) avant le refus');
+  // Read / Grep vers un partage UNC : refus immédiat aussi
+  const t1 = Date.now();
+  assert.ok(hook({ tool_name: 'Read', tool_input: { file_path: '//csm-hote-inexistant.invalid/partage/a.txt' }, cwd: R }, R));
+  assert.ok(hook({ tool_name: 'Grep', tool_input: { pattern: 'x', path: String.raw`\\csm-hote-inexistant.invalid\partage` }, cwd: R }, R));
+  assert.equal(allowedPath(R, String.raw`\\?\C:\Windows\win.ini`), false);
+  assert.ok(Date.now() - t1 < 2000, 'aucun accès réseau');
+  // Windows : noms courts 8.3 (KHALIL~1) et noms longs mélangés entre la racine et le chemin demandé
+  const long = fs.realpathSync.native(R);
+  if (long !== R) {
+    assert.equal(allowedPath(long, R + '/src/a.js'), true); assert.equal(allowedPath(R, long + '/src/a.js'), true);
+    assert.equal(hook({ tool_name: 'Read', tool_input: { file_path: path.join(R, 'src', 'a.js') }, cwd: long }, long), null);
+    assert.equal(hook({ tool_name: 'Glob', tool_input: { pattern: R.replace(/\\/g, '/') + '/src/*' }, cwd: long }, long), null);
+    assert.equal(allowedPath(long, R + '/../x'), false);
+  }
+  // racine de lecteur (C:/*.txt) : « C: » seul ne doit pas se résoudre sur le dossier courant du hook (Mistral)
+  if (process.platform === 'win32') {
+    const drv = R.slice(0, 2);
+    for (const pattern of [`${drv}/*.txt`, `${drv}\\*`, `${drv}/**/x`]) {
+      const r = spawnSync(process.execPath, [HOOK, R], { cwd: R, input: JSON.stringify({ tool_name: 'Glob', tool_input: { pattern }, cwd: R }), encoding: 'utf8' });
+      assert.ok(r.stdout.includes('"deny"'), pattern);
+    }
+  }
+  for (const pattern of ['{..,x}/*', '@(..)/x', 'src/{a,..}/*', '..', 'D:src/*', 'c:*'])
+    assert.ok(run({ pattern }), pattern);
+  assert.ok(run({ pattern: '*', path: R + '/src/..' }));
+});
+
+test('party guard : Windows, points et espaces finaux ignorés pour les noms protégés', { skip: process.platform !== 'win32' }, () => {
+  const R = gRoot();
+  for (const f of ['cle.pem.', 'a.key ', '.git./config', 'node_modules ./x.js', '.env. ', 'secrets.json..'])
+    assert.equal(allowedPath(R, path.join(R, f)), false, JSON.stringify(f));
+});
+
+test('party prepareVibeDir : fichier verrouillé ou illisible ignoré', () => {
+  const R = gRoot(), dest = path.join(tmp(), 'c');
+  fs.writeFileSync(path.join(R, 'a.txt'), 'a'); fs.writeFileSync(path.join(R, 'verrou.txt'), 'v');
+  for (const code of ['EBUSY', 'EACCES', 'EPERM']) {
+    const d = dest + code;
+    const copy = (src, to) => { if (src.endsWith('verrou.txt')) throw Object.assign(new Error(code), { code }); fs.copyFileSync(src, to); };
+    const r = prepareVibeDir(R, d, { copy });
+    assert.equal(r.ok, true); assert.equal(r.files, 1); assert.equal(r.bytes, 1);
+    assert.ok(fs.existsSync(path.join(d, 'a.txt'))); assert.ok(!fs.existsSync(path.join(d, 'verrou.txt')));
+  }
+  // autre erreur : remontée
+  assert.throws(() => prepareVibeDir(R, dest + 'x', { copy: () => { throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }); } }));
+});
