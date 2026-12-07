@@ -35,6 +35,21 @@ Constats :
 - L'utilisateur ne voyait rien dans sa propre session Vibe : chaque appel est une conversation à part. Il faut
   un fil unique visible dans CSM.
 
+### 2.1 Deuxième essai, sous Windows (07/12)
+3 agents (Architecte Claude ; Avocat du diable et Produit Mistral), sujet réel (protections entre moteurs CSM),
+2 tours + synthèse par un Claude neutre. Constats propres à Windows et nouveaux :
+- **Encodage** : la sortie de `vibe` lue par PowerShell arrivait en code page OEM (accents cassés). L'adaptateur
+  doit forcer l'UTF-8 (`PYTHONIOENCODING=utf-8`, `PYTHONUTF8=1`, lecture des octets en UTF-8) sur toutes les
+  plateformes.
+- **Prompt par fichier** : `vibe --prompt-file` évite la limite et l'échappement de la ligne de commande Windows ;
+  l'adaptateur passe toujours le prompt par fichier.
+- Connexion de Vibe lue dans le trousseau du système (Windows comme macOS) : rien à transmettre.
+- **L'alerte « consensus mou » s'est déclenchée** : convergence en un tour par retraits successifs. Le mécanisme
+  marche ; il faut l'afficher clairement et proposer « Un tour de plus » avec un rôle contradicteur.
+- **Attribution erronée** : les deux agents Mistral ont attribué à l'Architecte une idée qui venait d'eux.
+  La synthèse l'a repéré : elle doit vérifier les attributions (qui a dit quoi) contre le journal, et le fil doit
+  numéroter les interventions (« #3 Produit ») pour que les agents citent un numéro plutôt qu'un nom.
+
 ## 3. Objectifs, non-objectifs, anti-objectifs
 
 Objectifs (v1) :
