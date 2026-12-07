@@ -374,6 +374,16 @@ test('vue partagée : envoi groupé mis en file quand les sessions affichées tr
   } finally { await win.evaluate(() => { delete sessions.set; }); await layoutTo('1'); }
 });
 
+test('barre latérale : « Rechercher, agir… » sur une ligne, boutons Skills et Party de même taille', async () => {
+  const r = await win.evaluate(() => {
+    const lbl = document.querySelector('#btnPalette .lbl:not(kbd)'), lh = parseFloat(getComputedStyle(lbl).lineHeight) || 16;
+    const box = id => { const b = document.getElementById(id)?.getBoundingClientRect(); return b && [Math.round(b.width), Math.round(b.height)]; };
+    return { oneLine: lbl.getBoundingClientRect().height < lh * 1.6, skills: box('btnSkills'), party: box('btnParty') };
+  });
+  assert.equal(r.oneLine, true, 'libellé sur une seule ligne');
+  if (r.party) assert.deepEqual(r.party, r.skills, 'même taille que Skills');
+});
+
 test('groupes : créer un groupe vide, y glisser une session, le renommer, le supprimer', async () => {
   await win.click('#btnNewGroup');
   await win.waitForSelector('#dlgRename[open]');
