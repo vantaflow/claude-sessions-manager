@@ -4778,6 +4778,12 @@ test('party mode : débat complet par l’API, diffusé sur la WebSocket', async
   const frames = [];
   ws.on('message', raw => { try { const m = JSON.parse(raw); if (m.t === 'party') frames.push(m); } catch { } });
   await new Promise(r => ws.on('open', r));
+  // pilote distant (lib/remote/host.js : ?remote=<nom>)
+  const rws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${token}&remote=pilote`, { headers: { Host: `127.0.0.1:${PORT}` } });
+  const remoteFrames = [];
+  let remoteOther = 0;
+  rws.on('message', raw => { try { const m = JSON.parse(raw); if (m.t === 'party' || m.t === 'partySetup') remoteFrames.push(m); else remoteOther++; } catch { } });
+  await new Promise(r => rws.on('open', r));
   try {
     const d = await api('POST', '/api/party', { topic: 'Choisir un format de fichier', cwd: src, rounds: 2,
       agents: [{ key: 'pour', ai: 'claude', role: 'avocat du pour' }, { key: 'contre', ai: 'vibe', role: 'avocat du contre' }] });
@@ -4795,12 +4801,22 @@ test('party mode : débat complet par l’API, diffusé sur la WebSocket', async
     const files = path.join(DATA, 'party', d.id, 'files');
     assert.ok(fs.existsSync(path.join(files, 'notes.md')));
     assert.ok(!fs.existsSync(path.join(files, '.env')));
+    // Claude et Vibe lancés dans la copie filtrée ; Claude avec les réglages de garde (--settings)
+    const base = path.join(DATA, 'party', d.id), real = fs.realpathSync.native(files);
+    const seen = [path.join(base, 'fake-seen.jsonl'), ...(fs.existsSync(path.join(base, 'vibe-out')) ? fs.readdirSync(path.join(base, 'vibe-out')) : []).map(n => path.join(base, 'vibe-out', n, 'fake-seen.jsonl'))]
+      .filter(f => fs.existsSync(f)).flatMap(f => fs.readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l)));
+    for (const ai of ['claude', 'vibe']) assert.ok(seen.some(x => x.ai === ai), `appel ${ai} tracé`);
+    for (const x of seen) assert.equal(x.cwd.toLowerCase(), real.toLowerCase(), `${x.ai} lancé dans la copie filtrée`);
+    for (const x of seen.filter(y => y.ai === 'claude')) assert.ok(x.args.includes('--settings'), 'Claude avec --settings');
+    // pilote distant : aucune trame party, la fenêtre locale les reçoit
+    assert.ok(remoteOther > 0, 'pilote distant bien connecté (autres trames reçues)');
+    assert.equal(remoteFrames.length, 0, 'aucune trame party envoyée à un pilote distant');
     assert.ok((await api('GET', '/api/party')).some(x => x.id === d.id));
     assert.equal((await req('GET', '/api/party/0123456789abcdef')).status, 404);
     // sujet manquant : refus clair
     assert.equal((await req('POST', '/api/party', { topic: '', cwd: src, agents: [{ key: 'a', ai: 'claude', role: 'r' }] })).status, 400);
   } finally {
-    ws.close();
+    ws.close(); rws.close();
     await api('PUT', '/api/settings', { partyMode: false });
   }
 });
