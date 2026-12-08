@@ -413,6 +413,14 @@ test('coffre : ajout sans valeur renvoyée, copier, PAT choisi selon l’organis
   }
 });
 
+test('coffre : un secret court (ex. utilisateur SQL de 3 caractères) est accepté ; vide, refusé', async () => {
+  const it = await api('POST', '/api/vault', { name: 'SQL_TEST_USER', kind: 'secret', value: 'b3g', targets: {} });
+  try {
+    assert.ok(it.id, 'secret de 3 caractères ajouté');
+    assert.equal((await req('POST', '/api/vault', { name: 'SQL_VIDE', kind: 'secret', value: '  ', targets: {} })).status, 400, 'vide');
+  } finally { await req('DELETE', `/api/vault/${it.id}`); }
+});
+
 test('coffre : raccourci du back-office (code TOTP), sans secret ni synchro refusé, jamais avec le jeton des sessions', async () => {
   assert.equal((await req('POST', '/api/vault/admin-link', {})).status, 404, 'sans secret');
   const it = await api('POST', '/api/vault', { name: 'CSM_ADMIN_TOTP', kind: 'secret', value: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', targets: {} });
