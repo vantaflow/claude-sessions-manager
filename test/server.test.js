@@ -3602,6 +3602,51 @@ test('audit : dossier de travail disparu → pas de claude lancé ailleurs, « d
   } finally { c.ws.close(); await api('DELETE', `/api/sessions/${S.id}`); }
 });
 
+test('git : historique (graphe), détail d’un commit, branches, changer et créer une branche, récupérer depuis un dépôt distant', async () => {
+  const repo = path.join(TMP, 'repo-graphe'), bare = path.join(TMP, 'repo-graphe-distant.git');
+  fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare], { env: ENV });
+  g('init', '-q', '-b', 'main'); g('remote', 'add', 'origin', bare);
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'un\n'); g('add', '.'); g('commit', '-qm', 'Premier commit');
+  g('switch', '-q', '-c', 'feat/x'); fs.writeFileSync(path.join(repo, 'b.txt'), 'deux\n'); g('add', '.'); g('commit', '-qm', 'Ajoute b');
+  g('switch', '-q', 'main'); fs.writeFileSync(path.join(repo, 'a.txt'), 'un bis\n'); g('commit', '-qam', 'Change a');
+  g('merge', '-q', '--no-ff', '-m', 'Fusionne feat/x', 'feat/x'); g('tag', 'v1');
+  g('push', '-q', '-u', 'origin', 'main', 'feat/x');
+  const S = await api('POST', '/api/sessions', { cwd: repo, name: 'graphe' });
+  try {
+    const log = await api('GET', `/api/sessions/${S.id}/git/log`);
+    assert.equal(log.branch, 'main');
+    assert.equal(log.commits[0].s, 'Fusionne feat/x');
+    assert.equal(log.commits[0].p.length, 2, 'fusion : deux parents');
+    assert.ok(log.commits[0].refs.some(r => r === 'HEAD -> main') && log.commits[0].refs.includes('tag: v1'), JSON.stringify(log.commits[0].refs));
+    const c = await api('GET', `/api/sessions/${S.id}/git/commit/${log.commits.find(x => x.s === 'Ajoute b').h}`);
+    assert.deepEqual(c.files, [{ st: 'A', path: 'b.txt' }]);
+    assert.match((await api('GET', `/api/sessions/${S.id}/git/commit/${c.h}?path=b.txt`)).diff, /\+deux/);
+    assert.equal((await req('GET', `/api/sessions/${S.id}/git/commit/${c.h}?path=../x`)).status, 500, 'chemin hors du dépôt refusé');
+    let br = await api('GET', `/api/sessions/${S.id}/git/branches`);
+    assert.deepEqual(br.local.map(b => [b.name, b.current, b.upstream]).sort(), [['feat/x', false, 'origin/feat/x'], ['main', true, 'origin/main']]);
+    assert.deepEqual(br.remote, [], 'distantes déjà suivies : pas proposées');
+    assert.equal((await req('POST', `/api/sessions/${S.id}/git/checkout`, { branch: '-x' })).status, 400, 'nom refusé');
+    assert.equal((await api('POST', `/api/sessions/${S.id}/git/checkout`, { branch: 'feat/x' })).branch, 'feat/x');
+    assert.equal((await api('POST', `/api/sessions/${S.id}/git/checkout`, { branch: 'feat/y', create: true })).branch, 'feat/y');
+    // une branche poussée par quelqu'un d'autre : récupérée, proposée, suivie
+    const other = path.join(TMP, 'repo-graphe-autre');
+    execFileSync('git', ['clone', '-q', bare, other], { env: ENV });
+    const o = (...a) => execFileSync('git', a, { cwd: other, env: ENV, encoding: 'utf8' });
+    o('switch', '-q', '-c', 'feat/z'); fs.writeFileSync(path.join(other, 'z.txt'), 'z\n'); o('add', '.'); o('commit', '-qm', 'Ajoute z'); o('push', '-q', 'origin', 'feat/z');
+    await api('POST', `/api/sessions/${S.id}/git/fetch`);
+    br = await api('GET', `/api/sessions/${S.id}/git/branches`);
+    assert.deepEqual(br.remote.map(b => b.name), ['origin/feat/z']);
+    assert.equal((await api('POST', `/api/sessions/${S.id}/git/checkout`, { branch: 'origin/feat/z', remote: true })).branch, 'feat/z');
+    assert.ok(fs.existsSync(path.join(repo, 'z.txt')));
+    // pousser une nouvelle branche : suivi posé au premier envoi
+    await api('POST', `/api/sessions/${S.id}/git/checkout`, { branch: 'feat/w', create: true });
+    await api('POST', `/api/sessions/${S.id}/git/push`);
+    assert.equal(g('rev-parse', '--abbrev-ref', '@{upstream}').trim(), 'origin/feat/w');
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+});
+
 test('audit : git « annuler » — fichier ajouté supprimé, renommage défait, rien d’autre dé-indexé', async () => {
   const repo = path.join(TMP, 'repo-discard');
   fs.mkdirSync(repo);

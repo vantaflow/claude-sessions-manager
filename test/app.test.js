@@ -1672,6 +1672,41 @@ test('party mode : « Débattre de… » depuis une session, synthèse envoyée 
   }
 });
 
+test('Modifications : onglets Historique (graphe) et Branches, détail d’un commit, bascule de branche', async () => {
+  const { execFileSync } = require('child_process');
+  const repo = path.join(TMP, 'depot-graphe'); fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: { ...env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@x', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@x' }, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'a\n'); g('add', '.'); g('commit', '-qm', 'Premier');
+  g('switch', '-q', '-c', 'feat/x'); fs.writeFileSync(path.join(repo, 'b.txt'), 'b\n'); g('add', '.'); g('commit', '-qm', 'Ajoute b');
+  g('switch', '-q', 'main'); g('merge', '-q', '--no-ff', '-m', 'Fusion', 'feat/x');
+  const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'graphe' })).id, repo);
+  try {
+    await win.waitForFunction(id => sessions.has(id), sid);
+    await win.evaluate(id => { select(id); window.csmFeatures.showPanel("changes"); }, sid);
+    await win.waitForSelector('#tab-changes .gitTabs [data-view=log]');
+    await win.click('#tab-changes .gitTabs [data-view=log]');
+    await win.waitForFunction(() => document.querySelectorAll('#tab-changes .gList li').length === 3);
+    const lg = await win.evaluate(() => ({ svg: document.querySelectorAll('#tab-changes .gList svg circle').length, head: document.querySelector('#tab-changes .gRef.head')?.textContent, first: document.querySelector('#tab-changes .gList li .gSub').textContent }));
+    assert.equal(lg.svg, 3, 'un point par commit');
+    assert.equal(lg.head, 'main');
+    assert.match(lg.first, /Fusion/);
+    await win.click('#tab-changes .gList li:nth-child(2)');
+    await win.waitForFunction(() => document.querySelector('#commitView .files li'));
+    await win.click('#commitView .files li');
+    await win.waitForFunction(() => /\+b/.test(document.querySelector('#commitDiff')?.textContent || ''));
+    // Branches : la bascule change la branche affichée
+    await win.click('#tab-changes .gitHead [data-act=branches]');
+    await win.waitForSelector('#tab-changes .gbList li[data-b="feat/x"] [data-act=switch]');
+    await win.click('#tab-changes .gbList li[data-b="feat/x"] [data-act=switch]');
+    await win.waitForFunction(() => /feat\/x/.test(document.querySelector('#tab-changes .gitHead .branch')?.textContent || ''));
+    assert.equal(g('rev-parse', '--abbrev-ref', 'HEAD').trim(), 'feat/x');
+  } finally {
+    await win.evaluate(() => { localStorage.removeItem('csm.gitView'); }).catch(() => { });
+    await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { });
+  }
+});
+
 test('zone de notification : choisie depuis un menu, plus d’option « réduire »', async () => {
   assert.equal(await win.evaluate(() => !!document.querySelector('[data-set=minimizeToTray]')), false);
   const labels = await win.evaluate(() => sessionItems([...sessions.keys()][0]).filter(Array.isArray).map(x => x[0]));
