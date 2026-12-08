@@ -9,6 +9,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 ### Nouveautés (3.99.0)
 
 - **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
+- **3.102.0** : coffre chargé dans une session sans la relancer (`/mcp__csm-memoire__charger-coffre`), formulaire du party mode.
 - **3.101.1** : coffre (valeurs courtes acceptées), noms de session sur 2 lignes, corrections d'affichage du party mode sous Windows.
 - **3.101.0** : débats du party mode dans la liste des sessions, « Débattre de… » depuis une session, mise en forme Markdown, détail Sonar au clic.
 - **3.100.0** : party mode, Claude et Mistral débattent d'un sujet sur ton dossier, synthèse neutre ; groupes visibles en barre réduite.

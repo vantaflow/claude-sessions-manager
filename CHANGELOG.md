@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.102.0] — 2026-12-08
+### Ajouté
+- Coffre chargé dans une session sans la relancer : commande `/mcp__csm-memoire__charger-coffre` (ou demander à Claude « charge le coffre ») et bouton « Charger dans les sessions ouvertes » du Coffre. Les secrets ajoutés ou changés depuis le lancement sont disponibles dès la commande Bash suivante ; sous PowerShell, Claude reçoit le fichier à lire en tête de commande. Un secret donné dans une session y est chargé tout de suite. Fichiers retirés à l'arrêt, au relancement et au démarrage de CSM.
+### Corrigé
+- Coffre : une valeur sur plusieurs lignes était de nouveau acceptée depuis 3.101.1.
+- Party mode : champs du formulaire au style de l'app, « Lancer le débat » à droite, messages de l'orchestrateur alignés à gauche ; bandeau de mise à jour dégagé des boutons de la fenêtre (Windows).
 ## [3.101.1] — 2026-12-08
 ### Corrigé
 - Coffre : les valeurs courtes sont acceptées (ex. un utilisateur SQL de 2 ou 3 caractères ; il fallait 4 caractères) ; un refus s'affiche dans la fenêtre du coffre au lieu de rester caché derrière (vrai pour toute fenêtre ouverte).
