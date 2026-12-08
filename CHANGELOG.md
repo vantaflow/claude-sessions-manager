@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.104.1] — 2026-12-08
+### Corrigé
+- Mise à jour automatique : une fenêtre restée derrière une autre app compte comme en arrière-plan (avant, il fallait la réduire ou la cacher, ou laisser l'ordinateur inactif 5 min : une version prête pouvait attendre indéfiniment) ; après l'installation, la fenêtre revient sans prendre le focus.
+
 ## [3.104.0] — 2026-12-08
 ### Ajouté
 - Outils de dev fournis avec CSM sur macOS et Windows : actionlint (workflows GitHub Actions), shellcheck (scripts shell), oxlint (JavaScript/TypeScript), hyperfine (temps d'exécution), delta (diffs git), just (tâches) et typos (fautes de frappe). Téléchargés depuis leurs versions officielles sur GitHub, empreinte SHA-256 vérifiée, rangés dans les données de CSM, tenus à jour chaque jour et ajoutés au PATH de chaque session ; un outil déjà installé sur la machine (Homebrew, winget) n'est pas retéléchargé. Chaque session sait qu'ils existent et qu'elle peut s'en servir sans demander. Réglage `devTools` (actif par défaut).
