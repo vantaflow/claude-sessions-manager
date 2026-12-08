@@ -114,7 +114,7 @@
       if (num && (el.value.trim() === '' || !Number.isFinite(v) || (el.min !== '' && v < +el.min) || (el.max !== '' && v > +el.max))) { el.value = SETTINGS[k] ?? ''; return; }
       saveSettings({ [k]: v }).catch(() => { });
       if (k === 'memoryEngine') api('GET', '/api/sync').then(renderEngine).catch(() => { });
-      if (k === 'memoryAI') renderAiState().catch(() => { });
+      if (k === 'memoryAI' || k === 'memorySemantic') renderAiState().catch(() => { });
       if (k === 'sonar') { if (v) api('POST', '/api/sonar/install').then(renderSonar).catch(() => { }); else renderSonar().catch(() => { }); }
       if (k === 'remoteControl') setTimeout(() => window.csmFeatures.renderRemote?.(), 1500);
       // réglages lus par Claude Code au démarrage : proposer de relancer les sessions ouvertes
@@ -237,6 +237,10 @@
   async function renderAiState() {
     let st; try { st = await api('GET', '/api/memory/ai/status'); } catch { return; }
     const el = $('#memAiState');
+    // recherche par le sens (lib/memai/semantic.js) : état de l'index
+    const sm = st.semantic || {}, semEl = $('#memSemState');
+    if (semEl) semEl.textContent = !st.enabled || !sm.on ? '' : ({ downloading: t('Téléchargement du modèle (512 Mo, une seule fois)…'), converting: t('Préparation du modèle…'), indexing: t('Indexation des fiches…'),
+      ready: `${t('Prête')} : ${sm.docs} ${t('fiches et observations indexées')}`, error: `⚠ ${sm.error || ''}`, off: t('En attente du premier passage (une minute après le démarrage)') }[sm.state] || '');
     $('#memClaudeMem').hidden = !st.enabled || !st.claudeMemOn;
     if (!st.enabled) { el.textContent = t('Mémoire IA coupée : la mémoire intégrée garde un simple relevé des sessions.'); return; }
     el.innerHTML = st.suspended
@@ -248,7 +252,7 @@
     if (st.backlog) el.insertAdjacentHTML('beforeend', `<br>${t('Anciennes sessions à analyser')} : ${st.backlog}${why} <button type="button" id="memAiBackStop">${t('Arrêter')}</button>`);
     // suivi en direct tant que la page est affichée
     clearTimeout(renderAiState.timer);
-    if (st.running || st.pending || st.backlog) renderAiState.timer = setTimeout(() => { if (el.offsetParent) renderAiState().catch(() => { }); }, 5000);
+    if (st.running || st.pending || st.backlog || ['downloading', 'converting', 'indexing'].includes(st.semantic?.state)) renderAiState.timer = setTimeout(() => { if (el.offsetParent) renderAiState().catch(() => { }); }, 5000);
     else if (st.backlogAvailable) el.insertAdjacentHTML('beforeend', `<br><button type="button" id="memAiBack">${t('Analyser les anciennes sessions')} (${st.backlogAvailable})</button>`);
     $('#memAiBack')?.addEventListener('click', async () => {
       if (!confirm(`${t('Faire analyser par Haiku')} ${st.backlogAvailable} ${t('anciennes sessions ? Une à la fois, la suivante 15 s après la fin de la précédente, en pause dès que le quota 5 h dépasse 70 %. Chaque analyse prend une petite part du quota.')}`)) return;

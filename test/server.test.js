@@ -18,7 +18,7 @@ const HOME = path.join(TMP, 'home'), DATA = path.join(TMP, 'data'), WORK = path.
 for (const d of [HOME, DATA, WORK, path.join(TMP, 'mem')]) fs.mkdirSync(d, { recursive: true });
 const ENV = {
   ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', HOME, USERPROFILE: HOME,
-  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
+  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
   CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
   CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
   CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
@@ -441,6 +441,31 @@ test('mémoire : recherche tolérante (pluriels, mots en partie présents, débu
   assert.deepEqual(ids('zzzz'), [], 'rien');
   fiche('aaaaaa03', 'Certificat renouvelé', []);
   assert.ok(ids('renouvele').includes('aaaaaa03'), 'index refait après une nouvelle fiche');
+});
+
+test('mémoire : recherche par le sens (index tenu à jour, fiches retirées, filtre)', async () => {
+  const prev = process.env.CSM_SEMANTIC_FAKE; process.env.CSM_SEMANTIC_FAKE = '1'; // vecteurs tirés des mots, sans modèle
+  const dir = fs.mkdtempSync(path.join(TMP, 'sens-'));
+  const st = require('../lib/memai/store').open(path.join(dir, 'ai'));
+  const docs = () => st.live().flatMap(e => [{ id: e.id, text: e.summary.title }, ...e.obs.map(o => ({ id: o.id, text: o.title + '. ' + o.body }))]);
+  const sem = require('../lib/memai/semantic')({ DATA: dir, on: () => true, docs });
+  try {
+    const fiche = (id, title, obs) => st.save({ v: 1, id, updated: Date.now(), project: 'p', machine: 'm', summary: { title, request: '', state: '', next: '' },
+      obs: obs.map((o, i) => ({ id: `${id}:${i}`, type: 'fix', title: o[0], body: o[1], keywords: [], files: [] })) });
+    fiche('bbbbbb01', 'Certificats de signature', [['Renouvellement annuel', 'certificat renouvelé chaque année']]);
+    fiche('bbbbbb02', 'Party mode', [['Installer Vibe', 'mistral vibe']]);
+    await sem.refresh();
+    assert.equal(sem.status().state, 'ready');
+    assert.equal(sem.status().docs, 4);
+    const r = await sem.search('certificat');
+    assert.ok(['bbbbbb01', 'bbbbbb01:0'].includes(r[0].id), JSON.stringify(r));
+    assert.ok(!(await sem.search('certificat', { keep: id => !id.startsWith('bbbbbb01') })).some(x => x.id.startsWith('bbbbbb01')), 'filtre');
+    st.remove('bbbbbb01'); await sem.refresh();
+    assert.equal(sem.status().docs, 2, 'fiche retirée : ses vecteurs aussi');
+    // index gardé sur le disque : relu au lancement suivant, rien à recalculer
+    const sem2 = require('../lib/memai/semantic')({ DATA: dir, on: () => true, docs });
+    await sem2.refresh(); assert.equal(sem2.status().docs, 2); sem2.stop();
+  } finally { sem.stop(); if (prev === undefined) delete process.env.CSM_SEMANTIC_FAKE; else process.env.CSM_SEMANTIC_FAKE = prev; }
 });
 
 test('outils de dev fournis avec CSM : le bon programme publié est choisi pour chaque système', () => {
