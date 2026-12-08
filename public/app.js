@@ -791,7 +791,9 @@ function ago(ts) {
 const ST_FILTERS = { all: () => true, running: s => !!s.alive, sleeping: s => !s.alive, working: s => s.status === 'working', attention: s => s.status === 'attention' };
 // débats du party mode (spec 8.1) : En cours = en cours ou en pause, En veille = terminés, Travaillent = appel en cours,
 // Attendent = en pause
-const PARTY_FILTERS = { all: () => true, running: d => d.phase !== 'done', sleeping: d => d.phase === 'done', working: d => d.phase === 'running', attention: d => d.phase === 'paused' };
+// un débat terminé reste « En cours » le même temps qu'une session au repos avant sa veille (Réglages › veille ; 0 = toujours)
+const partyRecent = d => d.phase !== 'done' || !SETTINGS.sleepMinutes || Date.now() - (d.endedAt || 0) < SETTINGS.sleepMinutes * 60000;
+const PARTY_FILTERS = { all: () => true, running: d => partyRecent(d), sleeping: d => !partyRecent(d), working: d => d.phase === 'running', attention: d => d.phase === 'paused' };
 let stFilter = 'running'; // ouverture toujours sur « En cours » (le choix suivant vaut pour cette ouverture)
 for (const b of document.querySelectorAll('#stFilter button')) b.onclick = () => { stFilter = stFilter === b.dataset.f ? 'all' : b.dataset.f; LS.set('csm.filter', stFilter); render(); };
 function renderStFilter() {
@@ -1193,6 +1195,9 @@ async function attachFiles(id, files) {
 let toastTimer = null;
 function toast(msg, error) {
   const el = $('#toast');
+  // fenêtre modale ouverte (coffre, réglages…) : le message doit vivre dedans, sinon il reste caché derrière (erreur invisible)
+  const host = [...document.querySelectorAll('dialog[open]')].findLast(d => d.matches(':modal')) || document.body;
+  if (el.parentElement !== host) host.appendChild(el);
   el.textContent = msg; el.className = `toast show${error ? ' error' : ''}`;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.className = 'toast'; }, error ? 5000 : 2500);
 }

@@ -428,6 +428,9 @@
   }
   $('#ptSend').onclick = () => { void say(); };
   $('#ptSay').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void say(); } });
+  // le champ grandit avec le texte (jusqu'à environ 8 lignes), puis défile ; revient à une ligne une fois envoyé
+  const fitSay = () => { const b = $('#ptSay'); b.style.height = 'auto'; b.style.height = `${Math.min(b.scrollHeight + 2, 160)}px`; };
+  $('#ptSay').addEventListener('input', fitSay);
 
   // ---------------------------------------------------------------- synthèse
   const lastSynth = () => cur && [...cur.log].reverse().find(e => e.type === 'synthesis');
