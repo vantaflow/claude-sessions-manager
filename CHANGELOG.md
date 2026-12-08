@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.103.0] — 2026-12-08
+### Ajouté
+- Mémoire : le nom CSM de la session et son groupe sont gardés avec chaque fiche et affichés en tête dans `chercher`, `details`, `chronologie` et les « Sessions récentes » du contexte de démarrage (« « Nom » (groupe) · machine · date », identifiant en second). Nom à jour des renommages, même si la machine d'origine est hors ligne ; fiches plus anciennes complétées depuis la liste des sessions quand elle les connaît.
+
 ## [3.102.2] — 2026-12-08
 ### Corrigé
 - Windows : le menu contextuel et les fenêtres (Réglages, Coffre…) ne passent plus sous les boutons de la fenêtre en haut à droite.
