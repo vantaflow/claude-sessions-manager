@@ -425,6 +425,24 @@ test('coffre : un secret court (ex. utilisateur SQL de 3 caractères) est accept
   } finally { await req('DELETE', `/api/vault/${it.id}`); }
 });
 
+test('mémoire : recherche tolérante (pluriels, mots en partie présents, début de mot, nom de session)', () => {
+  const dir = fs.mkdtempSync(path.join(TMP, 'recherche-'));
+  const st = require('../lib/memai/store').open(dir);
+  const fiche = (id, title, obs, extra = {}) => st.save({ v: 1, id, updated: Date.now(), project: '{home}/Projects/x', machine: 'm', summary: { title, request: '', state: '', next: '' },
+    obs: obs.map((o, i) => ({ id: `${id}:${i}`, type: 'decision', title: o[0], body: o[1], keywords: o[2] || [], files: [] })), ...extra });
+  fiche('aaaaaa01', 'Certificat de signature TunTrustApi', [['Certificats expirés en recette', 'Le certificat de la recette est expiré.', ['tls']]], { sessionName: 'ANY JASMIN' });
+  fiche('aaaaaa02', 'Party mode', [['Installer Vibe', 'uv tool install mistral-vibe']]);
+  const ids = q => st.search(q).map(h => h.id);
+  assert.ok(ids('certificat').includes('aaaaaa01:0'), 'pluriel');
+  assert.ok(ids('certificat expiré tunisie').includes('aaaaaa01:0'), 'un mot absent n\'élimine plus');
+  assert.ok(ids('tuntrust').includes('aaaaaa01'), 'début d\'un mot plus long');
+  assert.ok(ids('jasmin').includes('aaaaaa01'), 'nom de la session');
+  assert.equal(st.search('certificat expiré')[0].id, 'aaaaaa01:0', 'tous les mots présents d\'abord');
+  assert.deepEqual(ids('zzzz'), [], 'rien');
+  fiche('aaaaaa03', 'Certificat renouvelé', []);
+  assert.ok(ids('renouvele').includes('aaaaaa03'), 'index refait après une nouvelle fiche');
+});
+
 test('outils de dev fournis avec CSM : le bon programme publié est choisi pour chaque système', () => {
   const { TOOLS } = require('../lib/devtools');
   const pick = (p, names) => Object.fromEntries(TOOLS.map(t => [t.name, names.find(n => t.asset(p).test(n)) || '']));
