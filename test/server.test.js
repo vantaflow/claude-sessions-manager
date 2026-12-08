@@ -227,10 +227,14 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'coffre', 'coffre_charger', 'amis']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
   rpc(3, 'tools/call', { name: 'chercher', arguments: { q: 'choix' } });
   const found = (await answer(3)).result.content[0].text;
-  const id = (found.match(/^([\w-]+:\d+)/m) || [])[1];
+  const id = (found.match(/· id ([\w-]+:\d+)$/m) || [])[1];
   assert.ok(id, 'observation trouvée : ' + found);
+  // nom CSM de la session en tête, l'identifiant en second
+  assert.match(found, /^« [^»]+ »( \([^)]*\))? · /m, found);
   rpc(4, 'tools/call', { name: 'details', arguments: { id } });
-  assert.match((await answer(4)).result.content[0].text, /Choix fait[\s\S]*Parce que/);
+  const det = (await answer(4)).result.content[0].text;
+  assert.match(det, /Choix fait[\s\S]*Parce que/);
+  assert.match(det, /^Session « [^»]+ ».* · id /m, 'details : nom de la session puis identifiant');
   rpc(5, 'tools/call', { name: 'chronologie', arguments: { id } });
   assert.match((await answer(5)).result.content[0].text, /Observations/);
   p.kill();
