@@ -1032,6 +1032,9 @@ body.winTitle #side header { -webkit-app-region: drag; }
 body.winTitle #bar :is(button, input, select, a, .name, .cwd, .qbadge, .branch, .sonarBadge, .stIc),
 body.winTitle #side header :is(button, input, select, a) { -webkit-app-region: no-drag; }
 body.winTitle .srvDown, body.winTitle .authBanner, body.winTitle #stale, body.winTitle .stale { padding-right: 150px; }
+/* les boutons de la fenêtre Windows (titleBarOverlay) passent au-dessus de tout : les fenêtres de dialogue restent dessous */
+body.winTitle dialog[open]:not(.palette) { top: 40px; max-height: calc(100vh - 56px); }
+body.winTitle dialog.settings { height: min(760px, calc(100vh - 56px)); }
 /* ---- party mode (public/party.js) : même allure que la vue d'un salon */
 /* zone principale, à la place du terminal (spec 8.1) : barre de session, panneaux et barre d'envoi masqués */
 .partyView { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
