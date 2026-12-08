@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.102.2] — 2026-12-08
+### Corrigé
+- Windows : le menu contextuel et les fenêtres (Réglages, Coffre…) ne passent plus sous les boutons de la fenêtre en haut à droite.
 ## [3.102.1] — 2026-12-08
 ### Ajouté
 - Commande courte `/coffre` dans les sessions (au lieu de `/mcp__csm-memoire__charger-coffre`) : charge le coffre sans relancer la session. Fichier de commande de Claude Code posé par CSM, jamais par-dessus un `/coffre` existant.
