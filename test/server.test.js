@@ -425,6 +425,21 @@ test('coffre : un secret court (ex. utilisateur SQL de 3 caractères) est accept
   } finally { await req('DELETE', `/api/vault/${it.id}`); }
 });
 
+test('outils de dev fournis avec CSM : le bon programme publié est choisi pour chaque système', () => {
+  const { TOOLS } = require('../lib/devtools');
+  const pick = (p, names) => Object.fromEntries(TOOLS.map(t => [t.name, names.find(n => t.asset(p).test(n)) || '']));
+  const names = ['actionlint_1.7.12_darwin_arm64.tar.gz', 'actionlint_1.7.12_windows_amd64.zip', 'actionlint_1.7.12_windows_386.zip', 'shellcheck-v0.12.0.darwin.aarch64.tar.gz',
+    'shellcheck-v0.12.0.darwin.aarch64.tar.xz', 'shellcheck-v0.12.0.zip', 'oxlint-aarch64-apple-darwin.tar.gz', 'oxlint-x86_64-pc-windows-msvc.zip', 'oxlint-i686-pc-windows-msvc.zip',
+    'hyperfine-v2.0.0-aarch64-apple-darwin.tar.gz', 'hyperfine-v2.0.0-x86_64-pc-windows-msvc.zip', 'delta-0.23.0-aarch64-apple-darwin.tar.gz', 'delta-0.23.0-x86_64-pc-windows-msvc.zip',
+    'just-1.59.0-aarch64-apple-darwin.tar.gz', 'just-1.59.0-x86_64-pc-windows-msvc.zip', 'typos-v1.53.0-aarch64-apple-darwin.tar.gz', 'typos-v1.53.0-x86_64-pc-windows-msvc.zip'];
+  assert.deepEqual(pick({ rust: 'aarch64-apple-darwin', go: 'darwin_arm64', sc: 'darwin.aarch64' }, names), {
+    actionlint: 'actionlint_1.7.12_darwin_arm64.tar.gz', shellcheck: 'shellcheck-v0.12.0.darwin.aarch64.tar.gz', oxlint: 'oxlint-aarch64-apple-darwin.tar.gz',
+    hyperfine: 'hyperfine-v2.0.0-aarch64-apple-darwin.tar.gz', delta: 'delta-0.23.0-aarch64-apple-darwin.tar.gz', just: 'just-1.59.0-aarch64-apple-darwin.tar.gz', typos: 'typos-v1.53.0-aarch64-apple-darwin.tar.gz' });
+  assert.deepEqual(pick({ rust: 'x86_64-pc-windows-msvc', go: 'windows_amd64', sc: 'win' }, names), {
+    actionlint: 'actionlint_1.7.12_windows_amd64.zip', shellcheck: 'shellcheck-v0.12.0.zip', oxlint: 'oxlint-x86_64-pc-windows-msvc.zip',
+    hyperfine: 'hyperfine-v2.0.0-x86_64-pc-windows-msvc.zip', delta: 'delta-0.23.0-x86_64-pc-windows-msvc.zip', just: 'just-1.59.0-x86_64-pc-windows-msvc.zip', typos: 'typos-v1.53.0-x86_64-pc-windows-msvc.zip' });
+});
+
 test('coffre : valeur sur plusieurs lignes refusée', async () => {
   assert.equal((await req('POST', '/api/vault', { name: 'MULTI', kind: 'secret', value: 'a\nb', targets: {} })).status, 400);
 });

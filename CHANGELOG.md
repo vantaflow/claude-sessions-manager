@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.104.0] — 2026-12-08
+### Ajouté
+- Outils de dev fournis avec CSM sur macOS et Windows : actionlint (workflows GitHub Actions), shellcheck (scripts shell), oxlint (JavaScript/TypeScript), hyperfine (temps d'exécution), delta (diffs git), just (tâches) et typos (fautes de frappe). Téléchargés depuis leurs versions officielles sur GitHub, empreinte SHA-256 vérifiée, rangés dans les données de CSM, tenus à jour chaque jour et ajoutés au PATH de chaque session ; un outil déjà installé sur la machine (Homebrew, winget) n'est pas retéléchargé. Chaque session sait qu'ils existent et qu'elle peut s'en servir sans demander. Réglage `devTools` (actif par défaut).
+### Corrigé
+- Sonar : les fichiers changés par une commande (sed, script…) dans un autre dépôt que le dossier de la session sont analysés aussi : le dépôt git du dossier où Claude travaille pendant le tour (après un `cd`) est pris en compte, seulement pour les fichiers modifiés pendant ce tour. Avant, l'analyse disait « aucun fichier écrit par Claude ».
+
 ## [3.103.0] — 2026-12-08
 ### Ajouté
 - Mémoire : le nom CSM de la session et son groupe sont gardés avec chaque fiche et affichés en tête dans `chercher`, `details`, `chronologie` et les « Sessions récentes » du contexte de démarrage (« « Nom » (groupe) · machine · date », identifiant en second). Nom à jour des renommages, même si la machine d'origine est hors ligne ; fiches plus anciennes complétées depuis la liste des sessions quand elle les connaît.
