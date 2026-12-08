@@ -443,6 +443,8 @@
     <div class="atTop"><h2 id="vaultTitle">Coffre</h2><span class="spacer"></span><button class="icon" value="close" aria-label="Fermer">✕</button></div>
     <p class="hint">PAT Azure DevOps, tokens de services (Turso, GitHub, Cloudflare, OpenAI…) et autres secrets, gardés par le système (trousseau macOS, chiffrement Windows) et donnés aux sessions de l'app. Pour un dépôt Azure DevOps, le PAT qui marche pour son organisation est choisi tout seul. Les valeurs ne sont jamais réaffichées. <span id="vaultSync"></span></p>
     <div id="vaultBody"></div>
+    <div class="vaultLoad"><button type="button" id="vaultLoad">Charger dans les sessions ouvertes</button>
+      <small class="hint">Sans les relancer : les secrets ajoutés ou changés sont disponibles dans leurs commandes Bash. Dans une session : commande <code>/mcp__csm-memoire__charger-coffre</code>.</small></div>
     <fieldset class="syncWhat vaultForm">
       <legend>Ajouter</legend>
       <label>Type <input id="vaultType" list="vaultTypes" value="PAT Azure DevOps" placeholder="Chercher un type : PAT, GitHub, Cloudflare, autre secret…" autocomplete="off" spellcheck="false"><datalist id="vaultTypes"></datalist></label>

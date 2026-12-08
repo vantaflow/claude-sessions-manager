@@ -725,21 +725,24 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   const env = { ...process.env, CSM_ID: s.id, CSM_PORT: String(PORT), CSM_TOKEN: HOOK_TOKEN, COLORTERM: 'truecolor' };
   // RTK (lib/rtk.js) : les commandes réécrites par son hook appellent « rtk » (dossier du programme en tête du PATH)
   const rtkDir = ctx.rtkDir?.();
-  if (rtkDir) {
-    const k = Object.keys(env).find(x => /^path$/i.test(x)) || 'PATH'; env[k] = rtkDir + path.delimiter + (env[k] || '');
-    // l'outil Bash de Claude Code recharge le profil de l'utilisateur avant chaque commande (Git Bash : PATH refait, C:\
-    // ou un vieux rtk passaient devant) : le script CLAUDE_ENV_FILE, lu avant chaque commande, remet le RTK tenu à jour
-    // par CSM en tête ; un script CLAUDE_ENV_FILE de l'utilisateur est lu ensuite
-    try {
-      const posix = IS_WIN ? rtkDir.replace(/^([A-Za-z]):/, (_m, d) => '/' + d.toLowerCase()).replace(/\\/g, '/') : rtkDir;
-      const envFile = path.join(DATA, 'rtk-env.sh');
-      const body = `# Claude Sessions Manager : RTK tenu à jour par CSM en tête du PATH (lib/rtk.js)\nexport PATH="${posix.replace(/"/g, '')}:$PATH"\n`
-        + '[ -n "$CSM_USER_ENV_FILE" ] && [ -f "$CSM_USER_ENV_FILE" ] && . "$CSM_USER_ENV_FILE"\n';
-      if (!fs.existsSync(envFile) || fs.readFileSync(envFile, 'utf8') !== body) fs.writeFileSync(envFile, body);
-      if (env.CLAUDE_ENV_FILE && path.resolve(env.CLAUDE_ENV_FILE) !== path.resolve(envFile)) env.CSM_USER_ENV_FILE = env.CLAUDE_ENV_FILE;
-      env.CLAUDE_ENV_FILE = envFile;
-    } catch (e) { console.error('[rtk] script d’environnement :', e.message); }
-  }
+  if (rtkDir) { const k = Object.keys(env).find(x => /^path$/i.test(x)) || 'PATH'; env[k] = rtkDir + path.delimiter + (env[k] || ''); }
+  // Script CLAUDE_ENV_FILE, lu par l'outil Bash de Claude Code avant chaque commande :
+  // - RTK : le profil de l'utilisateur est rechargé avant chaque commande (Git Bash : PATH refait, C:\ ou un vieux rtk
+  //   passaient devant) : le RTK tenu à jour par CSM est remis en tête ;
+  // - coffre chargé en cours de session (« charger le coffre », lib/vault/live.js) : variables de cette session (CSM_ID) ;
+  // - un script CLAUDE_ENV_FILE de l'utilisateur est lu ensuite.
+  try {
+    const posix = p => IS_WIN ? p.replace(/^([A-Za-z]):/, (_m, d) => '/' + d.toLowerCase()).replaceAll('\\', '/') : p;
+    const envFile = path.join(DATA, 'rtk-env.sh');
+    const live = posix(ctx.vaultLiveDir?.() || path.join(DATA, 'session-env')).replaceAll('"', '');
+    const body = '# Claude Sessions Manager : script lu avant chaque commande Bash (server.js spawnSession)\n'
+      + (rtkDir ? `export PATH="${posix(rtkDir).replaceAll('"', '')}:$PATH"\n` : '')
+      + `[ -n "$CSM_ID" ] && [ -f "${live}/$CSM_ID.sh" ] && . "${live}/$CSM_ID.sh"\n`
+      + '[ -n "$CSM_USER_ENV_FILE" ] && [ -f "$CSM_USER_ENV_FILE" ] && . "$CSM_USER_ENV_FILE"\n';
+    if (!fs.existsSync(envFile) || fs.readFileSync(envFile, 'utf8') !== body) fs.writeFileSync(envFile, body);
+    if (env.CLAUDE_ENV_FILE && path.resolve(env.CLAUDE_ENV_FILE) !== path.resolve(envFile)) env.CSM_USER_ENV_FILE = env.CLAUDE_ENV_FILE;
+    env.CLAUDE_ENV_FILE = envFile;
+  } catch (e) { console.error('[csm] script d’environnement :', e.message); }
   // Si le serveur a été lancé depuis une session Claude, ne pas propager son identité (sinon session "enfant" non persistée).
   for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_PID$|CLAUDE_EFFORT$|AI_AGENT$|ELECTRON_RUN_AS_NODE$)/i.test(k)) delete env[k];
   ptyColors(env);
@@ -752,6 +755,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     Object.assign(env, ctx.memEnv?.() || {}); // mémoire claude-mem synchronisée, séparée de celle du terminal
     Object.assign(env, ctx.vaultEnv?.(s) || {}); // PAT Azure DevOps de l'organisation du dossier (lib/vault)
   }
+  ctx.vaultUnload?.(s.id); // coffre chargé pendant le lancement précédent : déjà dans l'environnement de celui-ci
   Object.assign(env, ctx.typeEnv?.(s) || {}); // type de session : fichier de la vue (CSM_VIEW_FILE)
   // un claude déjà lancé (double « Relancer », reprise automatique + clic…) : arrêté, jamais laissé orphelin
   if (s.pty) { const old = s.pty; s.pty = null; killPty(old); }
@@ -786,7 +790,9 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   setStatus(s, 'starting');
   p.onData(d => { if (s.pty !== p) return; s.lastActivity = Date.now(); appendOut(s, d); emit('data', s, d); }); // ancien claude : ignoré
   p.onExit(({ exitCode }) => {
-    if (s.pty !== p || !sessions.has(s.id)) return; // relancée entre-temps, ou fermée
+    if (s.pty !== p) return; // relancée entre-temps
+    ctx.vaultUnload?.(s.id); // secrets chargés en cours de session : pas laissés sur le disque
+    if (!sessions.has(s.id)) return; // fermée
     s.pty = null;
     // Sortie volontaire (/exit) => ne pas la relancer au prochain démarrage. Le délai évite de marquer
     // "arrêtées" les sessions tuées par l'extinction de Windows (le serveur meurt avant l'échéance).
@@ -1293,6 +1299,7 @@ const server = http.createServer(async (req, res) => {
     || (req.method === 'GET' && p === '/api/peers') || (req.method === 'POST' && p === '/api/peers/wake')
     || (req.method === 'GET' && p === '/api/salons/mine') || (req.method === 'POST' && p === '/api/salons/send') // salons entre utilisateurs (lib/salons.js); // sessions entre elles (lib/peers.js)
     || (req.method === 'POST' && p === '/api/vault/from-session') // outil `coffre` : ajout d'un secret donné dans la session, jamais de lecture (lib/vault)
+    || (req.method === 'POST' && p === '/api/vault/load-session') // outil `coffre_charger` : coffre de la session chargé sans la relancer (lib/vault/live.js)
   if (!(tk === TOKEN || (hookOk && tk === HOOK_TOKEN))) return json(res, 401, { error: 'token' });
   // pilotage à distance (lib/remote/host.js) : ce qui reste réservé à la machine elle-même
   if (req.headers['x-csm-remote']) {

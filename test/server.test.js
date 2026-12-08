@@ -224,7 +224,7 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.equal((await answer(1)).result.serverInfo.name, 'csm-memoire');
   rpc(2, 'tools/list', {});
-  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'coffre', 'amis']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
+  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'coffre', 'coffre_charger', 'amis']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
   rpc(3, 'tools/call', { name: 'chercher', arguments: { q: 'choix' } });
   const found = (await answer(3)).result.content[0].text;
   const id = (found.match(/^([\w-]+:\d+)/m) || [])[1];
@@ -419,6 +419,37 @@ test('coffre : un secret court (ex. utilisateur SQL de 3 caractères) est accept
     assert.ok(it.id, 'secret de 3 caractères ajouté');
     assert.equal((await req('POST', '/api/vault', { name: 'SQL_VIDE', kind: 'secret', value: '  ', targets: {} })).status, 400, 'vide');
   } finally { await req('DELETE', `/api/vault/${it.id}`); }
+});
+
+test('coffre : valeur sur plusieurs lignes refusée', async () => {
+  assert.equal((await req('POST', '/api/vault', { name: 'MULTI', kind: 'secret', value: 'a\nb', targets: {} })).status, 400);
+});
+
+test('coffre : chargé dans une session lancée sans la relancer (Bash et PowerShell), retiré à sa fermeture', async () => {
+  const dir = path.join(TMP, 'coffre-charge'); fs.mkdirSync(dir, { recursive: true });
+  const S = await api('POST', '/api/sessions', { cwd: dir, name: 'coffre-charge' });
+  const it = await api('POST', '/api/vault', { name: 'LIVE_TEST_TOKEN', kind: 'secret', value: "a'b $c", targets: { env: 'LIVE_TEST_TOKEN' } });
+  const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+  const sh = path.join(DATA, 'session-env', S.id + '.sh'), ps1 = path.join(DATA, 'session-env', S.id + '.ps1');
+  try {
+    assert.equal((await req('POST', '/api/vault/load-session', {}, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': 'inconnue' } })).status, 403, 'session inconnue');
+    const r = await req('POST', '/api/vault/load-session', {}, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': S.id } });
+    assert.equal(r.status, 200);
+    assert.match(r.text, /LIVE_TEST_TOKEN/);
+    assert.ok(!r.text.includes("a'b"), 'jamais la valeur dans la réponse');
+    assert.ok(fs.readFileSync(sh, 'utf8').includes(`export LIVE_TEST_TOKEN='a'\\''b $c'`), 'Bash : valeur entre apostrophes, échappée');
+    assert.ok(fs.readFileSync(ps1, 'utf8').includes(`$env:LIVE_TEST_TOKEN = 'a''b $c'`), 'PowerShell : apostrophe doublée');
+    // le script lu avant chaque commande Bash lit le fichier de la session (CSM_ID)
+    assert.match(fs.readFileSync(path.join(DATA, 'rtk-env.sh'), 'utf8'), /session-env\/\$CSM_ID\.sh/);
+    // bouton du Coffre : toutes les sessions lancées
+    await waitFor(async () => (await api('GET', '/api/sessions')).find(x => x.id === S.id)?.status !== 'exited' || null, 5000, 'session lancée');
+    assert.ok((await api('POST', '/api/vault/load-sessions')).sessions >= 1);
+    await api('DELETE', `/api/sessions/${S.id}`);
+    await waitFor(async () => !fs.existsSync(sh) && !fs.existsSync(ps1) || null, 8000, 'fichiers retirés à la fermeture');
+  } finally {
+    await req('DELETE', `/api/vault/${it.id}`);
+    await req('DELETE', `/api/sessions/${S.id}`);
+  }
 });
 
 test('coffre : raccourci du back-office (code TOTP), sans secret ni synchro refusé, jamais avec le jeton des sessions', async () => {
@@ -4182,7 +4213,10 @@ test('sessions entre elles : une session voit les autres et réveille une sessio
     await rpc('initialize', {});
     const names = (await rpc('tools/list', {})).result.tools.map(t => t.name);
     assert.ok(names.includes('sessions') && names.includes('reveiller'), names.join(','));
-    const list = (await rpc('tools/call', { name: 'sessions', arguments: {} })).result.content[0].text;
+    // commande « / » : /mcp__csm-memoire__charger-coffre
+    assert.deepEqual((await rpc('prompts/list', {})).result.prompts.map(p => p.name), ['charger-coffre']);
+    assert.match((await rpc('prompts/get', { name: 'charger-coffre' })).result.messages[0].content.text, /coffre_charger/);
+    const list =(await rpc('tools/call', { name: 'sessions', arguments: {} })).result.content[0].text;
     assert.match(list, /« dormeuse » · en veille/);
     assert.ok(!list.includes('« eveilleuse »'), 'la session qui demande n’est pas dans la liste');
     const r = (await rpc('tools/call', { name: 'reveiller', arguments: { session: 'dormeuse', message: 'reveille-toi' } })).result;

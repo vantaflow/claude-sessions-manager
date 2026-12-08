@@ -1031,7 +1031,7 @@ body.winTitle .partyView > header :is(button, input, select, a) { -webkit-app-re
 body.winTitle #side header { -webkit-app-region: drag; }
 body.winTitle #bar :is(button, input, select, a, .name, .cwd, .qbadge, .branch, .sonarBadge, .stIc),
 body.winTitle #side header :is(button, input, select, a) { -webkit-app-region: no-drag; }
-body.winTitle .srvDown, body.winTitle .authBanner, body.winTitle #stale { padding-right: 150px; }
+body.winTitle .srvDown, body.winTitle .authBanner, body.winTitle #stale, body.winTitle .stale { padding-right: 150px; }
 /* ---- party mode (public/party.js) : même allure que la vue d'un salon */
 /* zone principale, à la place du terminal (spec 8.1) : barre de session, panneaux et barre d'envoi masqués */
 .partyView { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
@@ -1077,6 +1077,20 @@ small.ok { color: var(--ok); } small.warn, .ptWarn { color: var(--work); }
 .ptPast li[data-id]:hover, .ptPast li[data-id]:focus-visible { border-color: var(--hover); outline: none; }
 .ptPast small { display: block; color: var(--dim); overflow-wrap: anywhere; }
 .ptNew label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+/* champs du formulaire (zone principale, hors fenêtre) : même aspect que ceux des fenêtres de l'app */
+.ptNew label, .ptAgentsEdit > span { color: var(--dim); font-size: 13px; }
+.ptNew input:not([type=checkbox]):not([type=radio]), .ptNew select { height: 38px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 9px; background: var(--panel); color: var(--fg); font: inherit; font-size: 13px; box-shadow: none; }
+.ptNew textarea { border: 1px solid var(--line2); border-radius: 9px; background: var(--panel); padding: 9px 12px; font-size: 13px; min-height: 64px; }
+.ptNew input::placeholder, .ptNew textarea::placeholder { color: var(--dim); opacity: 1; }
+.ptNew input:not([type=checkbox]):not([type=radio]):focus, .ptNew select:focus, .ptNew textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.ptNew input:not([type=checkbox]):not([type=radio]):hover:not(:focus), .ptNew select:hover:not(:focus), .ptNew textarea:hover:not(:focus) { border-color: var(--hover); }
+.ptNew .row button, .ptAgentRow button { height: 38px; border-radius: 9px; }
+.ptAgentRow button { width: 38px; padding: 0; }
+.ptNums input[type=number] { font-variant-numeric: tabular-nums; }
+.vaultLoad { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
+.vaultLoad small { flex: 1; min-width: 220px; }
+.ptNew menu { margin: 6px 0 0; padding: 0; display: flex; justify-content: flex-end; } /* à droite, comme dans les fenêtres */
+.ptNew menu button { height: 38px; padding: 0 18px; border-radius: 9px; }
 .ptNew .row { display: flex; gap: 6px; } .ptNew .row input { flex: 1; min-width: 0; }
 .ptAgentsEdit > span { display: block; margin-bottom: 4px; }
 #ptAgentList { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -1108,7 +1122,8 @@ small.ok { color: var(--ok); } small.warn, .ptWarn { color: var(--work); }
 .ptObj { padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, var(--work) 25%, transparent); color: var(--fg); font-size: 11px; }
 .ptMsg.user { align-self: flex-end; border-left: 0; background: rgba(90,140,255,.16); }
 .ptMsg.synth { max-width: min(100%, 160ch); border: 1px solid color-mix(in srgb, var(--ok) 55%, var(--line)); border-left-width: 4px; border-left-color: var(--ok); background: color-mix(in srgb, var(--ok) 7%, var(--panel2)); }
-.ptSys { align-self: center; color: var(--dim); font-size: 12px; text-align: center; }
+/* message de l'orchestrateur (tour, arrêt, erreur) : aligné à gauche comme le fil, en note discrète */
+.ptSys { align-self: flex-start; max-width: min(92%, 150ch); padding: 4px 10px; border-left: 3px solid var(--line2); color: var(--dim); font-size: 12px; text-align: left; overflow-wrap: anywhere; }
 .ptText { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Markdown rendu (public/mdview.js) : titres de taille réduite, blocs aérés ; retours à la ligne gardés dans les paragraphes */
 .ptText.md { white-space: normal; }
