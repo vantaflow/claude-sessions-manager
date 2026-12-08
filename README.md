@@ -8,7 +8,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ### Nouveautés
 
-- **Coffre sans relancer** (3.102) : un secret ajouté se charge dans les sessions ouvertes (`/mcp__csm-memoire__charger-coffre` ou bouton du Coffre).
+- **Coffre sans relancer** (3.102) : un secret ajouté se charge dans les sessions ouvertes (commande `/coffre` ou bouton du Coffre).
 - **Party mode** (3.100 – 3.101) : Claude et Mistral débattent d'un sujet sur ton dossier, synthèse neutre ; débats dans la liste des sessions, « Débattre de… » depuis une session ([§ 8](#party-mode--faire-débattre-claude-et-mistral)).
 - **Version native Windows** (aperçu, 3.99) : un seul exécutable publié avec chaque release, mêmes sessions que l'app.
 - **Collaboration** (3.91 – 3.97) : contacts acceptés des deux côtés, sessions partagées, fichiers envoyés chiffrés ; page **Mon compte** et effacement à distance d'une machine perdue.

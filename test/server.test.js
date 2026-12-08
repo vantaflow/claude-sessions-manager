@@ -439,6 +439,8 @@ test('coffre : chargé dans une session lancée sans la relancer (Bash et PowerS
     assert.ok(!r.text.includes("a'b"), 'jamais la valeur dans la réponse');
     assert.ok(fs.readFileSync(sh, 'utf8').includes(`export LIVE_TEST_TOKEN='a'\\''b $c'`), 'Bash : valeur entre apostrophes, échappée');
     assert.ok(fs.readFileSync(ps1, 'utf8').includes(`$env:LIVE_TEST_TOKEN = 'a''b $c'`), 'PowerShell : apostrophe doublée');
+    // commande courte /coffre posée pour Claude Code
+    assert.match(fs.readFileSync(path.join(HOME, '.claude', 'commands', 'coffre.md'), 'utf8'), /coffre_charger/);
     // le script lu avant chaque commande Bash lit le fichier de la session (CSM_ID)
     assert.match(fs.readFileSync(path.join(DATA, 'rtk-env.sh'), 'utf8'), /session-env\/\$CSM_ID\.sh/);
     // bouton du Coffre : toutes les sessions lancées
