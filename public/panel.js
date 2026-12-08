@@ -6,6 +6,8 @@
   if (!['changes', 'timeline', 'usage', 'prompts', 'memory', 'party'].includes(tab)) tab = 'changes'; // ex. onglet Skills (3.70), devenu une fenêtre
   let open = LS.get('csm.panelOpen', false);
   let gitState = null, selFile = null, busy = false;
+  let gitView = LS.get('csm.gitView', 'files'); // Modifications : files | log | branches (3.106)
+  let logState = null, selCommit = null, branchState = null;
 
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' k' : String(n || 0);
@@ -52,7 +54,44 @@
     $('#btnChanges').dataset.n = gitState?.repo && n ? (n > 99 ? '99+' : String(n)) : ''; // pastille sur l'icône (3.99.3)
     $('#btnChanges').title = $('#changesCount').textContent + ' (Ctrl+Alt+G)';
     $('#btnChanges').classList.toggle('has', n > 0);
-    if (open && tab === 'changes') renderChanges();
+    // historique et branches : pas redessinés par l'actualisation périodique (sélection et défilement gardés)
+    if (open && tab === 'changes') { if (gitView === 'files' || !gitState?.repo) renderChanges(); else renderGitHead(); }
+  }
+
+  // en-tête : branche (clic : liste des branches), avance / retard, récupérer / tirer / pousser, onglets
+  function gitHeadHtml(st) {
+    const s = sessions.get(active);
+    const tabs = [['files', t('Fichiers') + (st.files.length ? ` (${st.files.length})` : '')], ['log', t('Historique')], ['branches', t('Branches')]];
+    return `<div class="gitHead">
+        <button class="branch" data-act="branches" title="${t('Changer de branche')}">⎇ ${esc(st.branch)}</button>
+        ${st.ahead != null ? `<span class="hint" title="${t('commits à pousser / à tirer')}">↑${st.ahead} ↓${st.behind}</span>` : ''}
+        <span class="spacer"></span>
+        <button class="icon" data-act="fetch" title="${t('Récupérer (fetch)')}">⇣</button>
+        <button class="icon" data-act="pull" title="${t('Tirer (pull, avance rapide)')}"${st.behind ? '' : ' disabled'}>⤓</button>
+        <button class="icon" data-act="push" title="${t('Pousser (push)')}"${st.ahead === 0 && st.behind != null ? ' disabled' : ''}>⤒</button>
+        <button class="icon" data-act="refresh" title="${t('Actualiser')}">⟳</button>
+      </div>
+      <div class="gitTabs">${tabs.map(([k, l]) => `<button data-view="${k}" class="${gitView === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+      ${s?.worktree ? `<div class="wtInfo">${t('Worktree dédié')} · ${t('base')} <b>${esc(s.worktree.base)}</b>
+        <button data-act="merge">${t('Fusionner dans')} ${esc(s.worktree.base)}</button></div>` : ''}`;
+  }
+  function bindGitHead(el) {
+    el.querySelector('[data-act=refresh]').onclick = () => { logState = null; branchState = null; loadChanges().then(() => gitView !== 'files' && renderChanges()).catch(() => { }); };
+    el.querySelector('[data-act=branches]').onclick = () => setGitView('branches');
+    for (const a of ['fetch', 'pull', 'push']) el.querySelector(`[data-act=${a}]`).onclick = () => gitSync(a);
+    el.querySelectorAll('.gitTabs [data-view]').forEach(b => { b.onclick = () => setGitView(b.dataset.view); });
+    el.querySelector('[data-act=merge]')?.addEventListener('click', merge);
+  }
+  function renderGitHead() {
+    const head = $('#tab-changes .gitTop'); if (!head || !gitState?.repo) return;
+    head.innerHTML = gitHeadHtml(gitState); bindGitHead(head);
+  }
+  function setGitView(v) { gitView = v; LS.set('csm.gitView', v); renderChanges(); }
+  async function gitSync(act) {
+    if (act === 'push' && !confirm(`${t('Pousser la branche')} ${gitState.branch} ?`)) return;
+    toast(t({ fetch: 'Récupération…', pull: 'Tirage…', push: 'Envoi…' }[act]));
+    try { const r = await api('POST', `/api/sessions/${active}/git/${act}`); toast(r.out || t('Fait')); logState = null; branchState = null; await loadChanges(); if (gitView !== 'files') renderChanges(); }
+    catch (e) { toast(e.message, true); }
   }
 
   function renderChanges() {
@@ -61,17 +100,10 @@
     if (!st) { el.innerHTML = `<p class="hint">${t('Chargement…')}</p>`; return; }
     if (st.error) { el.innerHTML = `<p class="err">${esc(st.error)}</p>`; return; }
     if (!st.repo) { el.innerHTML = `<p class="hint">${t('Le dossier de cette session n’est pas un dépôt git.')}</p>`; return; }
-    const s = sessions.get(active);
+    if (gitView === 'log') return renderLog(el);
+    if (gitView === 'branches') return renderBranches(el);
     const files = st.files;
-    el.innerHTML = `
-      <div class="gitHead">
-        <span class="branch">⎇ ${esc(st.branch)}</span>
-        ${st.ahead != null ? `<span class="hint">↑${st.ahead} ↓${st.behind}</span>` : ''}
-        <span class="spacer"></span>
-        <button class="icon" data-act="refresh" title="${t('Actualiser')}">⟳</button>
-      </div>
-      ${s?.worktree ? `<div class="wtInfo">${t('Worktree dédié')} · ${t('base')} <b>${esc(s.worktree.base)}</b>
-        <button data-act="merge">${t('Fusionner dans')} ${esc(s.worktree.base)}</button></div>` : ''}
+    el.innerHTML = `<div class="gitTop">${gitHeadHtml(st)}</div>
       ${files.length ? `<ul class="files">${files.map((f, i) => `
         <li data-i="${i}" class="${f.path === selFile ? 'sel' : ''}">
           <span class="fst st-${f.index === '?' ? 'new' : f.state === 'supprimé' ? 'del' : 'mod'}" title="${esc(f.state)}${f.staged ? ' · ' + t('indexé') : ''}">${f.index === '?' ? 'N' : f.state === 'supprimé' ? 'S' : f.state === 'renommé' ? 'R' : 'M'}</span>
@@ -80,31 +112,151 @@
         </li>`).join('')}</ul>
         <div class="commit">
           <textarea id="commitMsg" rows="2" placeholder="${t('Message du commit')}" spellcheck="false"></textarea>
-          <div class="row"><button data-act="suggest">${t('Proposer un message')}</button><span class="spacer"></span><button class="primary" data-act="commit">${t('Committer tout')} (${files.length})</button></div>
+          <div class="row"><button data-act="suggest" title="${t('Message écrit par Claude (Haiku) d’après le diff')}">✨ ${t('Proposer un message')}</button><span class="spacer"></span><button class="primary" data-act="commit">${t('Committer tout')} (${files.length})</button></div>
         </div>
         <div id="diffView" class="diff">${selFile ? '' : `<p class="hint">${t('Cliquer un fichier pour voir le diff.')}</p>`}</div>`
         : `<p class="hint">${t('Aucune modification dans ce dossier.')}</p>`}`;
+    bindGitHead(el);
     el.querySelectorAll('.files li').forEach(li => {
       li.onclick = e => { if (e.target.closest('button')) return; showDiff(files[+li.dataset.i].path).catch(() => { }); };
       li.querySelector('[data-act=discard]').onclick = () => discard(files[+li.dataset.i]);
     });
-    el.querySelector('[data-act=refresh]').onclick = () => loadChanges();
     el.querySelector('[data-act=commit]')?.addEventListener('click', commit);
     el.querySelector('[data-act=suggest]')?.addEventListener('click', suggest);
-    el.querySelector('[data-act=merge]')?.addEventListener('click', merge);
     if (selFile && files.some(f => f.path === selFile)) showDiff(selFile, true).catch(() => { });
   }
 
+  // ---------------------------------------------------------------- historique (graphe)
+  // Colonnes du graphe : chaque colonne attend un commit (le parent du commit placé au-dessus). Un commit prend la
+  // colonne qui l'attend (ou une libre) ; son premier parent la garde, les autres parents prennent une colonne libre
+  // (ou rejoignent celle qui les attend déjà). Une ligne SVG par commit : traits du haut vers le point, du point
+  // vers le bas, et traits verticaux des colonnes qui passent.
+  const LANE = 12, ROW = 26, COLORS = ['#d97757', '#5a8cff', '#3fb37f', '#c678dd', '#e5c07b', '#56b6c2', '#e06c75', '#98c379'];
+  function graphRows(commits) {
+    const lanes = [], rows = [];
+    for (const c of commits) {
+      let col = lanes.indexOf(c.h), fresh = false;
+      if (col < 0) { col = lanes.indexOf(null); if (col < 0) col = lanes.length; lanes[col] = c.h; fresh = true; }
+      const before = lanes.slice();
+      const joins = []; before.forEach((h, j) => { if (h === c.h && j !== col) { joins.push(j); lanes[j] = null; } });
+      lanes[col] = c.p[0] || null;
+      const outs = c.p[0] ? [col] : [];
+      for (const p of c.p.slice(1)) {
+        let k = lanes.indexOf(p);
+        if (k < 0) { k = lanes.indexOf(null); if (k < 0) k = lanes.length; lanes[k] = p; }
+        outs.push(k);
+      }
+      while (lanes.length && lanes[lanes.length - 1] === null) lanes.pop();
+      const pass = []; before.forEach((h, j) => { if (h && h !== c.h && lanes[j] === h) pass.push(j); });
+      rows.push({ col, fresh, joins, outs, pass, width: Math.max(before.length, lanes.length, col + 1) });
+    }
+    return rows;
+  }
+  function graphSvg(r, w) {
+    const x = j => j * LANE + LANE / 2, mid = ROW / 2, col = j => COLORS[j % COLORS.length];
+    const parts = [];
+    for (const j of r.pass) parts.push(`<line x1="${x(j)}" y1="0" x2="${x(j)}" y2="${ROW}" stroke="${col(j)}"/>`);
+    if (!r.fresh) parts.push(`<line x1="${x(r.col)}" y1="0" x2="${x(r.col)}" y2="${mid}" stroke="${col(r.col)}"/>`);
+    for (const j of r.joins) parts.push(`<path d="M${x(j)} 0 C${x(j)} ${mid} ${x(r.col)} ${mid / 2} ${x(r.col)} ${mid}" stroke="${col(j)}" fill="none"/>`);
+    for (const k of r.outs) parts.push(k === r.col ? `<line x1="${x(k)}" y1="${mid}" x2="${x(k)}" y2="${ROW}" stroke="${col(k)}"/>` : `<path d="M${x(r.col)} ${mid} C${x(r.col)} ${ROW} ${x(k)} ${mid} ${x(k)} ${ROW}" stroke="${col(k)}" fill="none"/>`);
+    parts.push(`<circle cx="${x(r.col)}" cy="${mid}" r="4" fill="${col(r.col)}" stroke="var(--bg)" stroke-width="1.5"/>`);
+    return `<svg class="gGraph" width="${w}" height="${ROW}" viewBox="0 0 ${w} ${ROW}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+  const ago = ts => {
+    const m = Math.round((Date.now() - ts) / 60000);
+    return m < 60 ? `${Math.max(1, m)} min` : m < 1440 ? `${Math.round(m / 60)} h` : m < 43200 ? `${Math.round(m / 1440)} ${t('j')}` : new Date(ts).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  };
+  const refChip = r => {
+    const head = r.startsWith('HEAD -> '), name = head ? r.slice(8) : r.replace(/^tag: /, '🏷 ');
+    return `<span class="gRef${head ? ' head' : ''}${r.startsWith('tag: ') ? ' tag' : name.includes('/') ? ' remote' : ''}">${esc(name)}</span>`;
+  };
+  async function renderLog(el) {
+    el.innerHTML = `<div class="gitTop">${gitHeadHtml(gitState)}</div><div class="gLog"><p class="hint">${t('Chargement…')}</p></div><div id="commitView" class="gCommit"></div>`;
+    bindGitHead(el);
+    const id = active;
+    if (!logState || logState.id !== id) { try { logState = { id, ...(await api('GET', `/api/sessions/${id}/git/log?n=300`)) }; } catch (e) { el.querySelector('.gLog').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } }
+    if (id !== active || gitView !== 'log') return;
+    const rows = graphRows(logState.commits);
+    const w = Math.min(12, Math.max(1, ...rows.map(r => r.width))) * LANE;
+    el.querySelector('.gLog').innerHTML = logState.commits.length ? `<ul class="gList">${logState.commits.map((c, i) => `
+      <li data-h="${c.h}" class="${c.h === selCommit ? 'sel' : ''}" title="${esc(c.s)}
+${esc(c.a)} · ${new Date(c.t).toLocaleString()}
+${c.h.slice(0, 10)}">
+        ${graphSvg(rows[i], w)}<span class="gSub">${c.refs.map(refChip).join('')}${esc(c.s)}</span><span class="gMeta">${esc(c.a.split(' ')[0])} · ${ago(c.t)}</span>
+      </li>`).join('')}</ul>${logState.more ? `<p class="hint">${t('300 derniers commits affichés.')}</p>` : ''}` : `<p class="hint">${t('Aucun commit.')}</p>`;
+    el.querySelectorAll('.gList li').forEach(li => { li.onclick = () => showCommit(li.dataset.h).catch(() => { }); });
+    if (selCommit) showCommit(selCommit, true).catch(() => { });
+  }
+  async function showCommit(h, keep) {
+    selCommit = h;
+    if (!keep) $('#tab-changes').querySelectorAll('.gList li').forEach(li => li.classList.toggle('sel', li.dataset.h === h));
+    const box = $('#commitView'); if (!box) return;
+    try {
+      const c = await api('GET', `/api/sessions/${active}/git/commit/${h}`);
+      const ST = { A: 'N', D: 'S', M: 'M', R: 'R', C: 'C', T: 'M' };
+      box.innerHTML = `<div class="gcHead"><b>${esc(c.message.split('\n')[0])}</b><small>${esc(c.a)} · ${new Date(c.t).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR')} · <code>${c.h.slice(0, 10)}</code>
+          <button class="icon" data-act="copysha" title="${t('Copier l’identifiant')}">⧉</button></small>
+        ${c.message.includes('\n') ? `<pre class="gcBody">${esc(c.message.split('\n').slice(1).join('\n').trim())}</pre>` : ''}</div>
+        <ul class="files">${c.files.map((f, i) => `<li data-i="${i}"><span class="fst st-${f.st === 'A' ? 'new' : f.st === 'D' ? 'del' : 'mod'}">${ST[f.st] || f.st}</span>
+          <span class="fp" title="${esc(f.path)}">${esc(f.path.split('/').pop())}<small>${esc(f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : '')}</small></span></li>`).join('')}</ul>
+        <div id="commitDiff" class="diff"><p class="hint">${t('Cliquer un fichier pour voir le diff.')}</p></div>`;
+      box.querySelector('[data-act=copysha]').onclick = () => { navigator.clipboard.writeText(c.h).then(() => toast(t('Copié'))).catch(() => { }); };
+      box.querySelectorAll('.files li').forEach(li => { li.onclick = async () => {
+        box.querySelectorAll('.files li').forEach(x => x.classList.toggle('sel', x === li));
+        const f = c.files[+li.dataset.i];
+        try { const { diff } = await api('GET', `/api/sessions/${active}/git/commit/${h}?path=${encodeURIComponent(f.path)}`); $('#commitDiff').innerHTML = diffHtml(f.path, diff); }
+        catch (e) { $('#commitDiff').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+      }; });
+    } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  }
+
+  // ---------------------------------------------------------------- branches
+  async function renderBranches(el) {
+    el.innerHTML = `<div class="gitTop">${gitHeadHtml(gitState)}</div><div class="gBranches"><p class="hint">${t('Chargement…')}</p></div>`;
+    bindGitHead(el);
+    const id = active;
+    if (!branchState || branchState.id !== id) { try { branchState = { id, ...(await api('GET', `/api/sessions/${id}/git/branches`)) }; } catch (e) { el.querySelector('.gBranches').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } }
+    if (id !== active || gitView !== 'branches') return;
+    const b = branchState, box = el.querySelector('.gBranches');
+    const q = (LS.get('csm.branchFilter', '') || '').toLowerCase();
+    const hit = x => !q || x.name.toLowerCase().includes(q);
+    box.innerHTML = `
+      <div class="gbNew"><input id="branchFilter" placeholder="${t('Chercher ou nommer une branche')}" spellcheck="false" value="${esc(q)}">
+        <button data-act="newbranch" title="${t('Créer cette branche depuis')} ${esc(b.current)}">+ ${t('Créer')}</button></div>
+      ${gitState.files.length ? `<p class="hint">⚠ ${gitState.files.length} ${t('modification(s) non committée(s) : git refuse de changer de branche si elles gênent (rien n’est perdu).')}</p>` : ''}
+      <h4>${t('Locales')}</h4>
+      <ul class="gbList">${b.local.filter(hit).map(x => `<li class="${x.current ? 'cur' : ''}" data-b="${esc(x.name)}">
+        <span class="gbName">${x.current ? '● ' : ''}${esc(x.name)}</span>
+        <span class="gbMeta">${x.upstream ? (x.gone ? t('distante supprimée') : `${x.ahead ? '↑' + x.ahead + ' ' : ''}${x.behind ? '↓' + x.behind + ' ' : ''}${esc(x.upstream)}`) : t('locale')} · ${ago(x.t)}</span>
+        ${x.current ? '' : `<button data-act="switch">${t('Basculer')}</button>`}</li>`).join('') || `<li class="hint">${t('Aucune')}</li>`}</ul>
+      ${b.remote.length ? `<h4>${t('Distantes')}</h4><ul class="gbList">${b.remote.filter(hit).slice(0, 200).map(x => `<li data-b="${esc(x.name)}" data-remote="1">
+        <span class="gbName">${esc(x.name)}</span><span class="gbMeta">${ago(x.t)}</span><button data-act="switch">${t('Suivre')}</button></li>`).join('')}</ul>` : ''}`;
+    const f = box.querySelector('#branchFilter');
+    f.oninput = () => { LS.set('csm.branchFilter', f.value); renderBranches(el).then(() => { const n = $('#branchFilter'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); };
+    box.querySelector('[data-act=newbranch]').onclick = () => checkout({ branch: f.value.trim(), create: true });
+    box.querySelectorAll('.gbList [data-act=switch]').forEach(btn => { const li = btn.closest('li'); btn.onclick = () => checkout({ branch: li.dataset.b, remote: !!li.dataset.remote }); });
+  }
+  async function checkout(o) {
+    if (!o.branch) { toast(t('Nom de branche vide'), true); $('#branchFilter')?.focus(); return; }
+    try {
+      const r = await api('POST', `/api/sessions/${active}/git/checkout`, o);
+      toast(`${t('Branche')} ${r.branch || o.branch}`);
+      LS.set('csm.branchFilter', ''); branchState = null; logState = null;
+      await loadChanges(); renderChanges();
+    } catch (e) { toast(e.message, true); }
+  }
+
+  const diffHtml = (p, diff) => `<div class="dfile">${esc(p)}</div><pre>${diff.split('\n').map(l => {
+    const c = l.startsWith('+++') || l.startsWith('---') || l.startsWith('diff ') || l.startsWith('index ') ? 'dh' : l.startsWith('@@') ? 'dat' : l.startsWith('+') ? 'dadd' : l.startsWith('-') ? 'ddel' : '';
+    return `<span class="${c}">${esc(l)}</span>`;
+  }).join('\n') || t('(fichier binaire ou vide)')}</pre>`;
   async function showDiff(p, keep) {
     selFile = p;
     if (!keep) $('#tab-changes').querySelectorAll('.files li').forEach(li => li.classList.toggle('sel', gitState.files[+li.dataset.i].path === p));
     const box = $('#diffView'); if (!box) return;
     try {
       const { diff } = await api('GET', `/api/sessions/${active}/git/diff?path=${encodeURIComponent(p)}`);
-      box.innerHTML = `<div class="dfile">${esc(p)}</div><pre>${diff.split('\n').map(l => {
-        const c = l.startsWith('+++') || l.startsWith('---') || l.startsWith('diff ') || l.startsWith('index ') ? 'dh' : l.startsWith('@@') ? 'dat' : l.startsWith('+') ? 'dadd' : l.startsWith('-') ? 'ddel' : '';
-        return `<span class="${c}">${esc(l)}</span>`;
-      }).join('\n') || t('(fichier binaire ou vide)')}</pre>`;
+      box.innerHTML = diffHtml(p, diff);
     } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   }
 
@@ -114,7 +266,18 @@
     catch (e) { toast(e.message, true); }
   }
 
-  function suggest() {
+  // message écrit par Claude (Haiku) d'après le diff ; repli : résumé des fichiers touchés
+  async function suggest() {
+    const btn = $('#tab-changes [data-act=suggest]'), box = $('#commitMsg');
+    if (btn) { btn.disabled = true; btn.textContent = t('Claude écrit…'); }
+    try {
+      const { message } = await api('POST', `/api/sessions/${active}/git/message`, { lang: LANG });
+      if (message && $('#commitMsg') === box) { box.value = message; box.focus(); return; }
+    } catch (e) { toast(e.message, true); }
+    finally { if (btn?.isConnected) { btn.disabled = false; btn.textContent = '✨ ' + t('Proposer un message'); } }
+    suggestLocal();
+  }
+  function suggestLocal() {
     const files = gitState.files;
     const add = files.filter(f => f.index === '?' || f.state === 'ajouté').map(f => f.path.split('/').pop());
     const del = files.filter(f => f.state === 'supprimé').map(f => f.path.split('/').pop());
@@ -130,7 +293,7 @@
 
   async function commit() {
     const msg = $('#commitMsg').value.trim();
-    if (!msg) { suggest(); return; }
+    if (!msg) { suggest().catch(() => { }); return; }
     busy = true;
     try { await api('POST', `/api/sessions/${active}/git/commit`, { message: msg, all: true }); toast(t('Commit créé')); selFile = null; loadChanges().catch(() => { }); }
     catch (e) { toast(e.message, true); } finally { busy = false; }
