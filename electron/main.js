@@ -26,6 +26,9 @@ const READY_MS = Number(process.env.CSM_READY_WATCH_MS) || 25000; // délai avan
 const READY_MAX = Number(process.env.CSM_READY_MAX_MS) || 180e3;   // page qui tourne mais attend encore : recréée au-delà
 // --hidden : démarrage de session ; hidden-once : relance après une mise à jour installée pendant que la fenêtre était cachée
 const HIDDEN_ONCE = path.join(DATA, 'start-hidden-once');
+// mise à jour installée seule pendant que la fenêtre était derrière une autre app : elle revient sans prendre le focus
+const INACTIVE_ONCE = path.join(DATA, 'start-inactive-once');
+const START_INACTIVE = (() => { try { fs.unlinkSync(INACTIVE_ONCE); return true; } catch { return false; } })();
 const START_HIDDEN = process.argv.includes('--hidden') || (() => { try { fs.unlinkSync(HIDDEN_ONCE); return true; } catch { return false; } })();
 
 app.setName('Claude Sessions');
@@ -190,6 +193,8 @@ function watchServer() {
 }
 
 const windowAway = () => !win || win.isDestroyed() || !win.isVisible() || win.isMinimized();
+// en arrière-plan : réduite, cachée, ou derrière une autre app (sans le focus) — l'utilisateur fait autre chose
+const inBackground = () => windowAway() || !win.isFocused();
 
 // Arrêt propre : le serveur mémorise les sessions ouvertes et fait une dernière synchro (≤ 12 s) avant de sortir.
 // Demandé par /api/shutdown (sous Windows, process.kill termine le processus net, sans synchro) ; serveur
@@ -264,7 +269,7 @@ function createWindow({ hidden = false } = {}) {
   });
   win.webContents.on('will-attach-webview', e => e.preventDefault());
 
-  win.once('ready-to-show', () => { if (process.env.CSM_HIDE_WINDOW || hidden) return; if (!START_HIDDEN || win.__forceShow) win.show(); }); // CSM_HIDE_WINDOW : tests automatiques, rien à l'écran
+  win.once('ready-to-show', () => { if (process.env.CSM_HIDE_WINDOW || hidden) return; if (!START_HIDDEN || win.__forceShow) { if (START_INACTIVE && !win.__forceShow) win.showInactive(); else win.show(); } }); // CSM_HIDE_WINDOW : tests automatiques, rien à l'écran
   win.on('close', e => {
     saveState();
     if (quitting) return;
@@ -724,12 +729,12 @@ app.whenReady().then(async () => {
 function setupUpdates() {
   return require('./updater')({
     enabled: async () => ((await serverGet('/api/settings')) || {}).autoUpdate !== false,
-    // redémarrage automatique : réglage actif, aucune session au travail, et fenêtre réduite / cachée
-    // en arrière-plan ou ordinateur inactif depuis 5 min
+    // redémarrage automatique : réglage actif, aucune session au travail, et fenêtre en arrière-plan (réduite,
+    // cachée ou derrière une autre app) ou ordinateur inactif depuis 5 min
     canRestart: async () => {
       const why = await (async () => {
         if (((await serverGet('/api/settings')) || {}).autoRestart === false) return 'réglage désactivé';
-        if (!windowAway() && powerMonitor.getSystemIdleTime() < 300) return 'fenêtre au premier plan et ordinateur utilisé';
+        if (!inBackground() && powerMonitor.getSystemIdleTime() < 300) return 'fenêtre au premier plan et ordinateur utilisé';
         const list = await serverGet('/api/sessions');
         if (!Array.isArray(list)) return 'serveur local injoignable';
         const busy = list.filter(s => s.alive && s.status === 'working');
@@ -740,7 +745,7 @@ function setupUpdates() {
     },
     beforeInstall: async ({ auto } = {}) => {
       // installée en arrière-plan : l'app revient cachée, sans passer devant ce que tu fais
-      if (auto && windowAway()) { try { fs.writeFileSync(HIDDEN_ONCE, '1'); } catch { } }
+      if (auto && windowAway()) { try { fs.writeFileSync(HIDDEN_ONCE, '1'); } catch { } } else if (auto && inBackground()) { try { fs.writeFileSync(INACTIVE_ONCE, '1'); } catch { } }
       let pid = 0; try { pid = Number(fs.readFileSync(path.join(DATA, 'server.pid'), 'utf8')); } catch { }
       await stopServer();
       // 3.95.2 : port libéré ne veut pas dire processus fini ; sous Windows, un serveur encore en train de sortir (ses
