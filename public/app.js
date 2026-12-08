@@ -1086,10 +1086,13 @@ function showMenu(items, x, y) {
     b.onclick = () => { hideMenu(); fn(); };
     menu.appendChild(b);
   }
+  // barre de titre intégrée (Windows) : les boutons de la fenêtre restent par-dessus la page ; le menu commence en dessous
+  const top = document.body.classList.contains('winTitle') ? 40 : 4;
+  menu.style.maxHeight = `${innerHeight - top - 6}px`;
   if (!menu.matches(':popover-open')) menu.showPopover();
   const r = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 6))}px`;
-  menu.style.top = `${Math.max(4, Math.min(y, innerHeight - r.height - 6))}px`;
+  menu.style.top = `${Math.max(top, Math.min(y, innerHeight - r.height - 6))}px`;
 }
 function hideMenu() { const m = $('#ctx'); if (m.matches(':popover-open')) m.hidePopover(); }
 $('#ctx').addEventListener('keydown', e => {
