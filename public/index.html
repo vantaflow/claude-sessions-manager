@@ -715,6 +715,8 @@
           <h3>Mémoire IA</h3>
             <label class="check"><input type="checkbox" data-set="memoryAI"> <span><b>Mémoire IA (recommandé)</b><small class="setHint">À la fin de chaque session, Haiku écrit un résumé fiable (sujet, état réel, prochaine étape) et retient les décisions, corrections et choses à faire. La session suivante du dossier le reçoit, et Claude peut chercher dans toute la mémoire. Coût : une petite part de ton quota, une fois par session.</small></span></label>
             <p class="hint" id="memAiState"></p>
+            <label class="check"><input type="checkbox" data-set="memorySemantic"> <span><b>Recherche par le sens</b><small class="setHint">La recherche dans la mémoire trouve aussi ce qui est dit autrement ou dans une autre langue (« démarrage lent » trouve « slow startup »). Modèle local téléchargé une fois (128 Mo une fois réduit), calcul sur cette machine : rien n'est envoyé.</small></span></label>
+            <p class="hint" id="memSemState"></p>
             <p class="hint" id="memClaudeMem" hidden>claude-mem reste actif dans Claude Code lancé hors de l'app (console, terminal). Dans les sessions de l'app, il est coupé : la mémoire IA le remplace.</p>
             <p class="hint" id="memSuggest" hidden><span>Tes autres machines utilisent claude-mem.</span> <button type="button" id="memSuggestBtn">Installer et utiliser claude-mem</button></p>
             <p class="hint" id="memEngineInfo">Seulement pour les sessions lancées par l'app. Avec la synchro, la mémoire est partagée chiffrée entre tes machines.</p>

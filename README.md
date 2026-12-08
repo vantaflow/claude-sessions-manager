@@ -8,7 +8,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ### Nouveautés
 
-- **Outils de dev fournis** (3.103) : actionlint, shellcheck, oxlint, hyperfine, delta, just et typos installés et tenus à jour par CSM sur macOS et Windows ; chaque session sait qu'elle peut s'en servir. Mémoire : nom de la session dans les recherches.
+- **Outils de dev fournis, recherche par le sens** (3.103 – 3.105) : actionlint, shellcheck, oxlint, hyperfine, delta, just et typos installés et tenus à jour par CSM sur macOS et Windows ; chaque session sait qu'elle peut s'en servir. Mémoire : recherche par le sens (modèle local, rien n'est envoyé) et nom de la session dans les recherches.
 - **Coffre sans relancer** (3.102) : un secret ajouté se charge dans les sessions ouvertes (commande `/coffre` ou bouton du Coffre).
 - **Party mode** (3.100 – 3.101) : Claude et Mistral débattent d'un sujet sur ton dossier, synthèse neutre ; débats dans la liste des sessions, « Débattre de… » depuis une session ([§ 8](#party-mode--faire-débattre-claude-et-mistral)).
 - **Version native Windows** (aperçu, 3.99) : un seul exécutable publié avec chaque release, mêmes sessions que l'app.

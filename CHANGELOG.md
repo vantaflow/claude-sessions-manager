@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.105.0] — 2026-12-08
+### Ajouté
+- Mémoire : recherche par le sens. Chaque fiche et chaque observation a un vecteur calculé sur la machine par un petit modèle multilingue (potion-multilingual-128M, licence MIT, version figée et empreintes vérifiées ; téléchargé une fois, gardé réduit à 128 Mo). `chercher` trouve aussi ce qui est dit autrement ou dans une autre langue (« slow startup telemetry » trouve « démarrage bloqué »). Rien n'est envoyé : chaque machine indexe les fiches synchronisées. Indexation de 20 000 fiches en une dizaine de secondes, dans un fil à part arrêté après 2 min sans travail ; recherche en 20 ms environ. Réglage « Recherche par le sens » (Réglages › Mémoire, actif par défaut), avec l'état de l'index.
+### Modifié
+- Mémoire : recherche par mots plus tolérante (classement BM25) : pluriels et terminaisons courantes, une fiche qui n'a qu'une partie des mots remonte quand même (après celles qui les ont tous), début d'un mot plus long (« tuntrust » trouve « TunTrustApi »), nom de la session cherchable. Les deux recherches sont combinées.
+
 ## [3.104.1] — 2026-12-08
 ### Corrigé
 - Mise à jour automatique : une fenêtre restée derrière une autre app compte comme en arrière-plan (avant, il fallait la réduire ou la cacher, ou laisser l'ordinateur inactif 5 min : une version prête pouvait attendre indéfiniment) ; après l'installation, la fenêtre revient sans prendre le focus.
