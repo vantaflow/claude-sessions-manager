@@ -2,7 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.105.0] — 2026-12-08
+## [3.106.0] — 2026-12-08
+Reprend la 3.105.0 (non publiée : une recherche faite seulement de mots vides, comme « sans », renvoyait toutes les fiches ; corrigé).
+### Ajouté
+- Panneau Modifications (dossiers dans un dépôt git) : onglets Fichiers, Historique et Branches. Historique en graphe (branches, fusions, étiquettes de branches et de tags) ; au clic, message, fichiers et diff de chaque fichier du commit. Branches : chercher, basculer, créer, suivre une branche distante (refusé tant que Claude travaille dans la session ; git refuse si des modifications non committées gênent, rien n'est perdu). Récupérer, tirer (avance rapide) et pousser (suivi posé au premier envoi). « Proposer un message » : message de commit écrit par Claude (Haiku) d'après le diff.
+- Hébergeur du dépôt, GitHub ou Azure DevOps (reconnu à l'adresse du remote) : lien vers la branche, état de la CI du dernier commit poussé (checks GitHub, pipelines Azure), pull request de la branche, et création d'une pull request (titre et description proposés par Claude, brouillon possible). Identifiants : PAT Azure DevOps du coffre, jeton GitHub (gh ou GH_TOKEN) ; jamais pour une session partagée avec un contact.
+
+## [3.105.0] — 2026-12-08 (non publiée)
 ### Ajouté
 - Mémoire : recherche par le sens. Chaque fiche et chaque observation a un vecteur calculé sur la machine par un petit modèle multilingue (potion-multilingual-128M, licence MIT, version figée et empreintes vérifiées ; téléchargé une fois, gardé réduit à 128 Mo). `chercher` trouve aussi ce qui est dit autrement ou dans une autre langue (« slow startup telemetry » trouve « démarrage bloqué »). Rien n'est envoyé : chaque machine indexe les fiches synchronisées. Indexation de 20 000 fiches en une dizaine de secondes, dans un fil à part arrêté après 2 min sans travail ; recherche en 20 ms environ. Réglage « Recherche par le sens » (Réglages › Mémoire, actif par défaut), avec l'état de l'index.
 ### Modifié
