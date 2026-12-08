@@ -125,6 +125,9 @@
     try { await withOverwrite(o => api('POST', '/api/vault', { ...body, ...o })); $('#vaultValue').value = ''; $('#vaultName').value = ''; toast(t('Ajouté au coffre')); } catch (e) { return err(e); }
     load().catch(() => { });
   };
+  $('#vaultLoad').onclick = async () => {
+    try { const r = await api('POST', '/api/vault/load-sessions'); toast(r.sessions ? t('Coffre chargé dans {n} session(s) ouverte(s)').replace('{n}', r.sessions) : t('Aucune session ouverte à charger')); } catch (e) { err(e); }
+  };
   const F = window.csmFeatures || (window.csmFeatures = {});
   F.openVault = () => { if (!dlg.open) dlg.showModal(); load().catch(() => { }); };
   $('#btnVault')?.addEventListener('click', () => F.openVault());
