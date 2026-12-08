@@ -3647,6 +3647,68 @@ test('git : historique (graphe), détail d’un commit, branches, changer et cr�
   } finally { await api('DELETE', `/api/sessions/${S.id}`); }
 });
 
+test('git : hébergeur GitHub et Azure DevOps (page, pull requests, CI, création d’une PR avec le PAT du coffre)', async () => {
+  const seen = [];
+  const reply = (r, o, code = 200) => { r.writeHead(code, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
+  const gh = http.createServer((q, r) => {
+    seen.push('gh ' + q.method + ' ' + q.url);
+    if (q.url === '/repos/o/r') return reply(r, { html_url: 'https://github.com/o/r', default_branch: 'main' });
+    if (q.url.startsWith('/repos/o/r/pulls?')) return reply(r, /head=o%3Afeat%2Fx/.test(q.url) ? [{ number: 7, title: 'Ajoute x', html_url: 'https://github.com/o/r/pull/7', state: 'open', draft: false, user: { login: 'moi' }, base: { ref: 'main' } }] : []);
+    if (/^\/repos\/o\/r\/commits\/[0-9a-f]{40}\/check-runs/.test(q.url)) return reply(r, { check_runs: [{ name: 'tests', status: 'completed', conclusion: 'failure', html_url: 'https://github.com/o/r/runs/1' }, { name: 'lint', status: 'completed', conclusion: 'success' }] });
+    if (q.method === 'POST') return reply(r, { message: 'non' }, 401);
+    reply(r, { message: 'Not Found' }, 404);
+  });
+  const az = http.createServer((q, r) => {
+    const pat = Buffer.from(String(q.headers.authorization || '').replace(/^Basic /, ''), 'base64').toString().slice(1);
+    seen.push('az ' + q.method + ' ' + q.url.split('?')[0] + ' ' + pat);
+    if (pat !== 'pat-hebergeur') return reply(r, {}, 401);
+    if (q.url.includes('/_apis/connectionData')) return reply(r, { authenticatedUser: { id: '3f2a9c1e-0000-4000-8000-000000000002', descriptor: 'Microsoft.IdentityModel.Claims.ClaimsIdentity;y' } });
+    if (q.url.startsWith('/Org/Proj/_apis/git/repositories/Depot?')) return reply(r, { id: 'r1', name: 'Depot', webUrl: 'https://dev.azure.com/Org/Proj/_git/Depot', defaultBranch: 'refs/heads/main' });
+    if (q.url.startsWith('/Org/Proj/_apis/git/repositories/r1/pullrequests') && q.method === 'GET') return reply(r, { value: [] });
+    if (q.url.startsWith('/Org/Proj/_apis/git/repositories/r1/pullrequests') && q.method === 'POST') {
+      let b = ''; q.on('data', c => { b += c; }); q.on('end', () => { seen.push('az pr ' + b); reply(r, { pullRequestId: 42 }); }); return;
+    }
+    if (q.url.startsWith('/Org/Proj/_apis/build/builds?')) return reply(r, { value: [{ id: 9, buildNumber: '20261208.1', status: 'inProgress', definition: { name: 'CI' }, _links: { web: { href: 'https://dev.azure.com/Org/Proj/_build/results?buildId=9' } } }] });
+    reply(r, {}, 404);
+  });
+  await new Promise(ok => gh.listen(PORT + 3, '127.0.0.1', ok));
+  await new Promise(ok => az.listen(PORT + 7, '127.0.0.1', ok));
+  const mk = (name, url) => {
+    const repo = path.join(TMP, name); fs.mkdirSync(repo);
+    const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
+    g('init', '-q', '-b', 'main'); g('remote', 'add', 'origin', url);
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'a\n'); g('add', '.'); g('commit', '-qm', 'init');
+    g('switch', '-q', '-c', 'feat/x'); g('update-ref', 'refs/remotes/origin/feat/x', 'HEAD'); g('branch', '-q', '--set-upstream-to=origin/feat/x');
+    return repo;
+  };
+  const A = await api('POST', '/api/sessions', { cwd: mk('hote-github', 'https://github.com/o/r.git'), name: 'hote-gh' });
+  const B = await api('POST', '/api/sessions', { cwd: mk('hote-azure', 'https://dev.azure.com/Org/Proj/_git/Depot'), name: 'hote-az' });
+  const N = await api('POST', '/api/sessions', { cwd: mk('hote-aucun', 'https://exemple.org/x.git'), name: 'hote-aucun' });
+  let pat;
+  try {
+    const h = await api('GET', `/api/sessions/${A.id}/git/host`);
+    assert.equal(h.kind, 'github'); assert.equal(h.defaultBranch, 'main'); assert.equal(h.pushed, true); assert.equal(h.canWrite, false, 'sans jeton : lecture seule');
+    assert.deepEqual(h.prs.map(p => [p.id, p.state]), [[7, 'open']]);
+    assert.equal(h.ci.state, 'failure'); assert.equal(h.ci.detail, 'tests');
+    assert.equal((await req('POST', `/api/sessions/${A.id}/git/pr`, { title: 'X', target: 'main' })).status, 403, 'création refusée sans jeton GitHub');
+    assert.equal((await api('GET', `/api/sessions/${N.id}/git/host`)).kind, null, 'hébergeur inconnu : rien');
+    // Azure DevOps : sans PAT, refus clair ; avec le PAT du coffre, lecture et création
+    assert.match((await req('GET', `/api/sessions/${B.id}/git/host`)).body.error, /PAT/);
+    pat = await api('POST', '/api/vault', { name: 'PAT hébergeur', kind: 'azure-pat', value: 'pat-hebergeur', targets: {}, isDefault: true });
+    const z = await api('GET', `/api/sessions/${B.id}/git/host?fresh=1`);
+    assert.equal(z.kind, 'azure'); assert.equal(z.defaultBranch, 'main'); assert.equal(z.ci.state, 'pending'); assert.deepEqual(z.prs, []);
+    assert.equal((await req('POST', `/api/sessions/${B.id}/git/pr`, { title: 'Titre', target: 'feat/x' })).status, 400, 'cible = branche actuelle : refusé');
+    const pr = await api('POST', `/api/sessions/${B.id}/git/pr`, { title: 'Ajoute x', body: 'Détail', target: 'main', draft: true });
+    assert.equal(pr.id, 42); assert.equal(pr.url, 'https://dev.azure.com/Org/Proj/_git/Depot/pullrequest/42');
+    const sent = JSON.parse(seen.find(x => x.startsWith('az pr ')).slice(6));
+    assert.deepEqual(sent, { sourceRefName: 'refs/heads/feat/x', targetRefName: 'refs/heads/main', title: 'Ajoute x', description: 'Détail', isDraft: true });
+  } finally {
+    if (pat) await req('DELETE', `/api/vault/${pat.id}`);
+    for (const x of [A, B, N]) await api('DELETE', `/api/sessions/${x.id}`);
+    gh.close(); az.close();
+  }
+});
+
 test('audit : git « annuler » — fichier ajouté supprimé, renommage défait, rien d’autre dé-indexé', async () => {
   const repo = path.join(TMP, 'repo-discard');
   fs.mkdirSync(repo);

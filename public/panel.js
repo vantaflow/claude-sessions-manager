@@ -7,7 +7,7 @@
   let open = LS.get('csm.panelOpen', false);
   let gitState = null, selFile = null, busy = false;
   let gitView = LS.get('csm.gitView', 'files'); // Modifications : files | log | branches (3.106)
-  let logState = null, selCommit = null, branchState = null;
+  let logState = null, selCommit = null, branchState = null, hostState = null, prForm = false;
 
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' k' : String(n || 0);
@@ -55,7 +55,8 @@
     $('#btnChanges').title = $('#changesCount').textContent + ' (Ctrl+Alt+G)';
     $('#btnChanges').classList.toggle('has', n > 0);
     // historique et branches : pas redessinés par l'actualisation périodique (sélection et défilement gardés)
-    if (open && tab === 'changes') { if (gitView === 'files' || !gitState?.repo) renderChanges(); else renderGitHead(); }
+    // formulaire de pull request ouvert : rien n'est redessiné (saisie gardée)
+    if (open && tab === 'changes' && !prForm) { if (gitView === 'files' || !gitState?.repo) renderChanges(); else renderGitHead(); }
   }
 
   // en-tête : branche (clic : liste des branches), avance / retard, récupérer / tirer / pousser, onglets
@@ -72,11 +73,58 @@
         <button class="icon" data-act="refresh" title="${t('Actualiser')}">⟳</button>
       </div>
       <div class="gitTabs">${tabs.map(([k, l]) => `<button data-view="${k}" class="${gitView === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+      <div class="hostBar">${hostHtml()}</div>
       ${s?.worktree ? `<div class="wtInfo">${t('Worktree dédié')} · ${t('base')} <b>${esc(s.worktree.base)}</b>
         <button data-act="merge">${t('Fusionner dans')} ${esc(s.worktree.base)}</button></div>` : ''}`;
   }
+  // ---------------------------------------------------------------- hébergeur (GitHub / Azure DevOps, lib/githost.js)
+  const CI = { success: ['ok', 'CI réussie'], failure: ['bad', 'CI en échec'], pending: ['run', 'CI en cours'], warning: ['warn', 'CI partiellement réussie'] };
+  const PRS = { open: 'ouverte', merged: 'fusionnée', closed: 'fermée' };
+  function hostHtml() {
+    const h = hostState;
+    if (!h || h.id !== active) return '';
+    if (h.error) return `<span class="hint" title="${esc(h.error)}">⚠ ${esc(h.error.length > 90 ? h.error.slice(0, 90) + '…' : h.error)}</span>`;
+    if (!h.kind) return '';
+    const host = h.kind === 'github' ? 'GitHub' : 'Azure DevOps';
+    const pr = h.prs.find(p => p.state === 'open') || h.prs[0];
+    const ci = h.ci && CI[h.ci.state];
+    return `<a class="hostLink" href="${esc(h.branchUrl || h.web)}" target="_blank" rel="noopener" title="${esc(h.name)}">${host} ↗</a>
+      ${ci ? `<a class="ciBadge ${ci[0]}" href="${esc(h.ci.url || h.web)}" target="_blank" rel="noopener" title="${esc(h.ci.name)} ${esc(h.ci.detail || '')}">● ${t(ci[1])}</a>` : ''}
+      ${pr ? `<a class="prLink ${pr.state}" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${esc(pr.author)} → ${esc(pr.target)}">PR #${pr.id} ${pr.draft ? t('brouillon') : t(PRS[pr.state] || pr.state)}</a>` : ''}
+      ${!pr || pr.state !== 'open' ? (h.branch === h.defaultBranch ? '' : h.pushed ? `<button data-act="newpr">${t('Créer une pull request')}</button>` : `<span class="hint">${t('Pousse la branche pour ouvrir une pull request')}</span>`) : ''}
+      ${prForm ? `<div class="prForm">
+        <label>${t('Vers')} <input id="prTarget" value="${esc(h.defaultBranch || '')}" spellcheck="false"></label>
+        <input id="prTitle" placeholder="${t('Titre')}" spellcheck="false">
+        <textarea id="prBody" rows="5" placeholder="${t('Description (Markdown)')}"></textarea>
+        <div class="row"><button data-act="prtext">✨ ${t('Proposer')}</button><label class="check"><input type="checkbox" id="prDraft"> ${t('Brouillon')}</label><span class="spacer"></span>
+          <button data-act="prcancel">${t('Annuler')}</button><button class="primary" data-act="prcreate">${t('Créer')}</button></div></div>` : ''}`;
+  }
+  async function loadHost(fresh) {
+    const id = active;
+    try { hostState = { id, ...(await api('GET', `/api/sessions/${id}/git/host${fresh ? '?fresh=1' : ''}`)) }; } catch (e) { hostState = { id, error: e.message }; }
+    if (id === active) renderHostBar();
+  }
+  function renderHostBar() {
+    const bar = $('#tab-changes .hostBar'); if (!bar) return;
+    bar.innerHTML = hostHtml();
+    bar.querySelector('[data-act=newpr]')?.addEventListener('click', () => { prForm = true; renderHostBar(); $('#prTitle')?.focus(); });
+    bar.querySelector('[data-act=prcancel]')?.addEventListener('click', () => { prForm = false; renderHostBar(); });
+    bar.querySelector('[data-act=prtext]')?.addEventListener('click', async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = t('Claude écrit…');
+      try { const r = await api('POST', `/api/sessions/${active}/git/pr-text`, { target: $('#prTarget').value.trim(), lang: LANG }); $('#prTitle').value = r.title; $('#prBody').value = r.body; }
+      catch (err) { toast(err.message, true); } finally { if (b.isConnected) { b.disabled = false; b.textContent = '✨ ' + t('Proposer'); } }
+    });
+    bar.querySelector('[data-act=prcreate]')?.addEventListener('click', async () => {
+      try {
+        const r = await api('POST', `/api/sessions/${active}/git/pr`, { title: $('#prTitle').value, body: $('#prBody').value, target: $('#prTarget').value.trim(), draft: $('#prDraft').checked });
+        prForm = false; toast(`${t('Pull request créée')} : #${r.id}`); loadHost(true).catch(() => { });
+      } catch (err) { toast(err.message, true); }
+    });
+  }
+
   function bindGitHead(el) {
-    el.querySelector('[data-act=refresh]').onclick = () => { logState = null; branchState = null; loadChanges().then(() => gitView !== 'files' && renderChanges()).catch(() => { }); };
+    if (!hostState || hostState.id !== active) loadHost().catch(() => { }); else renderHostBar();
+    el.querySelector('[data-act=refresh]').onclick = () => { logState = null; branchState = null; loadHost(true).catch(() => { }); loadChanges().then(() => gitView !== 'files' && renderChanges()).catch(() => { }); };
     el.querySelector('[data-act=branches]').onclick = () => setGitView('branches');
     for (const a of ['fetch', 'pull', 'push']) el.querySelector(`[data-act=${a}]`).onclick = () => gitSync(a);
     el.querySelectorAll('.gitTabs [data-view]').forEach(b => { b.onclick = () => setGitView(b.dataset.view); });
@@ -90,7 +138,7 @@
   async function gitSync(act) {
     if (act === 'push' && !confirm(`${t('Pousser la branche')} ${gitState.branch} ?`)) return;
     toast(t({ fetch: 'Récupération…', pull: 'Tirage…', push: 'Envoi…' }[act]));
-    try { const r = await api('POST', `/api/sessions/${active}/git/${act}`); toast(r.out || t('Fait')); logState = null; branchState = null; await loadChanges(); if (gitView !== 'files') renderChanges(); }
+    try { const r = await api('POST', `/api/sessions/${active}/git/${act}`); toast(r.out || t('Fait')); logState = null; branchState = null; hostState = null; await loadChanges(); if (gitView !== 'files') renderChanges(); }
     catch (e) { toast(e.message, true); }
   }
 
@@ -241,7 +289,7 @@ ${c.h.slice(0, 10)}">
     try {
       const r = await api('POST', `/api/sessions/${active}/git/checkout`, o);
       toast(`${t('Branche')} ${r.branch || o.branch}`);
-      LS.set('csm.branchFilter', ''); branchState = null; logState = null;
+      LS.set('csm.branchFilter', ''); branchState = null; logState = null; hostState = null; prForm = false;
       await loadChanges(); renderChanges();
     } catch (e) { toast(e.message, true); }
   }
