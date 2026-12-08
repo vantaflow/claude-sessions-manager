@@ -148,7 +148,8 @@ async function prompt(text) {
   // session d'un type d'extension : consignes reçues (--append-system-prompt) et vue écrite dans CSM_VIEW_FILE
   // variables de couleur reçues (3.94.1 : jamais NO_COLOR, même si le serveur en a hérité)
   // long collage (3.94.1) : longueur reçue, et texte intact (rien de perdu ni de mélangé)
-  if (/COLLAGE-LONG/.test(k)) { const want = 'COLLAGE-LONG ' + 'abcdefghij'.repeat(2000) + ' FIN'; out(`\r\nLONGUEUR:${text.length}|INTACT:${text.includes(want) ? 'oui' : 'non'}\r\n`); }
+  // (aussi pour tout texte très long : si le début du collage est perdu, le test montre ce qui est arrivé)
+  if (/COLLAGE-LONG/.test(k) || text.length > 10000) { const want = 'COLLAGE-LONG ' + 'abcdefghij'.repeat(2000) + ' FIN'; out(`\r\nLONGUEUR:${text.length}|INTACT:${text.includes(want) ? 'oui' : 'non'}|DEBUT:${JSON.stringify(text.slice(0, 24))}\r\n`); }
   if (/montre-couleurs/.test(k)) out(`\r\nCOULEURS:NO_COLOR=${process.env.NO_COLOR || '-'}|TERM=${process.env.TERM || '-'}|COLORTERM=${process.env.COLORTERM || '-'}\r\n`);
   if (/montre-consignes/.test(k)) out(`\r\nCONSIGNES:${(opt('--append-system-prompt') || '').split('\n')[0]}|VUE:${process.env.CSM_VIEW_FILE ? 'oui' : 'non'}\r\n`);
   if (/ecris-vue/.test(k) && process.env.CSM_VIEW_FILE) {
