@@ -6,132 +6,15 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ![Claude Sessions : sessions par groupe avec leur état, terminal de la session active, quotas en bas de la barre latérale](docs/img/app-dark.png)
 
-### Nouveautés (3.99.0)
+### Nouveautés
 
-- **3.99.3** : barre de la session plus lisible : le nom en entier d'abord (libellés des boutons retirés avant de le couper), type de session sous le nom, file d'attente à côté du statut.
-- **3.102.0** : coffre chargé dans une session sans la relancer (`/mcp__csm-memoire__charger-coffre`), formulaire du party mode.
-- **3.101.1** : coffre (valeurs courtes acceptées), noms de session sur 2 lignes, corrections d'affichage du party mode sous Windows.
-- **3.101.0** : débats du party mode dans la liste des sessions, « Débattre de… » depuis une session, mise en forme Markdown, détail Sonar au clic.
-- **3.100.0** : party mode, Claude et Mistral débattent d'un sujet sur ton dossier, synthèse neutre ; groupes visibles en barre réduite.
-- **3.99.53** : Ctrl+Entrée = « Envoyer maintenant », réponse aux sessions « à relire » depuis À traiter, sessions de CSM normal protégées de l'app native.
-- **3.99.52** : Windows plus fluide (hooks par curl, exclusions Defender proposées, barre de titre intégrée).
-- **3.99.51** : connexion à Claude expirée renouvelée toute seule.
-- **3.99.50** : « Mon compte » s'ouvre directement sur ton espace.
-- **3.99.49** : bouton « tout en bas » dans le terminal.
-- **3.99.48** : app native : démarrage rapide après une mise à jour (serveur préparé dès le téléchargement).
-- **3.99.47** : app native : plus de fausse « mise à jour du serveur ».
-- **3.99.46** : Sonar analyse le code écrit par Claude partout, avec ou sans git ; « rien à analyser » affiché tel quel.
-- **3.99.45** : app native : un moteur par copie (installée, portables, CSM normal), port libre, compte Claude séparé en option.
-- **3.99.44** : app native : flèches et Tab restent dans le terminal.
-- **3.99.43** : app native : met à jour le serveur elle-même quand il est plus ancien.
-- **3.99.42** : app native : bandeau de version du serveur plus clair (mettre à jour ou redémarrer).
-- **3.99.41** : publication réparée (test de synchro) ; reprend les 3.99.39 et 3.99.40.
-- **3.99.40** : app native : focus dans le terminal dès qu'on choisit une session.
-- **3.99.39** : ouverture toujours sur « En cours ».
-- **3.99.38** : app native : barre latérale compacte lisible (initiales, bouton de mise à jour).
-- **3.99.37** : app native : icône « accessible depuis l'app Claude » lisible dans la liste.
-- **3.99.36** : app native portable ou installable, tâches programmées et mémoire comme l'app web, menus et coffre revus, vide en bas du terminal corrigé.
-- **3.99.35** : app native : Réglages (éditeurs installés, RTK, Sonar, relance des sessions), Diagnostic et Journaux lisibles.
-- **3.99.34** : app native : fenêtre Skills et recherche comme l'app web, vérification de l'installation au premier lancement.
-- **3.99.33** : app native : bandeaux d'expiration de la connexion et de version du serveur, ligne de session comme l'app web.
-- **3.99.32** : app native : réglages appliqués en direct, Modèle › Lancer pré-remplit la nouvelle session, notification de plafond de quota.
-- **3.99.31** : app native : en-tête de session (file, quota, type d'extension), Skills et barre compacte, pastille de la barre des tâches.
-- **3.99.30** : app native : centre d'attention et Oui / Toujours / Non dans les panneaux comme l'app web.
-- **3.99.29** : app native : palette, bibliothèque de prompts (Insérer, Envoyer en file) et envoi à plusieurs sessions comme l'app web.
-- **3.99.28** : app native : panneau latéral ancré comme l'app web (Modifications, Chronologie, Consommation, Prompts, Mémoire), export de la conversation.
-- **3.99.27** : app native : liste des sessions comme l'app web (groupes repliables, sous-groupes, groupes vides, glisser-déposer, menus de groupe).
-- **3.99.26** : app native : menu du clic droit du terminal, copie remise en forme, glisser-déposer de fichiers, vignettes des pièces jointes.
-- **3.99.25** : app native : tous les raccourcis Ctrl+Alt de l'app web (aussi dans le terminal), zoom du terminal, disposition et filtre gardés.
-- **3.99.24** : app native : extensions, synchro, skills, verrouillage et notifications réparés et alignés sur l'app web.
-- **3.99.23** : app native : mises à jour téléchargées et installées toutes seules, comme l'app Electron.
-- **3.99.22** : app native : clic sur une adresse web du terminal = ouverte dans le navigateur.
-- **3.99.21** : app native : Ctrl+C copie la sélection du terminal.
-- **3.99.20** : app native : Ctrl+V colle aussi le texte.
-- **3.99.19** : app native : cartes de modèles sur toute la largeur, jamais une carte seule sur la dernière rangée.
-- **3.99.18** : app native : Nouvelle session avec les modèles en cartes (extensions comprises, champ du modèle), image collée affichée « [Image #1] », plus de pastilles rondes.
-- **3.99.17** : app native : serveur embarqué vérifié et relancé s'il ne démarre pas (sans l'app Electron) ; synchro sans blocage du serveur.
-- **3.99.16** : app native : menu de disposition à 4 choix avec icônes, dont « Deux l'une sous l'autre ».
-- **3.99.15** : app native : Ctrl+V colle vraiment les captures d'écran et fichiers ; bouton Affichage / Terminal en icône.
-- **3.99.14** : l'app native Windows a sa propre icône (fond orange), distincte de l'app Electron.
-- **3.99.13** : app native : boutons « Tout en haut » / « Tout en bas » à côté du terminal, connexion plus rapide et étape affichée.
-- **3.99.12** : Windows : coffre relu après un démarrage lent (« Vérifier » et secrets des sessions), lancement plus rapide (plus de PowerShell au démarrage) ; app native : mise à jour vérifiée toutes les heures, page À propos.
-- **3.99.11** : app native Windows plus rapide, Ctrl+V colle les captures d'écran, icône, titre calé à gauche, filtres au format de l'app web.
-- **3.99.10** : plus de trou entre un nom court et le chemin dans la barre ; captures à jour.
-- **3.99.9** : message signalé par les garde-fous du modèle : plus de bascule automatique vers un autre modèle dans les sessions CSM ; crayon retiré de la barre (celui de la liste suffit) ; CI deux fois plus rapide ; app native Windows à jour (barre compacte, 3.99.8).
-- **3.99.8** : statut et Sonar en icônes à droite de la barre (avant la disposition), chemin à droite du nom ; PAT par défaut donné à toutes les sessions (global) ; coffre : ajout en 3 champs (type cherché dans une liste, nom = variable sans espace, valeur) ; raccourci **Back-office ↗** avec le code TOTP déjà saisi.
-- **3.99.7** : plus de fenêtre d'erreur « Object has been destroyed » quand la fenêtre est recréée.
-- **3.99.6** : SONAR_TOKEN reçu du Mac posé sous Windows sans accord à donner (trousseau sans effet hors macOS), corrections SonarCloud ; inclut la 3.99.5, non publiée.
-- **3.99.5** (non publiée) : coffre mieux connu des sessions (liste des secrets qu'elles ont, sans valeur), outil `coffre` pour ranger un secret donné dans une session (synchronisé), Sonar (`SONAR_TOKEN`) dans les services.
-- **3.99.4** : barre d'une session compacte (disposition en une icône qui ouvre les 4 choix, outils en icônes, statut et Sonar en pastilles de la même famille).
-- **3.99.2** : depuis la page Mon compte, « Ouvrir » pilote la machine sans mot de passe (tu es déjà connecté avec ton code) ; le lien seul le demande toujours.
-- **3.99.1 : version native Windows (aperçu)**, publiée avec chaque release (`CSM-natif-Windows-x64-v….exe`) : un seul exécutable, rien à installer, mêmes sessions, réglages et synchro que l'app.
-- **Accès web créé depuis la page Mon compte** : pour chaque machine, « Créer l’accès web… » choisit le mot de passe depuis n’importe quel navigateur (il ne quitte pas la page, la clé part chiffrée par ton code de synchro). La machine l’installe si le pilotage à distance y est autorisé, et CSM le signale.
+- **Coffre sans relancer** (3.102) : un secret ajouté se charge dans les sessions ouvertes (`/mcp__csm-memoire__charger-coffre` ou bouton du Coffre).
+- **Party mode** (3.100 – 3.101) : Claude et Mistral débattent d'un sujet sur ton dossier, synthèse neutre ; débats dans la liste des sessions, « Débattre de… » depuis une session ([§ 8](#party-mode--faire-débattre-claude-et-mistral)).
+- **Version native Windows** (aperçu, 3.99) : un seul exécutable publié avec chaque release, mêmes sessions que l'app.
+- **Collaboration** (3.91 – 3.97) : contacts acceptés des deux côtés, sessions partagées, fichiers envoyés chiffrés ; page **Mon compte** et effacement à distance d'une machine perdue.
+- **Mémoire IA, coffre, pilotage à distance** (3.62 – 3.65) : résumé de chaque session, PAT et jetons gardés par le système, une machine pilotée depuis une autre.
 
-### Nouveautés (3.98.0)
-
-- **Réglages refaits** : 4 groupes dans la barre latérale (Préférences, Données et partage, Outils, Aide), des cartes avec une aide sous chaque réglage, les options rares repliées sous « Avancé », et une **recherche** en haut (« veille », « quota »…). Nouvelles pages **Sessions**, **Quotas**, **Qualité du code** ; **Bibliothèque** (modèles, prompts, extensions, tâches programmées) et **Maintenance** (export / import, diagnostic, journaux) en sous-onglets.
-- **3.98.8** : le bouton ⋯ d'une session ouvre le même menu que le clic droit.
-- **3.98.7** : carte Mémoire IA entière dans Réglages › Mémoire.
-- **3.98.6** : pastille Sonar jamais rognée, Windows compris.
-- **3.98.4** : pastille Sonar en icône radar (avec ✓ ou le nombre de problèmes).
-- **3.98.3** : la pastille Sonar n'est plus rognée dans une fenêtre étroite.
-- **3.98.2** : la fenêtre des réglages s'adapte à la hauteur de l'écran, la barre latérale s'affiche en entier sans défilement.
-- **3.98.1** : un message tapé ou envoyé par la file d'attente juste à la fin d'un tour n'est plus perdu quand la session se relance pour appliquer un réglage.
-
-### Nouveautés (3.97.0)
-
-- **Envoyer un fichier à un contact** (Réglages › Collaboration, bouton 📎 ou glisser-déposer sur sa fiche) : chiffré de bout en bout, déposé sur le serveur de synchro (24 h au plus, 100 Mo par fichier), proposé à ton contact qui l'**enregistre** (dans le dossier de sa session liée, ses Téléchargements ou ailleurs) ou le **refuse** ; rien n'arrive chez lui sans son accord, et l'empreinte du fichier est vérifiée. Claude peut aussi joindre un fichier de son projet à un message (« envoie le schéma à Karim ») ; un fichier hors du projet ou de secrets attend ton accord.
-
-### Nouveautés (3.96.0)
-
-- **Collaboration repensée** : contacts ajoutés par un **code court** et acceptés des deux côtés ; **Partager avec…** et **Demander de l'aide…** dans le menu de chaque session ; « demande à la session Front de Karim… » ; les sessions discutent seules et **seul le dangereux te revient** (messages et actions contrôlés) ; une session partagée n'accède jamais au coffre, à la mémoire de CSM ni à tes autres projets.
-- **Mon compte** dans Réglages › Collaboration, à côté de ton nom.
-- **3.96.1 et 3.96.2** : la pastille **Sonar** reste à droite du statut de la session, à la même taille que lui.
-- **3.96.3** : Windows, un serveur local arrêté est bien relancé par l'app (la surveillance le prenait pour un serveur figé).
-
-### Nouveautés (3.95.0)
-
-- **3.95.2** : Windows, une mise à jour qui ne s'installe pas ne fait plus refermer CSM en boucle au démarrage (échec noté dans update.log, nouvel essai limité) ; l'installeur attend la fin réelle du serveur local.
-- **3.95.1** : le menu « Amis » devient **Collaboration**, entièrement traduit en anglais ; la page Mon compte ouvre le CSM d'une machine pilotable directement dans le navigateur (bouton **Ouvrir**).
-- **Page Mon compte complétée** : détail de la place (conversations, configuration, mémoire, coffre), machines **renommées** ou **retirées de la liste**, étiquette « À mettre à jour », **liens d'accès web au pilotage** listés et **révocables**, **mes salons** (fermer), **export de l'activité** (CSV), **supprimer mon espace** (tout en ligne, code désactivé).
-- **Nouvelle machine signalée** : quand une machine rejoint ton espace de synchro, tes autres machines t'affichent une notification (même en « ne pas déranger »).
-
-### Nouveautés (3.94.0)
-
-- **3.94.1** : serveur local surveillé par l'app : s'il s'arrête (après une mise à jour par exemple), un bandeau « Serveur local injoignable » s'affiche, l'app le relance seule et les sessions et terminaux reviennent ; sa fin est désormais notée (`server.log`, `server-stderr.log`). Terminaux toujours en couleur, même quand le serveur a été relancé depuis une session Claude. Collage de longs textes fiable (envoyé par morceaux).
-- **Page Mon compte** (`https://<serveur de synchro>/compte`, lien dans Réglages › Sécurité) : depuis n'importe quel navigateur, avec ton seul code de synchro (il ne quitte pas le navigateur), tu vois tes machines (version de CSM, dernière connexion), **coupes l'accès** d'une machine volée (réversible) ou l'**effaces**, **bloques tout ton espace** puis le débloques, et vois l'activité récente. Plus besoin d'avoir encore une autre machine sous la main.
-- **Backoffice** : couper l'accès d'une seule machine, version de CSM de chaque machine (« à mettre à jour »), place maximale propre à un espace, **journal** des actions et des connexions (90 jours), **salons** (liste, fermer), **nettoyage** des espaces inactifs, **alertes** (nouvelle machine, connexions au backoffice, blocages, effacements) vers un webhook Discord ou Slack. Détails : section 13 bis.
-
-### Nouveautés (3.93.0)
-
-- **3.93.4** : backoffice du serveur de synchro avec le seul code TOTP, au choix (`admin-setup.mjs --totp-seul`).
-- **3.93.1 à 3.93.3** : corrections de fiabilité et de sécurité relevées par l'analyse SonarCloud, sans changement de comportement ; salons : un message refusé ne peut plus faire échouer la requête suivante sur le serveur de synchro.
-
-- **Ton nom pour tes amis** : au premier lancement de cette version, CSM te demande ton nom (utilisateurs de la synchronisation). Tes amis le voient dans les salons, et l'administrateur de ton serveur de synchro le voit dans son backoffice au lieu d'« Espace sans libellé ».
-- **Mode d'emploi pas à pas** des sessions entre amis, dans Réglages › Collaboration et ci-dessous (section Sessions entre elles).
-- **Choix des sessions par recherche** : pour inviter, rejoindre ou partager une session dans un salon, tape quelques lettres (nom, dossier ou groupe) au lieu de parcourir la liste de toutes tes sessions.
-
-### Nouveautés (3.92.0)
-
-- **Ordinateur perdu ou volé** : « Tout effacer » sur une machine (elle seule), effacement à distance d'une machine depuis une autre (Réglages › Sécurité), et backoffice d'administration du serveur de synchro (code TOTP, avec ou sans mot de passe) pour bloquer un utilisateur ou effacer ses machines. Détails : section 13 bis.
-
-### Nouveautés (3.91.0)
-
-- **Collaboration** (Réglages › Collaboration) : contacts acceptés des deux côtés, sessions partagées par contact, « Demander de l'aide… », garde-fous (seul le dangereux te revient). Détails : section Sessions entre elles.
-
-### Nouveautés (3.84)
-
-- **Fenêtre plus légère avec beaucoup de sessions** (3.84, historique identique en 3.84.2) : avec 20 sessions actives, la page passe de 591 à 175 Mo et consomme deux fois moins de processeur ; l'historique de chaque session reste le même. → [§ 3](#3-lécran-principal)
-- **Rechercher dans les sessions** couvre toutes les sessions, même celles sans terminal en mémoire (recherche faite par le serveur).
-- **Reprendre** ne demande plus plusieurs clics pendant une mise à jour de Claude Code (3.83.2 et 3.83.3) ; filtres **En cours · En veille · Travaillent · Attendent** (3.80 à 3.83).
-
-### Nouveautés (3.61 à 3.66)
-
-- **Mémoire IA** (3.62) : à la fin de chaque session, Haiku écrit un résumé fiable et retient décisions, corrections et choses à faire ; la session suivante du dossier le reçoit et Claude peut chercher dans toute la mémoire. Les anciennes sessions s'y ajoutent sur demande (3.65) ; analyse quelques minutes après chaque échange (3.65.2) ; une fiche par sujet dans les longues sessions (3.66). → [§ 16 ter](#16-ter-mémoire-des-sessions)
-- **Coffre des PAT et secrets** (3.63) : PAT Azure DevOps et jetons gardés par le système, partagés chiffrés ; chaque session reçoit le PAT qui marche pour l'organisation de son dépôt. → [§ 16 ter bis](#16-ter-bis-coffre--pat-et-secrets)
-- **Pilotage à distance** (3.64, affiné en 3.65.1) : depuis CSM sur une autre machine (bouton 🖥), ou un navigateur avec un mot de passe, tout le CSM d'une machine en direct, chiffré de bout en bout ; « Couper » sur la machine pilotée arrête vraiment le pilotage. → [§ 16 ter ter](#16-ter-ter-pilotage-à-distance-dune-machine)
-- **Synchro** : conversations deux fois plus légères (brotli, 3.61), plus de session en double après la saisie d'un code (3.64.1).
-- **Mises à jour** : de la 3.59.1 à la 3.64.3, l'app ne trouvait plus les nouvelles versions ; **installe la 3.64.4 ou plus récente à la main une fois** (voir [§ 17](#17-mises-à-jour)), les suivantes viennent seules.
+Détail de chaque version : [CHANGELOG.md](CHANGELOG.md). Une version de 3.59.1 à 3.64.3 ne trouve pas les mises à jour : installe la dernière à la main une fois ([§ 17](#17-mises-à-jour)).
 
 ## Sommaire
 
