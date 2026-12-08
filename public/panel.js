@@ -148,8 +148,9 @@
     if (!st) { el.innerHTML = `<p class="hint">${t('Chargement…')}</p>`; return; }
     if (st.error) { el.innerHTML = `<p class="err">${esc(st.error)}</p>`; return; }
     if (!st.repo) { el.innerHTML = `<p class="hint">${t('Le dossier de cette session n’est pas un dépôt git.')}</p>`; return; }
-    if (gitView === 'log') return renderLog(el);
-    if (gitView === 'branches') return renderBranches(el);
+    // vues chargées à part : erreurs affichées dans la vue elle-même
+    if (gitView === 'log') { renderLog(el).catch(() => { }); return; }
+    if (gitView === 'branches') { renderBranches(el).catch(() => { }); return; }
     const files = st.files;
     el.innerHTML = `<div class="gitTop">${gitHeadHtml(st)}</div>
       ${files.length ? `<ul class="files">${files.map((f, i) => `
@@ -280,7 +281,7 @@ ${c.h.slice(0, 10)}">
       ${b.remote.length ? `<h4>${t('Distantes')}</h4><ul class="gbList">${b.remote.filter(hit).slice(0, 200).map(x => `<li data-b="${esc(x.name)}" data-remote="1">
         <span class="gbName">${esc(x.name)}</span><span class="gbMeta">${ago(x.t)}</span><button data-act="switch">${t('Suivre')}</button></li>`).join('')}</ul>` : ''}`;
     const f = box.querySelector('#branchFilter');
-    f.oninput = () => { LS.set('csm.branchFilter', f.value); renderBranches(el).then(() => { const n = $('#branchFilter'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); };
+    f.oninput = () => { LS.set('csm.branchFilter', f.value); renderBranches(el).then(() => { const n = $('#branchFilter'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }).catch(() => { }); };
     box.querySelector('[data-act=newbranch]').onclick = () => checkout({ branch: f.value.trim(), create: true });
     box.querySelectorAll('.gbList [data-act=switch]').forEach(btn => { const li = btn.closest('li'); btn.onclick = () => checkout({ branch: li.dataset.b, remote: !!li.dataset.remote }); });
   }
