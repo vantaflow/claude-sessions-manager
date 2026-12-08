@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.101.1] — 2026-12-08
+### Corrigé
+- Coffre : les valeurs courtes sont acceptées (ex. un utilisateur SQL de 2 ou 3 caractères ; il fallait 4 caractères) ; un refus s'affiche dans la fenêtre du coffre au lieu de rester caché derrière (vrai pour toute fenêtre ouverte).
+- Liste des sessions : les noms longs s'affichent sur 2 lignes.
+- Panneau de la session : onglets sur une seule ligne ; recherche des prompts avec un vrai champ ; « Analyser maintenant » sur toute la largeur.
+- Party mode (Windows) : l'en-tête du débat ne passe plus sous les boutons de la fenêtre ; champ « Écrire au débat » à la hauteur des boutons (il grandit en tapant) ; messages sur toute la largeur ; synthèse du bas plus coupée à gauche ; un débat terminé reste dans « En cours » le temps de la veille d'une session (30 min par défaut).
 ## [3.101.0] — 2026-12-08
 ### Ajouté
 - Party mode : chaque débat est une entrée de la liste des sessions (état, groupe, menu clic droit) et s'ouvre dans la zone principale, à la place du terminal ; plus de fenêtre par-dessus l'app.
