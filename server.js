@@ -726,6 +726,9 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   // RTK (lib/rtk.js) : les commandes réécrites par son hook appellent « rtk » (dossier du programme en tête du PATH)
   const rtkDir = ctx.rtkDir?.();
   if (rtkDir) { const k = Object.keys(env).find(x => /^path$/i.test(x)) || 'PATH'; env[k] = rtkDir + path.delimiter + (env[k] || ''); }
+  // outils de dev fournis avec CSM (lib/devtools.js) : en fin de PATH, un outil déjà installé sur la machine passe avant
+  const toolsDir = ctx.devToolsDir?.();
+  if (toolsDir) { const k = Object.keys(env).find(x => /^path$/i.test(x)) || 'PATH'; env[k] = (env[k] || '') + path.delimiter + toolsDir; }
   // Script CLAUDE_ENV_FILE, lu par l'outil Bash de Claude Code avant chaque commande :
   // - RTK : le profil de l'utilisateur est rechargé avant chaque commande (Git Bash : PATH refait, C:\ ou un vieux rtk
   //   passaient devant) : le RTK tenu à jour par CSM est remis en tête ;
@@ -737,6 +740,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     const live = posix(ctx.vaultLiveDir?.() || path.join(DATA, 'session-env')).replaceAll('"', '');
     const body = '# Claude Sessions Manager : script lu avant chaque commande Bash (server.js spawnSession)\n'
       + (rtkDir ? `export PATH="${posix(rtkDir).replaceAll('"', '')}:$PATH"\n` : '')
+      + (toolsDir ? `case ":$PATH:" in *":${posix(toolsDir).replaceAll('"', '')}:"*) ;; *) export PATH="$PATH:${posix(toolsDir).replaceAll('"', '')}" ;; esac\n` : '')
       + `[ -n "$CSM_ID" ] && [ -f "${live}/$CSM_ID.sh" ] && . "${live}/$CSM_ID.sh"\n`
       + '[ -n "$CSM_USER_ENV_FILE" ] && [ -f "$CSM_USER_ENV_FILE" ] && . "$CSM_USER_ENV_FILE"\n';
     if (!fs.existsSync(envFile) || fs.readFileSync(envFile, 'utf8') !== body) fs.writeFileSync(envFile, body);
@@ -1702,7 +1706,7 @@ ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle
 ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
 ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
-for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party']) {
+for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
   // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log
