@@ -1087,7 +1087,7 @@ function showMenu(items, x, y) {
     menu.appendChild(b);
   }
   // barre de titre intégrée (Windows) : les boutons de la fenêtre restent par-dessus la page ; le menu commence en dessous
-  const top = document.body.classList.contains('winTitle') ? 54 : 4;
+  const top = document.body.classList.contains('winTitle') ? (Number.parseInt(getComputedStyle(document.documentElement).getPropertyValue('--barH'), 10) || 54) + 4 : 4;
   menu.style.maxHeight = `${innerHeight - top - 6}px`;
   if (!menu.matches(':popover-open')) menu.showPopover();
   const r = menu.getBoundingClientRect();
@@ -1837,6 +1837,7 @@ $('#btnStale').onclick = async () => {
     if (!bar) return;
     const cs = getComputedStyle(bar), bg = hex(cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.body).backgroundColor : cs.backgroundColor);
     const o = { height: Math.round(bar.getBoundingClientRect().height), color: bg, symbolColor: hex(cs.color) };
+    document.documentElement.style.setProperty('--barH', o.height + 'px'); // menus et fenêtres s'ouvrent sous la barre
     const k = JSON.stringify(o); if (k === last) return; last = k;
     window.csmNative.setTitleBar(o);
   };
