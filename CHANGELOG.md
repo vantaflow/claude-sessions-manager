@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.107.0] — 2026-12-09
+### Ajouté
+- Démarrage : CSM attend que les serveurs MCP répondent (API de Claude, MCP distants, adresses des MCP locaux, npm pour npx) avant de relancer les sessions, au plus 2 min ; sinon un message dans chaque session indique ce qui manque (`/mcp` pour reconnecter). Réglage `waitNetwork`.
 ## [3.106.2] — 2026-12-09
 ### Corrigé
 - Windows : le menu contextuel et les fenêtres (Réglages, Coffre…) s'ouvrent sous la barre du haut, sans passer sous les boutons de la fenêtre ; le voile d'une fenêtre ouverte ne change plus la couleur de la barre.
