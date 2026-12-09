@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.106.2] — 2026-12-09
+### Corrigé
+- Windows : le menu contextuel et les fenêtres (Réglages, Coffre…) s'ouvrent sous la barre du haut, sans passer sous les boutons de la fenêtre ; le voile d'une fenêtre ouverte ne change plus la couleur de la barre.
 ## [3.106.1] — 2026-12-09
 ### Modifié
 - Panneau latéral : onglets en icônes sur une seule ligne, avec le nom de l'onglet actif (bulle au survol pour les autres) ; tous les noms quand le panneau est assez large. Ils passaient sur deux lignes.
