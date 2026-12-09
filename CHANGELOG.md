@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.106.1] — 2026-12-09
+### Modifié
+- Panneau latéral : onglets en icônes sur une seule ligne, avec le nom de l'onglet actif (bulle au survol pour les autres) ; tous les noms quand le panneau est assez large. Ils passaient sur deux lignes.
+
 ## [3.106.0] — 2026-12-08
 Reprend la 3.105.0 (non publiée : une recherche faite seulement de mots vides, comme « sans », renvoyait toutes les fiches ; corrigé).
 ### Ajouté
