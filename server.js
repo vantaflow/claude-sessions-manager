@@ -953,7 +953,13 @@ setInterval(cleanupFiles, 6 * 3600e3).unref?.();
 
 function restoreSessions() {
   // --name vérifié d'abord (au plus 9 s) : les sessions restaurées gardent leur nom pour les autres sessions
-  Promise.race([checkNameFlag(), new Promise(r => setTimeout(r, 9000))]).finally(() => toRestore.forEach((s, i) => setTimeout(() => {
+  // et le réseau : sessions relancées avant lui = serveurs MCP en échec jusqu'à un /mcp à la main (lib/netwait.js)
+  const NET_OK = { ok: true, missing: [] };
+  const netReady = toRestore.length && ctx.waitNetwork ? ctx.waitNetwork().then(r => {
+    if (r.waited > 1000 || !r.ok) console.error(`réseau : ${r.ok ? 'prêt' : `toujours injoignable (${r.missing.join(', ')})`} après ${Math.round(r.waited / 1000)} s`);
+    return r;
+  }).catch(() => NET_OK) : Promise.resolve(NET_OK);
+  Promise.all([Promise.race([checkNameFlag(), new Promise(r => setTimeout(r, 9000))]).catch(() => { }), netReady]).then(([, netState]) => toRestore.forEach((s, i) => setTimeout(() => {
     if (!sessions.has(s.id) || s.pty || s.sleeping) return;
     if (ctx.sleepOnRestore?.(s)) return; // au repos et pas affichée : en veille, relancée à l'affichage (lib/sleep.js)
     // rien d'enregistré (première fois, ou conversation venue d'une autre machine) : discussion d'avant la compaction
@@ -962,6 +968,7 @@ function restoreSessions() {
     Promise.race([ctx.prepareResume?.(s), new Promise(r => setTimeout(r, 30000))]).catch(() => { }).then(() => showCompacted(s)).finally(() => {
       if (!sessions.has(s.id) || s.pty) return;
       appendOut(s, `\x1b[90m[csm] Session restaurée.\x1b[0m\r\n`);
+      if (!netState.ok) appendOut(s, `\x1b[33m[csm] Réseau pas encore prêt (${netState.missing.join(', ')}) : des serveurs MCP peuvent manquer, tape /mcp pour les reconnecter.\x1b[0m\r\n`);
       spawnSession(s, { resume: s.claudeSessionId || undefined });
     }).catch(() => { });
   }, i * 1200))).catch(() => { }); // échelonné : évite de lancer N claude + hooks en même temps
@@ -1706,7 +1713,7 @@ ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle
 ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
 ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
-for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party']) {
+for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
   // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log
