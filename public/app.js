@@ -1087,7 +1087,7 @@ function showMenu(items, x, y) {
     menu.appendChild(b);
   }
   // barre de titre intégrée (Windows) : les boutons de la fenêtre restent par-dessus la page ; le menu commence en dessous
-  const top = document.body.classList.contains('winTitle') ? 40 : 4;
+  const top = document.body.classList.contains('winTitle') ? 54 : 4;
   menu.style.maxHeight = `${innerHeight - top - 6}px`;
   if (!menu.matches(':popover-open')) menu.showPopover();
   const r = menu.getBoundingClientRect();
