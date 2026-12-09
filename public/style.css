@@ -801,8 +801,16 @@ ul.mothers li { border-bottom: 1px solid var(--line); padding: 6px 0; }
 ul.mothers small { color: var(--dim); margin-left: 6px; }
 ul.mothers p { margin: 2px 0 0; overflow-wrap: anywhere; }
 
-/* onglets du panneau : sur deux lignes plutôt que coupés à droite */
-.ptabs { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; }
+/* onglets du panneau (3.106.1) : une seule ligne, icônes ; nom de l'onglet actif seulement (bulle au survol pour les
+   autres), tous les noms quand le panneau est assez large */
+.ptabs { flex-wrap: nowrap; overflow: hidden; container-type: inline-size; align-items: center; }
+.ptabs button[data-tab] { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; color: var(--dim); }
+.ptabs button[data-tab] .ic { flex: none; }
+.ptabs button[data-tab] span { display: none; }
+.ptabs button[data-tab].on { color: var(--fg); }
+.ptabs button[data-tab].on span { display: inline; }
+.ptabs button[data-tab]:hover:not(.on) { color: var(--fg); background: var(--panel2); }
+@container (min-width: 760px) { .ptabs button[data-tab] span { display: inline; } }
 /* sujet de l'onglet Mémoire : flèche à gauche du titre, pas sur sa propre ligne */
 .mtopic header { position: relative; padding-left: 24px; }
 .mtopic header::before { position: absolute; left: 9px; top: 9px; float: none; }
