@@ -1087,12 +1087,18 @@ function showMenu(items, x, y) {
     menu.appendChild(b);
   }
   // barre de titre intégrée (Windows) : les boutons de la fenêtre restent par-dessus la page ; le menu commence en dessous
-  const top = document.body.classList.contains('winTitle') ? (Number.parseInt(getComputedStyle(document.documentElement).getPropertyValue('--barH'), 10) || 54) + 4 : 4;
+  const top = document.body.classList.contains('winTitle') ? winTopH() + 4 : 4;
   menu.style.maxHeight = `${innerHeight - top - 6}px`;
   if (!menu.matches(':popover-open')) menu.showPopover();
   const r = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 6))}px`;
   menu.style.top = `${Math.max(top, Math.min(y, innerHeight - r.height - 6))}px`;
+}
+// hauteur à laisser libre en haut (Windows) : la barre de l'app, ou la zone réelle des boutons de la fenêtre si elle est plus haute
+function winTopH() {
+  const bar = Number.parseInt(getComputedStyle(document.documentElement).getPropertyValue('--barH'), 10) || 58;
+  const wco = navigator.windowControlsOverlay?.visible ? navigator.windowControlsOverlay.getTitlebarAreaRect().height : 0;
+  return Math.max(bar, Math.ceil(wco || 0));
 }
 function hideMenu() { const m = $('#ctx'); if (m.matches(':popover-open')) m.hidePopover(); }
 $('#ctx').addEventListener('keydown', e => {
