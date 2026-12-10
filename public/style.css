@@ -1217,3 +1217,9 @@ small.ok { color: var(--ok); } small.warn, .ptWarn { color: var(--work); }
 .prForm label { display: flex; align-items: center; gap: 6px; color: var(--dim); }
 .prForm input:not([type=checkbox]), .prForm textarea { width: 100%; padding: 6px 9px; border: 1px solid var(--line2); border-radius: 7px; background: var(--panel); color: var(--fg); font: inherit; font-size: 12.5px; }
 .prForm .row { display: flex; align-items: center; gap: 6px; }
+
+/* liste de choix maison (le datalist de Chromium ne défile pas dans une fenêtre de dialogue) */
+label:has(> .comboList) { position: relative; }
+.comboList { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid var(--line2, var(--line)); border-radius: 9px; box-shadow: 0 12px 30px rgba(0,0,0,.25); padding: 4px; margin-top: 4px; }
+.comboList > div { padding: 7px 10px; border-radius: 6px; color: var(--fg); font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.comboList > div:hover, .comboList > div.on { background: var(--hover, rgba(127,127,127,.15)); }

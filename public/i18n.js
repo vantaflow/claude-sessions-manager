@@ -739,6 +739,7 @@ const EN = {
   "Bibliothèque": "Library",
   "Maintenance": "Maintenance",
   "Rechercher un réglage (ex. veille, quota, langue)…": "Search a setting (e.g. sleep, quota, language)…",
+  "Ajout en cours…": "Adding…",
   "Rechercher un réglage": "Search a setting",
   "L’essentiel : langue, apparence, mises à jour.": "The essentials: language, appearance, updates.",
   "Langue et apparence": "Language and appearance",

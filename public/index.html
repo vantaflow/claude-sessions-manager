@@ -447,7 +447,7 @@
       <small class="hint">Sans les relancer : les secrets ajoutés ou changés sont disponibles dans leurs commandes Bash. Dans une session : commande <code>/coffre</code>.</small></div>
     <fieldset class="syncWhat vaultForm">
       <legend>Ajouter</legend>
-      <label>Type <input id="vaultType" list="vaultTypes" value="PAT Azure DevOps" placeholder="Chercher un type : PAT, GitHub, Cloudflare, autre secret…" autocomplete="off" spellcheck="false"><datalist id="vaultTypes"></datalist></label>
+      <label>Type <input id="vaultType" role="combobox" aria-controls="vaultTypes" aria-expanded="false" value="PAT Azure DevOps" placeholder="Chercher un type : PAT, GitHub, Cloudflare, autre secret…" autocomplete="off" spellcheck="false"><div id="vaultTypes" class="comboList" role="listbox" hidden></div></label>
       <label>Nom <input id="vaultName" maxlength="64" placeholder="PAT_MON_ORGANISATION" spellcheck="false" autocapitalize="characters" pattern="[A-Z][A-Z0-9_]*"></label>
       <label>Valeur <input id="vaultValue" type="password" autocomplete="off" spellcheck="false"></label>
       <p class="hint" id="vaultEnvHint">Le nom est celui de la variable d'environnement donnée aux sessions : lettres, chiffres et _, sans espace. Claude et les outils du service (CLI, SDK) l'utilisent sans la voir écrite nulle part. Un PAT Azure DevOps est donné, lui, dans <code>AZURE_DEVOPS_PAT</code> et <code>AZURE_DEVOPS_EXT_PAT</code>.</p>
