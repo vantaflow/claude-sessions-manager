@@ -1039,7 +1039,8 @@ body.winTitle .partyView > header :is(button, input, select, a) { -webkit-app-re
 body.winTitle #side header { -webkit-app-region: drag; }
 body.winTitle #bar :is(button, input, select, a, .name, .cwd, .qbadge, .branch, .sonarBadge, .stIc),
 body.winTitle #side header :is(button, input, select, a) { -webkit-app-region: no-drag; }
-body.winTitle .srvDown, body.winTitle .authBanner, body.winTitle #stale, body.winTitle .stale { padding-right: 150px; }
+/* bandeaux au-dessus de la barre seulement : ceux du dessous (#stale, mise à jour) gardent leurs boutons à droite */
+body.winTitle .srvDown, body.winTitle .authBanner { padding-right: 150px; }
 /* les boutons de la fenêtre Windows (titleBarOverlay) passent au-dessus de tout : les fenêtres de dialogue restent dessous */
 body.winTitle dialog[open]:not(.palette) { top: calc(var(--barH, 58px) + 8px); max-height: calc(100vh - var(--barH, 58px) - 24px); }
 /* le voile ne couvre pas la barre : elle garde la couleur des boutons de Windows, qu'on ne peut pas assombrir */
