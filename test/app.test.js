@@ -1176,7 +1176,10 @@ test('barre : statut et Sonar en icônes à gauche de la disposition, jamais rog
 test('coffre : ajout en 3 champs (type cherché dans une liste, nom = variable sans espace, valeur)', async () => {
   await win.evaluate(() => window.csmFeatures.openVault());
   try {
-    await win.waitForFunction(() => document.querySelectorAll('#vaultTypes option').length > 20, null, { timeout: 5000, polling: 100 });
+    // liste maison (le datalist ne défilait pas) : ouverte au focus, toute la liste, et elle défile
+    await win.waitForFunction(() => { const i = document.querySelector('#vaultType'); i.blur(); i.focus(); return document.querySelectorAll('#vaultTypes [role=option]').length > 20; }, null, { timeout: 5000, polling: 100 });
+    assert.ok(await win.evaluate(() => { const l = document.querySelector('#vaultTypes'); return !l.hidden && l.scrollHeight > l.clientHeight && getComputedStyle(l).overflowY === 'auto'; }), 'liste des types ouverte et défilante');
+    await win.evaluate(() => document.querySelector('#vaultType').blur());
     const f = await win.evaluate(() => ({ fields: [...document.querySelectorAll('#dlgVault .vaultForm label')].filter(l => l.offsetParent).length, type: document.querySelector('#vaultType').value,
       kc: !!document.querySelector('#vaultKeychain'), env: !!document.querySelector('#vaultEnv'), folder: !!document.querySelector('#vaultFolder') }));
     assert.deepEqual(f, { fields: 3, type: 'PAT Azure DevOps', kc: false, env: false, folder: false }, JSON.stringify(f));

@@ -95,7 +95,6 @@
   const fillServices = list => {
     if (!Array.isArray(list) || SERVICES.length) return;
     SERVICES = list;
-    $('#vaultTypes').innerHTML = types().map(x => `<option value="${esc(x.label)}"></option>`).join('');
     if (!typeOf($('#vaultType').value)) $('#vaultType').value = t(PAT_T); // valeur de départ dans la langue de l'app
   };
   // Nom = variable d'environnement : sans espace, en majuscules (lettres, chiffres, _)
@@ -113,17 +112,46 @@
     $('#vaultType').value = svc ? svc.label : o.kind === 'azure-pat' ? t(PAT_T) : t(OTHER_T);
     $('#vaultName').value = varName(o.env || o.name || ''); lastAuto = ''; $('#vaultValue').focus();
   };
-  $('#vaultType').addEventListener('change', syncType);
-  $('#vaultType').addEventListener('input', syncType);
-  $('#vaultType').addEventListener('focus', e => e.target.select());
+  // liste des types : la nôtre, filtrée par ce qui est tapé (le datalist de Chromium ne défile pas dans un dialog)
+  const tyIn = $('#vaultType'), tyList = $('#vaultTypes');
+  let tyAll = false; // à l'ouverture : toute la liste ; dès qu'on tape : filtrée
+  const tyOpen = on => { tyList.hidden = !on; tyIn.setAttribute('aria-expanded', String(on)); };
+  function tyRender() {
+    const q = tyAll ? '' : tyIn.value.trim().toLowerCase();
+    const items = types().filter(x => !q || x.label.toLowerCase().includes(q));
+    tyList.innerHTML = items.map(x => `<div role="option">${esc(x.label)}</div>`).join('');
+    tyOpen(items.length > 0);
+  }
+  const tyPick = el => { tyIn.value = el.textContent; tyOpen(false); syncType(); };
+  tyList.addEventListener('mousedown', e => { const el = e.target.closest('[role=option]'); if (el) { e.preventDefault(); tyPick(el); } });
+  tyIn.addEventListener('input', () => { tyAll = false; tyRender(); syncType(); });
+  tyIn.addEventListener('focus', e => { e.target.select(); tyAll = true; tyRender(); });
+  tyIn.addEventListener('blur', () => tyOpen(false));
+  tyIn.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !tyList.hidden) { tyOpen(false); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key === 'ArrowDown' && tyList.hidden) { tyAll = true; tyRender(); }
+    const opts = [...tyList.children], cur = opts.findIndex(o => o.classList.contains('on'));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = opts[(cur + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length];
+      opts.forEach(o => o.classList.toggle('on', o === n)); n?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && cur >= 0 && !tyList.hidden) { e.preventDefault(); tyPick(opts[cur]); }
+  });
   $('#vaultName').oninput = e => { const el = e.target, v = el.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'); if (v !== el.value) el.value = v; };
   $('#vaultAdd').onclick = async () => {
     const ty = typeOf($('#vaultType').value) || { kind: 'secret' }, kind = ty.kind; // token de service = secret avec sa variable
     const name = varName($('#vaultName').value);
     if (!name) { $('#vaultName').focus(); return err(new Error(t('Nom manquant : lettres, chiffres et _, sans espace'))); }
     const body = { name, kind, value: $('#vaultValue').value, targets: kind === 'azure-pat' || ty.noEnv ? {} : { env: name } };
-    try { await withOverwrite(o => api('POST', '/api/vault', { ...body, ...o })); $('#vaultValue').value = ''; $('#vaultName').value = ''; toast(t('Ajouté au coffre')); } catch (e) { return err(e); }
-    load().catch(() => { });
+    // Windows : chiffrement et variable passent par PowerShell (quelques secondes) : le bouton le montre
+    const btn = $('#vaultAdd'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = t('Ajout en cours…');
+    let added;
+    try { added = await withOverwrite(o => api('POST', '/api/vault', { ...body, ...o })); $('#vaultValue').value = ''; $('#vaultName').value = ''; toast(t('Ajouté au coffre')); } catch (e) { return err(e); } finally { btn.disabled = false; btn.textContent = label; }
+    await load().catch(() => { });
+    // le nouveau secret, mis en évidence dans la liste
+    const li = added?.id && dlg.querySelector(`.vaultList li[data-id="${CSS.escape(added.id)}"]`);
+    if (li) { li.classList.add('justAdded'); li.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => li.classList.remove('justAdded'), 2500); }
   };
   $('#vaultLoad').onclick = async () => {
     try { const r = await api('POST', '/api/vault/load-sessions'); toast(r.sessions ? t('Coffre chargé dans {n} session(s) ouverte(s)').replace('{n}', r.sessions) : t('Aucune session ouverte à charger')); } catch (e) { err(e); }

@@ -13,6 +13,7 @@ dialog.vault { max-width: 860px; }
 .vaultForm .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .vaultForm .row input { flex: 1; min-width: 200px; }
 .vPend { color: var(--work); }
-.vEdit { display: flex; gap: 6px; margin-top: 6px; }
+.vEdit { display: flex; gap: 8px; margin: 10px 0 6px; }
 .vEdit[hidden] { display: none; }
 .vEdit input { flex: 1; min-width: 180px; }
+.vaultList li.justAdded { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; transition: outline-color .6s; }
