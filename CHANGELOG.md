@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.107.1] — 2026-12-10
+### Corrigé
+- Synchro : plus de faux « synchro interrompue (trop longue) » après une mise en veille de la machine en pleine synchro (seul le temps éveillé compte).
+- Coffre : la liste des types défile (liste propre à CSM, filtrée en tapant, au clavier) ; l'ajout montre qu'il est en cours puis met le nouveau secret en évidence ; champ « Nouvelle valeur » aéré.
+- Windows : le menu se cale sous la plus haute des deux zones, barre de l'app ou boutons de la fenêtre.
 ## [3.107.0] — 2026-12-09
 ### Ajouté
 - Démarrage : CSM attend que les serveurs MCP répondent (API de Claude, MCP distants, adresses des MCP locaux, npm pour npx) avant de relancer les sessions, au plus 2 min ; sinon un message dans chaque session indique ce qui manque (`/mcp` pour reconnecter). Réglage `waitNetwork`.
