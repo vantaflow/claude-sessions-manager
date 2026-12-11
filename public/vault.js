@@ -32,12 +32,35 @@
       const orgs = Object.entries(it.orgs).map(([o, r]) => `<span class="vOrg ${r.ok ? 'ok' : 'bad'}" title="${esc(when(r.at))}">${r.ok ? '✓' : '✗'} ${esc(o)}</span>`).join(' ');
       const tg = [it.targets.keychain && `${t('trousseau')} « ${esc(it.targets.keychain)} »`, it.targets.env && `${t('variable')} ${esc(it.targets.env)}`].filter(Boolean).join(' · ');
       const pend = it.pendingTargets ? `<small class="vPend">${t('Reçu avec une cible à poser sur cette machine')} (${tg}) : ${t('pas posée sans ton accord.')} <button type="button" data-a="apply">${t('Utiliser ici aussi')}</button></small>` : '';
-      return `<li data-id="${esc(it.id)}"><div><b>${it.isDefault ? '★ ' : ''}${esc(it.name)}</b><small>${esc(t(KIND[it.pat ? "azure-pat" : it.kind]))}${tg ? ' · ' + tg : ''}${it.folders.length ? ' · ' + t('dossiers') + ' : ' + it.folders.map(esc).join(', ') : ''} · ${esc(it.origin || '')} · ${esc(when(it.updated))}</small>${orgs ? `<small>${orgs}</small>` : ''}${pend}<span class="vEdit" hidden><input type="password" autocomplete="off" spellcheck="false" placeholder="${t('Nouvelle valeur')}"><button type="button" data-a="editOk" class="primary">${t('Remplacer')}</button><button type="button" data-a="editNo">${t('Annuler')}</button></span></div>
+      return `<li data-id="${esc(it.id)}"><span class="vGrip" title="${t('Glisser pour déplacer')}" aria-hidden="true">⋮⋮</span><div><b>${it.isDefault ? '★ ' : ''}${esc(it.name)}</b><small>${esc(t(KIND[it.pat ? "azure-pat" : it.kind]))}${tg ? ' · ' + tg : ''}${it.folders.length ? ' · ' + t('dossiers') + ' : ' + it.folders.map(esc).join(', ') : ''} · ${esc(it.origin || '')} · ${esc(when(it.updated))}</small>${orgs ? `<small>${orgs}</small>` : ''}${pend}<span class="vEdit" hidden><input type="password" autocomplete="off" spellcheck="false" placeholder="${t('Nouvelle valeur')}"><button type="button" data-a="editOk" class="primary">${t('Remplacer')}</button><button type="button" data-a="editNo">${t('Annuler')}</button></span></div>
         <span class="acts">${it.pat ? `<button type="button" data-a="check">${t('Vérifier')}</button>${it.isDefault ? '' : `<button type="button" data-a="def">${t('Par défaut')}</button>`}` : ''}<button type="button" data-a="copy">${t('Copier')}</button><button type="button" data-a="edit">${t('Remplacer')}</button><button type="button" data-a="del" class="danger">${t('Supprimer')}</button></span></li>`;
     }).join('')}</ul>` : `<p class="hint">${t('Le coffre est vide.')}</p>`);
     if (D.declared.length) parts.push(`<b>${t('Demandés par les extensions')}</b><ul class="results">${D.declared.map((x, i) => `<li><div><b>${esc(x.name)}</b><small>${esc(x.extName)}${x.description ? ' · ' + esc(x.description) : ''}</small></div><span class="acts"><button type="button" data-decl="${i}">${t('Ajouter au coffre')}</button></span></li>`).join('')}</ul>`);
     box.innerHTML = parts.join('');
     wire(box);
+  }
+
+  // déplacer une ligne : glisser par la poignée ⋮⋮ ; ordre gardé par le serveur
+  function dragOrder(ul) {
+    if (!ul) return;
+    let drag = null;
+    ul.querySelectorAll('.vGrip').forEach(g => { g.onmousedown = () => { g.parentElement.draggable = true; }; g.onmouseup = () => { if (!drag) g.parentElement.draggable = false; }; });
+    ul.addEventListener('dragstart', e => { drag = e.target.closest('li[data-id]'); if (!drag) return; drag.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    ul.addEventListener('dragover', e => {
+      if (!drag) return;
+      e.preventDefault();
+      const over = e.target.closest('li[data-id]');
+      if (!over || over === drag) return;
+      const r = over.getBoundingClientRect();
+      ul.insertBefore(drag, e.clientY > r.top + r.height / 2 ? over.nextSibling : over);
+    });
+    ul.addEventListener('dragend', async () => {
+      if (!drag) return;
+      drag.classList.remove('dragging'); drag.draggable = false; drag = null;
+      const ids = [...ul.querySelectorAll('li[data-id]')].map(li => li.dataset.id);
+      if (ids.join() === D.items.map(x => x.id).join()) return;
+      try { await api('POST', '/api/vault/order', { ids }); D.items = ids.map(id => D.items.find(x => x.id === id)); } catch (e) { err(e); load().catch(() => { }); }
+    });
   }
 
   function wire(box) {
@@ -46,6 +69,7 @@
     box.querySelector('[data-a=impOk]')?.addEventListener('click', async () => { try { const r = await api('POST', '/api/vault/import', { keys: [...importSel] }); toast(`${r.imported} ${t('importé(s)')}`); } catch (e) { err(e); } load().catch(() => { }); });
     box.querySelector('[data-a=impNo]')?.addEventListener('click', async () => { await api('POST', '/api/vault/import', { keys: [] }).catch(err); load().catch(() => { }); });
     box.querySelectorAll('[data-decl]').forEach(b => { b.onclick = () => { const x = D.declared[+b.dataset.decl]; fillForm({ name: x.name, kind: 'secret', keychain: x.targets.keychain, env: x.targets.env }); }; });
+    dragOrder(box.querySelector('.vaultList'));
     box.querySelectorAll('.vaultList li[data-id]').forEach(li => li.querySelectorAll('button[data-a]').forEach(b => {
       const id = li.dataset.id, it = D.items.find(x => x.id === id);
       b.onclick = async () => {
