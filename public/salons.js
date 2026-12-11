@@ -174,7 +174,7 @@
       if (f.size > 100 * 1048576) { alert(`${f.name} : ${t('fichier trop gros (100 Mo au plus)')}`); continue; }
       toast(`${t('Envoi de')} ${f.name}…`);
       try {
-        const r = await fetch(`/api/salons/${salon}/file?name=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'X-CSM-Token': TOKEN, 'X-CSM-Unlock': window.csmUnlockHeader?.() || '' }, body: f });
+        const r = await fetch(`/api/salons/${salon}/file?name=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'X-CSM-Token': TOKEN, 'X-CSM-Master': window.csmMaster?.ticket || '', 'X-CSM-Unlock': window.csmUnlockHeader?.() || '' }, body: f });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || r.statusText);
         toast(`📎 ${f.name} ${t('envoyé à')} ${s?.peer?.name || ''}`);

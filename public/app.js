@@ -67,9 +67,11 @@ async function saveSettings(patch) {
 
 async function api(method, url, body) {
   const r = await fetch(url, {
-    method, headers: { 'Content-Type': 'application/json', 'X-CSM-Token': TOKEN, 'X-CSM-Unlock': window.csmUnlockHeader?.() || '' },
+    method, headers: { 'Content-Type': 'application/json', 'X-CSM-Token': TOKEN, 'X-CSM-Unlock': window.csmUnlockHeader?.() || '', 'X-CSM-Master': window.csmMaster?.ticket || '' },
     body: body ? JSON.stringify(body) : undefined,
   });
+  // mot de passe maître (public/master.js) : on attend le déverrouillage, puis on réessaie
+  if (r.status === 423 && window.csmMaster && (await r.clone().json().catch(() => ({}))).error === 'csm-master') { window.csmMaster.show(); await window.csmMaster.wait(); return api(method, url, body); }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
   return r.json();
 }
@@ -445,10 +447,10 @@ function serverDown(off) {
 }
 
 function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws?token=${TOKEN}&lazy=1`);
+  ws = new WebSocket(`ws://${location.host}/ws?token=${TOKEN}&lazy=1&master=${encodeURIComponent(window.csmMaster?.ticket || '')}`);
   let fresh = true; // 1re liste de cette connexion : suivie d'un replay, les terminaux peuvent être remis à zéro
   ws.onopen = () => { lastShown = ''; lastSub = ''; $('#conn').classList.remove('off'); serverDown(false); checkServerVersion().catch(() => { }); };
-  ws.onclose = () => { $('#conn').classList.add('off'); serverDown(true); setTimeout(connect, 1500); };
+  ws.onclose = ev => { if (ev.code === 4001 && window.csmMaster) { window.csmMaster.show(); window.csmMaster.wait().then(connect); return; } $('#conn').classList.add('off'); serverDown(true); setTimeout(connect, 1500); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     window.dispatchEvent(new CustomEvent('csm:ws', { detail: m })); // modules (verrouillage…)
@@ -1138,7 +1140,7 @@ $('#btnAttach').onclick = () => active && pickFiles(active);
 async function uploadFile(file) {
   const r = await fetch('/api/upload', {
     method: 'POST', body: file,
-    headers: { 'X-CSM-Token': TOKEN, 'X-Filename': encodeURIComponent(file.name || 'image.png'), 'Content-Type': 'application/octet-stream' },
+    headers: { 'X-CSM-Token': TOKEN, 'X-CSM-Master': window.csmMaster?.ticket || '', 'X-Filename': encodeURIComponent(file.name || 'image.png'), 'Content-Type': 'application/octet-stream' },
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);

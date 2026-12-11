@@ -521,6 +521,8 @@
           <label>Mettre en veille une session au repos depuis <select data-set="sleepMinutes"><option value="0">Jamais</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 h</option><option value="120">2 h</option><option value="240">4 h</option></select></label>
           <label class="check"><input type="checkbox" data-set="sleepOnPressure"> <span><b>Mémoire presque pleine : mettre en veille sans attendre</b><small class="setHint">Les sessions au repos depuis le plus longtemps d'abord</small></span></label>
           <p class="hint">Une session en veille libère la mémoire de son Claude et reste dans la liste. Elle reprend sa conversation dès que tu l'affiches ou lui envoies un message. Jamais pendant qu'elle travaille, attend une réponse, a une file d'attente ou une commande en cours, ni quand elle est affichée ou réglée sur « Ne jamais mettre en veille » (clic droit).</p>
+          <b>Toujours actives (jamais en veille)</b>
+          <div id="noSleepList" class="noSleepList"></div>
         </div>
         <div class="setCard">
           <h3>Claude Code</h3>
@@ -619,6 +621,7 @@
           <label class="check"><input type="checkbox" data-set="lockOnHide"> <span>Reverrouiller les sessions quand la fenêtre est réduite ou masquée</span></label>
           <label>Reverrouiller après une inactivité de (minutes, 0 = jamais) <input type="number" min="0" max="600" data-set="autoLockMinutes"></label>
         </div>
+        <div class="setCard" id="masterCard"></div>
         <div class="setCard">
           <h3>Ordinateur perdu ou volé</h3>
           <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de CSM et conversations de ses sessions), les autres ne sont pas touchées. Nécessite la synchronisation.</p>
@@ -946,6 +949,7 @@
 <script src="addon-webgl.js"></script>
 <script src="addon-serialize.js"></script>
 <script src="copytext.js"></script>
+<script src="master.js"></script>
 <script src="app.js"></script>
 <script src="panel.js"></script>
 <script src="settings.js"></script>

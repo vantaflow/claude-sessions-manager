@@ -1228,3 +1228,6 @@ label:has(> .comboList) { position: relative; }
 /* menu contextuel : défile à la molette sans barre de défilement visible */
 #ctx, .comboList { scrollbar-width: none; }
 #ctx::-webkit-scrollbar, .comboList::-webkit-scrollbar { display: none; }
+/* mot de passe maître (public/master.js) : écran plein, au-dessus de tout */
+#masterLock { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: var(--bg, #111); }
+.noSleepList { display: grid; gap: 2px; max-height: 240px; overflow-y: auto; margin-top: 6px; }
