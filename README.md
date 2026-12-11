@@ -11,7 +11,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 - **MCP prêts au démarrage** (3.107) : CSM attend que les serveurs MCP répondent (Wi-Fi, VPN) avant de relancer les sessions, au plus 2 min ; sinon il le signale dans la session (tape `/mcp`).
 - **Git dans le panneau Modifications** (3.106) : historique en graphe, branches (basculer, créer), récupérer / tirer / pousser, message de commit écrit par Claude ; GitHub et Azure DevOps : CI, pull requests de la branche, création d'une PR.
 - **Outils de dev fournis, recherche par le sens** (3.103 – 3.105) : actionlint, shellcheck, oxlint, hyperfine, delta, just et typos installés et tenus à jour par CSM sur macOS et Windows ; chaque session sait qu'elle peut s'en servir. Mémoire : recherche par le sens (modèle local, rien n'est envoyé) et nom de la session dans les recherches.
-- **Coffre sans relancer** (3.102) : un secret ajouté se charge dans les sessions ouvertes (commande `/coffre` ou bouton du Coffre).
+- **Coffre sans relancer** (3.102) : un secret ajouté ou remplacé se charge aussitôt dans les sessions ouvertes ; lignes déplaçables (3.107.2).
 - **Party mode** (3.100 – 3.101) : Claude et Mistral débattent d'un sujet sur ton dossier, synthèse neutre ; débats dans la liste des sessions, « Débattre de… » depuis une session ([§ 8](#party-mode--faire-débattre-claude-et-mistral)).
 
 Détail de chaque version : [CHANGELOG.md](CHANGELOG.md). Une version de 3.59.1 à 3.64.3 ne trouve pas les mises à jour : installe la dernière à la main une fois ([§ 17](#17-mises-à-jour)).

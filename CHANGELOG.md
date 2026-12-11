@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.107.2] — 2026-12-11
+### Ajouté
+- Coffre : une valeur ajoutée, remplacée ou supprimée est rechargée aussitôt dans les sessions ouvertes qui la reçoivent, sans `/coffre`.
+- Coffre : lignes déplaçables par glisser-déposer (poignée ⋮⋮) ; ordre gardé sur la machine.
+### Corrigé
+- Menu et listes déroulantes : défilent sans barre de défilement visible.
+- Windows : bandeaux sous la barre du haut avec leurs boutons à droite.
 ## [3.107.1] — 2026-12-10
 ### Corrigé
 - Synchro : plus de faux « synchro interrompue (trop longue) » après une mise en veille de la machine en pleine synchro (seul le temps éveillé compte).
