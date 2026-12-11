@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.108.1] — 2026-12-11
+### Corrigé
+- Sonar : pastille grise alors que du code avait été écrit. Le code commité pendant le tour est analysé (comparaison avec l'état du début du tour), ainsi que les dépôts visés par les commandes du tour (`cd`, `Set-Location`, `git -C`).
 ## [3.108.0] — 2026-12-11
 ### Ajouté
 - Mot de passe maître (Réglages › Sécurité) : toute l'application masquée à l'ouverture, fenêtre masquée ou après inactivité ; appliqué par le serveur aux fenêtres de la machine (routes et WebSocket). Les sessions continuent de tourner.
