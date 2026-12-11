@@ -1071,6 +1071,34 @@ test('verrouillage par mot de passe : appliqué côté serveur', async () => {
   assert.equal((await api('POST', `/api/sessions/${L.id}/unlock-remove`, { password: 'correct-horse' })).locked, undefined);
 });
 
+test('verrou d’un groupe : toutes ses sessions, un seul déverrouillage, nouvelles sessions verrouillées', async () => {
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'g-a', group: 'Secret' });
+  const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'g-b', group: 'Secret/Sous' });
+  assert.equal((await req('POST', '/api/groups/lock', { group: 'Vide', password: 'motdepasse' })).status, 400, 'groupe vide refusé');
+  assert.equal((await api('POST', '/api/groups/lock', { group: 'Secret', password: 'motdepasse', hint: 'mdp' })).sessions, 2);
+  assert.equal((await session(A.id)).lockGroup, 'Secret'); assert.equal((await session(B.id)).locked, true);
+  const C = await api('POST', '/api/sessions', { cwd: WORK, name: 'g-c', group: 'Secret' });
+  assert.equal(C.locked, true, 'nouvelle session du groupe verrouillée');
+  // un seul déverrouillage : un ticket par session du groupe
+  const c = await wsClient(); const res = [];
+  c.ws.on('message', raw => { const m = JSON.parse(raw); if (m.t === 'unlock-result') res.push(m); });
+  c.ws.send(JSON.stringify({ t: 'unlock', id: A.id, password: 'motdepasse' }));
+  await waitFor(() => res.length, 5000, 'déverrouillage');
+  assert.deepEqual(Object.keys(res[0].tickets).sort(), [A.id, B.id, C.id].sort());
+  const tk = { headers: { 'X-CSM-Unlock': Object.entries(res[0].tickets).map(([i, k]) => `${i}:${k}`).join(',') } };
+  // renommé : le verrou suit, une session rangée dans le nouveau nom l'hérite
+  for (const [x, g] of [[A, 'Prive'], [B, 'Prive/Sous'], [C, 'Prive']]) assert.equal((await req('POST', `/api/sessions/${x.id}/meta`, { group: g }, tk)).status, 200);
+  assert.equal((await session(A.id)).lockGroup, 'Prive');
+  const D = await api('POST', '/api/sessions', { cwd: WORK, name: 'g-d' });
+  await api('POST', `/api/sessions/${D.id}/meta`, { group: 'Prive/Sous' });
+  assert.equal((await session(D.id)).locked, true, 'rangée dans le groupe : verrouillée');
+  c.ws.close();
+  assert.equal((await req('POST', '/api/groups/unlock-remove', { group: 'Prive', password: 'faux' })).status, 403);
+  assert.equal((await api('POST', '/api/groups/unlock-remove', { group: 'Prive', password: 'motdepasse' })).sessions, 4);
+  assert.equal((await session(D.id)).locked, undefined);
+  for (const x of [A, B, C, D]) await api('DELETE', `/api/sessions/${x.id}`);
+});
+
 test('diagnostic et journaux', async () => {
   const d = await api('GET', '/api/diag');
   assert.equal(d.claude.ok, true); assert.match(d.claude.version, /faux claude/);
