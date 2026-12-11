@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.108.0] — 2026-12-11
+### Ajouté
+- Mot de passe maître (Réglages › Sécurité) : toute l'application masquée à l'ouverture, fenêtre masquée ou après inactivité ; appliqué par le serveur aux fenêtres de la machine (routes et WebSocket). Les sessions continuent de tourner.
+- Verrou d'un groupe (clic droit sur le groupe) : un mot de passe pour toutes ses sessions et sous-groupes, hérité par les nouvelles sessions, gardé au renommage ; un seul déverrouillage pour tout le groupe.
+- Réglages › Veille : liste des sessions toujours actives (jamais en veille) ; cochée pendant qu'elle dort, la session se réveille.
 ## [3.107.2] — 2026-12-11
 ### Ajouté
 - Coffre : une valeur ajoutée, remplacée ou supprimée est rechargée aussitôt dans les sessions ouvertes qui la reçoivent, sans `/coffre`.
