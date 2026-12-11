@@ -3089,6 +3089,26 @@ test('Sonar : lignes modifiées pendant le tour (git) : ajoutées, modifiées, n
   assert.equal(get('vieux.js'), undefined, 'modifié avant le tour : pas reproché');
 });
 
+test('Sonar : code enregistré (commit) pendant le tour analysé aussi ; dossiers visés par les commandes', async () => {
+  const { changedLines, commandDirs } = require('../lib/sonar');
+  const repo = path.join(TMP, 'sonar-commit'); fs.mkdirSync(repo, { recursive: true });
+  const old = new Date(Date.now() - 120e3).toISOString();
+  const git = (a, env = {}) => require('child_process').execFileSync('git', a, { cwd: repo, env: { ...ENV, ...env }, stdio: 'pipe' });
+  git(['init', '-q']); fs.writeFileSync(path.join(repo, 'a.js'), 'l1\nl2\n');
+  git(['add', '.']); git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base'], { GIT_COMMITTER_DATE: old, GIT_AUTHOR_DATE: old });
+  const since = Date.now() - 1000;
+  fs.writeFileSync(path.join(repo, 'a.js'), 'l1\nl2\najoutée puis commitée\n');
+  git(['add', '.']); git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'pendant le tour']);
+  const { files } = await changedLines(repo, since);
+  assert.deepEqual([...[...files].find(([f]) => path.basename(f) === 'a.js')[1]], [3], 'ligne commitée pendant le tour');
+  const home = require('os').homedir();
+  const ds = commandDirs(`cd ${repo.replaceAll('\\', '/')} && git -C "${home}" status; Set-Location -Path '${repo}'`, home);
+  assert.equal(ds.length, 3);
+  assert.equal(path.resolve(ds[0]).toLowerCase(), path.resolve(repo).toLowerCase());
+  assert.equal(ds[1], path.resolve(home));
+  if (process.platform === 'win32') assert.equal(commandDirs('cd /c/Users && ls', home)[0], path.resolve('C:/Users'));
+});
+
 test('Sonar : fin de tour refusée tant qu’il reste des problèmes (Claude corrige), 3 essais au plus, puis attente', async () => {
   const FAKE = ENV.CSM_SONAR_FAKE;
   const issue = { file: 'src/a.js', line: 3, rule: 'javascript:S1481', message: 'Remove the unused variable' };
