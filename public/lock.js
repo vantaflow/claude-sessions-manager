@@ -47,7 +47,7 @@
     if (m.t === 'unlock-result') {
       const ov = document.querySelector(`.lockov[data-id="${m.id}"]`);
       if (m.ok) {
-        tickets.set(m.id, m.ticket);
+        for (const [id, tk] of Object.entries(m.tickets || { [m.id]: m.ticket })) { tickets.set(id, tk); if (id !== m.id) terms.get(id)?.term.reset(); }
         terms.get(m.id)?.term.reset(); // la relecture complète arrive juste après
         overlays(); render(); renderPanes();
         requestAnimationFrame(() => terms.get(m.id)?.term.focus());
@@ -124,6 +124,30 @@
       ...(tickets.has(id) ? [[t('Verrouiller maintenant'), () => F.lockNow(id), { kbd: `${MOD}+Alt+L` }]] : []),
       [t('Changer le mot de passe…'), () => F.setPassword(id)],
       [t('Retirer le mot de passe…'), () => F.removePassword(id)],
+    ];
+  };
+
+  // ---------------------------------------------------------------- verrou d'un groupe (menu du groupe)
+  const inGroup = g => [...sessions.values()].filter(s => s.group === g || s.group?.startsWith(g + '/'));
+  F.groupLockItems = g => {
+    const list = inGroup(g);
+    const locked = list.some(s => s.lockGroup);
+    const setPw = async () => {
+      const r = await askPassword({ title: `${t('Verrouiller le groupe')} « ${g} »`, needCurrent: list.some(s => s.locked && !tickets.has(s.id)) });
+      if (!r) return;
+      try { const v = await api('POST', '/api/groups/lock', { group: g, ...r }); list.forEach(s => purge(s.id)); toast(`${t('Groupe verrouillé')} (${v.sessions})`); } catch (e) { toast(t(e.message) || e.message, true); }
+    };
+    const removePw = async () => {
+      const r = await askPassword({ title: `${t('Retirer le mot de passe')} — ${g}`, needCurrent: true, confirmNew: false, hintField: false });
+      if (!r) return;
+      try { await api('POST', '/api/groups/unlock-remove', { group: g, password: r.current }); toast(t('Mot de passe retiré')); render(); overlays(); } catch (e) { toast(t(e.message) || e.message, true); }
+    };
+    if (!list.length) return [];
+    if (!locked) return [[t('Verrouiller le groupe par mot de passe…'), setPw]];
+    return [
+      [t('Verrouiller le groupe maintenant'), () => list.forEach(s => F.lockNow(s.id))],
+      [t('Changer le mot de passe du groupe…'), setPw],
+      [t('Retirer le mot de passe du groupe…'), removePw],
     ];
   };
 

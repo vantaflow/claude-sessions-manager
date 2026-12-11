@@ -739,7 +739,7 @@ const EN = {
   "Bibliothèque": "Library",
   "Maintenance": "Maintenance",
   "Rechercher un réglage (ex. veille, quota, langue)…": "Search a setting (e.g. sleep, quota, language)…",
-  "Ajout en cours…": "Adding…", "Glisser pour déplacer": "Drag to move",
+  "Ajout en cours…": "Adding…", "Glisser pour déplacer": "Drag to move", "Verrouiller le groupe": "Lock group", "Groupe verrouillé": "Group locked", "Verrouiller le groupe par mot de passe…": "Lock group with password…", "Verrouiller le groupe maintenant": "Lock group now", "Changer le mot de passe du groupe…": "Change group password…", "Retirer le mot de passe du groupe…": "Remove group password…", "groupe vide : ajoute une session avant de le verrouiller": "empty group: add a session before locking it",
   "Rechercher un réglage": "Search a setting",
   "L’essentiel : langue, apparence, mises à jour.": "The essentials: language, appearance, updates.",
   "Langue et apparence": "Language and appearance",

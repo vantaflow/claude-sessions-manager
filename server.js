@@ -524,7 +524,7 @@ function publicView(s) {
     statusSince: s.statusSince, alive: !!s.pty, order: s.order, ...extra(s),
     typeInfo: s.type ? ctx.typeInfo?.(s) || null : undefined, // type de session d'une extension (lib/extensions.js)
     // verrouillée : ni message (peut citer une commande), ni texte des prompts en attente
-    ...(s.lock ? { locked: true, lockHint: s.lock.hint || '', message: '', queue: s.queue ? s.queue.map(q => ({ id: q.id, text: '' })) : undefined } : {}),
+    ...(s.lock ? { locked: true, lockHint: s.lock.hint || '', lockGroup: s.lock.group || undefined, message: '', queue: s.queue ? s.queue.map(q => ({ id: q.id, text: '' })) : undefined } : {}),
   };
 }
 
@@ -842,6 +842,7 @@ function createSession({ name, cwd, args, resume, fork, ...more }) {
     ...Object.fromEntries(EXTRA_FIELDS.filter(k => more[k] !== undefined).map(k => [k, more[k]])),
   };
   if (more.initialPrompt) s.initialPrompt = String(more.initialPrompt).slice(0, 20000); // envoyé au premier SessionStart (lib/queue)
+  ctx.inheritGroupLock?.(s); // groupe verrouillé : la nouvelle session l'est aussi (lib/lock.js)
   sessions.set(id, s);
   spawnSession(s, { resume, fork });
   persist();

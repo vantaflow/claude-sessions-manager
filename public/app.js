@@ -714,6 +714,7 @@ function groupItems(g) {
     [t('Nouveau sous-groupe…'), () => newGroup(null, g)],
     [t('Renommer le groupe…'), () => renameGroup(g)],
     [t('Déplacer le groupe vers…'), () => showMenu(groupMoveItems(g), ...lastMenuPos)],
+    ...(window.csmFeatures.groupLockItems?.(g) || []),
     '-',
     [t('Supprimer le groupe'), () => deleteGroup(g), { danger: true }],
   ];
