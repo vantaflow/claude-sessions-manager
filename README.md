@@ -8,6 +8,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ### Nouveautés
 
+- **Mot de passe maître, verrou de groupe, sessions toujours actives** (3.108) : toute l'application verrouillée par un mot de passe ; un mot de passe pour tout un groupe ; sessions jamais mises en veille cochées dans Réglages › Veille.
 - **MCP prêts au démarrage** (3.107) : CSM attend que les serveurs MCP répondent (Wi-Fi, VPN) avant de relancer les sessions, au plus 2 min ; sinon il le signale dans la session (tape `/mcp`).
 - **Git dans le panneau Modifications** (3.106) : historique en graphe, branches (basculer, créer), récupérer / tirer / pousser, message de commit écrit par Claude ; GitHub et Azure DevOps : CI, pull requests de la branche, création d'une PR.
 - **Outils de dev fournis, recherche par le sens** (3.103 – 3.105) : actionlint, shellcheck, oxlint, hyperfine, delta, just et typos installés et tenus à jour par CSM sur macOS et Windows ; chaque session sait qu'elle peut s'en servir. Mémoire : recherche par le sens (modèle local, rien n'est envoyé) et nom de la session dans les recherches.
