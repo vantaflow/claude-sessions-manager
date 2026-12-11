@@ -508,6 +508,10 @@ test('coffre : chargé dans une session lancée sans la relancer (Bash et PowerS
     // bouton du Coffre : toutes les sessions lancées
     await waitFor(async () => (await api('GET', '/api/sessions')).find(x => x.id === S.id)?.status !== 'exited' || null, 5000, 'session lancée');
     assert.ok((await api('POST', '/api/vault/load-sessions')).sessions >= 1);
+    // valeur remplacée dans le Coffre : rechargée d'elle-même dans la session ouverte
+    await api('PATCH', `/api/vault/${it.id}`, { value: 'nouvelle-valeur-42' });
+    await waitFor(() => /nouvelle-valeur-42/.test(fs.readFileSync(sh, 'utf8')) || null, 5000, 'valeur remplacée rechargée');
+    assert.match(fs.readFileSync(ps1, 'utf8'), /nouvelle-valeur-42/);
     await api('DELETE', `/api/sessions/${S.id}`);
     await waitFor(async () => !fs.existsSync(sh) && !fs.existsSync(ps1) || null, 8000, 'fichiers retirés à la fermeture');
   } finally {
