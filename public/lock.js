@@ -70,7 +70,7 @@
   // Verrouillée ailleurs (autre fenêtre, API) : ce qui est déjà affiché ici est effacé aussitôt.
   window.addEventListener('csm:session', e => { const { prev, s } = e.detail; if (s.locked && !prev?.locked && !tickets.has(s.id)) purge(s.id); else if (!s.locked && prev?.locked) { tickets.delete(s.id); overlays(); } });
   F.lockNow = id => { if (sessions.get(id)?.locked) { send({ t: 'lock', id }); purge(id); } };
-  const lockAll = () => { for (const id of [...tickets.keys()]) F.lockNow(id); };
+  const lockAll = () => { for (const id of [...tickets.keys()]) F.lockNow(id); window.csmMaster?.lockNow(); };
 
   // ---------------------------------------------------------------- définir / changer / retirer le mot de passe
   async function askPassword({ title, needCurrent, confirmNew = true, hintField = true }) {
@@ -100,6 +100,7 @@
     if (a !== b) { e.preventDefault(); $('#lkErr').textContent = t('Les deux mots de passe ne correspondent pas.'); }
   });
 
+  F.askPassword = askPassword;
   F.setPassword = async id => {
     const s = sessions.get(id); if (!s) return;
     const r = await askPassword({ title: s.locked ? `${t('Changer le mot de passe')} — ${s.name}` : `${t('Verrouiller')} « ${s.name} »`, needCurrent: s.locked && !tickets.has(id) });
@@ -157,7 +158,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && SETTINGS.lockOnHide !== false) lockAll(); });
   setInterval(() => {
     const m = Number(SETTINGS.autoLockMinutes) || 0;
-    if (m > 0 && tickets.size && Date.now() - lastInput > m * 60000) lockAll();
+    if (m > 0 && (tickets.size || window.csmMaster?.ticket) && Date.now() - lastInput > m * 60000) lockAll();
   }, 15000);
   document.addEventListener('keydown', e => {
     if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'l' && active) { e.preventDefault(); if (sessions.get(active)?.locked) F.lockNow(active); else F.setPassword(active); }

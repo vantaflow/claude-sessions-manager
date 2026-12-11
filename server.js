@@ -1313,6 +1313,11 @@ const server = http.createServer(async (req, res) => {
     || (req.method === 'POST' && p === '/api/vault/from-session') // outil `coffre` : ajout d'un secret donné dans la session, jamais de lecture (lib/vault)
     || (req.method === 'POST' && p === '/api/vault/load-session') // outil `coffre_charger` : coffre de la session chargé sans la relancer (lib/vault/live.js)
   if (!(tk === TOKEN || (hookOk && tk === HOOK_TOKEN))) return json(res, 401, { error: 'token' });
+  // mot de passe maître (lib/master.js) : fenêtre de cette machine non déverrouillée
+  if (tk === TOKEN && ctx.masterBlocked?.(req, p)) {
+    await new Promise(r => { req.on('end', r); req.on('error', r); req.resume(); });
+    return json(res, 423, { error: 'csm-master' });
+  }
   // pilotage à distance (lib/remote/host.js) : ce qui reste réservé à la machine elle-même
   if (req.headers['x-csm-remote']) {
     const why = remoteForbidden(req.method, p, String(req.headers['x-csm-remote-kind'] || ''));
@@ -1518,6 +1523,7 @@ server.on('upgrade', (req, sock, head) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   if (!hostOk(req) || url.pathname !== '/ws' || url.searchParams.get('token') !== TOKEN) { sock.destroy(); return; }
   wss.handleUpgrade(req, sock, head, ws => {
+    if (ctx.masterWsBlocked?.(req, url)) { ws.close(4001, 'csm-master'); return; } // mot de passe maître (lib/master.js)
     clients.add(ws);
     ws.csmRemote = url.searchParams.get('remote') ? decodeURIComponent(url.searchParams.get('remote')).slice(0, 80) : ''; // pilote (lib/remote/host.js)
     // fenêtre « à la demande » (lazy=1, public/app.js) : ne reçoit le texte que des terminaux qu'elle demande (message
@@ -1714,7 +1720,7 @@ ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle
 ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
 ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
-for (const mod of ['csmcontext', 'lock', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait']) {
+for (const mod of ['csmcontext', 'lock', 'master', 'git', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
   // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log

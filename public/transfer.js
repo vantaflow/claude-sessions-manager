@@ -34,7 +34,7 @@
     if (!f) return;
     reset(); say('#trImportMsg', `${t('Lecture du fichier')}… (${mo(f.size)})`);
     try {
-      const r = await fetch('/api/transfer/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-CSM-Token': TOKEN }, body: f });
+      const r = await fetch('/api/transfer/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-CSM-Token': TOKEN, 'X-CSM-Master': window.csmMaster?.ticket || '' }, body: f });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
       say('#trImportMsg', '');
       await preview();
@@ -42,7 +42,7 @@
   };
   async function preview() {
     $('#trPreview').hidden = false;
-    const r = await fetch('/api/transfer/preview', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSM-Token': TOKEN }, body: JSON.stringify({ password: $('#trInPw').value }) });
+    const r = await fetch('/api/transfer/preview', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSM-Token': TOKEN, 'X-CSM-Master': window.csmMaster?.ticket || '' }, body: JSON.stringify({ password: $('#trInPw').value }) });
     const d = await r.json().catch(() => ({}));
     if (d.password || (!r.ok && $('#trInPw').value)) {
       // fichier protégé : mot de passe demandé (ou refusé)

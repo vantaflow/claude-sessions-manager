@@ -738,3 +738,25 @@
     finally { btn.disabled = false; }
   };
 })();
+
+// Réglages › Veille : sessions à garder toujours actives (jamais mises en veille ; endormie → réveillée)
+(() => {
+  const box = document.querySelector('#noSleepList');
+  if (!box) return;
+  let last = '';
+  const render = () => {
+    const list = [...sessions.values()].filter(s => !s.remote).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    const key = list.map(s => `${s.id}:${s.name}:${!!s.noSleep}`).join('|');
+    if (key === last) return; last = key;
+    box.innerHTML = list.length ? '' : `<p class="hint">${t('Aucune session.')}</p>`;
+    for (const s of list) {
+      const l = document.createElement('label'); l.className = 'check';
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!s.noSleep;
+      c.onchange = () => api('POST', `/api/sessions/${s.id}/meta`, { noSleep: c.checked }).catch(e => { toast(e.message, true); c.checked = !c.checked; });
+      const sp = document.createElement('span'); sp.textContent = (s.group ? `${s.group} › ` : '') + s.name;
+      l.append(c, ' ', sp); box.append(l);
+    }
+  };
+  window.addEventListener('csm:ws', e => { if (e.detail.t === 'sessions' || e.detail.t === 'session' || e.detail.t === 'removed') setTimeout(render, 0); });
+  render();
+})();

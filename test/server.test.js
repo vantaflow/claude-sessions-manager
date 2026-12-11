@@ -1099,6 +1099,31 @@ test('verrou d’un groupe : toutes ses sessions, un seul déverrouillage, nouve
   for (const x of [A, B, C, D]) await api('DELETE', `/api/sessions/${x.id}`);
 });
 
+test('mot de passe maître : toute l’application verrouillée pour les fenêtres, pas pour les appels internes', async () => {
+  const W = t => ({ headers: { 'Sec-Fetch-Mode': 'cors', ...(t ? { 'X-CSM-Master': t } : {}) } }); // requête d'une fenêtre
+  assert.equal((await api('GET', '/api/master')).enabled, false);
+  const set = await api('POST', '/api/master/set', { password: 'maitre-123', hint: 'm' });
+  assert.ok(set.ticket);
+  assert.deepEqual((await req('GET', '/api/sessions', undefined, W())).body, { error: 'csm-master' });
+  assert.equal((await req('GET', '/api/sessions', undefined, W())).status, 423, 'fenêtre sans ticket : refusée');
+  assert.equal((await req('GET', '/api/sessions', undefined, W(set.ticket))).status, 200, 'ticket accepté');
+  assert.equal((await req('GET', '/api/sessions')).status, 200, 'appel interne (barre des tâches) : libre');
+  assert.equal((await req('GET', '/api/master', undefined, W())).body.hint, 'm');
+  assert.equal((await req('POST', '/api/master/unlock', { password: 'faux' }, W())).status, 403);
+  const tk = (await api('POST', '/api/master/unlock', { password: 'maitre-123' }, W())).ticket;
+  assert.equal((await req('GET', '/api/settings', undefined, W(tk))).status, 200);
+  // WebSocket d'une fenêtre (Origin) : fermé sans ticket, ouvert avec
+  const wsCode = q => new Promise(r => { const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${token}${q}`, { headers: { Host: `127.0.0.1:${PORT}`, Origin: `http://127.0.0.1:${PORT}` } }); ws.on('message', () => { ws.close(); r('ouvert'); }); ws.on('close', c => r(c)); });
+  assert.equal(await wsCode(''), 4001);
+  assert.equal(await wsCode(`&master=${tk}`), 'ouvert');
+  // reverrouiller cette fenêtre : son ticket ne vaut plus
+  await api('POST', '/api/master/lock', undefined, W(tk));
+  assert.equal((await req('GET', '/api/settings', undefined, W(tk))).status, 423);
+  assert.equal((await req('POST', '/api/master/remove', { password: 'faux' }, W(set.ticket))).status, 403);
+  assert.equal((await api('POST', '/api/master/remove', { password: 'maitre-123' }, W(set.ticket))).enabled, false);
+  assert.equal((await req('GET', '/api/sessions', undefined, W())).status, 200, 'retiré : libre');
+});
+
 test('diagnostic et journaux', async () => {
   const d = await api('GET', '/api/diag');
   assert.equal(d.claude.ok, true); assert.match(d.claude.version, /faux claude/);
