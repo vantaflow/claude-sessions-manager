@@ -511,8 +511,7 @@ test('coffre : chargé dans une session lancée sans la relancer (Bash et PowerS
     assert.ok((await api('POST', '/api/vault/load-sessions')).sessions >= 1);
     // valeur remplacée dans le Coffre : rechargée d'elle-même dans la session ouverte
     await api('PATCH', `/api/vault/${it.id}`, { value: 'nouvelle-valeur-42' });
-    await waitFor(() => /nouvelle-valeur-42/.test(fs.readFileSync(sh, 'utf8')) || null, 5000, 'valeur remplacée rechargée');
-    assert.match(fs.readFileSync(ps1, 'utf8'), /nouvelle-valeur-42/);
+    await waitFor(() => (/nouvelle-valeur-42/.test(fs.readFileSync(sh, 'utf8')) && /nouvelle-valeur-42/.test(fs.readFileSync(ps1, 'utf8'))) || null, 5000, 'valeur remplacée rechargée (Bash et PowerShell)');
     // ordre des lignes du Coffre (glisser-déposer)
     const it2 = await api('POST', '/api/vault', { name: 'LIVE_TEST_2', kind: 'secret', value: 'deux-2' });
     await api('POST', '/api/vault/order', { ids: [it2.id, it.id] });
@@ -2426,6 +2425,7 @@ test('hooks : route directe (curl) au même format que hook.js', async () => {
     await idle(S.id);
     const tok = (await new Promise(r => { const t0 = Date.now(), f = () => { const m = /JETON:(\w+)/.exec(c.out[S.id] || ''); if (m) r(m[1]); else if (Date.now() - t0 < 10000) setTimeout(f, 100); else r(''); }; c.ws.send(JSON.stringify({ t: 'input', id: S.id, d: 'montre-jeton\r' })); f(); }));
     assert.ok(tok, 'jeton des hooks');
+    await idle(S.id); // tour de « montre-jeton » fini (ses hooks arrivés) avant d'envoyer les nôtres
     const raw = (e, body) => fetch(`http://127.0.0.1:${PORT}/api/hook/raw?id=${S.id}&e=${e}`, { method: 'POST', headers: { 'X-CSM-Token': tok, 'Content-Type': 'application/json', Host: `127.0.0.1:${PORT}` }, body: JSON.stringify(body) });
     const w = await raw('working', { session_id: 'x', tool_name: 'Edit', tool_input: { file_path: path.join(WORK, 'a.txt'), new_string: 'secret' } });
     assert.equal(w.status, 200); assert.equal(await w.text(), '', 'rien à dire pendant le travail');
@@ -3822,6 +3822,10 @@ test('revenir avant une demande : copie des fichiers à l’envoi, retour (cré�
   for (const f of ['a.txt', 'b.txt']) fs.writeFileSync(path.join(repo, f), `${f} départ\n`);
   fs.writeFileSync(path.join(repo, 'win.txt'), 'ligne 1\r\nligne 2\r\n');
   g('add', '.'); g('commit', '-qm', 'init');
+  // fichiers anciens et index rafraîchi : git ne les relit pas (comme sous Windows, sans « racy git »)
+  const past = new Date(Date.now() - 3600e3);
+  for (const f of ['a.txt', 'b.txt', 'win.txt', '.gitignore']) fs.utimesSync(path.join(repo, f), past, past);
+  g('update-index', '--refresh');
   fs.writeFileSync(path.join(repo, 'brouillon.txt'), 'pas encore commité\n'); // non suivi, gardé dans la copie
   const S = await api('POST', '/api/sessions', { cwd: repo, name: 'retour' });
   try {
