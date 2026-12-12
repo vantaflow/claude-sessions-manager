@@ -50,8 +50,8 @@ plugin/chantier/
 | Étape | Rôle (agent) | Discipline | Outils CSM utilisés | Fin d'étape (preuve) | Arrêt utilisateur |
 |---|---|---|---|---|---|
 | cadrer | analyste | brainstorming ; ≤ 3 questions, le reste en `H-n` (forge) ; chercher l'existant d'abord | mémoire (`chercher`), lecture du code | `brief.md` | non |
-| concevoir | architecte | 2-3 approches, décisions écrites ; débat | **débat Claude + Mistral** (Vibe), Sonar comme référence | `conception.md` | **oui** |
-| découper | scrum-master | règles de forge (Epic 0, 2-6 stories/epic, points) + writing-plans (tâches 2-5 min) | — | `stories/`, `plan.md` | **oui** |
+| concevoir | architecte | 2-3 approches, décisions écrites ; débat | **débat Claude + Mistral** (Vibe), Sonar comme référence | `conception.md` | non (porte automatique) |
+| découper | scrum-master | règles de forge (Epic 0, 2-6 stories/epic, points) | — | `stories/` | non (porte automatique) |
 | réaliser | développeur | TDD (test rouge d'abord) ; débogage méthodique ; une story à la fois, sous-agents si indépendantes | worktree par story, « Revenir avant », Sonar, outils de dev, liens `fichier:ligne` | commits par story, tests verts | non |
 | vérifier | qa + relecteur | verification-before-completion ; relecture ; corriger avant de continuer | tests du projet, Sonar, CI de l'hébergeur | sorties de tests et de CI dans `journal.md` | non |
 | livrer | — | finishing-a-development-branch ; CHANGELOG, version, PR | panneau git (PR GitHub / Azure DevOps), coffre | PR ou publication **sur accord** | **oui (publication)** |
@@ -69,7 +69,7 @@ Règles transverses (dans `methode/SKILL.md`) : jamais de publication sans accor
 
 - **D-1 Plugin chargé par `--plugin-dir`** (B). Assumé : pas disponible hors CSM (H-5 du brief corrigée : plus de fichiers synchronisés). L'application n'est pas empaquetée en asar (`"asar": false`) : chemin réel sur Mac et Windows. Noms des skills : `/chantier` et les étapes `/cadrer`… ; `/chantier:<étape>` toujours accepté ; le skill personnel `livrer` du PC est retiré au profit de celui du plugin.
 - **D-2 Documents dans `docs/chantiers/<slug>/`** (slug en minuscules, tirets, unique). Réglage par dossier « documents hors du dépôt » (`~/.csm-chantiers/<dépôt>/<slug>/`) pour un dépôt public ou sensible. **Un seul auteur de `journal.md`** : la session principale (jamais un sous-agent), en ajout seulement. Les documents sont commités avec le code de leur étape (pas de commit à part pour le journal).
-- **D-3 Arrêts** : (1) fin de conception — l'utilisateur valide les décisions `D-n` listées ; (2) fin du découpage — il valide la liste des stories (titre, points, critères) et choisit le **rythme** : arrêt après chaque story (défaut) ou enchaîner N stories ; (3) avant toute publication. Chaque arrêt dit exactement ce qu'il faut valider.
+- **D-3 Validation automatique** (décision de l'utilisateur, 12/12) : aucune attente de l'utilisateur entre les étapes. Chaque étape passe une **porte automatique** avant la suivante : (1) conception validée quand le second avis indépendant (Mistral, sinon `concepteur` sans contexte) ne laisse plus d'objection P0 non traitée, réponses notées dans `conception.md` ; (2) découpage validé par le `verificateur` sur une liste de contrôle (chaque exigence couverte, 2 à 5 critères par story, points ≤ 8, dépendances sans cycle) ; (3) chaque story validée par ses tests et la vérification (D-10). La porte échoue deux fois de suite → arrêt et compte rendu à l'utilisateur. **Seule la publication** (push vers la branche principale, étiquette de version, déploiement) reste sur accord explicite, règle permanente de l'utilisateur.
 - **D-4 forge et livrer remplacés**, avec l'inventaire de ce qui est repris : hypothèses `H-n` et « jamais bloqué par une question » (cadrer) ; propositions d'amélioration triées impact/effort (cadrer) ; conseil de spécialistes → rôles du débat (concevoir) ; règles de découpe Epic 0, 2-6 stories, 2-5 critères Given/When/Then, points 1-13, traçabilité EF-n (découper) ; brainstorming, TDD, débogage méthodique, vérification avant « fini », relecture, fin de branche (Superpowers, réaliser/vérifier/livrer). Abandonné : « rien dans le dépôt » de forge (remplacé par D-2). Aucun chantier forge existant à migrer (H-6).
 - **D-5 `plan.md` écrit au début de chaque story** (étape réaliser), pas au découpage : les fichiers exacts sont lus au moment où on code, le plan ne dérive pas.
 - **D-6 Agents réduits à 4 rôles** : `concepteur` (analyste + architecte), `developpeur`, `verificateur` (qa + relecteur), `mistral` (second avis par Vibe). Ce sont des rôles lancés seulement quand une étape en a besoin ; le travail courant se fait dans la session principale. Parallélisme (sous-agents, un worktree par story) en option, pas par défaut.
@@ -107,3 +107,6 @@ Claude · Accepté : 4 rôles (D-6), `methode` réduit aux règles transverses, 
 
 Mistral · Ce qui manque : l'exemple de bout en bout, la gestion du changement, la mesure de la méthode.
 Claude · Ce chantier est l'exemple (critère 6) ; changement → D-9 ; mesure → colonne « durée » du journal (D-8).
+
+Utilisateur · 12/12 : « la validation doit être automatique sans mon intervention ».
+Claude · D-3 réécrite : portes automatiques entre les étapes ; seule la publication reste sur accord (règle permanente).
