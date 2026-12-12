@@ -171,6 +171,40 @@ function replyLanguage(st) {
 }
 // Messages d'attente en darija (écrits en lettres latines, comme sur un téléphone), affichés par Claude Code
 // pendant qu'il travaille, suivis de « … »
+// Astuces de CSM sous le message d'attente de Claude Code (réglage csmTips ; réglage spinnerTipsOverride de Claude
+// Code), mêlées à ses propres astuces : ce que CSM sait faire et qu'on ne découvre pas seul
+const CSM_TIPS = {
+  fr: [
+    'CSM : /coffre charge dans la session un secret ajouté au Coffre, sans la relancer',
+    'CSM : clic sur un chemin « fichier:ligne » du terminal = ouvert dans ton éditeur à la ligne',
+    'CSM : panneau Modifications (Ctrl+Alt+G, ⌘⌥G sur Mac) : diff, historique en graphe, branches, pull request',
+    'CSM : « ✨ Proposer un message » écrit le message de commit d\'après le diff',
+    'CSM : ⚑ Party mode : fais débattre Claude et Mistral avant de trancher',
+    'CSM : la mémoire de toutes tes sessions se cherche avec l\'outil chercher (csm-memoire)',
+    'CSM : une session peut en réveiller une autre, même sur ton autre machine (outil reveiller)',
+    'CSM : file d\'attente : écris la suite pendant que Claude travaille, elle part à la fin du tour',
+    'CSM : demandes programmées : une consigne envoyée chaque jour ou à une heure donnée',
+    'CSM : worktree par session : plusieurs Claude sur le même dépôt sans se gêner',
+    'CSM : Sonar relit le code écrit à chaque fin de tour (pastille radar de la barre)',
+    'CSM : Ctrl+K (⌘K sur Mac) ouvre la palette : sessions, actions, recherche dans tout',
+    'CSM : Ctrl+Alt+K (⌘⌥K sur Mac) liste les skills et commandes disponibles dans la session',
+  ],
+  en: [
+    'CSM: /coffre loads a secret added to the Vault into the session, without restarting it',
+    'CSM: click a « file:line » path in the terminal to open it in your editor at that line',
+    'CSM: Changes panel (Ctrl+Alt+G, ⌘⌥G on Mac): diff, history graph, branches, pull request',
+    'CSM: « ✨ Suggest a message » writes the commit message from the diff',
+    'CSM: ⚑ Party mode: let Claude and Mistral debate before you decide',
+    'CSM: search the memory of all your sessions with the chercher tool (csm-memoire)',
+    'CSM: a session can wake another one, even on your other machine (reveiller tool)',
+    'CSM: queue: type what comes next while Claude works, it is sent at the end of the turn',
+    'CSM: scheduled prompts: an instruction sent every day or at a given time',
+    'CSM: one worktree per session: several Claudes on the same repo without clashing',
+    'CSM: Sonar reviews the code written at the end of each turn (radar badge in the bar)',
+    'CSM: Ctrl+K (⌘K on Mac) opens the palette: sessions, actions, search everything',
+    'CSM: Ctrl+Alt+K (⌘⌥K on Mac) lists the skills and commands available in the session',
+  ],
+};
 const DARIJA_VERBS = [
   // Darija spéciale développeur
   "Kan-khemem a sahbi",
@@ -456,6 +490,7 @@ function sessionSettings(withStatusLine, collab = false, s = null) {
   // Messages d'attente de Claude Code (« Polishing… ») remplacés par des messages en darija marocaine
   // (réglage spinnerDarija ; réglage spinnerVerbs de Claude Code)
   if (st.spinnerDarija !== false) o.spinnerVerbs = { mode: 'replace', verbs: DARIJA_VERBS };
+  if (st.csmTips !== false) o.spinnerTipsOverride = { excludeDefault: false, tips: CSM_TIPS[st.lang === 'en' ? 'en' : 'fr'] };
   const txt = JSON.stringify(o, null, 2);
   const file = path.join(DATA, `session-settings-${crypto.createHash('sha1').update(txt).digest('hex').slice(0, 10)}.json`);
   try { if (fs.readFileSync(file, 'utf8') === txt) return file; } catch { }
