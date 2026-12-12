@@ -24,13 +24,13 @@ plugin/chantier/
     chantier/SKILL.md        démarre ou reprend : lit journal.md, dit l'étape, la lance
     cadrer/SKILL.md          + modele-brief.md
     concevoir/SKILL.md       + modele-conception.md
-    decouper/SKILL.md        + modele-story.md, modele-plan.md
-    realiser/SKILL.md
+    decouper/SKILL.md        + modele-story.md
+    realiser/SKILL.md        + modele-plan.md (plan écrit au début de chaque story, D-5)
     verifier/SKILL.md
     livrer/SKILL.md
     methode/SKILL.md         la méthode complète (référence lue par les autres)
   agents/
-    analyste.md  architecte.md  scrum-master.md  developpeur.md  qa.md  relecteur.md  mistral.md
+    concepteur.md  developpeur.md  verificateur.md  mistral.md   (4 rôles, D-6)
 ```
 
 ## 3. Documents d'un chantier
@@ -42,19 +42,19 @@ plugin/chantier/
 | `brief.md` | cadrer | problème, pour qui, objectif, périmètre / hors périmètre, hypothèses `H-n`, critères de réussite, existant réutilisé |
 | `conception.md` | concevoir | approches comparées (tableau), décisions `D-n` avec raison, avis du débat (« Claude · » / « Mistral · »), risques |
 | `stories/S-nn.md` | découper | story BMAD : « En tant que… je veux… afin de… », critères Given/When/Then (2 à 5), points (1-13), dépend de, exigences couvertes |
-| `plan.md` | découper | tâches de 2 à 5 min par story : fichiers exacts, test à écrire d'abord, commande de vérification et résultat attendu |
+| `stories/S-nn.plan.md` | réaliser (début de la story, D-5) | tâches de 2 à 5 min : fichiers exacts, test à écrire d'abord, commande de vérification et résultat attendu |
 | `journal.md` | toutes | une ligne par étape ou décision : date, étape, fait/décidé, preuve (commit, sortie de test, lien) |
 
 ## 4. Les étapes, en détail
 
 | Étape | Rôle (agent) | Discipline | Outils CSM utilisés | Fin d'étape (preuve) | Arrêt utilisateur |
 |---|---|---|---|---|---|
-| cadrer | analyste | brainstorming ; ≤ 3 questions, le reste en `H-n` (forge) ; chercher l'existant d'abord | mémoire (`chercher`), lecture du code | `brief.md` | non |
+| cadrer | concepteur | brainstorming sans question : tout en `H-n`, ambiguïté bloquante tranchée et signalée (forge) ; chercher l'existant d'abord | mémoire (`chercher`), lecture du code | `brief.md` | non |
 | concevoir | architecte | 2-3 approches, décisions écrites ; débat | **débat Claude + Mistral** (Vibe), Sonar comme référence | `conception.md` | non (porte automatique) |
 | découper | scrum-master | règles de forge (Epic 0, 2-6 stories/epic, points) | — | `stories/` | non (porte automatique) |
 | réaliser | développeur | TDD (test rouge d'abord) ; débogage méthodique ; une story à la fois, sous-agents si indépendantes | worktree par story, « Revenir avant », Sonar, outils de dev, liens `fichier:ligne` | commits par story, tests verts | non |
 | vérifier | qa + relecteur | verification-before-completion ; relecture ; corriger avant de continuer | tests du projet, Sonar, CI de l'hébergeur | sorties de tests et de CI dans `journal.md` | non |
-| livrer | — | finishing-a-development-branch ; CHANGELOG, version, PR | panneau git (PR GitHub / Azure DevOps), coffre | PR ou publication **sur accord** | **oui (publication)** |
+| livrer | — | finishing-a-development-branch ; CHANGELOG, version | panneau git (PR GitHub / Azure DevOps), coffre | PR et publication **sur accord** | **oui (PR et publication)** |
 
 Règles transverses (dans `methode/SKILL.md`) : jamais de publication sans accord ; aucune ligne d'attribution ; secrets pris dans le coffre, jamais en dur ; tout contenu métier hors des dépôts publics ; chaque étape met `journal.md` à jour ; une gêne rencontrée avec CSM devient une amélioration proposée.
 
@@ -69,7 +69,7 @@ Règles transverses (dans `methode/SKILL.md`) : jamais de publication sans accor
 
 - **D-1 Plugin chargé par `--plugin-dir`** (B). Assumé : pas disponible hors CSM (H-5 du brief corrigée : plus de fichiers synchronisés). L'application n'est pas empaquetée en asar (`"asar": false`) : chemin réel sur Mac et Windows. Noms des skills : `/chantier` et les étapes `/cadrer`… ; `/chantier:<étape>` toujours accepté ; le skill personnel `livrer` du PC est retiré au profit de celui du plugin.
 - **D-2 Documents dans `docs/chantiers/<slug>/`** (slug en minuscules, tirets, unique). Réglage par dossier « documents hors du dépôt » (`~/.csm-chantiers/<dépôt>/<slug>/`) pour un dépôt public ou sensible. **Un seul auteur de `journal.md`** : la session principale (jamais un sous-agent), en ajout seulement. Les documents sont commités avec le code de leur étape (pas de commit à part pour le journal).
-- **D-3 Validation automatique** (décision de l'utilisateur, 12/12) : aucune attente de l'utilisateur entre les étapes. Chaque étape passe une **porte automatique** avant la suivante : (1) conception validée quand le second avis indépendant (Mistral, sinon `concepteur` sans contexte) ne laisse plus d'objection P0 non traitée, réponses notées dans `conception.md` ; (2) découpage validé par le `verificateur` sur une liste de contrôle (chaque exigence couverte, 2 à 5 critères par story, points ≤ 8, dépendances sans cycle) ; (3) chaque story validée par ses tests et la vérification (D-10). La porte échoue deux fois de suite → arrêt et compte rendu à l'utilisateur. **Seule la publication** (push vers la branche principale, étiquette de version, déploiement) reste sur accord explicite, règle permanente de l'utilisateur.
+- **D-3 Validation automatique** (décision de l'utilisateur, 12/12) : aucune attente de l'utilisateur entre les étapes. Chaque étape passe une **porte automatique** avant la suivante : (1) conception validée quand le second avis indépendant (Mistral, sinon `concepteur` sans contexte) ne laisse plus d'objection P0 non traitée, réponses notées dans `conception.md` ; (2) découpage validé par le `verificateur` sur une liste de contrôle (chaque exigence couverte, 2 à 5 critères par story, points ≤ 8, dépendances sans cycle) ; (3) chaque story validée par ses tests et la vérification (D-10). La porte échoue deux fois de suite → arrêt et compte rendu à l'utilisateur. **Seule la publication** (ouverture d'une PR, push vers la branche principale, étiquette de version, déploiement) reste sur accord explicite, règle permanente de l'utilisateur.
 - **D-4 forge et livrer remplacés**, avec l'inventaire de ce qui est repris : hypothèses `H-n` et « jamais bloqué par une question » (cadrer) ; propositions d'amélioration triées impact/effort (cadrer) ; conseil de spécialistes → rôles du débat (concevoir) ; règles de découpe Epic 0, 2-6 stories, 2-5 critères Given/When/Then, points 1-13, traçabilité EF-n (découper) ; brainstorming, TDD, débogage méthodique, vérification avant « fini », relecture, fin de branche (Superpowers, réaliser/vérifier/livrer). Abandonné : « rien dans le dépôt » de forge (remplacé par D-2). Aucun chantier forge existant à migrer (H-6).
 - **D-5 `plan.md` écrit au début de chaque story** (étape réaliser), pas au découpage : les fichiers exacts sont lus au moment où on code, le plan ne dérive pas.
 - **D-6 Agents réduits à 4 rôles** : `concepteur` (analyste + architecte), `developpeur`, `verificateur` (qa + relecteur), `mistral` (second avis par Vibe). Ce sont des rôles lancés seulement quand une étape en a besoin ; le travail courant se fait dans la session principale. Parallélisme (sous-agents, un worktree par story) en option, pas par défaut.
@@ -110,3 +110,6 @@ Claude · Ce chantier est l'exemple (critère 6) ; changement → D-9 ; mesure �
 
 Utilisateur · 12/12 : « la validation doit être automatique sans mon intervention ».
 Claude · D-3 réécrite : portes automatiques entre les étapes ; seule la publication reste sur accord (règle permanente).
+
+Vérificateur (porte du découpage, 1er passage) · ÉCHOUÉE : 8 corrections P0 (critère 1 du brief contraire à D-3, D-8 et D-9 sans critère, documents et journal par étape non testés, dépendances vers S-07, Windows et `~/.claude` non testés, retrait de forge/livrer non testé, rythme de S-04 contraire à D-3) et P1 (plan.md et 7 agents encore dans la conception, S-02 sous-estimée, epics absents, critères vagues, PR et questions à trancher).
+Claude · Toutes appliquées : brief et conception alignés (aucune question, 4 rôles, plan par story), PR sur accord, critères ajoutés ou précisés, S-02 à 5 points, epics (Epic 0 socle : S-01, S-07 ; Epic 1 étapes : S-02 à S-06 ; Epic 2 adoption : S-08).

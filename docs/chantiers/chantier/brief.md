@@ -28,7 +28,7 @@ Une méthode unique, **« Chantier »**, en six étapes — cadrer, concevoir, d
 **Lot 1 (ce chantier)** — la méthode et ses commandes :
 - la méthode écrite (un document de référence) ;
 - les commandes `/chantier` (démarre ou reprend), `/cadrer`, `/concevoir`, `/decouper`, `/realiser`, `/verifier`, `/livrer` ;
-- les agents fournis : analyste, architecte, scrum-master, développeur, qa, relecteur, mistral (second avis par Vibe) ;
+- les 4 rôles fournis (D-6) : concepteur, developpeur, verificateur, mistral (second avis par Vibe) ;
 - installés par CSM pour toutes les sessions (comme `/coffre`), sans écraser ce que l'utilisateur a créé ;
 - `forge` et `livrer` remplacés : leurs règles utiles passent dans la méthode.
 
@@ -45,7 +45,7 @@ Une méthode unique, **« Chantier »**, en six étapes — cadrer, concevoir, d
 ## Hypothèses (à corriger d'une ligne)
 
 - **H-1 — Documents dans le dépôt.** Contrairement à `forge` (rien dans le dépôt), Chantier écrit ses documents dans `docs/chantiers/<nom>/` du dépôt travaillé, pour qu'ils soient relus en revue et suivis par git. Un dépôt où ce n'est pas souhaité peut choisir un dossier hors du dépôt (réglage).
-- **H-2 — Questions bornées.** Superpowers pose une question à la fois ; `forge` n'en pose aucune. Chantier pose **au plus 3 questions**, seulement quand deux lectures donneraient deux produits différents ; tout le reste devient une hypothèse `H-n` notée, comme ici.
+- **H-2 — Aucune question** (alignée sur D-3). Comme forge : tout ce qui manque devient une hypothèse `H-n` notée ; une ambiguïté bloquante (deux lectures, deux produits) est tranchée et signalée en tête du brief dans « À valider en priorité ». L'utilisateur corrige d'une ligne s'il le souhaite, sans que la méthode l'attende.
 - **H-3 — Validation automatique** (corrigée le 12/12 par l'utilisateur, D-3). Aucune attente de l'utilisateur entre les étapes : chaque étape passe une porte automatique (second avis, liste de contrôle, tests). Seule la publication reste sur son accord.
 - **H-4 — Débat sur la conception.** Toute conception passe par un débat Claude + Mistral (party mode / Vibe) quand Vibe est installé ; sinon, un agent « avocat du diable ».
 - **H-5 — Installation par CSM** (corrigée à la conception, D-1). Les commandes et agents forment un plugin livré dans l'application CSM et chargé dans chaque session CSM (`--plugin-dir`) : rien n'est écrit dans `~/.claude`, mis à jour avec CSM ; pas disponible hors CSM (assumé).
@@ -53,7 +53,7 @@ Une méthode unique, **« Chantier »**, en six étapes — cadrer, concevoir, d
 
 ## Critères de réussite
 
-1. Dans une session CSM neuve, `/chantier` sur un besoin de quelques lignes produit `brief.md`, puis enchaîne jusqu'à la conception et s'arrête pour validation.
+1. Dans une session CSM neuve, `/chantier` sur un besoin de quelques lignes enchaîne cadrer → concevoir → découper sans attendre l'utilisateur, chaque étape passant sa porte automatique (D-3).
 2. Chaque étape écrit son document dans `docs/chantiers/<nom>/` et met à jour `journal.md` (étape, décision, preuve).
 3. `/realiser` n'écrit du code qu'après un test qui échoue ; `/verifier` refuse de dire « fini » sans sortie de test ou de commande à l'appui.
 4. `/livrer` ne publie jamais sans accord explicite et n'ajoute aucune ligne d'attribution.
