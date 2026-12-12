@@ -3792,6 +3792,53 @@ test('git : hébergeur GitHub et Azure DevOps (page, pull requests, CI, créatio
   }
 });
 
+test('revenir avant une demande : copie des fichiers à l’envoi, retour (créés retirés, modifiés et supprimés remis), retour défait, git intact', async () => {
+  const repo = path.join(TMP, 'repo-retour');
+  fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(repo, '.gitignore'), 'build/\n');
+  for (const f of ['a.txt', 'b.txt']) fs.writeFileSync(path.join(repo, f), `${f} départ\n`);
+  g('add', '.'); g('commit', '-qm', 'init');
+  fs.writeFileSync(path.join(repo, 'brouillon.txt'), 'pas encore commité\n'); // non suivi, gardé dans la copie
+  const S = await api('POST', '/api/sessions', { cwd: repo, name: 'retour' });
+  try {
+    await idle(S.id);
+    const head = g('rev-parse', 'HEAD').trim(), index = g('diff', '--cached', '--name-only');
+    await api('POST', '/api/hook', { csm: S.id, event: 'working', data: { prompt: 'refais la page de connexion' } });
+    const cps = await api('GET', `/api/sessions/${S.id}/checkpoints`);
+    assert.equal(cps.length, 1); assert.equal(cps[0].label, 'refais la page de connexion');
+    await api('POST', '/api/hook', { csm: S.id, event: 'idle', data: {} });
+    // ce que « Claude » a fait pendant le tour
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'cassé\n');
+    fs.rmSync(path.join(repo, 'b.txt'));
+    fs.writeFileSync(path.join(repo, 'nouveau.txt'), 'créé par Claude\n');
+    fs.writeFileSync(path.join(repo, 'brouillon.txt'), 'modifié\n');
+    fs.mkdirSync(path.join(repo, 'build')); fs.writeFileSync(path.join(repo, 'build', 'x.js'), 'ignoré');
+    const d = await api('GET', `/api/sessions/${S.id}/checkpoints/${cps[0].at}`);
+    assert.deepEqual(d.files.map(f => `${f.st} ${f.path}`).sort(), ['A nouveau.txt', 'D b.txt', 'M a.txt', 'M brouillon.txt']);
+    const r = await api('POST', `/api/sessions/${S.id}/checkpoints/${cps[0].at}/restore`);
+    assert.equal(r.files, 4); assert.equal(r.removed, 1);
+    assert.equal(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8'), 'a.txt départ\n');
+    assert.equal(fs.readFileSync(path.join(repo, 'b.txt'), 'utf8'), 'b.txt départ\n');
+    assert.equal(fs.readFileSync(path.join(repo, 'brouillon.txt'), 'utf8'), 'pas encore commité\n');
+    assert.ok(!fs.existsSync(path.join(repo, 'nouveau.txt')), 'fichier créé depuis : retiré');
+    assert.ok(fs.existsSync(path.join(repo, 'build', 'x.js')), 'fichier ignoré par git : jamais touché');
+    assert.equal(g('rev-parse', 'HEAD').trim(), head, 'aucun commit'); assert.equal(g('diff', '--cached', '--name-only'), index, 'index inchangé');
+    assert.equal(g('branch', '--list').trim(), '* main', 'aucune branche ajoutée');
+    // le retour se défait : la dernière copie est l'état d'avant le retour
+    const after = await api('GET', `/api/sessions/${S.id}/checkpoints`);
+    assert.match(after[0].label, /^retour avant/);
+    await api('POST', `/api/sessions/${S.id}/checkpoints/${after[0].at}/restore`);
+    assert.equal(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8'), 'cassé\n');
+    assert.ok(fs.existsSync(path.join(repo, 'nouveau.txt')) && !fs.existsSync(path.join(repo, 'b.txt')));
+    // pendant que Claude travaille : refusé
+    await api('POST', '/api/hook', { csm: S.id, event: 'working', data: { tool_name: 'Edit' } });
+    assert.equal((await req('POST', `/api/sessions/${S.id}/checkpoints/${cps[0].at}/restore`)).status, 409);
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+  await waitFor(() => !g('for-each-ref', 'refs/csm/').trim() || null, 5000, 'copies retirées avec la session');
+});
+
 test('audit : git « annuler » — fichier ajouté supprimé, renommage défait, rien d’autre dé-indexé', async () => {
   const repo = path.join(TMP, 'repo-discard');
   fs.mkdirSync(repo);
