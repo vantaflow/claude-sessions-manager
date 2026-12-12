@@ -1419,3 +1419,35 @@ test('party : sentN enregistré avant l\'envoi ; synthèse trop longue tronquée
   assert.match(seen.text, /\(synthèse tronquée, texte complet dans le débat\)$/);
   assert.match(seen.text, /^\[Party mode\] Synthèse du débat/);
 });
+
+// ---------------------------------------------------------------- méthode Chantier (plugin/chantier)
+test('Chantier : skills et rôles présents, avec les règles exigées par les stories', () => {
+  const P = path.join(__dirname, '..', 'plugin', 'chantier');
+  const read = f => fs.readFileSync(path.join(P, f), 'utf8');
+  const fm = t => (/^---\n([\s\S]*?)\n---/.exec(t) || [])[1] || '';
+  for (const s of ['chantier', 'methode', 'cadrer', 'concevoir', 'decouper', 'realiser', 'verifier', 'livrer']) {
+    const t = read(`skills/${s}/SKILL.md`);
+    assert.match(fm(t), new RegExp(`name: ${s}\\b`), `${s} : nom`);
+    assert.match(fm(t), /description: .{40,}/, `${s} : description`);
+    assert.ok(t.split('\n').length < 140, `${s} : court (< 140 lignes)`);
+  }
+  for (const a of ['concepteur', 'developpeur', 'verificateur', 'mistral']) {
+    const t = read(`agents/${a}.md`);
+    assert.match(fm(t), new RegExp(`name: ${a}\\b`)); assert.match(fm(t), /description: .{40,}/); assert.match(fm(t), /tools: /);
+    if (a !== 'developpeur') assert.doesNotMatch(fm(t), /tools: .*\b(Edit|Write)\b/, `${a} : lecture seule`);
+  }
+  const rules = {
+    'skills/chantier/SKILL.md': [/format: 1/, /journal\.md/, /docs\/chantiers\//, /plus récent/, /hors du dépôt/],
+    'skills/methode/SKILL.md': [/\| date \| étape \| état \| fait \/ décidé \| preuve \| durée \|/, /en cours, fait, suspendu, repris, annulé/, /coffre/, /dépôt public/, /amélioration/, /attribution/, /porte/i, /forme/],
+    'skills/cadrer/SKILL.md': [/H-\d|H-n/, /aucune question/i, /À valider en priorité/, /impact/, /chercher/],
+    'skills/concevoir/SKILL.md': [/2 (à|ou) 3 approches/, /D-n/, /mistral/i, /P0/, /deux échecs/i],
+    'skills/decouper/SKILL.md': [/Given|Étant donné/, /2 à 5/, /verificateur/, /Epic 0/, /≤ 8|8/, /enchaîne/i],
+    'skills/realiser/SKILL.md': [/\.plan\.md/, /test qui échoue|échoue d'abord/i, /Revenir avant/, /Sonar/],
+    'skills/verifier/SKILL.md': [/preuve/i, /2 cycles/, /journal/],
+    'skills/livrer/SKILL.md': [/CHANGELOG/, /attribution/, /destructive/i, /compte rendu/i],
+    'agents/mistral.md': [/vibe/, /Mistral ·/, /lecture seule/i],
+    'agents/verificateur.md': [/PORTE : PASSÉE|PORTE : ÉCHOUÉE/, /forme/],
+    'agents/concepteur.md': [/P0/, /sans le contexte|sans contexte/],
+  };
+  for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
+});
