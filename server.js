@@ -205,6 +205,7 @@ const CSM_TIPS = {
     'CSM: Ctrl+Alt+K (⌘⌥K on Mac) lists the skills and commands available in the session',
   ],
 };
+const CHANTIER_PLUGIN = path.join(__dirname, 'plugin', 'chantier');
 const DARIJA_VERBS = [
   // Darija spéciale développeur
   "Kan-khemem a sahbi",
@@ -754,6 +755,8 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     if (nameFlag.bin !== claudeBin()) checkNameFlag();
     if (nameFlag.chrome) args.push('--chrome');
   }
+  // méthode Chantier (plugin fourni avec CSM, plugin/chantier) : chargée à chaque lancement, jamais mémorisée dans s.args
+  if (ctx.getSettings?.().chantier !== false && fs.existsSync(CHANTIER_PLUGIN)) args.push('--plugin-dir', CHANTIER_PLUGIN);
   args.push(...(ctx.remoteArgs?.(s) || [])); // accès depuis l'app Claude (lib/remote.js)
   args.push(...(ctx.typeArgs?.(s) || [])); // type de session d'une extension : consignes (lib/extensions.js)
   args.push(...(ctx.mcpArgs?.(s) || [])); // recherche dans la mémoire IA (MCP csm-memoire, lib/memai)

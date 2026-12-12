@@ -3867,6 +3867,33 @@ test('revenir avant une demande : copie des fichiers à l’envoi, retour (cré�
   await waitFor(() => !g('for-each-ref', 'refs/csm/').trim() || null, 5000, 'copies retirées avec la session');
 });
 
+test('Chantier : plugin chargé dans chaque session (réglage actif), absent réglage coupé, jamais mémorisé ; ligne de contexte ; livré avec l’app', async () => {
+  const argsOf = async id => {
+    const a = await idle(id);
+    const f = [fs.realpathSync(WORK), WORK].map(w => path.join(HOME, '.claude', 'projects', w.replace(/[^a-zA-Z0-9]/g, '-'), `${a.claudeSessionId}.args.json`)).find(x => fs.existsSync(x));
+    return JSON.parse(fs.readFileSync(f, 'utf8'));
+  };
+  const dir = path.join(ROOT, 'plugin', 'chantier');
+  assert.ok(fs.existsSync(path.join(dir, '.claude-plugin', 'plugin.json')), 'plugin livré dans l’application');
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.ok(pkg.build.files.includes('plugin/**') && pkg.files.includes('plugin/'), 'plugin dans les fichiers empaquetés');
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'chantier-on' });
+  try {
+    const args = await argsOf(A.id);
+    const i = args.indexOf('--plugin-dir');
+    assert.ok(i >= 0, 'plugin chargé'); assert.equal(path.resolve(args[i + 1]), dir);
+    assert.ok(!/plugin-dir/.test((await session(A.id)).args || ''), 'jamais mémorisé dans les arguments de la session');
+    assert.match((await api('POST', '/api/hook', { csm: A.id, event: 'start', data: { source: 'startup' } })).context || '', /méthode Chantier/, 'ligne de contexte');
+  } finally { await api('DELETE', `/api/sessions/${A.id}`); }
+  await api('PUT', '/api/settings', { chantier: false });
+  const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'chantier-off' });
+  try {
+    assert.ok(!(await argsOf(B.id)).includes('--plugin-dir'), 'réglage coupé : rien de chargé');
+    assert.doesNotMatch((await api('POST', '/api/hook', { csm: B.id, event: 'start', data: { source: 'startup' } })).context || '', /méthode Chantier/, 'pas de ligne de contexte');
+  }
+  finally { await api('DELETE', `/api/sessions/${B.id}`); await api('PUT', '/api/settings', { chantier: true }); }
+});
+
 test('audit : git « annuler » — fichier ajouté supprimé, renommage défait, rien d’autre dé-indexé', async () => {
   const repo = path.join(TMP, 'repo-discard');
   fs.mkdirSync(repo);
