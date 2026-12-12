@@ -2394,6 +2394,25 @@ test('connexion Claude expirée : renouvellement lancé tout seul, pas relancé 
   }
 });
 
+test('connexion Claude : au lancement, une connexion qui finit bientôt (claude auth status) est refaite tout seule, une fois', async () => {
+  const home = path.join(TMP, 'home-b');
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', '.credentials.json.absent'), ''); // pas de fichier de connexion lisible (comme macOS)
+  fs.writeFileSync(path.join(home, '.fake-login-expires'), new Date(Date.now() + 3 * 86400e3).toISOString());
+  const B = await secondServer({ CSM_AUTH_STATUS_DELAY: '200' });
+  try {
+    const st = await waitFor(async () => { const x = (await B.call('GET', '/api/auth')).body; return x?.renewing && x; }, 15000, 'nouvelle connexion lancée au démarrage');
+    assert.equal(st.warn, true); assert.equal(st.expired, false);
+    await B.call('POST', '/api/auth/cancel');
+    await waitFor(async () => !(await B.call('GET', '/api/auth')).body.renewing, 10000, 'abandon');
+    await new Promise(r => setTimeout(r, 1500));
+    assert.equal((await B.call('GET', '/api/auth')).body.renewing, false, 'une seule fois par lancement');
+  } finally {
+    await B.stop();
+    fs.rmSync(path.join(home, '.fake-login-expires'), { force: true });
+  }
+});
+
 test('Windows plus fluide : exclusions Defender proposées seulement sous Windows', async () => {
   const d = await api('GET', '/api/win/defender');
   assert.equal(d.supported, process.platform === 'win32');
