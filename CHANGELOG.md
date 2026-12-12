@@ -2,10 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.109.1] — 2026-12-12
-Reprend la 3.109.0 (non publiée : deux échecs sous Windows, corrigés).
+## [3.109.2] — 2026-12-12
+Reprend les 3.109.0 et 3.109.1 (non publiées : échecs sous Windows, corrigés).
 ### Corrigé
-- « Revenir avant cette demande » : fichiers remis à l'octet près, sans conversion des fins de ligne (core.autocrlf de Git pour Windows) ni attributs du dépôt.
+- « Revenir avant cette demande » : fichiers remis à l'octet près, sans conversion des fins de ligne (core.autocrlf de Git pour Windows) ni attributs du dépôt, y compris un fichier inchangé depuis son commit ; une copie ne fait jamais attendre Claude plus de 3 s.
 - Connexion à Claude : le contrôle du lancement n'a lieu que dans la première minute (une lecture tardive sur une machine lente ne relance plus la connexion en cours de route).
 
 ## [3.109.0] — 2026-12-12 (non publiée)
