@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.109.0] — 2026-12-12
+### Ajouté
+- « Revenir avant cette demande » (onglet Prompts) : avant chaque demande envoyée à Claude, CSM copie l'état des fichiers du dépôt de la session (objet git caché, index temporaire : ni l'index, ni les branches, ni les commits ne bougent ; fichiers ignorés par git non concernés). Un clic remet les fichiers comme juste avant la demande (créés depuis retirés, modifiés et supprimés remis), après avoir montré la liste ; « Annuler le dernier retour » le défait. Réglage `checkpoints`.
+- Terminal : un chemin de fichier (`src/app.js:42:7`, `./lib/x.ts`, `C:\proj\a.cs(12,5)`) s'ouvre au clic dans ton éditeur (VS Code, Cursor, Windsurf, Zed, IntelliJ, Sublime ou commande personnalisée avec `{path}`, `{line}`, `{col}`) à la bonne ligne.
+- Astuces de CSM sous le message d'attente de Claude Code, mêlées aux siennes (coffre, panneau Modifications, party mode, mémoire, file d'attente…). Réglage `csmTips`.
+- Connexion à Claude : sa date de fin est lue avec `claude auth status` (aussi sous macOS) ; au lancement de CSM, une connexion qui finit dans moins de 5 jours est refaite tout seule (navigateur ouvert sur la page de connexion). Le nouvel avertissement de Claude Code (« this sign-in ends between… ») est reconnu.
+
 ## [3.108.1] — 2026-12-11
 ### Corrigé
 - Sonar : pastille grise alors que du code avait été écrit. Le code commité pendant le tour est analysé (comparaison avec l'état du début du tour), ainsi que les dépôts visés par les commandes du tour (`cd`, `Set-Location`, `git -C`).
