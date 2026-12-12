@@ -2,7 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.109.0] — 2026-12-12
+## [3.109.1] — 2026-12-12
+Reprend la 3.109.0 (non publiée : deux échecs sous Windows, corrigés).
+### Corrigé
+- « Revenir avant cette demande » : fichiers remis à l'octet près, sans conversion des fins de ligne (core.autocrlf de Git pour Windows) ni attributs du dépôt.
+- Connexion à Claude : le contrôle du lancement n'a lieu que dans la première minute (une lecture tardive sur une machine lente ne relance plus la connexion en cours de route).
+
+## [3.109.0] — 2026-12-12 (non publiée)
 ### Ajouté
 - « Revenir avant cette demande » (onglet Prompts) : avant chaque demande envoyée à Claude, CSM copie l'état des fichiers du dépôt de la session (objet git caché, index temporaire : ni l'index, ni les branches, ni les commits ne bougent ; fichiers ignorés par git non concernés). Un clic remet les fichiers comme juste avant la demande (créés depuis retirés, modifiés et supprimés remis), après avoir montré la liste ; « Annuler le dernier retour » le défait. Réglage `checkpoints`.
 - Terminal : un chemin de fichier (`src/app.js:42:7`, `./lib/x.ts`, `C:\proj\a.cs(12,5)`) s'ouvre au clic dans ton éditeur (VS Code, Cursor, Windsurf, Zed, IntelliJ, Sublime ou commande personnalisée avec `{path}`, `{line}`, `{col}`) à la bonne ligne.

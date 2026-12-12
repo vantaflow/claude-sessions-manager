@@ -3817,8 +3817,10 @@ test('revenir avant une demande : copie des fichiers à l’envoi, retour (cré�
   fs.mkdirSync(repo);
   const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
   g('init', '-q', '-b', 'main');
+  g('config', 'core.autocrlf', 'true'); // comme Git pour Windows : la copie et le retour restent à l'octet près
   fs.writeFileSync(path.join(repo, '.gitignore'), 'build/\n');
   for (const f of ['a.txt', 'b.txt']) fs.writeFileSync(path.join(repo, f), `${f} départ\n`);
+  fs.writeFileSync(path.join(repo, 'win.txt'), 'ligne 1\r\nligne 2\r\n');
   g('add', '.'); g('commit', '-qm', 'init');
   fs.writeFileSync(path.join(repo, 'brouillon.txt'), 'pas encore commité\n'); // non suivi, gardé dans la copie
   const S = await api('POST', '/api/sessions', { cwd: repo, name: 'retour' });
@@ -3834,11 +3836,13 @@ test('revenir avant une demande : copie des fichiers à l’envoi, retour (cré�
     fs.rmSync(path.join(repo, 'b.txt'));
     fs.writeFileSync(path.join(repo, 'nouveau.txt'), 'créé par Claude\n');
     fs.writeFileSync(path.join(repo, 'brouillon.txt'), 'modifié\n');
+    fs.writeFileSync(path.join(repo, 'win.txt'), 'changé\n');
     fs.mkdirSync(path.join(repo, 'build')); fs.writeFileSync(path.join(repo, 'build', 'x.js'), 'ignoré');
     const d = await api('GET', `/api/sessions/${S.id}/checkpoints/${cps[0].at}`);
-    assert.deepEqual(d.files.map(f => `${f.st} ${f.path}`).sort(), ['A nouveau.txt', 'D b.txt', 'M a.txt', 'M brouillon.txt']);
+    assert.deepEqual(d.files.map(f => `${f.st} ${f.path}`).sort(), ['A nouveau.txt', 'D b.txt', 'M a.txt', 'M brouillon.txt', 'M win.txt']);
     const r = await api('POST', `/api/sessions/${S.id}/checkpoints/${cps[0].at}/restore`);
-    assert.equal(r.files, 4); assert.equal(r.removed, 1);
+    assert.equal(r.files, 5); assert.equal(r.removed, 1);
+    assert.equal(fs.readFileSync(path.join(repo, 'win.txt'), 'utf8'), 'ligne 1\r\nligne 2\r\n', 'fins de ligne Windows gardées');
     assert.equal(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8'), 'a.txt départ\n');
     assert.equal(fs.readFileSync(path.join(repo, 'b.txt'), 'utf8'), 'b.txt départ\n');
     assert.equal(fs.readFileSync(path.join(repo, 'brouillon.txt'), 'utf8'), 'pas encore commité\n');
