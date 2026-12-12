@@ -1,6 +1,6 @@
 # Chantier — conception (étape 2 : concevoir)
 
-Entrée : `brief.md`. Sortie : les décisions ci-dessous, validées par l'utilisateur avant le découpage.
+Entrée : `brief.md`. Sortie : les décisions ci-dessous, validées par la porte automatique (second avis, D-3).
 
 ## 1. Comment livrer les commandes et les agents aux sessions
 
@@ -50,10 +50,10 @@ plugin/chantier/
 | Étape | Rôle (agent) | Discipline | Outils CSM utilisés | Fin d'étape (preuve) | Arrêt utilisateur |
 |---|---|---|---|---|---|
 | cadrer | concepteur | brainstorming sans question : tout en `H-n`, ambiguïté bloquante tranchée et signalée (forge) ; chercher l'existant d'abord | mémoire (`chercher`), lecture du code | `brief.md` | non |
-| concevoir | architecte | 2-3 approches, décisions écrites ; débat | **débat Claude + Mistral** (Vibe), Sonar comme référence | `conception.md` | non (porte automatique) |
-| découper | scrum-master | règles de forge (Epic 0, 2-6 stories/epic, points) | — | `stories/` | non (porte automatique) |
-| réaliser | développeur | TDD (test rouge d'abord) ; débogage méthodique ; une story à la fois, sous-agents si indépendantes | worktree par story, « Revenir avant », Sonar, outils de dev, liens `fichier:ligne` | commits par story, tests verts | non |
-| vérifier | qa + relecteur | verification-before-completion ; relecture ; corriger avant de continuer | tests du projet, Sonar, CI de l'hébergeur | sorties de tests et de CI dans `journal.md` | non |
+| concevoir | concepteur (+ mistral) | 2-3 approches, décisions écrites ; débat | **débat Claude + Mistral** (Vibe), Sonar comme référence | `conception.md` | non (porte automatique) |
+| découper | concepteur (+ verificateur) | règles de forge (Epic 0, 2-6 stories/epic, points) | — | `stories/` | non (porte automatique) |
+| réaliser | developpeur | TDD (test rouge d'abord) ; débogage méthodique ; une story à la fois, sous-agents si indépendantes | worktree par story, « Revenir avant », Sonar, outils de dev, liens `fichier:ligne` | commits par story, tests verts | non |
+| vérifier | verificateur | verification-before-completion ; relecture ; corriger avant de continuer | tests du projet, Sonar, CI de l'hébergeur | sorties de tests et de CI dans `journal.md` | non |
 | livrer | — | finishing-a-development-branch ; CHANGELOG, version | panneau git (PR GitHub / Azure DevOps), coffre | PR et publication **sur accord** | **oui (PR et publication)** |
 
 Règles transverses (dans `methode/SKILL.md`) : jamais de publication sans accord ; aucune ligne d'attribution ; secrets pris dans le coffre, jamais en dur ; tout contenu métier hors des dépôts publics ; chaque étape met `journal.md` à jour ; une gêne rencontrée avec CSM devient une amélioration proposée.
@@ -113,3 +113,5 @@ Claude · D-3 réécrite : portes automatiques entre les étapes ; seule la publ
 
 Vérificateur (porte du découpage, 1er passage) · ÉCHOUÉE : 8 corrections P0 (critère 1 du brief contraire à D-3, D-8 et D-9 sans critère, documents et journal par étape non testés, dépendances vers S-07, Windows et `~/.claude` non testés, retrait de forge/livrer non testé, rythme de S-04 contraire à D-3) et P1 (plan.md et 7 agents encore dans la conception, S-02 sous-estimée, epics absents, critères vagues, PR et questions à trancher).
 Claude · Toutes appliquées : brief et conception alignés (aucune question, 4 rôles, plan par story), PR sur accord, critères ajoutés ou précisés, S-02 à 5 points, epics (Epic 0 socle : S-01, S-07 ; Epic 1 étapes : S-02 à S-06 ; Epic 2 adoption : S-08).
+Vérificateur (2e passage) · ÉCHOUÉE sur un seul P0 de forme : S-02 avait 6 critères. Le reste passe (couverture complète, aucune contradiction).
+Claude · Critère D-9 déplacé dans S-03 ; numéros remis dans l'ordre ; Epic 2 rattaché à Epic 1 (dérogation notée) ; rôles de la §4 alignés sur D-6 ; phrase d'entrée alignée sur D-3 ; « quand » ajoutés.

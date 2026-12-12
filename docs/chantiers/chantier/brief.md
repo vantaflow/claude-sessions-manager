@@ -47,7 +47,7 @@ Une méthode unique, **« Chantier »**, en six étapes — cadrer, concevoir, d
 - **H-1 — Documents dans le dépôt.** Contrairement à `forge` (rien dans le dépôt), Chantier écrit ses documents dans `docs/chantiers/<nom>/` du dépôt travaillé, pour qu'ils soient relus en revue et suivis par git. Un dépôt où ce n'est pas souhaité peut choisir un dossier hors du dépôt (réglage).
 - **H-2 — Aucune question** (alignée sur D-3). Comme forge : tout ce qui manque devient une hypothèse `H-n` notée ; une ambiguïté bloquante (deux lectures, deux produits) est tranchée et signalée en tête du brief dans « À valider en priorité ». L'utilisateur corrige d'une ligne s'il le souhaite, sans que la méthode l'attende.
 - **H-3 — Validation automatique** (corrigée le 12/12 par l'utilisateur, D-3). Aucune attente de l'utilisateur entre les étapes : chaque étape passe une porte automatique (second avis, liste de contrôle, tests). Seule la publication reste sur son accord.
-- **H-4 — Débat sur la conception.** Toute conception passe par un débat Claude + Mistral (party mode / Vibe) quand Vibe est installé ; sinon, un agent « avocat du diable ».
+- **H-4 — Débat sur la conception.** Toute conception passe par un débat Claude + Mistral (party mode / Vibe) quand Vibe est installé ; sinon, l'agent `concepteur` lancé sans le contexte de la conversation (D-11).
 - **H-5 — Installation par CSM** (corrigée à la conception, D-1). Les commandes et agents forment un plugin livré dans l'application CSM et chargé dans chaque session CSM (`--plugin-dir`) : rien n'est écrit dans `~/.claude`, mis à jour avec CSM ; pas disponible hors CSM (assumé).
 - **H-6 — Aucun chantier forge à migrer.** Les plans produits par forge sont hors des dépôts ; ils restent lisibles tels quels.
 
