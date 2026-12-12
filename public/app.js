@@ -77,6 +77,34 @@ async function api(method, url, body) {
 }
 
 // ------------------------------------------------------------------ terminaux
+// Chemins de fichiers dans le terminal (sortie de Claude, erreurs, tests) : « src/app.js:42:7 », « ./lib/x.ts »,
+// « C:\proj\a.cs(12,5) ». Un chemin avec un dossier ou un numéro de ligne, et une extension commençant par une lettre
+// (pas « 3.109 » ni « e.g. ») ; jamais dans une adresse web. Clic : ouvert dans l'éditeur (le serveur vérifie qu'il existe).
+const FILE_RE = /(?:[A-Za-z]:[\\/]|~[\\/]|\.{1,2}[\\/]|[\\/])?(?:[\w.@-]+[\\/])*[\w@-][\w.@-]*\.[A-Za-z][A-Za-z0-9]{0,7}(?:(?::(\d+))(?::(\d+))?|\((\d+)(?:,(\d+))?\))?/g;
+function fileLinks(term, id) {
+  return {
+    provideLinks(y, done) {
+      const line = term.buffer.active.getLine(y - 1);
+      if (!line) return done(undefined);
+      const text = line.translateToString(true), links = [];
+      for (const m of text.matchAll(FILE_RE)) {
+        const raw = m[0], at = m.index, before = text.slice(Math.max(0, at - 8), at);
+        const word = text.slice(text.lastIndexOf(' ', at) + 1, at + raw.length);
+        if (word.includes('://')) continue; // morceau d'une adresse web
+        const path = raw.replace(/(?::\d+){1,2}$|\(\d+(?:,\d+)?\)$/, '');
+        const ln = m[1] || m[3], col = m[2] || m[4];
+        if (/:\/\/[^\s]*$|[\w-]@$/.test(before) || /^[\w-]+\.(?:com|org|net|io|fr|dev|app|ma)$/i.test(path)) continue; // adresse web, e-mail
+        if (!ln && !/[\\/]/.test(path)) continue; // « readme.md » seul : trop d'ambiguïtés
+        if (at > 0 && /[\w.@-]/.test(text[at - 1])) continue; // milieu d'un mot
+        links.push({
+          range: { start: { x: at + 1, y }, end: { x: at + raw.length, y } }, text: raw, decorations: { underline: true, pointerCursor: true },
+          activate: () => api('POST', `/api/sessions/${id}/open-file`, { path, line: Number(ln) || 1, col: Number(col) || 1 }).catch(e => toast(e.message, true)),
+        });
+      }
+      done(links.length ? links : undefined);
+    },
+  };
+}
 function ensureTerm(id) {
   if (terms.has(id)) return terms.get(id);
   const el = document.createElement('div');
@@ -95,6 +123,7 @@ function ensureTerm(id) {
   const ser = window.SerializeAddon ? new SerializeAddon.SerializeAddon() : null; // copie avant libération (syncTerms)
   if (ser) term.loadAddon(ser);
   term.loadAddon(new WebLinksAddon.WebLinksAddon((e, uri) => window.open(uri, '_blank')));
+  term.registerLinkProvider(fileLinks(term, id)); // « src/app.js:42 » : ouvert dans l'éditeur à la ligne (3.109)
   term.open(el);
   term.onData(d => { send({ t: 'input', id, d }); if (d.includes('\r')) attachmentsSent(id); });
   // aperçu des images jointes (miniatures en haut à droite du terminal)
