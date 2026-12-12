@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.110.0] — 2026-12-12
+### Ajouté
+- Méthode **Chantier** fournie avec CSM (plugin chargé dans chaque session, réglage `chantier`) : `/chantier <besoin>` enchaîne cadrer, concevoir, découper, réaliser, vérifier, livrer, avec des portes automatiques entre les étapes (second avis de Mistral, liste de contrôle, tests) et des documents dans `docs/chantiers/<nom>/` (brief, conception avec débat, stories BMAD, plans, journal à preuves). 4 rôles : concepteur, développeur, vérificateur, Mistral. Réunit les rôles de BMAD, la discipline de Superpowers et les outils de CSM ; remplace forge et livrer. Exemple complet : `docs/chantiers/chantier/`.
+- Astuce de CSM et ligne du contexte de session pour la méthode Chantier.
+
 ## [3.109.2] — 2026-12-12
 Reprend les 3.109.0 et 3.109.1 (non publiées : échecs sous Windows, corrigés).
 ### Corrigé
