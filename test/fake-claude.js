@@ -33,7 +33,9 @@ if (argv[0] === 'plugin') {
 // `claude auth status --json` : connecté si le fichier de connexion existe (code 1 sinon, comme Claude Code)
 if (argv[0] === 'auth' && argv[1] === 'status') {
   const on = fs.existsSync(path.join(os.homedir(), '.claude', '.credentials.json'));
-  console.log(JSON.stringify({ loggedIn: on, authMethod: on ? 'claude.ai' : 'none' }));
+  // fin de la connexion (comme Claude Code 2.1.3xx) : fichier ~/.fake-login-expires (date ISO) s'il existe
+  let ends = ''; try { ends = fs.readFileSync(path.join(os.homedir(), '.fake-login-expires'), 'utf8').trim(); } catch { }
+  console.log(JSON.stringify({ loggedIn: on, authMethod: on ? 'claude.ai' : 'none', ...(ends ? { loginExpiresAt: ends } : {}) }));
   process.exit(on ? 0 : 1);
 }
 // `claude auth login` : lien de connexion, attend le code collé, puis écrit une connexion valable 30 jours
