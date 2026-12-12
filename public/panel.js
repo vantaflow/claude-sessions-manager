@@ -377,13 +377,16 @@ ${c.h.slice(0, 10)}">
     const el = $('#tab-prompts'), id = active;
     let list = [];
     try { list = await api('GET', `/api/sessions/${id}/prompts`); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    // copies des fichiers prises avant chaque demande (lib/checkpoints.js) : la plus proche dans le temps (2 min)
+    let cps = []; try { cps = await api('GET', `/api/sessions/${id}/checkpoints`); } catch { /* dossier sans git : pas de retour */ }
     if (id !== active) return;
+    const cpOf = p => { let best = null; for (const c of cps) { const d = Math.abs(c.at - p.t); if (d < 120000 && (!best || d < Math.abs(best.at - p.t))) best = c; } return best; };
     const fmt = ts => ts ? new Date(ts).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     const render = () => {
       const words = promptQ.toLowerCase().split(/\s+/).filter(Boolean);
       const shown = list.map((p, i) => ({ ...p, i })).filter(p => words.every(w => p.text.toLowerCase().includes(w))).reverse();
       $('#promptList').innerHTML = shown.length ? shown.map(p => `<li data-i="${p.i}"><div class="pmeta"><span>#${p.i + 1} · ${esc(fmt(p.t))}</span>
-          <span class="acts"><button data-a="copy" title="${t('Copier')}">${t('Copier')}</button><button data-a="use" title="${t('Insérer dans la saisie')}">${t('Réutiliser')}</button></span></div>
+          <span class="acts">${cpOf(p) ? `<button data-a="back" title="${t('Remettre les fichiers comme juste avant cette demande (copie faite par CSM ; le retour se défait de la même façon)')}">↶ ${t('Revenir avant')}</button>` : ''}<button data-a="copy" title="${t('Copier')}">${t('Copier')}</button><button data-a="use" title="${t('Insérer dans la saisie')}">${t('Réutiliser')}</button></span></div>
           <div class="ptext">${esc(p.text)}</div></li>`).join('')
         : `<li class="hint">${list.length ? t('Aucun prompt ne correspond.') : t('Aucun prompt dans cette session pour l’instant.')}</li>`;
       $('#promptList').querySelectorAll('li[data-i]').forEach(li => {
@@ -391,15 +394,30 @@ ${c.h.slice(0, 10)}">
         li.querySelector('.ptext').onclick = () => li.classList.toggle('open');
         li.querySelector('[data-a=copy]').onclick = () => clip.copy(p.text).then(() => toast(t('Copié')));
         li.querySelector('[data-a=use]').onclick = () => { const tt = terms.get(active); if (tt) { tt.term.paste(p.text); tt.term.focus(); } };
+        li.querySelector('[data-a=back]')?.addEventListener('click', () => { goBack(id, cpOf(p)).catch(e => toast(e.message, true)); });
       });
     };
     // reconstruction (rafraîchissement du panneau) pendant une recherche : focus et curseur gardés
     const had = document.activeElement?.id === 'promptQ' ? document.activeElement : null;
     const sel = had ? [had.selectionStart, had.selectionEnd] : null;
-    el.innerHTML = `<div class="promptsHead"><input id="promptQ" type="search" placeholder="${t('Chercher dans mes prompts…')}" spellcheck="false" value="${esc(promptQ)}"><small class="hint">${list.length} ${t('prompt(s)')}</small></div><ul id="promptList" class="prompts"></ul>`;
+    // dernière copie = celle prise juste avant un retour : bouton pour défaire ce retour
+    const undo = cps[0] && cps[0].label.startsWith('retour avant') ? cps[0] : null;
+    el.innerHTML = `<div class="promptsHead"><input id="promptQ" type="search" placeholder="${t('Chercher dans mes prompts…')}" spellcheck="false" value="${esc(promptQ)}"><small class="hint">${list.length} ${t('prompt(s)')}</small></div>${undo ? `<div class="cpUndo"><button data-a="undo">↷ ${t('Annuler le dernier retour')}</button></div>` : ''}<ul id="promptList" class="prompts"></ul>`;
+    el.querySelector('[data-a=undo]')?.addEventListener('click', () => { goBack(id, undo).catch(e => toast(e.message, true)); });
     $('#promptQ').oninput = e => { promptQ = e.target.value; render(); };
     if (sel) { const i = $('#promptQ'); i.focus(); try { i.setSelectionRange(...sel); } catch { } }
     render();
+  }
+  // « Revenir avant cette demande » : fichiers qui changeraient, confirmation, retour (l'état actuel est copié avant)
+  async function goBack(id, cp) {
+    const d = await api('GET', `/api/sessions/${id}/checkpoints/${cp.at}`);
+    if (!d.files.length) { toast(t('Rien à remettre : les fichiers sont déjà comme avant cette demande.')); return; }
+    const ST = { A: t('retiré (créé depuis)'), M: t('remis'), D: t('remis (supprimé depuis)') };
+    const lines = d.files.slice(0, 15).map(f => `• ${f.path} — ${ST[f.st] || f.st}`).join('\n') + (d.files.length > 15 ? `\n… ${t('et')} ${d.files.length - 15} ${t('autres')}` : '');
+    if (!confirm(`${t('Remettre les fichiers comme juste avant cette demande ?')}\n\n${lines}\n\n${t('L’état actuel est copié avant : « Annuler le dernier retour » le remet. Git (index, branches, commits) n’est pas touché.')}`)) return;
+    const r = await api('POST', `/api/sessions/${id}/checkpoints/${cp.at}/restore`);
+    toast(`${t('Fichiers remis comme avant la demande')} (${r.files})`);
+    loadChanges().catch(() => { }); if (tab === 'prompts') loadPrompts().catch(() => { });
   }
   F.showPrompts = () => setOpen(true, 'prompts');
 

@@ -1231,3 +1231,6 @@ label:has(> .comboList) { position: relative; }
 /* mot de passe maître (public/master.js) : écran plein, au-dessus de tout */
 #masterLock { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: var(--bg, #111); }
 .noSleepList { display: grid; gap: 2px; max-height: 240px; overflow-y: auto; margin-top: 6px; }
+
+/* onglet Prompts : défaire le dernier « Revenir avant » (lib/checkpoints.js) */
+.cpUndo { margin: 0 0 8px; } .cpUndo button { width: 100%; }
