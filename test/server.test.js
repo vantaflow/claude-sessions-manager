@@ -204,7 +204,7 @@ test('mémoire IA : session triviale ignorée ; échecs puis suspension ; quota 
   await stopServer(); await startServer(); // quota simulé oublié (fenêtre d'une heure) : les tests suivants repartent de zéro
 });
 
-test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limité à la lecture de la mémoire', async () => {
+test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limité à la lecture de la mémoire', async (t) => {
   const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'mcp' });
   const a = await idle(A.id);
   const argsFile = [fs.realpathSync(WORK), WORK].map(w => path.join(HOME, '.claude', 'projects', w.replace(/[^a-zA-Z0-9]/g, '-'), `${a.claudeSessionId}.args.json`)).find(f => fs.existsSync(f));
@@ -217,6 +217,7 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   // une fiche IA existe déjà (test précédent) : le MCP la trouve
   const { spawn: sp } = require('child_process');
   const p = sp(srv.command, srv.args, { env: { ...process.env, ...srv.env } });
+  t.after(() => { try { p.kill(); } catch { } }); // échec avant p.kill() : le serveur MCP ne garde pas la suite en vie
   let out = '';
   p.stdout.on('data', d => { out += d; });
   const rpc = (id, method, params) => p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
