@@ -8,11 +8,11 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ### Nouveautés
 
+- **Méthode Chantier** (3.110) : `/chantier <besoin>` mène un développement de bout en bout — cadrer, concevoir (débat Claude + Mistral), découper en stories, réaliser test d'abord, vérifier avec preuves, livrer — sans te solliciter ; documents dans `docs/chantiers/`.
 - **Développer plus sûrement** (3.109) : « Revenir avant cette demande » remet les fichiers comme avant un tour de Claude ; chemins `fichier:ligne` du terminal ouverts dans l'éditeur ; astuces de CSM dans Claude ; connexion à Claude refaite toute seule avant sa fin.
 - **Mot de passe maître, verrou de groupe, sessions toujours actives** (3.108) : toute l'application verrouillée par un mot de passe ; un mot de passe pour tout un groupe ; sessions jamais mises en veille cochées dans Réglages › Veille.
 - **MCP prêts au démarrage** (3.107) : CSM attend que les serveurs MCP répondent (Wi-Fi, VPN) avant de relancer les sessions, au plus 2 min ; sinon il le signale dans la session (tape `/mcp`).
 - **Git dans le panneau Modifications** (3.106) : historique en graphe, branches (basculer, créer), récupérer / tirer / pousser, message de commit écrit par Claude ; GitHub et Azure DevOps : CI, pull requests de la branche, création d'une PR.
-- **Outils de dev fournis, recherche par le sens** (3.103 – 3.105) : actionlint, shellcheck, oxlint, hyperfine, delta, just et typos installés et tenus à jour par CSM sur macOS et Windows ; chaque session sait qu'elle peut s'en servir. Mémoire : recherche par le sens (modèle local, rien n'est envoyé) et nom de la session dans les recherches.
 
 Détail de chaque version : [CHANGELOG.md](CHANGELOG.md). Une version de 3.59.1 à 3.64.3 ne trouve pas les mises à jour : installe la dernière à la main une fois ([§ 17](#17-mises-à-jour)).
 
@@ -222,6 +222,24 @@ Réglages › **Qualité du code**, ou pour une seule session : clic droit › *
 - **Installation** : à la première activation, une seule fois (environ 250 Mo, versions et empreintes vérifiées).
 - **Pastille Sonar** dans la barre de la session : en cours, ✓, ou le nombre de problèmes (survol : la liste ; clic : nouvelle analyse des fichiers modifiés).
 - **Règles ignorées** : par défaut `S1220`, `S3903` (paquet ou espace de noms manquant) et `S1135` (TODO). Les erreurs de compilation ne sont jamais ignorées.
+
+### Méthode Chantier : développer de bout en bout
+
+`/chantier <besoin>` dans une session CSM mène un développement complet, en six étapes, sans te solliciter entre elles :
+
+| Étape | Commande | Ce qui est produit |
+|---|---|---|
+| Cadrer | `/cadrer` | `brief.md` : problème, périmètre, hypothèses `H-n`, critères de réussite, propositions |
+| Concevoir | `/concevoir` | `conception.md` : 2 à 3 approches, décisions `D-n`, relues par Mistral (débat) |
+| Découper | `/decouper` | `stories/S-nn.md` (BMAD, critères Étant donné / quand / alors), contrôlées par un vérificateur |
+| Réaliser | `/realiser` | une story à la fois, test d'abord (`S-nn.plan.md`, commits) |
+| Vérifier | `/verifier` | suite de tests, relecture, preuves dans le journal |
+| Livrer | `/livrer` | CHANGELOG, version, PR ou publication, compte rendu |
+
+- **Documents** dans `docs/chantiers/<nom>/` du dépôt (ou hors du dépôt pour un dépôt public ou sensible), avec un `journal.md` à preuves (commande et sortie, commit) ; `/chantier` sans argument reprend là où on en était.
+- **Portes automatiques** entre les étapes (second avis, liste de contrôle, tests) : seule une action destructive ou hors du projet te demande ton accord.
+- **4 rôles** fournis (concepteur, développeur, vérificateur, Mistral) ; la méthode réunit les rôles et documents de BMAD, la discipline de Superpowers (brainstorming, test d'abord, débogage méthodique, vérification, relecture) et les outils de CSM (mémoire, débat, Sonar, « Revenir avant », panneau git, coffre).
+- Fournie avec CSM (plugin chargé dans chaque session), rien d'écrit dans `~/.claude` ; réglage `chantier` pour la couper. Exemple complet : [`docs/chantiers/chantier/`](docs/chantiers/chantier/) (la méthode s'est construite avec elle-même).
 
 ### Party mode : faire débattre Claude et Mistral
 
