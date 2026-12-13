@@ -86,6 +86,13 @@
   // ---------------------------------------------------------------- hébergeur (GitHub / Azure DevOps, lib/githost.js)
   const CI = { success: ['ok', 'CI réussie'], failure: ['bad', 'CI en échec'], pending: ['run', 'CI en cours'], warning: ['warn', 'CI partiellement réussie'] };
   const PRS = { open: 'ouverte', merged: 'fusionnée', closed: 'fermée' };
+  // work items Azure Boards liés à la branche ou à sa pull request (lecture seule, lib/githost.js)
+  function workItemsHtml(list) {
+    if (!list?.length) return '';
+    const chip = w => '<a class="wiLink" href="' + esc(w.url) + '" target="_blank" rel="noopener" title="' + esc(w.type + ' · ' + w.state + (w.assigned ? ' · ' + w.assigned : '') + '\n' + w.title) + '">'
+      + esc(w.type ? w.type + ' ' : '') + '#' + w.id + ' <small>' + esc(w.state) + '</small> ' + esc(w.title.length > 50 ? w.title.slice(0, 50) + '…' : w.title) + '</a>';
+    return '<div class="wiList">' + list.map(chip).join('') + '</div>';
+  }
   function hostHtml() {
     const h = hostState;
     if (!h || h.id !== active) return '';
@@ -97,6 +104,7 @@
     return `<a class="hostLink" href="${esc(h.branchUrl || h.web)}" target="_blank" rel="noopener" title="${esc(h.name)}">${host} ↗</a>
       ${ci ? `<a class="ciBadge ${ci[0]}" href="${esc(h.ci.url || h.web)}" target="_blank" rel="noopener" title="${esc(h.ci.name)} ${esc(h.ci.detail || '')}">● ${t(ci[1])}</a>` : ''}
       ${pr ? `<a class="prLink ${pr.state}" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${esc(pr.author)} → ${esc(pr.target)}">PR #${pr.id} ${pr.draft ? t('brouillon') : t(PRS[pr.state] || pr.state)}</a>` : ''}
+      ${workItemsHtml(h.workItems)}
       ${!pr || pr.state !== 'open' ? (h.branch === h.defaultBranch ? '' : h.pushed ? `<button data-act="newpr">${t('Créer une pull request')}</button>` : `<span class="hint">${t('Pousse la branche pour ouvrir une pull request')}</span>`) : ''}
       ${prForm ? `<div class="prForm">
         <label>${t('Vers')} <input id="prTarget" value="${esc(h.defaultBranch || '')}" spellcheck="false"></label>

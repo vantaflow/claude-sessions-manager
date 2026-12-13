@@ -69,6 +69,12 @@ if (argv.includes('-p')) {
     // nouveau sujet (test du découpage) : un résumé précédent, et une demande « nouveau-sujet » qu'il ne couvre pas
     const prev = (input.match(/mets-le à jour[^\n]*\n(.*)/) || [])[1] || '';
     const newTopic = !!prev && /nouveau-sujet/.test(first) && !/nouveau-sujet/.test(prev);
+    // message de commit (lib/git.js)
+    if (/Écris le message de commit git/.test(input)) {
+      const r = { message: 'Corrige le calcul du compte rendu' };
+      console.log(JSON.stringify({ type: 'result', is_error: false, result: JSON.stringify(r), structured_output: r }));
+      process.exit(0);
+    }
     // relecture avant commit (lib/git.js) : une remarque sur la première ligne ajoutée du diff
     if (/Tu relis, avant commit/.test(input)) {
       const f = (input.match(/^\+\+\+ b\/(.+)$/m) || input.match(/nouveau fichier : (.+)/) || [, 'inconnu'])[1];
