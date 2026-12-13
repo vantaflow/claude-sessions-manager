@@ -4019,6 +4019,34 @@ test('revenir avant une demande : copie des fichiers à l’envoi, retour (cré�
   await waitFor(() => !g('for-each-ref', 'refs/csm/').trim() || null, 5000, 'copies retirées avec la session');
 });
 
+test('Skills et agents de CSM : en-têtes et règles des 8 skills et 4 agents ; listés par /api/skills', async () => {
+  const { frontmatter } = require('../lib/skills');
+  const dir = path.join(ROOT, 'plugin', 'csm');
+  const SKILLS = ['relire', 'commit', 'pr', 'tests', 'publier', 'reprise', 'debat', 'memoire'];
+  for (const n of SKILLS) {
+    const text = fs.readFileSync(path.join(dir, 'skills', n, 'SKILL.md'), 'utf8'), fm = frontmatter(text);
+    assert.equal(fm.name, n, n);
+    assert.ok(fm.description && fm.description.length <= 300 && !/\n/.test(fm.description), `${n} : description`);
+    assert.match(text, /attribution/i, `${n} : aucune attribution`);
+    assert.match(text, /coffre/i, `${n} : secrets par le coffre`);
+    assert.match(text, /Azure DevOps.{0,40}lecture seule/is, `${n} : Azure DevOps en lecture seule`);
+  }
+  assert.equal(String(frontmatter(fs.readFileSync(path.join(dir, 'skills', 'publier', 'SKILL.md'), 'utf8'))['disable-model-invocation']), 'true');
+  const pr = fs.readFileSync(path.join(dir, 'skills', 'pr', 'SKILL.md'), 'utf8');
+  assert.match(pr, /--force/); assert.match(pr, /gh auth login/);
+  assert.match(fs.readFileSync(path.join(dir, 'skills', 'commit', 'SKILL.md'), 'utf8'), /ne pousse jamais/i);
+  for (const n of ['relecteur', 'explorateur', 'testeur', 'securite']) {
+    const fm = frontmatter(fs.readFileSync(path.join(dir, 'agents', n + '.md'), 'utf8'));
+    assert.equal(fm.name, n); assert.ok(fm.description && fm.description.length <= 300, `${n} : description`); assert.ok(fm.tools, `${n} : outils`);
+    if (n !== 'testeur') assert.doesNotMatch(fm.tools, /Bash|Edit|Write/, `${n} : lecture seule`);
+  }
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'liste-csm' });
+  try {
+    const cmds = (await api('GET', `/api/skills?session=${S.id}`)).map(x => x.command);
+    for (const n of SKILLS) assert.ok(cmds.includes('/csm:' + n), `/csm:${n} listé`);
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+});
+
 test('Skills et agents de CSM : plugin csm chargé avec Chantier, coupé seul par son réglage ; ligne de contexte', async () => {
   const argsOf = async id => {
     const a = await idle(id);
