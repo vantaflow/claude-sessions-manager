@@ -546,6 +546,9 @@ function connect() {
       window.dispatchEvent(new CustomEvent(`csm:${m.t}`, { detail: m })); // party mode (public/party.js)
     } else if (m.t === 'templates' || m.t === 'prompts') {
       window.dispatchEvent(new CustomEvent(`csm:${m.t}`, { detail: m[m.t] }));
+    } else if (m.t === 'conflict') {
+      // deux sessions sur le même fichier (lib/conflicts.js) : Claude Code demande avant d'écrire, l'interface prévient
+      toast(`⚠ « ${m.names?.[0] || ''} » et « ${m.names?.[1] || ''} » modifient le même fichier : ${m.file}`, true);
     } else if (m.t === 'sonar') {
     window.csmFeatures.renderSonar?.(m.status);
   } else if (m.t === 'removed') {
