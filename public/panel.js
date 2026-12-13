@@ -8,6 +8,7 @@
   let gitState = null, selFile = null, busy = false;
   let gitView = LS.get('csm.gitView', 'files'); // Modifications : files | log | branches (3.106)
   let logState = null, selCommit = null, branchState = null, hostState = null, prForm = false;
+  let renderedFor = null; // session dont la vue git est à l'écran
   let review = null; // relecture avant commit (3.112) : { id, summary, findings, at }
 
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -58,7 +59,10 @@
     $('#btnChanges').classList.toggle('has', n > 0);
     // historique et branches : pas redessinés par l'actualisation périodique (sélection et défilement gardés)
     // formulaire de pull request ouvert : rien n'est redessiné (saisie gardée)
-    if (open && tab === 'changes' && !prForm) { if (gitView === 'files' || !gitState?.repo) renderChanges(); else renderGitHead(); }
+    // l'en-tête seul suffit si la vue git de CETTE session est déjà affichée ; sinon (autre session, message « pas un
+    // dépôt » encore à l'écran) tout est redessiné
+    const shownHere = renderedFor === id && document.querySelector('#tab-changes .gitTop');
+    if (open && tab === 'changes' && !prForm) { if (gitView === 'files' || !gitState?.repo || !shownHere) renderChanges(); else renderGitHead(); }
   }
 
   // en-tête : branche (clic : liste des branches), avance / retard, récupérer / tirer / pousser, onglets
@@ -146,6 +150,7 @@
 
   function renderChanges() {
     const el = $('#tab-changes');
+    renderedFor = active;
     const st = gitState;
     if (!st) { el.innerHTML = `<p class="hint">${t('Chargement…')}</p>`; return; }
     if (st.error) { el.innerHTML = `<p class="err">${esc(st.error)}</p>`; return; }
