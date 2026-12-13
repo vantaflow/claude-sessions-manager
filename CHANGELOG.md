@@ -2,7 +2,16 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.112.0] — 2026-12-13
+## [3.113.0] — 2026-12-13
+Reprend la 3.112.0, non publiée (deux nouveaux tests de l'interface trop lents pour les machines de GitHub : ils attendent maintenant que le panneau soit prêt).
+### Ajouté
+- Onglet **Tests** du panneau Modifications : la commande de test du projet est reconnue (npm/pnpm/yarn/bun, just, make, cargo, go, dotnet, pytest, Gradle, Maven, Dart/Flutter) ou choisie (gardée par dossier) ; lancer, arrêter, résultat et fin de la sortie, « Corriger » envoie l'échec à la session ; notification à la fin. Environnement de la session (secrets du coffre compris), 30 min au plus.
+- Onglet **Aperçu** du panneau : les adresses locales que la session affiche (Vite, Next, dotnet run…) sont repérées et l'application s'affiche dans un cadre isolé (aucun accès à CSM) ; autre adresse locale saisissable, recharger, ouvrir dans le navigateur.
+- **Tableau des sessions** en colonnes (bouton de la barre latérale, Ctrl+Alt+J) : attend ta réponse, travaille, à relire (modifications non committées), terminée, au repos ; sur chaque carte, branche, fichiers et lignes modifiés, dernier résultat des tests ; clic : ouvre la session.
+### Corrigé
+- Panneau Modifications : un dépôt git sans aucun commit était pris pour un dossier sans dépôt.
+
+## [3.112.0] — 2026-12-13 (non publiée)
 Reprend les 3.110.0 et 3.111.0, non publiées (un test de « Revenir avant cette demande » échouait sur les machines Windows de GitHub, où git convertit les fins de ligne : il ne dépend plus de ce réglage).
 ### Ajouté
 - Relecture avant commit (panneau Modifications, bouton « Relire ») : Claude (sonnet) relit le diff de la session, fichiers nouveaux compris, sans outils ni rien modifier ; remarques classées (bloquant, important, mineur) avec fichier, ligne et correction proposée, repérées sous la ligne dans le diff ; « Corriger » les envoie à la session (dans sa file si elle travaille).

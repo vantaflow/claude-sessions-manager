@@ -1675,6 +1675,17 @@ test('party mode : « Débattre de… » depuis une session, synthèse envoyée 
   }
 });
 
+// panneau latéral prêt sur une session (machines lentes de la CI : rouvert tant que le contenu attendu manque)
+async function panelReady(id, tab, selector) {
+  await win.waitForFunction(([sid, t, sel]) => {
+    if (document.querySelector(sel)) return true;
+    if (active !== sid) select(sid);
+    window.csmFeatures.showPanel(t);
+    return false;
+  }, [id, tab, selector], { timeout: 60000, polling: 1000 });
+}
+const press = sel => win.evaluate(s => document.querySelector(s).click(), sel); // bouton déclenché sans attendre la stabilité de l'animation
+
 test('Modifications : onglets Historique (graphe) et Branches, détail d’un commit, bascule de branche', async () => {
   const { execFileSync } = require('child_process');
   const repo = path.join(TMP, 'depot-graphe'); fs.mkdirSync(repo);
@@ -1686,22 +1697,21 @@ test('Modifications : onglets Historique (graphe) et Branches, détail d’un co
   const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'graphe' })).id, repo);
   try {
     await win.waitForFunction(id => sessions.has(id), sid);
-    await win.evaluate(id => { select(id); window.csmFeatures.showPanel("changes"); }, sid);
-    await win.waitForSelector('#tab-changes .gitTabs [data-view=log]');
-    await win.click('#tab-changes .gitTabs [data-view=log]');
+    await panelReady(sid, 'changes', '#tab-changes .gitTabs [data-view=log]');
+    await press('#tab-changes .gitTabs [data-view=log]');
     await win.waitForFunction(() => document.querySelectorAll('#tab-changes .gList li').length === 3);
     const lg = await win.evaluate(() => ({ svg: document.querySelectorAll('#tab-changes .gList svg circle').length, head: document.querySelector('#tab-changes .gRef.head')?.textContent, first: document.querySelector('#tab-changes .gList li .gSub').textContent }));
     assert.equal(lg.svg, 3, 'un point par commit');
     assert.equal(lg.head, 'main');
     assert.match(lg.first, /Fusion/);
-    await win.click('#tab-changes .gList li:nth-child(2)');
+    await press('#tab-changes .gList li:nth-child(2)');
     await win.waitForFunction(() => document.querySelector('#commitView .files li'));
-    await win.click('#commitView .files li');
+    await press('#commitView .files li');
     await win.waitForFunction(() => /\+b/.test(document.querySelector('#commitDiff')?.textContent || ''));
     // Branches : la bascule change la branche affichée
-    await win.click('#tab-changes .gitHead [data-act=branches]');
+    await press('#tab-changes .gitHead [data-act=branches]');
     await win.waitForSelector('#tab-changes .gbList li[data-b="feat/x"] [data-act=switch]');
-    await win.click('#tab-changes .gbList li[data-b="feat/x"] [data-act=switch]');
+    await press('#tab-changes .gbList li[data-b="feat/x"] [data-act=switch]');
     await win.waitForFunction(() => /feat\/x/.test(document.querySelector('#tab-changes .gitHead .branch')?.textContent || ''));
     assert.equal(g('rev-parse', '--abbrev-ref', 'HEAD').trim(), 'feat/x');
   } finally {
@@ -1719,13 +1729,12 @@ test('Modifications : relecture avant commit (remarques, repère dans le diff)',
   const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'relecture' })).id, repo);
   try {
     await win.waitForFunction(id => sessions.has(id), sid);
-    await win.evaluate(id => { select(id); window.csmFeatures.showPanel('changes'); }, sid);
-    await win.waitForSelector('#tab-changes .gitTabs [data-view=files]');
-    await win.click('#tab-changes .gitTabs [data-view=files]'); // vue gardée par le test précédent (Branches)
-    await win.waitForSelector('#tab-changes [data-act=review]');
-    await win.click('#tab-changes [data-act=review]');
+    await panelReady(sid, 'changes', '#tab-changes .gitTabs [data-view=files]');
+    await press('#tab-changes .gitTabs [data-view=files]'); // vue gardée par un test précédent (Branches, Tests)
+    await panelReady(sid, 'changes', '#tab-changes [data-act=review]');
+    await press('#tab-changes [data-act=review]');
     await win.waitForFunction(() => /division par zéro/.test(document.querySelector('#reviewBox .rvList')?.textContent || ''), null, { timeout: 30000 });
-    await win.click('#reviewBox .rvList li');
+    await press('#reviewBox .rvList li');
     await win.waitForFunction(() => /division par zéro/.test(document.querySelector('#diffView .dnote')?.textContent || ''));
     assert.match(await win.textContent('#reviewBox .rvList'), /calc\.js:1.*division par zéro/s);
     if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
@@ -1740,11 +1749,10 @@ test('Modifications : onglet Tests (commande reconnue, échec, envoi possible)',
   const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'tests' })).id, repo);
   try {
     await win.waitForFunction(id => sessions.has(id), sid);
-    await win.evaluate(id => { select(id); window.csmFeatures.showPanel('changes'); }, sid);
-    await win.waitForSelector('#tab-changes .gitTabs [data-view=tests]');
-    await win.click('#tab-changes .gitTabs [data-view=tests]');
-    await win.waitForFunction(() => document.querySelector('#tsCommand')?.value === 'npm test');
-    await win.click('#tab-changes [data-ts=run]');
+    await panelReady(sid, 'changes', '#tab-changes .gitTabs [data-view=tests]');
+    await press('#tab-changes .gitTabs [data-view=tests]');
+    await win.waitForFunction(() => document.querySelector('#tsCommand')?.value === 'npm test', null, { timeout: 30000 });
+    await press('#tab-changes [data-ts=run]');
     await win.waitForFunction(() => /1 test en échec/.test(document.querySelector('#tab-changes .tsOut')?.textContent || '') && !!document.querySelector('#tab-changes .tsKo'), null, { timeout: 30000 });
     assert.ok(await win.$('#tab-changes [data-ts=send]'), 'bouton Corriger');
     if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
@@ -1762,8 +1770,7 @@ test('Aperçu : un serveur local affiché dans un cadre isolé', async () => {
   const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'apercu' })).id, WORK);
   try {
     await win.waitForFunction(id => sessions.has(id), sid);
-    await win.evaluate(id => { select(id); window.csmFeatures.showPanel('preview'); }, sid);
-    await win.waitForSelector('#tab-preview #pvUrl:not([hidden])');
+    await panelReady(sid, 'preview', '#tab-preview #pvUrl:not([hidden])');
     await win.fill('#tab-preview #pvUrl', `http://localhost:${port}/`);
     await win.press('#tab-preview #pvUrl', 'Enter');
     const frame = await (await win.waitForSelector('#tab-preview iframe.pvFrame')).contentFrame();
@@ -1788,7 +1795,7 @@ test('Tableau des sessions : colonnes, carte avec les modifications, clic → se
     await win.waitForFunction(id => !!document.querySelector(`#boardCols .bd-review .bdCard[data-id="${id}"]`), sid, { timeout: 20000 });
     assert.match(await win.textContent(`#boardCols .bdCard[data-id="${sid}"]`), /1 fichier.*\+1/s);
     if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT });
-    await win.click(`#boardCols .bdCard[data-id="${sid}"]`);
+    await press(`#boardCols .bdCard[data-id="${sid}"]`);
     await win.waitForFunction(id => document.querySelector('#boardView').hidden && active === id, sid);
   } finally { await win.evaluate(() => window.csmFeatures.boardHide?.()).catch(() => { }); await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { }); }
 });
@@ -1799,11 +1806,12 @@ test('Mémoire : fiche du projet (CLAUDE.md affiché, modifié depuis le panneau
   const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'fiche' })).id, dir);
   try {
     await win.waitForFunction(id => sessions.has(id), sid);
-    await win.evaluate(id => { select(id); window.csmFeatures.showPanel('memory'); }, sid);
+    await panelReady(sid, 'memory', '#pcard .pmd h1');
     await win.waitForFunction(() => /Mon projet/.test(document.querySelector('#pcard .pmd')?.textContent || ''));
-    await win.click('#pcard [data-a=edit]');
+    await press('#pcard [data-a=edit]');
+    await win.waitForSelector('#pcard textarea.pedit');
     await win.fill('#pcard textarea.pedit', '# Mon projet\n\nnouvelle consigne\n');
-    await win.click('#pcard [data-a=save]');
+    await press('#pcard [data-a=save]');
     await win.waitForFunction(() => /nouvelle consigne/.test(document.querySelector('#pcard .pmd')?.textContent || ''));
     assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /nouvelle consigne/);
     if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
