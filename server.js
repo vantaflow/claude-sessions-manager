@@ -1275,7 +1275,7 @@ function remoteForbidden(method, rawPath, kind) {
   if (p === '/api/pick-folder') return 'folder';
   if (p === '/api/shutdown' || p.startsWith('/api/wipe') || p === '/api/sync/rotate' || p === '/api/sync/code' || p === '/api/sync/account-link' || p.startsWith('/api/sync/machines')) return 'local';
   if (p.startsWith('/api/remote') && !(method === 'GET' && p === '/api/remote/status')) return 'local';
-  if (method !== 'GET' && (p.startsWith('/api/transfer') || p.startsWith('/api/extensions') || p.startsWith('/api/auth/') || p.startsWith('/api/secrets')
+  if (method !== 'GET' && (p.startsWith('/api/transfer') || p.startsWith('/api/extensions') || p === '/api/skills' || p.startsWith('/api/auth/') || p.startsWith('/api/secrets')
     || p === '/api/claude-sync/decide' || p === '/api/claude-sync/restore' || p === '/api/sync/plugins/decide' || /^\/api\/sessions\/\w+\/(open|lock)$/.test(p))) return 'local';
   if (kind === 'web' && /^\/api\/vault\/[0-9a-f]{12}\/reveal$/.test(p)) return 'local';
   return '';
