@@ -484,6 +484,24 @@ test('outils de dev fournis avec CSM : le bon programme publié est choisi pour 
     hyperfine: 'hyperfine-v2.0.0-x86_64-pc-windows-msvc.zip', delta: 'delta-0.23.0-x86_64-pc-windows-msvc.zip', just: 'just-1.59.0-x86_64-pc-windows-msvc.zip', typos: 'typos-v1.53.0-x86_64-pc-windows-msvc.zip' });
 });
 
+test('fiche du projet : CLAUDE.md de la racine du dépôt lu et enregistré (fins de ligne gardées)', async () => {
+  const root = path.join(TMP, 'fiche-projet'), sub = path.join(root, 'src');
+  fs.mkdirSync(path.join(root, '.git'), { recursive: true }); fs.mkdirSync(sub, { recursive: true });
+  const S = await api('POST', '/api/sessions', { cwd: sub, name: 'fiche' });
+  try {
+    let c = await api('GET', `/api/sessions/${S.id}/project`);
+    assert.equal(c.exists, false); assert.equal(c.file, path.join(fs.realpathSync(root), 'CLAUDE.md').replace(fs.realpathSync(root), root));
+    await api('PUT', `/api/sessions/${S.id}/project`, { content: '# Projet\nlancer npm test\n' });
+    assert.equal(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), '# Projet\nlancer npm test\n');
+    c = await api('GET', `/api/sessions/${S.id}/project`);
+    assert.equal(c.exists, true); assert.match(c.content, /npm test/);
+    fs.writeFileSync(path.join(root, 'CLAUDE.md'), 'a\r\nb\r\n');
+    await api('PUT', `/api/sessions/${S.id}/project`, { content: 'a\nb\nc\n' });
+    assert.equal(fs.readFileSync(path.join(root, 'CLAUDE.md'), 'utf8'), 'a\r\nb\r\nc\r\n', 'CRLF gardé');
+    assert.equal((await req('PUT', `/api/sessions/${S.id}/project`, { content: 'x'.repeat(300 * 1024) })).status, 400, 'trop gros');
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+});
+
 test('deux sessions sur le même fichier : la seconde demande avant d’écrire (une fois), pas pour son propre travail', async () => {
   const dir = path.join(TMP, 'meme-fichier'); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'app.js'), 'x');

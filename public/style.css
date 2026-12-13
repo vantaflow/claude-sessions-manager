@@ -1234,3 +1234,13 @@ label:has(> .comboList) { position: relative; }
 
 /* onglet Prompts : défaire le dernier « Revenir avant » (lib/checkpoints.js) */
 .cpUndo { margin: 0 0 8px; } .cpUndo button { width: 100%; }
+
+/* Fiche du projet (onglet Mémoire, 3.111) */
+.pcard { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; }
+.pcard header { display: flex; align-items: center; gap: 8px; }
+.pcard header b { cursor: pointer; } .pcard header small { color: var(--dim); }
+.pcard .pbody { display: none; margin-top: 8px; } .pcard.open .pbody { display: block; }
+.pcard .pmd { max-height: 40vh; overflow: auto; font-size: 13px; }
+.pcard .pedit { width: 100%; font-family: var(--mono, monospace); font-size: 12px; }
+.pcard .row { display: flex; gap: 6px; margin-top: 6px; }
+.pcard .pmd h1 { font-size: 16px; margin: 6px 0; } .pcard .pmd h2 { font-size: 14.5px; margin: 8px 0 4px; } .pcard .pmd h3 { font-size: 13.5px; margin: 8px 0 4px; }
