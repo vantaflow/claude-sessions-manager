@@ -29,6 +29,7 @@
   <div class="palRow">
     <button id="btnPalette" class="palHint" title="Palette de commandes"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> <span class="lbl">Rechercher, agir…</span> <kbd class="lbl" id="palKbd">Ctrl+K</kbd></button>
     <button id="btnSkills" class="icon" title="Skills disponibles : ce que fait chacun, les lancer, raccourcis (Ctrl+Alt+K)" aria-label="Skills"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H6v-4H4a2 2 0 1 1 0-4h2V6h4z"/></svg></button>
+    <button id="btnBoard" class="icon" title="Tableau des sessions en colonnes (Ctrl+Alt+J)" aria-label="Tableau des sessions"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/></svg></button>
     <button id="btnParty" class="icon" title="Party mode : faire débattre des agents Claude et Mistral" aria-label="Party mode"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg></button>
   </div>
   <div id="stFilter" class="stFilter" role="group" aria-label="Filtrer par état"><button data-f="running">En cours</button><button data-f="sleeping" title="Sessions arrêtées, en pause ou endormies">En veille</button><button data-f="working">Travaillent</button><button data-f="attention">Attendent</button></div>
@@ -129,6 +130,10 @@
       <div id="tab-party" class="ptab" hidden></div>
     </aside>
   </div>
+  <section id="boardView" class="boardView" aria-label="Tableau des sessions" hidden>
+    <header><b>Tableau des sessions</b><span class="spacer"></span><button id="boardRefresh" class="icon" title="Actualiser">⟳</button><button id="boardClose" class="icon" title="Revenir au terminal (Échap)">✕</button></header>
+    <div id="boardCols" class="boardCols"></div>
+  </section>
   <section id="partyView" class="partyView" aria-label="Party mode" hidden>
     <header><div class="ptTitle"><b>Party mode</b> <span id="ptHeadTopic"></span></div>
       <span class="acts"><button type="button" id="ptBtnList">Débats</button><button type="button" id="ptBtnNew" class="primary">+ Nouveau débat</button><button type="button" id="ptBtnSetup" title="Claude et Mistral Vibe : installation, connexion">IA</button><button type="button" id="ptClose" aria-label="Revenir au terminal" title="Revenir au terminal">✕</button></span></header>
@@ -1035,6 +1040,7 @@
 </dialog>
 <script src="mdview.js"></script>
 <script src="party.js"></script>
+<script src="board.js"></script>
 <script src="wipe.js"></script>
 <script src="remote.js"></script>
 <script src="quotastop.js"></script>

@@ -1773,6 +1773,25 @@ test('Aperçu : un serveur local affiché dans un cadre isolé', async () => {
   } finally { srv.close(); await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { }); }
 });
 
+test('Tableau des sessions : colonnes, carte avec les modifications, clic → session', async () => {
+  const { execFileSync } = require('child_process');
+  const repo = path.join(TMP, 'depot-tableau'); fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: { ...env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@x', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@x' }, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(repo, 'a.txt'), 'a\n'); g('add', '.'); g('commit', '-qm', 'init');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'a\nb\n');
+  const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'carte-tableau' })).id, repo);
+  try {
+    await win.waitForFunction(id => sessions.get(id)?.status === 'idle', sid, { timeout: 30000 });
+    await win.keyboard.press(process.platform === 'darwin' ? 'Meta+Alt+J' : 'Control+Alt+J').catch(() => { });
+    await win.evaluate(() => { if (document.querySelector('#boardView').hidden) window.csmFeatures.toggleBoard(); });
+    await win.waitForFunction(id => !!document.querySelector(`#boardCols .bd-review .bdCard[data-id="${id}"]`), sid, { timeout: 20000 });
+    assert.match(await win.textContent(`#boardCols .bdCard[data-id="${sid}"]`), /1 fichier.*\+1/s);
+    if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT });
+    await win.click(`#boardCols .bdCard[data-id="${sid}"]`);
+    await win.waitForFunction(id => document.querySelector('#boardView').hidden && active === id, sid);
+  } finally { await win.evaluate(() => window.csmFeatures.boardHide?.()).catch(() => { }); await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { }); }
+});
+
 test('Mémoire : fiche du projet (CLAUDE.md affiché, modifié depuis le panneau)', async () => {
   const dir = path.join(TMP, 'projet-fiche'); fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Mon projet\n\n- tests : `npm test`\n');

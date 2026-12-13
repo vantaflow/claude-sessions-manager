@@ -48,6 +48,7 @@
   function show(name) {
     pane = name;
     const was = shown();
+    window.csmFeatures.boardHide?.(); // un seul affichage à la place du terminal
     view.hidden = false;
     document.body.classList.add('partyOn');
     for (const p of ['setup', 'list', 'new', 'debate']) $(`#pt-${p}`).hidden = p !== name;

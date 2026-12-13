@@ -514,6 +514,7 @@ function connect() {
       snaps.delete(m.id);
       terms.get(m.id)?.term.reset();
     } else if (m.t === 'session') {
+      window.csmFeatures.boardRender?.(); // tableau affiché : carte déplacée tout de suite
       const prev = sessions.get(m.s.id);
       sessions.set(m.s.id, m.s);
       if (!prev || (prev.status === 'attention') !== (m.s.status === 'attention')) syncTerms();
@@ -1056,6 +1057,7 @@ function renderBar() {
 // keepParty : sélection automatique (connexion, première session, session retirée) — un débat affiché dans la zone
 // principale reste affiché ; une sélection par l'utilisateur ramène le terminal
 function select(id, { keepParty = false } = {}) {
+  window.csmFeatures?.boardHide?.(); // ouvrir une session depuis la liste : retour au terminal
   if (!keepParty) window.csmFeatures.partyHide?.();
   if (!id || !sessions.has(id)) { active = null; LS.set('csm.active', null); render(); return; }
   active = id; LS.set('csm.active', id);
@@ -1782,6 +1784,7 @@ function globalShortcut(e) {
   const list = sorted();
   const idx = list.findIndex(s => s.id === active);
   if (k === 'n') { openNew(); return true; }
+  if (k === 'j') { window.csmFeatures.toggleBoard?.(); return true; } // tableau des sessions (public/board.js)
   if (k === 'h') { openHistory().catch(() => { }); return true; }
   if (k === 'r') { startRename(); return true; }
   // débat affiché dans la zone principale : pas d'action sur la session cachée derrière (Fermer, panneaux)
