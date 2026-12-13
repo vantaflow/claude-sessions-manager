@@ -8,6 +8,7 @@
   let gitState = null, selFile = null, busy = false;
   let gitView = LS.get('csm.gitView', 'files'); // Modifications : files | log | branches (3.106)
   let logState = null, selCommit = null, branchState = null, hostState = null, prForm = false;
+  const retried = new Set(); // sessions dont le « pas un dépôt » a déjà été redemandé
   let renderedFor = null; // session dont la vue git est à l'écran
   let review = null; // relecture avant commit (3.112) : { id, summary, findings, at }
 
@@ -52,6 +53,9 @@
     const id = active; if (!id) return;
     try { gitState = await api('GET', `/api/sessions/${id}/git`); } catch (e) { gitState = { error: e.message }; }
     if (id !== active) return;
+    // « pas un dépôt » : redemandé une fois 2 s plus tard (git un instant indisponible juste après l'ouverture d'une session)
+    if (gitState && gitState.repo === false && !retried.has(id)) { retried.add(id); setTimeout(() => { if (active === id) loadChanges().catch(() => { }); }, 2000); }
+    else if (gitState?.repo) retried.delete(id);
     const n = gitState?.files?.length || 0;
     $('#changesCount').textContent = gitState?.repo ? (n ? `${n} ${t(n > 1 ? 'modifications' : 'modification')}` : t('Aucune modification')) : t('Modifications');
     $('#btnChanges').dataset.n = gitState?.repo && n ? (n > 99 ? '99+' : String(n)) : ''; // pastille sur l'icône (3.99.3)
