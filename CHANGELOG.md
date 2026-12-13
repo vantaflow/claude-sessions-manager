@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.114.1] — 2026-12-13
+### Corrigé
+- Réglages › Sécurité : les boutons du mot de passe maître (« Définir un mot de passe maître… », « Changer… », « Retirer… ») ne sont plus collés au bord de la carte.
+
 ## [3.114.0] — 2026-12-13
 Reprend les 3.112.0 et 3.113.0, non publiées (tests de l'interface ajustés aux machines lentes de GitHub).
 ### Ajouté
