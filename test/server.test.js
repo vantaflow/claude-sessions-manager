@@ -3876,6 +3876,21 @@ test('git : historique (graphe), détail d’un commit, branches, changer et cr�
   } finally { await api('DELETE', `/api/sessions/${S.id}`); }
 });
 
+test('git : message de commit proposé, « AB#numéro » ajouté pour une branche Azure DevOps avec un work item', async () => {
+  const repo = path.join(TMP, 'repo-ab'); fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main'); g('remote', 'add', 'origin', 'https://dev.azure.com/Org/Proj/_git/Depot');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'a\n'); g('add', '.'); g('commit', '-qm', 'init');
+  g('switch', '-q', '-c', 'feature/4242-compte-rendu'); fs.writeFileSync(path.join(repo, 'a.txt'), 'b\n');
+  const S = await api('POST', '/api/sessions', { cwd: repo, name: 'ab' });
+  try {
+    const r = await api('POST', `/api/sessions/${S.id}/git/message`, { lang: 'fr' });
+    assert.equal(r.message, 'Corrige le calcul du compte rendu\n\nAB#4242');
+    g('switch', '-q', 'main'); g('remote', 'set-url', 'origin', 'https://github.com/o/r.git'); g('switch', '-q', '-c', 'feature/4242-x');
+    assert.equal((await api('POST', `/api/sessions/${S.id}/git/message`, { lang: 'fr' })).message, 'Corrige le calcul du compte rendu', 'GitHub : pas de AB#');
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+});
+
 test('git : hébergeur GitHub et Azure DevOps (page, pull requests, CI, création d’une PR avec le PAT du coffre)', async () => {
   const seen = [];
   const reply = (r, o, code = 200) => { r.writeHead(code, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
@@ -3893,7 +3908,12 @@ test('git : hébergeur GitHub et Azure DevOps (page, pull requests, CI, créatio
     if (pat !== 'pat-hebergeur') return reply(r, {}, 401);
     if (q.url.includes('/_apis/connectionData')) return reply(r, { authenticatedUser: { id: '3f2a9c1e-0000-4000-8000-000000000002', descriptor: 'Microsoft.IdentityModel.Claims.ClaimsIdentity;y' } });
     if (q.url.startsWith('/Org/Proj/_apis/git/repositories/Depot?')) return reply(r, { id: 'r1', name: 'Depot', webUrl: 'https://dev.azure.com/Org/Proj/_git/Depot', defaultBranch: 'refs/heads/main' });
-    if (q.url.startsWith('/Org/Proj/_apis/git/repositories/r1/pullrequests') && q.method === 'GET') return reply(r, { value: [] });
+    if (q.url.startsWith('/Org/Proj/_apis/git/repositories/r1/pullrequests') && q.method === 'GET') return reply(r, { value: [{ pullRequestId: 5, title: 'PR', status: 'active', targetRefName: 'refs/heads/main', createdBy: { displayName: 'K' } }] });
+    if (q.url.startsWith('/Org/Proj/_apis/git/repositories/r1/pullRequests/5/workitems')) return reply(r, { value: [{ id: '777' }] });
+    if (q.url.startsWith('/Org/_apis/wit/workitems?')) {
+      const ids = new URL(q.url, 'http://x').searchParams.get('ids').split(',').map(Number);
+      return reply(r, { value: ids.map(id => ({ id, fields: { 'System.Title': `Titre ${id}`, 'System.WorkItemType': id === 777 ? 'Bug' : 'User Story', 'System.State': 'Active', 'System.AssignedTo': { displayName: 'Khalil' } } })) });
+    }
     if (q.url.startsWith('/Org/Proj/_apis/git/repositories/r1/pullrequests') && q.method === 'POST') {
       let b = ''; q.on('data', c => { b += c; }); q.on('end', () => { seen.push('az pr ' + b); reply(r, { pullRequestId: 42 }); }); return;
     }
@@ -3925,7 +3945,11 @@ test('git : hébergeur GitHub et Azure DevOps (page, pull requests, CI, créatio
     assert.match((await req('GET', `/api/sessions/${B.id}/git/host`)).body.error, /PAT/);
     pat = await api('POST', '/api/vault', { name: 'PAT hébergeur', kind: 'azure-pat', value: 'pat-hebergeur', targets: {}, isDefault: true });
     const z = await api('GET', `/api/sessions/${B.id}/git/host?fresh=1`);
-    assert.equal(z.kind, 'azure'); assert.equal(z.defaultBranch, 'main'); assert.equal(z.ci.state, 'pending'); assert.deepEqual(z.prs, []);
+    assert.equal(z.kind, 'azure'); assert.equal(z.defaultBranch, 'main'); assert.equal(z.ci.state, 'pending'); assert.deepEqual(z.prs.map(p => [p.id, p.state]), [[5, 'open']]);
+    // work items (lecture seule) : celui de la PR ; aucun appel autre que GET vers les work items
+    assert.deepEqual(z.workItems.map(w => [w.id, w.type, w.state]), [[777, 'Bug', 'Active']]);
+    assert.equal(z.workItems[0].url, 'https://dev.azure.com/Org/Proj/_workitems/edit/777');
+    assert.ok(!seen.some(x => /^az (POST|PATCH|PUT|DELETE) .*wit/.test(x)), 'rien écrit dans Azure Boards');
     assert.equal((await req('POST', `/api/sessions/${B.id}/git/pr`, { title: 'Titre', target: 'feat/x' })).status, 400, 'cible = branche actuelle : refusé');
     const pr = await api('POST', `/api/sessions/${B.id}/git/pr`, { title: 'Ajoute x', body: 'Détail', target: 'main', draft: true });
     assert.equal(pr.id, 42); assert.equal(pr.url, 'https://dev.azure.com/Org/Proj/_git/Depot/pullrequest/42');
