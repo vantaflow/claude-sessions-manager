@@ -10,6 +10,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Fenêtre Skills : « ＋ Créer » ajoute un skill ou un agent, personnel ou du dossier de la session, sans jamais écraser un fichier existant ; les agents y sont listés, « Lancer » écrit « Utilise l'agent … pour : ».
 - Les plugins livrés avec CSM (Chantier, CSM) apparaissent dans la fenêtre Skills.
 - Demande tapée vers une autre machine : `>>MACHINE texte` (ou `>>MACHINE/session texte`) dans la palette l'envoie à l'équivalent de la session active sur cette machine de ton espace de synchro, avec une en-tête que seul CSM pose (« Demande de l'utilisateur depuis la machine … ») : la session la traite comme si tu l'avais tapée sur place. Une session ne peut pas poser cette en-tête (route réservée au jeton de la fenêtre) ; réglage « Recevoir mes demandes tapées sur mes autres machines ».
+## [3.114.1] — 2026-12-13
+### Corrigé
+- Réglages › Sécurité : les boutons du mot de passe maître (« Définir un mot de passe maître… », « Changer… », « Retirer… ») ne sont plus collés au bord de la carte.
 
 ## [3.114.0] — 2026-12-13
 Reprend les 3.112.0 et 3.113.0, non publiées (tests de l'interface ajustés aux machines lentes de GitHub).
