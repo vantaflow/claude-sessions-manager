@@ -6,6 +6,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ### Ajouté
 - Méthode **Chantier** fournie avec CSM (plugin chargé dans chaque session, réglage `chantier`) : `/chantier <besoin>` enchaîne cadrer, concevoir, découper, réaliser, vérifier, livrer, avec des portes automatiques entre les étapes (second avis de Mistral, liste de contrôle, tests) et des documents dans `docs/chantiers/<nom>/` (brief, conception avec débat, stories BMAD, plans, journal à preuves). 4 rôles : concepteur, développeur, vérificateur, Mistral. Réunit les rôles de BMAD, la discipline de Superpowers et les outils de CSM ; remplace forge et livrer. Exemple complet : `docs/chantiers/chantier/`.
 - Astuce de CSM et ligne du contexte de session pour la méthode Chantier.
+### Corrigé
+- « Revenir avant cette demande » (relecture) : pas de copie quand les fichiers non suivis sont trop nombreux ou trop gros, ou si le dépôt les masque (jamais de copie partielle) ; une copie arrivée après le délai de 3 s est jetée ; une seule copie ou un seul retour à la fois par session ; dépôts git imbriqués jamais touchés par un retour ; un fichier inchangé depuis son commit est remis comme un checkout (Windows : plus de relecture de tout le dépôt à chaque demande) ; texte des demandes jamais écrit dans git ; fonction coupée proprement avec un git antérieur à 2.40.
+- Windows : un nom de fichier ou de dossier contenant des caractères spéciaux de cmd.exe n'est plus passé à l'éditeur (risque d'exécution de commande).
+- Connexion à Claude : la nouvelle connexion du lancement n'est lancée qu'une fois par 24 h au plus, et pas de nouveau si la date de fin n'a pas bougé.
+- Méthode Chantier chargée seulement si Claude Code connaît `--plugin-dir`.
 
 ## [3.109.2] — 2026-12-12
 Reprend les 3.109.0 et 3.109.1 (non publiées : échecs sous Windows, corrigés).
