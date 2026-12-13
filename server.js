@@ -72,6 +72,10 @@ const TOKEN = fs.existsSync(TOKEN_FILE)
   ? fs.readFileSync(TOKEN_FILE, 'utf8').trim()
   : (() => { const t = crypto.randomBytes(24).toString('hex'); fs.writeFileSync(TOKEN_FILE, t, { mode: 0o600 }); return t; })();
 try { fs.chmodSync(TOKEN_FILE, 0o600); } catch { }
+// clé des requêtes rejouées par le relais du pilotage à distance (lib/remote/host.js) : en mémoire seulement, jamais
+// écrite ni donnée à la page ou aux sessions. Une requête marquée « autre machine » (X-CSM-Remote) sans elle est
+// refusée : une session ne peut pas se faire passer pour une autre machine (saisie directe, lib/peers.js).
+const REMOTE_KEY = crypto.randomBytes(24).toString('hex');
 // Jeton donné aux sessions (hooks) : n'ouvre que /api/hook. Tout ce que Claude exécute (Bash, MCP, scripts
 // d'un dépôt cloné) en hérite ; le jeton complet de l'API ne doit pas en faire partie.
 const HOOK_TOKEN = crypto.randomBytes(24).toString('hex');
@@ -1280,6 +1284,10 @@ function remoteForbidden(method, rawPath, kind) {
   if (kind === 'web' && /^\/api\/vault\/[0-9a-f]{12}\/reveal$/.test(p)) return 'local';
   return '';
 }
+function safeEqual(a, b) {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
 function hostOk(req) {
   const h = (req.headers.host || '').toLowerCase();
   return h === `127.0.0.1:${PORT}` || h === `localhost:${PORT}`;
@@ -1371,7 +1379,8 @@ const server = http.createServer(async (req, res) => {
     return json(res, 423, { error: 'csm-master' });
   }
   // pilotage à distance (lib/remote/host.js) : ce qui reste réservé à la machine elle-même
-  if (req.headers['x-csm-remote']) {
+  if (req.headers['x-csm-remote'] || req.headers['x-csm-remote-kind'] || req.headers['x-csm-remote-key']) {
+    if (!safeEqual(String(req.headers['x-csm-remote-key'] || ''), REMOTE_KEY)) return json(res, 403, { error: 'requête à distance non signée par le relais' });
     const why = remoteForbidden(req.method, p, String(req.headers['x-csm-remote-kind'] || ''));
     if (why) return json(res, why === 'folder' ? 409 : 403, { error: why === 'folder' ? 'choix du dossier impossible à distance : saisis son chemin' : 'réservé à la machine elle-même (pas à distance)' });
   }
@@ -1770,7 +1779,7 @@ on('idle', s => {
 
 const ctx = {
   route, on, emit, json, readBody, sessions, publicView, persist, persistHooks, broadcast, broadcastLocal, createSession, killSession, spawnSession,
-  renameSession, history, transcriptPath, setStatus, pauseAndSave, restartSession, liveRename, lockedResume, splitArgs, DATA, ROOT, PORT, VERSION, IS_WIN, IS_MAC, TOKEN_FILE, CLAUDE_INSTALL, HOOK_TOKEN, TOKEN,
+  renameSession, history, transcriptPath, setStatus, pauseAndSave, restartSession, liveRename, lockedResume, splitArgs, DATA, ROOT, PORT, VERSION, IS_WIN, IS_MAC, TOKEN_FILE, CLAUDE_INSTALL, HOOK_TOKEN, TOKEN, REMOTE_KEY,
 };
 // réglages de lancement changés sans passer par l'interface (RTK installé) : chaque session ouverte est relancée
 // dans sa conversation à la fin de son prochain tour

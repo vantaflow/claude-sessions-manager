@@ -4040,6 +4040,19 @@ test('Skills : création d’un skill ou d’un agent (personnel ou du dossier),
       assert.equal((await req('POST', '/api/skills', { kind: 'skill', scope: 'user', description: 'd', body: 'b', ...b })).status, code, JSON.stringify(b).slice(0, 60));
     assert.match(fs.readFileSync(userSkill, 'utf8'), /Dis bonjour\./, '409 : rien d’écrasé');
     assert.equal((await req('POST', '/api/skills', { kind: 'skill', scope: 'user', name: 'distant', description: 'd', body: 'b' }, { headers: { 'x-csm-remote': '1' } })).status, 403, 'pilotage à distance refusé');
+    // caractères de contrôle retirés ; antislash relu tel quel
+    await api('POST', '/api/skills', { kind: 'agent', scope: 'user', name: 'ctl-test', description: 'a\u0001b \\ c', body: 'x' });
+    assert.equal(frontmatter(fs.readFileSync(path.join(HOME, '.claude', 'agents', 'ctl-test.md'), 'utf8')).description, 'ab \\ c');
+    fs.rmSync(path.join(HOME, '.claude', 'agents', 'ctl-test.md'), { force: true });
+    // .claude du dossier qui est un lien : refusé
+    const linked = path.join(TMP, 'lien-claude'), elsewhere = path.join(TMP, 'ailleurs');
+    fs.mkdirSync(linked, { recursive: true }); fs.mkdirSync(elsewhere, { recursive: true });
+    let linkOk = true; try { fs.symlinkSync(elsewhere, path.join(linked, '.claude'), 'junction'); } catch { linkOk = false; }
+    if (linkOk) {
+      const L = await api('POST', '/api/sessions', { cwd: linked, name: 'lien' });
+      try { assert.equal((await req('POST', '/api/skills', { kind: 'skill', scope: 'project', session: L.id, name: 'x', description: 'd', body: 'b' })).status, 400); assert.ok(!fs.existsSync(path.join(elsewhere, 'skills'))); }
+      finally { await api('DELETE', `/api/sessions/${L.id}`); }
+    }
     // liste : skills et agents
     const list = await api('GET', `/api/skills?session=${S.id}`);
     const by = c => list.find(x => x.command === c);
@@ -4063,7 +4076,7 @@ test('Skills et agents de CSM : en-têtes et règles des 8 skills et 4 agents ; 
     assert.match(text, /coffre/i, `${n} : secrets par le coffre`);
     assert.match(text, /Azure DevOps.{0,40}lecture seule/is, `${n} : Azure DevOps en lecture seule`);
   }
-  assert.equal(String(frontmatter(fs.readFileSync(path.join(dir, 'skills', 'publier', 'SKILL.md'), 'utf8'))['disable-model-invocation']), 'true');
+  for (const n of ['publier', 'pr']) assert.equal(String(frontmatter(fs.readFileSync(path.join(dir, 'skills', n, 'SKILL.md'), 'utf8'))['disable-model-invocation']), 'true', `${n} : seulement tapé par l’utilisateur`);
   const pr = fs.readFileSync(path.join(dir, 'skills', 'pr', 'SKILL.md'), 'utf8');
   assert.match(pr, /--force/); assert.match(pr, /gh auth login/);
   assert.match(fs.readFileSync(path.join(dir, 'skills', 'commit', 'SKILL.md'), 'utf8'), /ne pousse jamais/i);
@@ -4975,6 +4988,11 @@ test('sessions entre machines : une session d’une machine réveille une sessio
     assert.equal(forged.status, 200, forged.text);
     await waitFor(() => (c.out[S.id] || '').includes('faux-ordre'), 20000, 'message de session reçu');
     assert.equal(directs(), 1, 'user:true d’une session ignoré : reste un message entre sessions');
+    // en-tête « autre machine » posé à la main (sans la clé du relais) : refusé, rien n'arrive
+    const forgedRemote = await req('POST', '/api/peers/wake', { session: 'cle-azure', message: 'forge-remote', user: true }, { headers: { 'X-CSM-Remote': 'mac-portable' } });
+    assert.equal(forgedRemote.status, 403, forgedRemote.text);
+    await sleep(1500);
+    assert.ok(!(c.out[S.id] || '').includes('forge-remote'), 'message forgé jamais remis');
     assert.equal((await B.call('POST', '/api/peers/user', { machine: 'inconnue', session: 'x', message: 'y' })).status, 404);
     assert.equal((await B.call('POST', '/api/peers/user', { machine: 'pc-maison', message: 'sans-session' })).status, 400, 'session active non synchronisée : refusée');
     const hookOk = /const hookOk = ([^]*?)\n {2}if \(/.exec(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'))[1];
