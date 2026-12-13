@@ -1731,6 +1731,28 @@ test('Modifications : relecture avant commit (remarques, repère dans le diff)',
   } finally { await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { }); }
 });
 
+test('Modifications : onglet Tests (commande reconnue, échec, envoi possible)', async () => {
+  const { execFileSync } = require('child_process');
+  const repo = path.join(TMP, 'depot-tests'); fs.mkdirSync(repo);
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo, env });
+  fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "console.log(\'1 test en échec\'); process.exit(1)"' } }));
+  const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'tests' })).id, repo);
+  try {
+    await win.waitForFunction(id => sessions.has(id), sid);
+    await win.evaluate(id => { select(id); window.csmFeatures.showPanel('changes'); }, sid);
+    await win.waitForSelector('#tab-changes .gitTabs [data-view=tests]');
+    await win.click('#tab-changes .gitTabs [data-view=tests]');
+    await win.waitForFunction(() => document.querySelector('#tsCommand')?.value === 'npm test');
+    await win.click('#tab-changes [data-ts=run]');
+    await win.waitForFunction(() => /1 test en échec/.test(document.querySelector('#tab-changes .tsOut')?.textContent || '') && !!document.querySelector('#tab-changes .tsKo'), null, { timeout: 30000 });
+    assert.ok(await win.$('#tab-changes [data-ts=send]'), 'bouton Corriger');
+    if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
+  } finally {
+    await win.evaluate(() => document.querySelector('#tab-changes .gitTabs [data-view=files]')?.click()).catch(() => { });
+    await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { });
+  }
+});
+
 test('Mémoire : fiche du projet (CLAUDE.md affiché, modifié depuis le panneau)', async () => {
   const dir = path.join(TMP, 'projet-fiche'); fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Mon projet\n\n- tests : `npm test`\n');

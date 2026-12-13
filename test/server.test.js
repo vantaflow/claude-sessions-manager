@@ -484,6 +484,49 @@ test('outils de dev fournis avec CSM : le bon programme publié est choisi pour 
     hyperfine: 'hyperfine-v2.0.0-x86_64-pc-windows-msvc.zip', delta: 'delta-0.23.0-x86_64-pc-windows-msvc.zip', just: 'just-1.59.0-x86_64-pc-windows-msvc.zip', typos: 'typos-v1.53.0-x86_64-pc-windows-msvc.zip' });
 });
 
+test('tests du projet : commande reconnue, échec puis réussite, commande choisie par dossier, arrêt', async () => {
+  const dir = path.join(TMP, 'projet-tests'); fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "console.log(1+1); process.exit(3)"' } }));
+  const S = await api('POST', '/api/sessions', { cwd: dir, name: 'tests' });
+  const done = () => waitFor(async () => { const t = await api('GET', `/api/sessions/${S.id}/tests`); return t.last?.done ? t : null; }, 20000, 'fin des tests');
+  try {
+    let t = await api('GET', `/api/sessions/${S.id}/tests`);
+    assert.equal(t.command, 'npm test'); assert.equal(t.custom, false); assert.equal(t.last, null);
+    await api('POST', `/api/sessions/${S.id}/tests/run`);
+    t = await done();
+    assert.notEqual(t.last.code, 0, 'échec'); assert.match(t.last.tail, /2/);
+    // commande choisie pour ce dossier
+    t = await api('PUT', `/api/sessions/${S.id}/tests`, { command: 'node -e "console.log(\'tout va bien\')"' });
+    assert.equal(t.custom, true);
+    await api('POST', `/api/sessions/${S.id}/tests/run`);
+    t = await done();
+    assert.equal(t.last.code, 0); assert.match(t.last.tail, /tout va bien/);
+    // arrêt d'une exécution longue ; une seule à la fois
+    await api('PUT', `/api/sessions/${S.id}/tests`, { command: 'node -e "setTimeout(() => {}, 60000)"' });
+    await api('POST', `/api/sessions/${S.id}/tests/run`);
+    assert.equal((await req('POST', `/api/sessions/${S.id}/tests/run`)).status, 409);
+    await api('POST', `/api/sessions/${S.id}/tests/stop`);
+    t = await done();
+    assert.notEqual(t.last.code, 0);
+    // retour à la commande reconnue
+    t = await api('PUT', `/api/sessions/${S.id}/tests`, { command: '' });
+    assert.equal(t.command, 'npm test'); assert.equal(t.custom, false);
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+});
+
+test('tests du projet : reconnaissance de la commande selon le projet', () => {
+  const { detect } = require('../lib/tests');
+  const mk = files => { const d = fs.mkdtempSync(path.join(TMP, 'det-')); for (const [f, c] of Object.entries(files)) fs.writeFileSync(path.join(d, f), c); return detect(d)?.command || null; };
+  assert.equal(mk({ 'package.json': '{"scripts":{"test":"vitest"}}', 'pnpm-lock.yaml': '' }), 'pnpm test');
+  assert.equal(mk({ 'package.json': '{"scripts":{"test":"echo \\"Error: no test specified\\" && exit 1"}}' }), null);
+  assert.equal(mk({ 'App.sln': '' }), 'dotnet test');
+  assert.equal(mk({ 'Cargo.toml': '' }), 'cargo test');
+  assert.equal(mk({ 'go.mod': '' }), 'go test ./...');
+  assert.equal(mk({ 'pyproject.toml': '' }), 'pytest');
+  assert.equal(mk({ justfile: 'test:\n  cargo test\n' }), 'just test');
+  assert.equal(mk({ 'README.md': '' }), null);
+});
+
 test('relecture avant commit : diff relu par Claude (sonnet), remarques par fichier et ligne', async () => {
   const repo = path.join(TMP, 'repo-relecture'); fs.mkdirSync(repo);
   const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });

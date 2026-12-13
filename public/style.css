@@ -1259,3 +1259,10 @@ label:has(> .comboList) { position: relative; }
 .dnote.bloquant { background: color-mix(in srgb, #e06c75 22%, transparent); }
 .commit .row { flex-wrap: wrap; } .commit .row button { white-space: nowrap; }
 .rvHead { flex-wrap: wrap; } .rvHead b, .rvHead small, .rvHead button { white-space: nowrap; }
+
+/* tests du projet (panneau Modifications, 3.113) */
+.tsCmd { display: flex; gap: 6px; margin-bottom: 4px; }
+.tsCmd input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); color: var(--fg); font-family: var(--mono, monospace); font-size: 12.5px; }
+.tsHead { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-weight: 600; }
+.tsOk { color: var(--ok); } .tsKo { color: #e06c75; } .tsRun { color: var(--work); }
+.tsOut { max-height: 50vh; overflow: auto; font-size: 11.5px; line-height: 1.4; background: var(--term); border: 1px solid var(--line); border-radius: 6px; padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
