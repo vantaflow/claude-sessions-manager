@@ -267,21 +267,35 @@ ${c.h.slice(0, 10)}">
 
   // ---------------------------------------------------------------- tests du projet (lib/tests.js, 3.113)
   let testsTimer = null;
+  const secs = ms => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' s';
+  function testsVerdict(l) {
+    if (!l.done) return '<span class="tsRun">⏳ ' + t('En cours') + ' · ' + secs(l.ms) + '</span>';
+    if (l.code === 0) return '<span class="tsOk">✓ ' + t('Réussis') + ' · ' + secs(l.ms) + '</span>';
+    const why = l.timedOut ? t('Arrêtés (30 min)') : t('Échec') + ' (code ' + l.code + ')';
+    return '<span class="tsKo">✗ ' + why + ' · ' + secs(l.ms) + '</span>';
+  }
+  function testsOrigin(st) {
+    if (st.custom) return t('Commande choisie pour ce dossier.') + ' <a href="#" data-ts="reset">' + t('Revenir à la commande reconnue') + '</a>';
+    if (st.detected) return t('Reconnue') + ' : ' + esc(st.detected.why);
+    return t('Aucune commande reconnue : écris la tienne.');
+  }
+  function testsHtml(st, l) {
+    const action = st.running ? '<button data-ts="stop">■ ' + t('Arrêter') + '</button>' : '<button class="primary" data-ts="run">▶ ' + t('Lancer') + '</button>';
+    let h = '<div class="tsCmd"><input id="tsCommand" spellcheck="false" value="' + esc(st.command) + '" placeholder="' + t('Commande de test (ex. npm test)') + '">' + action + '</div>'
+      + '<p class="hint">' + testsOrigin(st) + '</p>';
+    if (l) {
+      const fix = l.done && l.code !== 0 ? '<button data-ts="send" title="' + t('Envoie l’échec à la session pour qu’elle le corrige') + '">' + t('Corriger') + '</button>' : '';
+      h += '<div class="tsHead">' + testsVerdict(l) + '<span class="spacer"></span>' + fix + '</div><pre class="tsOut">' + esc(l.tail || '') + '</pre>';
+    }
+    return h;
+  }
   async function renderTests(el) {
     clearTimeout(testsTimer);
     const id = active;
     let st; try { st = await api('GET', `/api/sessions/${id}/tests`); } catch (e) { el.innerHTML = `<div class="gitTop">${gitHeadHtml(gitState)}</div><p class="err">${esc(e.message)}</p>`; bindGitHead(el); return; }
     if (id !== active || gitView !== 'tests') return;
-    const l = st.last, sec = ms => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' s';
-    let verdict = '';
-    if (l && !l.done) verdict = `<span class="tsRun">⏳ ${t('En cours')} · ${sec(l.ms)}</span>`;
-    else if (l) verdict = l.code === 0 ? `<span class="tsOk">✓ ${t('Réussis')} · ${sec(l.ms)}</span>` : `<span class="tsKo">✗ ${l.timedOut ? t('Arrêtés (30 min)') : `${t('Échec')} (code ${l.code})`} · ${sec(l.ms)}</span>`;
-    el.innerHTML = `<div class="gitTop">${gitHeadHtml(gitState)}</div>
-      <div class="tsCmd"><input id="tsCommand" spellcheck="false" value="${esc(st.command)}" placeholder="${t('Commande de test (ex. npm test)')}">
-        ${st.running ? `<button data-ts="stop">■ ${t('Arrêter')}</button>` : `<button class="primary" data-ts="run">▶ ${t('Lancer')}</button>`}</div>
-      <p class="hint">${st.custom ? t('Commande choisie pour ce dossier.') + ` <a href="#" data-ts="reset">${t('Revenir à la commande reconnue')}</a>` : st.detected ? `${t('Reconnue')} : ${esc(st.detected.why)}` : t('Aucune commande reconnue : écris la tienne.')}</p>
-      ${l ? `<div class="tsHead">${verdict}<span class="spacer"></span>${l.done && l.code !== 0 ? `<button data-ts="send" title="${t('Envoie l’échec à la session pour qu’elle le corrige')}">${t('Corriger')}</button>` : ''}</div>
-        <pre class="tsOut">${esc(l.tail || '')}</pre>` : ''}`;
+    const l = st.last;
+    el.innerHTML = '<div class="gitTop">' + gitHeadHtml(gitState) + '</div>' + testsHtml(st, l);
     bindGitHead(el);
     const out = el.querySelector('.tsOut'); if (out) out.scrollTop = out.scrollHeight;
     const cmd = () => el.querySelector('#tsCommand').value.trim();
