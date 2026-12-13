@@ -8,6 +8,7 @@
   let gitState = null, selFile = null, busy = false;
   let gitView = LS.get('csm.gitView', 'files'); // Modifications : files | log | branches (3.106)
   let logState = null, selCommit = null, branchState = null, hostState = null, prForm = false;
+  let review = null; // relecture avant commit (3.112) : { id, summary, findings, at }
 
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' k' : String(n || 0);
@@ -161,8 +162,9 @@
         </li>`).join('')}</ul>
         <div class="commit">
           <textarea id="commitMsg" rows="2" placeholder="${t('Message du commit')}" spellcheck="false"></textarea>
-          <div class="row"><button data-act="suggest" title="${t('Message écrit par Claude (Haiku) d’après le diff')}">✨ ${t('Proposer un message')}</button><span class="spacer"></span><button class="primary" data-act="commit">${t('Committer tout')} (${files.length})</button></div>
+          <div class="row"><button data-act="review" title="${t('Claude relit le diff avant le commit : bugs, cas oubliés, sécurité (rien n’est modifié)')}">🔍 ${t('Relire')}</button><button data-act="suggest" title="${t('Message écrit par Claude (Haiku) d’après le diff')}">✨ ${t('Proposer un message')}</button><span class="spacer"></span><button class="primary" data-act="commit">${t('Committer tout')} (${files.length})</button></div>
         </div>
+        <div id="reviewBox" class="review">${reviewHtml()}</div>
         <div id="diffView" class="diff">${selFile ? '' : `<p class="hint">${t('Cliquer un fichier pour voir le diff.')}</p>`}</div>`
         : `<p class="hint">${t('Aucune modification dans ce dossier.')}</p>`}`;
     bindGitHead(el);
@@ -172,6 +174,8 @@
     });
     el.querySelector('[data-act=commit]')?.addEventListener('click', commit);
     el.querySelector('[data-act=suggest]')?.addEventListener('click', suggest);
+    el.querySelector('[data-act=review]')?.addEventListener('click', runReview);
+    bindReview();
     if (selFile && files.some(f => f.path === selFile)) showDiff(selFile, true).catch(() => { });
   }
 
@@ -295,10 +299,21 @@ ${c.h.slice(0, 10)}">
     } catch (e) { toast(e.message, true); }
   }
 
-  const diffHtml = (p, diff) => `<div class="dfile">${esc(p)}</div><pre>${diff.split('\n').map(l => {
-    const c = l.startsWith('+++') || l.startsWith('---') || l.startsWith('diff ') || l.startsWith('index ') ? 'dh' : l.startsWith('@@') ? 'dat' : l.startsWith('+') ? 'dadd' : l.startsWith('-') ? 'ddel' : '';
-    return `<span class="${c}">${esc(l)}</span>`;
-  }).join('\n') || t('(fichier binaire ou vide)')}</pre>`;
+  // remarques de la relecture : marquées sur la ligne du diff (numéro dans la nouvelle version du fichier)
+  const notesFor = p => (review && review.id === active ? review.findings.filter(f => f.file === p && f.line) : []);
+  const diffHtml = (p, diff) => {
+    const notes = notesFor(p);
+    let ln = 0;
+    return `<div class="dfile">${esc(p)}</div><pre>${diff.split('\n').map(l => {
+      const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l);
+      if (hunk) ln = Number(hunk[1]) - 1;
+      const head = l.startsWith('+++') || l.startsWith('---') || l.startsWith('diff ') || l.startsWith('index ');
+      const c = head ? 'dh' : hunk ? 'dat' : l.startsWith('+') ? 'dadd' : l.startsWith('-') ? 'ddel' : '';
+      if (!head && !hunk && !l.startsWith('-')) ln++;
+      const here = !head && !hunk && !l.startsWith('-') ? notes.filter(n => n.line === ln) : [];
+      return `<span class="${c}">${esc(l)}</span>${here.map(n => `\n<span class="dnote ${n.severity}">▲ ${esc(n.severity)} : ${esc(n.message)}</span>`).join('')}`;
+    }).join('\n') || t('(fichier binaire ou vide)')}</pre>`;
+  };
   async function showDiff(p, keep) {
     selFile = p;
     if (!keep) $('#tab-changes').querySelectorAll('.files li').forEach(li => li.classList.toggle('sel', gitState.files[+li.dataset.i].path === p));
@@ -307,6 +322,45 @@ ${c.h.slice(0, 10)}">
       const { diff } = await api('GET', `/api/sessions/${active}/git/diff?path=${encodeURIComponent(p)}`);
       box.innerHTML = diffHtml(p, diff);
     } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  }
+
+  // ---------------------------------------------------------------- relecture avant commit (lib/git.js, 3.112)
+  const SEV = { bloquant: '⛔', important: '⚠', mineur: '•' };
+  function reviewHtml() {
+    if (!review || review.id !== active) return '';
+    if (review.running) return `<p class="hint">⏳ ${t('Claude relit le diff…')}</p>`;
+    if (review.error) return `<p class="err">${esc(review.error)}</p>`;
+    const list = review.findings;
+    return `<div class="rvHead"><b>🔍 ${t('Relecture')}</b> <small>${list.length ? `${list.length} ${t(list.length > 1 ? 'remarques' : 'remarque')}` : t('rien à signaler')}${review.truncated ? ' · ' + t('diff tronqué') : ''}</small>
+        <span class="spacer"></span>${list.length ? `<button data-rv="send" title="${t('Envoie les remarques à la session pour qu’elle les corrige')}">${t('Corriger')}</button>` : ''}<button class="icon" data-rv="close" title="${t('Fermer')}">✕</button></div>
+      ${review.summary ? `<p class="rvSum">${esc(review.summary)}</p>` : ''}
+      <ul class="rvList">${list.map((f, i) => `<li class="${f.severity}" data-i="${i}"><span class="rvSev">${SEV[f.severity] || '•'}</span>
+        <span class="rvMsg"><b>${esc(f.file)}${f.line ? ':' + f.line : ''}</b> ${esc(f.message)}${f.fix ? `<small>${t('Correction')} : ${esc(f.fix)}</small>` : ''}</span></li>`).join('')}</ul>`;
+  }
+  function bindReview() {
+    const box = $('#reviewBox'); if (!box) return;
+    box.querySelector('[data-rv=close]')?.addEventListener('click', () => { review = null; box.innerHTML = ''; if (selFile) showDiff(selFile, true).catch(() => { }); });
+    box.querySelector('[data-rv=send]')?.addEventListener('click', sendReview);
+    box.querySelectorAll('.rvList li').forEach(li => { li.onclick = () => { const f = review.findings[+li.dataset.i]; if (gitState.files.some(x => x.path === f.file)) showDiff(f.file).catch(() => { }); }; });
+  }
+  async function runReview() {
+    const id = active;
+    review = { id, running: true, findings: [] };
+    const box = $('#reviewBox'); if (box) box.innerHTML = reviewHtml();
+    try { const r = await api('POST', `/api/sessions/${id}/git/review`, { lang: LANG }); review = { id, ...r }; }
+    catch (e) { review = { id, error: e.message, findings: [] }; }
+    if (id !== active) return;
+    const b = $('#reviewBox'); if (b) { b.innerHTML = reviewHtml(); bindReview(); }
+    if (selFile) showDiff(selFile, true).catch(() => { });
+  }
+  async function sendReview() {
+    const s = sessions.get(active); if (!s || !review?.findings.length) return;
+    const text = `${t('Relecture avant commit : corrige ces points (ou explique pourquoi ce n’en est pas un), sans rien changer d’autre.')}\n${review.findings.map(f => `- [${f.severity}] ${f.file}${f.line ? ':' + f.line : ''} — ${f.message}${f.fix ? ` (${t('correction proposée')} : ${f.fix})` : ''}`).join('\n')}`;
+    try {
+      if (s.status !== 'idle') await api('PUT', `/api/sessions/${active}/queue`, [...(s.queue || []), { text }]);
+      else await api('POST', `/api/sessions/${active}/prompt`, { text });
+      toast(s.status !== 'idle' ? t('Remarques mises dans la file de la session') : t('Remarques envoyées à la session'));
+    } catch (e) { toast(e.message, true); }
   }
 
   async function discard(f) {

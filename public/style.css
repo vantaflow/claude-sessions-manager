@@ -1244,3 +1244,18 @@ label:has(> .comboList) { position: relative; }
 .pcard .pedit { width: 100%; font-family: var(--mono, monospace); font-size: 12px; }
 .pcard .row { display: flex; gap: 6px; margin-top: 6px; }
 .pcard .pmd h1 { font-size: 16px; margin: 6px 0; } .pcard .pmd h2 { font-size: 14.5px; margin: 8px 0 4px; } .pcard .pmd h3 { font-size: 13.5px; margin: 8px 0 4px; }
+
+/* relecture avant commit (panneau Modifications, 3.112) */
+.review:empty { display: none; }
+.review { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.rvHead { display: flex; align-items: center; gap: 8px; } .rvHead small { color: var(--dim); }
+.rvSum { margin: 6px 0; font-size: 12.5px; color: var(--dim); }
+.rvList { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rvList li { display: flex; gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer; font-size: 12.5px; border-left: 3px solid var(--line); }
+.rvList li:hover { background: var(--panel2); }
+.rvList li.bloquant { border-left-color: #e06c75; } .rvList li.important { border-left-color: var(--work); }
+.rvList small { display: block; color: var(--dim); margin-top: 2px; }
+.dnote { display: inline-block; margin: 2px 0; padding: 1px 6px; border-radius: 4px; font-family: inherit; white-space: pre-wrap; background: color-mix(in srgb, var(--work) 18%, transparent); }
+.dnote.bloquant { background: color-mix(in srgb, #e06c75 22%, transparent); }
+.commit .row { flex-wrap: wrap; } .commit .row button { white-space: nowrap; }
+.rvHead { flex-wrap: wrap; } .rvHead b, .rvHead small, .rvHead button { white-space: nowrap; }
