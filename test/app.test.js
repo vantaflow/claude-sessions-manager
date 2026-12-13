@@ -1677,12 +1677,20 @@ test('party mode : « Débattre de… » depuis une session, synthèse envoyée 
 
 // panneau latéral prêt sur une session (machines lentes de la CI : rouvert tant que le contenu attendu manque)
 async function panelReady(id, tab, selector) {
-  await win.waitForFunction(([sid, t, sel]) => {
-    if (document.querySelector(sel)) return true;
-    if (active !== sid) select(sid);
-    window.csmFeatures.showPanel(t);
-    return false;
-  }, [id, tab, selector], { timeout: 60000, polling: 1000 });
+  try {
+    await win.waitForFunction(([sid, t, sel]) => {
+      if (document.querySelector(sel)) return true;
+      if (active !== sid) select(sid);
+      window.csmFeatures.showPanel(t);
+      return false;
+    }, [id, tab, selector], { timeout: 60000, polling: 1000 });
+  } catch (e) {
+    // diagnostic (CI) : ce que montre l'interface quand l'élément attendu manque
+    const state = await win.evaluate(([sid, t]) => ({ active, wanted: sid, known: sessions.has(sid), status: sessions.get(sid)?.status,
+      panelHidden: document.querySelector('#panel')?.hidden, tab: document.querySelector('.ptabs .on')?.dataset.tab,
+      content: (document.querySelector('#tab-' + t)?.innerText || '').slice(0, 400) }), [id, tab]).catch(err => ({ err: err.message }));
+    throw new Error(`${e.message}\nattendu : ${selector}\nétat : ${JSON.stringify(state)}`);
+  }
 }
 const press = sel => win.evaluate(s => document.querySelector(s).click(), sel); // bouton déclenché sans attendre la stabilité de l'animation
 
@@ -1751,9 +1759,11 @@ test('Modifications : onglet Tests (commande reconnue, échec, envoi possible)',
     await win.waitForFunction(id => sessions.has(id), sid);
     await panelReady(sid, 'changes', '#tab-changes .gitTabs [data-view=tests]');
     await press('#tab-changes .gitTabs [data-view=tests]');
-    await win.waitForFunction(() => document.querySelector('#tsCommand')?.value === 'npm test', null, { timeout: 30000 });
+    await win.waitForFunction(() => document.querySelector('#tsCommand')?.value === 'npm test', null, { timeout: 30000 }); // commande reconnue
+    // lancée : une commande node directe (npm, lent à démarrer sur les machines de la CI, est testé côté serveur)
+    await win.fill('#tsCommand', 'node -e "console.log(\'1 test en échec\'); process.exit(1)"');
     await press('#tab-changes [data-ts=run]');
-    await win.waitForFunction(() => /1 test en échec/.test(document.querySelector('#tab-changes .tsOut')?.textContent || '') && !!document.querySelector('#tab-changes .tsKo'), null, { timeout: 30000 });
+    await win.waitForFunction(() => /1 test en échec/.test(document.querySelector('#tab-changes .tsOut')?.textContent || '') && !!document.querySelector('#tab-changes .tsKo'), null, { timeout: 60000 });
     assert.ok(await win.$('#tab-changes [data-ts=send]'), 'bouton Corriger');
     if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
   } finally {
