@@ -370,6 +370,7 @@ const EN = {
   'RTK : moins de tokens sur les commandes de Claude': 'RTK: fewer tokens on Claude\'s commands',
   "RTK (Rust Token Killer, rtk-ai/rtk, Apache-2.0) filtre la sortie des commandes que lance Claude (git, tests, ls, grep…) avant qu'elle n'arrive dans le contexte : jusqu'à 90 % de tokens en moins. Installé et mis à jour par l'app, actif dans toutes les sessions, anciennes comprises (à leur relance).": "RTK (Rust Token Killer, rtk-ai/rtk, Apache-2.0) filters the output of the commands Claude runs (git, tests, ls, grep…) before it reaches the context: up to 90% fewer tokens. Installed and updated by the app, active in every session, existing ones included (when they restart).",
   'Claude in Chrome dans toutes les sessions': 'Claude in Chrome in every session',
+  'Skills et agents de CSM dans toutes les sessions (': 'CSM skills and agents in every session (',
   'Faire confiance au dossier de chaque session': 'Trust every session’s folder',
   'Accepter les messages entre sessions': 'Accept messages between sessions',
   "Messages d'attente de Claude en darija": 'Claude’s waiting messages in Moroccan Darija',

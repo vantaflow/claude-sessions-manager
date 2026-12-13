@@ -1,0 +1,11 @@
+# Skills et agents fournis avec CSM — journal
+
+format: 1
+lancé par : utilisateur
+
+| date | étape | état | fait / décidé | preuve | durée |
+|---|---|---|---|---|---|
+| 2026-12-13 | cadrer | fait | brief : plugin csm, 8 skills, 4 agents, création dans la fenêtre Skills | brief.md | 10 min |
+| 2026-12-13 | concevoir | fait | approche plugin --plugin-dir ; 4 P0 de Mistral traités (Bash retiré des agents de lecture, règle de push unique, noms /csm:, --plugin-dir répétable vérifié) | conception.md § Débat | 15 min |
+| 2026-12-13 | decouper | fait | 5 stories (11 points) ; porte du vérificateur passée, écarts de forme corrigés | stories/S-01…S-05 ; « PORTE : PASSÉE » | 10 min |
+| 2026-12-13 | realiser S-01 | fait | plugin csm chargé (2e --plugin-dir), réglage csmTools, ligne de contexte, case dans Réglages | node --test « Skills et agents de CSM|Chantier : plugin|réglages » : pass 11 fail 0 | 15 min |
