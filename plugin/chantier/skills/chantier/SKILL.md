@@ -10,12 +10,13 @@ Lire d'abord le skill `methode` (règles communes), puis :
 ## Démarrer (`/chantier <besoin>`)
 
 1. Choisir un **slug** à partir du besoin (minuscules, chiffres, tirets ; ajouter `-2`, `-3`… s'il existe déjà).
-2. Dossier : `docs/chantiers/<slug>/` dans le dépôt, sauf réglage « documents hors du dépôt » du dossier (dépôt public ou sensible) → `~/.csm-chantiers/<nom du dépôt>/<slug>/`. Sans dépôt git : dossier `docs/chantiers/<slug>/` du dossier courant.
+2. Dossier : `docs/chantiers/<slug>/` dans le dépôt ; **hors du dépôt** (`~/.csm-chantiers/<nom du dépôt>/<slug>/`) si l'utilisateur l'a demandé ou si sa mémoire le dit (dépôt public ou sensible). Sans dépôt git : `docs/chantiers/<slug>/` du dossier courant.
 3. Créer `journal.md` :
    ```
    # <titre> — journal
 
    format: 1
+   lancé par : utilisateur   (ou « Claude » si le chantier n'a pas été demandé par l'utilisateur)
 
    | date | étape | état | fait / décidé | preuve | durée |
    |---|---|---|---|---|---|

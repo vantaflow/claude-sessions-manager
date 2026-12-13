@@ -3,7 +3,7 @@ name: decouper
 description: Étape 3 de la méthode Chantier — découpe la conception en epics et stories BMAD (critères Étant donné / quand / alors, points, dépendances, exigences couvertes), puis les fait contrôler par l'agent verificateur avant d'enchaîner sur la réalisation.
 ---
 
-# /decouper — stories/
+# /chantier:decouper — stories/
 
 Rôle : scrum master (BMAD). Règles de découpe de forge.
 
@@ -32,7 +32,7 @@ Règles :
 - **2 à 5 critères** par story, chacun testable (Étant donné / quand / alors, cas limites : vide, erreur, droit refusé, doublon).
 - Points ≤ 8 : une story à 13 se découpe.
 - Chaque critère de réussite et chaque décision `D-n` couvert par au moins une story ; dépendances sans cycle.
-- Pas de plan détaillé ici : il s'écrit au début de chaque story (`/realiser`).
+- Pas de plan détaillé ici : il s'écrit au début de chaque story (`/chantier:realiser`).
 
 ## 2. Porte du découpage
 
@@ -42,4 +42,4 @@ Lancer l'agent `verificateur` sur `brief.md`, `conception.md` et `stories/`. Il 
 
 ## Fin
 
-Ligne au journal (`decouper | fait | n stories, n points, epics | stories/ | durée`), puis la réalisation **enchaîne** sans attente : `/realiser` sur la première story dont les dépendances sont faites.
+Ligne au journal (`decouper | fait | n stories, n points, epics | stories/ | durée`), puis la réalisation **enchaîne** sans attente : `/chantier:realiser` sur la première story dont les dépendances sont faites.

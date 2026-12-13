@@ -1,6 +1,7 @@
 # Chantier — journal
 
 format: 1
+lancé par : utilisateur
 
 | date | étape | état | fait / décidé | preuve | durée |
 |---|---|---|---|---|---|
@@ -11,3 +12,4 @@ format: 1
 | 2026-12-12 | réaliser S-01 | fait | Plugin `plugin/chantier` chargé par `--plugin-dir` (réglage `chantier`), ligne de contexte, livré avec l’app. | `claude plugin validate plugin/chantier` → « ✔ Validation passed » ; `node --test --test-name-pattern="Chantier : plugin|contexte CSM"` → pass 2, fail 0 | 15 min |
 | 2026-12-12 | réaliser S-07 | fait | 4 rôles : concepteur, developpeur, verificateur, mistral (lecture seule sauf developpeur). | `node --test --test-name-pattern="Chantier : skills" test/party.test.js` → pass 1, fail 0 ; `claude plugin details chantier` → Agents (4) | 10 min |
 | 2026-12-12 | réaliser S-02 à S-06 | fait | Skills methode, chantier, cadrer, concevoir, decouper, realiser, verifier, livrer (règles des critères d'acceptation contrôlées par le test de structure). | `claude plugin validate plugin/chantier` → « ✔ Validation passed » ; `claude plugin details chantier` → Skills (8), ~1 550 jetons permanents | 35 min |
+| 2026-12-13 | vérifier | en cours | Relecture du vérificateur : 1 bloquant, 7 importants, 7 mineurs. Cycle 1 de correction : copies bornées (volume, délai, verrou, dépôts imbriqués, git 2.40), fins de ligne via checkout pour les fichiers inchangés, texte des demandes hors de git, noms de fichiers piégés refusés sous Windows, connexion au plus 1 fois par 24 h, plugin seulement si Claude Code connaît --plugin-dir, /chantier:<étape>, publication auto seulement pour un chantier lancé par l’utilisateur. | `node --test --test-name-pattern="revenir avant|Chantier|connexion Claude|hooks : route directe|coffre : chargé"` → pass 8 | 40 min |

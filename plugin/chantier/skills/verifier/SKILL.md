@@ -3,7 +3,7 @@ name: verifier
 description: Étape 5 de la méthode Chantier — prouve que le chantier est fini avant de le dire : suite de tests complète, critères d'acceptation de chaque story, relecture du code par l'agent verificateur, au plus 2 cycles de correction, preuves collées dans le journal.
 ---
 
-# /verifier — rien n'est « fini » sans preuve
+# /chantier:verifier — rien n'est « fini » sans preuve
 
 Rôle : QA + relecteur (BMAD). Discipline : verification-before-completion et requesting-code-review de Superpowers. Outils CSM : tests du projet, Sonar, CI de l'hébergeur (panneau Modifications).
 
@@ -24,4 +24,4 @@ Lancer l'agent `verificateur` sur le diff du chantier : bugs, sécurité (secret
 
 ## Fin
 
-Ligne au journal (`verifier | fait | … | commande de test et sa sortie, CI | durée`) — la **preuve** est obligatoire : sans elle, l'étape n'est pas « fait ». Puis `/livrer`.
+Ligne au journal (`verifier | fait | … | commande de test et sa sortie, CI | durée`) — la **preuve** est obligatoire : sans elle, l'étape n'est pas « fait ». Puis `/chantier:livrer`.

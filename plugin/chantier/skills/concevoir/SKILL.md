@@ -3,7 +3,7 @@ name: concevoir
 description: Étape 2 de la méthode Chantier — à partir du brief, compare 2 à 3 approches, écrit les décisions D-n dans conception.md, les fait relire par un second avis indépendant (Mistral via l'agent mistral, sinon l'agent concepteur sans contexte) et ne passe à la suite que sans objection P0 restante.
 ---
 
-# /concevoir — conception.md
+# /chantier:concevoir — conception.md
 
 Rôle : architecte (BMAD). Discipline : spec et choix argumentés (Superpowers). Outils CSM : débat Claude + Mistral, Sonar comme référence de qualité.
 
@@ -25,4 +25,4 @@ Rôle : architecte (BMAD). Discipline : spec et choix argumentés (Superpowers).
 
 ## Fin
 
-Ligne au journal (`concevoir | fait | décisions D-1..D-n, avis du second avis | conception.md | durée`), puis enchaîner sur `/decouper` sans attendre l'utilisateur.
+Ligne au journal (`concevoir | fait | décisions D-1..D-n, avis du second avis | conception.md | durée`), puis enchaîner sur `/chantier:decouper` sans attendre l'utilisateur.

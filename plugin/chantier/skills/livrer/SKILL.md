@@ -3,7 +3,7 @@ name: livrer
 description: Étape 6 de la méthode Chantier — termine proprement : CHANGELOG, version, documentation, commit, PR ou publication quand les tests sont verts, sans attendre l'utilisateur (sauf action destructive ou hors du projet), puis compte rendu court et leçons gardées.
 ---
 
-# /livrer — terminer et publier
+# /chantier:livrer — terminer et publier
 
 Discipline : finishing-a-development-branch de Superpowers. Outils CSM : panneau Modifications (PR GitHub / Azure DevOps, état de la CI), coffre.
 
@@ -15,7 +15,8 @@ Discipline : finishing-a-development-branch de Superpowers. Outils CSM : panneau
 
 ## 2. Publier — sans attendre l'utilisateur
 
-- Tests locaux verts (preuve de `/verifier`) → commit, PR ou push vers la branche principale, étiquette de version : **sans demander**.
+- Chantier **lancé par l'utilisateur** (`lancé par : utilisateur` en tête du journal) et tests locaux verts (preuve de `/chantier:verifier`) → commit, PR ou push vers la branche principale, étiquette de version : **sans demander**.
+- Chantier lancé par Claude de lui-même → s'arrêter au **commit local** et faire le compte rendu (l'utilisateur publie s'il le souhaite).
 - Suivre la CI : un échec se lit, se corrige (test d'abord) et se republie.
 - **Exceptions** qui attendent l'accord de l'utilisateur : action **destructive** (réécrire l'historique partagé, supprimer des données ou des branches d'autrui) ou hors du projet (autre dépôt, service tiers payant, comptes, données de production).
 - Commits et PR : **aucune ligne d'attribution**.
