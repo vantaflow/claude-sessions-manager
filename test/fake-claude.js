@@ -69,6 +69,13 @@ if (argv.includes('-p')) {
     // nouveau sujet (test du découpage) : un résumé précédent, et une demande « nouveau-sujet » qu'il ne couvre pas
     const prev = (input.match(/mets-le à jour[^\n]*\n(.*)/) || [])[1] || '';
     const newTopic = !!prev && /nouveau-sujet/.test(first) && !/nouveau-sujet/.test(prev);
+    // relecture avant commit (lib/git.js) : une remarque sur la première ligne ajoutée du diff
+    if (/Tu relis, avant commit/.test(input)) {
+      const f = (input.match(/^\+\+\+ b\/(.+)$/m) || input.match(/nouveau fichier : (.+)/) || [, 'inconnu'])[1];
+      const r = { summary: 'Une remarque.', findings: [{ file: f, line: 1, severity: 'important', message: 'division par zéro possible', fix: 'vérifier le diviseur' }] };
+      console.log(JSON.stringify({ type: 'result', is_error: false, result: JSON.stringify(r), structured_output: r }));
+      process.exit(0);
+    }
     const out = process.env.FAKE_AI_OUT ? JSON.parse(fs.readFileSync(process.env.FAKE_AI_OUT, 'utf8')) : {
       newTopic, summary: { title: 'Sujet : ' + first, request: 'La demande.', state: 'Fait.', next: 'rien' },
       observations: [{ type: 'decision', title: 'Choix fait', body: 'Parce que.', files: [], keywords: ['choix', 'choice'] }],

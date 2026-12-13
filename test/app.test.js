@@ -1710,6 +1710,27 @@ test('Modifications : onglets Historique (graphe) et Branches, détail d’un co
   }
 });
 
+test('Modifications : relecture avant commit (remarques, repère dans le diff)', async () => {
+  const { execFileSync } = require('child_process');
+  const repo = path.join(TMP, 'depot-relecture'); fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: { ...env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@x', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@x' }, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(repo, 'calc.js'), 'module.exports = (a, b) => a + b;\n'); g('add', '.'); g('commit', '-qm', 'init');
+  fs.writeFileSync(path.join(repo, 'calc.js'), 'module.exports = (a, b) => a / b;\n');
+  const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'relecture' })).id, repo);
+  try {
+    await win.waitForFunction(id => sessions.has(id), sid);
+    await win.evaluate(id => { select(id); window.csmFeatures.showPanel('changes'); }, sid);
+    await win.waitForSelector('#tab-changes .gitTabs [data-view=files]');
+    await win.click('#tab-changes .gitTabs [data-view=files]'); // vue gardée par le test précédent (Branches)
+    await win.waitForSelector('#tab-changes [data-act=review]');
+    await win.click('#tab-changes [data-act=review]');
+    await win.waitForFunction(() => /division par zéro/.test(document.querySelector('#reviewBox .rvList')?.textContent || ''), null, { timeout: 30000 });
+    await win.click('#reviewBox .rvList li');
+    await win.waitForFunction(() => /division par zéro/.test(document.querySelector('#diffView .dnote')?.textContent || ''));
+    if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
+  } finally { await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { }); }
+});
+
 test('Mémoire : fiche du projet (CLAUDE.md affiché, modifié depuis le panneau)', async () => {
   const dir = path.join(TMP, 'projet-fiche'); fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Mon projet\n\n- tests : `npm test`\n');

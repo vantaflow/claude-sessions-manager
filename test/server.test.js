@@ -484,6 +484,22 @@ test('outils de dev fournis avec CSM : le bon programme publié est choisi pour 
     hyperfine: 'hyperfine-v2.0.0-x86_64-pc-windows-msvc.zip', delta: 'delta-0.23.0-x86_64-pc-windows-msvc.zip', just: 'just-1.59.0-x86_64-pc-windows-msvc.zip', typos: 'typos-v1.53.0-x86_64-pc-windows-msvc.zip' });
 });
 
+test('relecture avant commit : diff relu par Claude (sonnet), remarques par fichier et ligne', async () => {
+  const repo = path.join(TMP, 'repo-relecture'); fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(repo, 'calc.js'), 'module.exports = (a, b) => a + b;\n'); g('add', '.'); g('commit', '-qm', 'init');
+  const S = await api('POST', '/api/sessions', { cwd: repo, name: 'relecture' });
+  try {
+    assert.equal((await req('POST', `/api/sessions/${S.id}/git/review`, {})).status, 400, 'rien à relire');
+    fs.writeFileSync(path.join(repo, 'calc.js'), 'module.exports = (a, b) => a / b;\n');
+    const r = await api('POST', `/api/sessions/${S.id}/git/review`, { lang: 'fr' });
+    assert.deepEqual(r.findings, [{ file: 'calc.js', line: 1, severity: 'important', message: 'division par zéro possible', fix: 'vérifier le diviseur' }]);
+    const call = fs.readFileSync(path.join(HOME, '.fake-ai-calls.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).reverse().find(c => /Tu relis, avant commit/.test(c.input));
+    assert.ok(call.input.includes('a / b'), 'le diff est envoyé');
+    assert.ok(call.args.includes('--tools') && call.args[call.args.indexOf('--tools') + 1] === '', 'sans outils');
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+});
+
 test('fiche du projet : CLAUDE.md de la racine du dépôt lu et enregistré (fins de ligne gardées)', async () => {
   const root = path.join(TMP, 'fiche-projet'), sub = path.join(root, 'src');
   fs.mkdirSync(path.join(root, '.git'), { recursive: true }); fs.mkdirSync(sub, { recursive: true });
@@ -3942,6 +3958,7 @@ test('revenir avant une demande : dépôt imbriqué jamais touché ; trop de fic
   fs.mkdirSync(repo);
   const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
   g('init', '-q', '-b', 'main');
+  g('config', 'core.autocrlf', 'false'); // ce test porte sur le dépôt imbriqué ; les fins de ligne sont testées à part
   fs.writeFileSync(path.join(repo, 'a.txt'), 'a\n'); g('add', '.'); g('commit', '-qm', 'init');
   const S = await api('POST', '/api/sessions', { cwd: repo, name: 'retour-2' });
   try {
