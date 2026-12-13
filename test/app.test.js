@@ -1696,6 +1696,8 @@ async function panelReady(id, tab, selector) {
 }
 // attente avec diagnostic (CI) : texte du panneau joint à l'erreur
 async function waitPanel(fn, arg, what, dir) {
+  // fenêtre cachée (tests) : pas d'actualisation périodique du panneau ; relancée ici toutes les 5 s
+  const tick = setInterval(() => { win.evaluate(() => window.csmFeatures.showPanel('changes')).catch(() => { }); }, 5000);
   try { await win.waitForFunction(fn, arg, { timeout: 60000 }); } catch (e) {
     const txt = await win.evaluate(() => ({ text: (document.querySelector('#tab-changes')?.innerText || '').slice(0, 600), cmd: document.querySelector('#tsCommand')?.value })).catch(err => ({ err: err.message }));
     let disk = null;
@@ -1705,7 +1707,7 @@ async function waitPanel(fn, arg, what, dir) {
       disk = { ls: fs.existsSync(dir) ? fs.readdirSync(dir) : 'absent', dotGit: fs.existsSync(path.join(dir, '.git')) ? fs.readdirSync(path.join(dir, '.git')).slice(0, 12) : 'absent', git: (r.stdout || r.stderr || '').trim() };
     }
     throw new Error(`${e.message}\nattendu : ${what}\npanneau : ${JSON.stringify(txt)}\ndisque : ${JSON.stringify(disk)}`);
-  }
+  } finally { clearInterval(tick); }
 }
 const press = sel => win.evaluate(s => document.querySelector(s).click(), sel); // bouton déclenché sans attendre la stabilité de l'animation
 
