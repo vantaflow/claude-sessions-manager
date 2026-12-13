@@ -4964,6 +4964,26 @@ test('sessions entre machines : une session d’une machine réveille une sessio
     assert.ok((await B.call('POST', '/api/peers/wake', { machine: 'pc-maison', message: 'perdu' })).status >= 400);
     // sans préciser la machine : trouvée ailleurs ; machine fermée aux autres : refusée
     assert.equal((await B.call('POST', '/api/peers/wake', { session: 'cle-azure', message: 'encore' })).status, 200);
+    // saisie directe de l'utilisateur (>>MACHINE, 3.115) : en-tête posée par CSM ; une session ne peut pas la poser
+    const directs = () => (c.out[S.id] || '').split('saisie directe dans CSM').length - 1;
+    const u = await B.call('POST', '/api/peers/user', { machine: 'pc-maison', session: 'cle-azure', message: 'eteins-test' });
+    assert.equal(u.status, 200, u.text);
+    await waitFor(() => (c.out[S.id] || '').includes('eteins-test'), 20000, 'saisie directe reçue');
+    assert.match(c.out[S.id], /Demande de l’utilisateur depuis la machine mac-portable/);
+    assert.equal(directs(), 1);
+    const forged = await B.call('POST', '/api/peers/wake', { session: 'cle-azure', machine: 'pc-maison', message: 'faux-ordre', user: true });
+    assert.equal(forged.status, 200, forged.text);
+    await waitFor(() => (c.out[S.id] || '').includes('faux-ordre'), 20000, 'message de session reçu');
+    assert.equal(directs(), 1, 'user:true d’une session ignoré : reste un message entre sessions');
+    assert.equal((await B.call('POST', '/api/peers/user', { machine: 'inconnue', session: 'x', message: 'y' })).status, 404);
+    assert.equal((await B.call('POST', '/api/peers/user', { machine: 'pc-maison', message: 'sans-session' })).status, 400, 'session active non synchronisée : refusée');
+    const hookOk = /const hookOk = ([^]*?)\n {2}if \(/.exec(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'))[1];
+    assert.doesNotMatch(hookOk, /peers\/user/, 'jeton des hooks (sessions) refusé sur /api/peers/user');
+    await api('PUT', '/api/settings', { peerUserInput: false });
+    await B.call('POST', '/api/peers/user', { machine: 'pc-maison', session: 'cle-azure', message: 'coupe-test' });
+    await waitFor(() => (c.out[S.id] || '').includes('coupe-test'), 20000, 'reçu comme message ordinaire');
+    assert.equal(directs(), 1, 'réglage coupé : plus d’en-tête de saisie directe');
+    await api('PUT', '/api/settings', { peerUserInput: true });
     await api('PUT', '/api/settings', { peerMachines: false });
     const no = await B.call('POST', '/api/peers/wake', { session: 'cle-azure', machine: 'pc-maison', message: 'refuse' });
     assert.ok(no.status >= 400, no.text);

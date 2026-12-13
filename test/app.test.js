@@ -404,6 +404,19 @@ test('skills : « Créer » un skill depuis la fenêtre Skills (formulaire, erre
   fs.rmSync(path.join(HOME, '.claude', 'agents', 'aide-e2e.md'), { force: true });
 });
 
+test('palette : « >> » propose l’envoi à une autre machine (aucune ici : message, palette gardée ouverte)', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  await win.click('.term.show').catch(() => { });
+  await win.keyboard.press(mod + '+K');
+  await win.waitForSelector('#dlgPalette[open]');
+  await win.keyboard.type('>>');
+  await win.waitForFunction(() => /Envoyer à une autre machine/.test(document.querySelector('#palList')?.textContent || ''));
+  assert.match(await win.textContent('#palList li.sel'), /Aucune machine/);
+  await win.keyboard.press('Enter');
+  assert.ok(await win.$eval('#dlgPalette', d => d.open), 'palette gardée ouverte');
+  await win.keyboard.press('Escape');
+});
+
 test('barre latérale : « Rechercher, agir… » sur une ligne, boutons Skills et Party de même taille', async () => {
   const r = await win.evaluate(() => {
     const lbl = document.querySelector('#btnPalette .lbl:not(kbd)'), lh = parseFloat(getComputedStyle(lbl).lineHeight) || 16;
