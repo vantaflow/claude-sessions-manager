@@ -514,6 +514,17 @@ test('tests du projet : commande reconnue, échec puis réussite, commande chois
   } finally { await api('DELETE', `/api/sessions/${S.id}`); }
 });
 
+test('aperçu : adresses locales repérées dans la sortie (codes de couleur, port de CSM ignoré), joignables ou non', async () => {
+  const { urlsIn } = require('../lib/preview');
+  assert.deepEqual(urlsIn('  ➜  Local:   \x1b[36mhttp://localhost:\x1b[1m5173\x1b[22m/\x1b[39m', 7890), [{ port: 5173, url: 'http://localhost:5173/' }]);
+  assert.deepEqual(urlsIn('Now listening on: http://127.0.0.1:5000.', 7890), [{ port: 5000, url: 'http://localhost:5000/' }]);
+  assert.deepEqual(urlsIn('CSM http://localhost:7890/x et https://example.com:443', 7890), []);
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'apercu' });
+  try { assert.deepEqual(await api('GET', `/api/sessions/${S.id}/preview`), []); } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+  const csp = (await req('GET', '/')).text && (await new Promise(r => http.get({ host: '127.0.0.1', port: PORT, path: '/' }, x => r(x.headers['content-security-policy']))));
+  assert.match(csp, /frame-src http:\/\/localhost:\* http:\/\/127\.0\.0\.1:\*/, 'cadres : serveurs locaux seulement');
+});
+
 test('tests du projet : reconnaissance de la commande selon le projet', () => {
   const { detect } = require('../lib/tests');
   const mk = files => { const d = fs.mkdtempSync(path.join(TMP, 'det-')); for (const [f, c] of Object.entries(files)) fs.writeFileSync(path.join(d, f), c); return detect(d)?.command || null; };

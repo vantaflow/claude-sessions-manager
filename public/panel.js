@@ -3,7 +3,7 @@
 (() => {
   const F = window.csmFeatures;
   let tab = LS.get('csm.panelTab', 'changes');
-  if (!['changes', 'timeline', 'usage', 'prompts', 'memory', 'party'].includes(tab)) tab = 'changes'; // ex. onglet Skills (3.70), devenu une fenêtre
+  if (!['changes', 'timeline', 'usage', 'prompts', 'memory', 'party', 'preview'].includes(tab)) tab = 'changes'; // ex. onglet Skills (3.70), devenu une fenêtre
   let open = LS.get('csm.panelOpen', false);
   let gitState = null, selFile = null, busy = false;
   let gitView = LS.get('csm.gitView', 'files'); // Modifications : files | log | branches (3.106)
@@ -19,7 +19,7 @@
     LS.set('csm.panelOpen', open); LS.set('csm.panelTab', tab);
     $('#panel').hidden = !open;
     document.querySelectorAll('.ptabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory', 'party']) $(`#tab-${n}`).hidden = n !== tab;
+    for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory', 'party', 'preview']) $(`#tab-${n}`).hidden = n !== tab;
     $('#btnChanges').classList.toggle('on', open && tab === 'changes');
     requestAnimationFrame(() => fitAll(true));
     if (open) refresh();
@@ -33,7 +33,7 @@
   function refresh() {
     if (F.isLockedHere?.(active)) {
       $('#changesCount').textContent = t('Modifications'); $('#btnChanges').classList.remove('has'); $('#btnChanges').dataset.n = '';
-      for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory', 'party']) $(`#tab-${n}`).innerHTML = `<p class="hint">🔒 ${t('Session verrouillée')}</p>`;
+      for (const n of ['changes', 'timeline', 'usage', 'prompts', 'memory', 'party', 'preview']) $(`#tab-${n}`).innerHTML = `<p class="hint">🔒 ${t('Session verrouillée')}</p>`;
       return;
     }
     if (tab === 'changes' || !open) loadChanges().catch(() => { }); // compteur de la barre toujours à jour
@@ -42,7 +42,8 @@
     if (tab === 'usage') loadUsage().catch(() => { });
     if (tab === 'prompts') loadPrompts().catch(() => { });
     if (tab === 'memory') loadMemory().catch(() => { });
-    if (tab === 'party') F.renderPartyTab?.(); // débat rattaché à la session (public/party.js)
+    if (tab === 'party') F.renderPartyTab?.();
+    if (tab === 'preview') loadPreview().catch(() => { }); // débat rattaché à la session (public/party.js)
   }
 
   // ---------------------------------------------------------------- Modifications
@@ -445,6 +446,41 @@ ${c.h.slice(0, 10)}">
     try { await api('POST', `/api/sessions/${active}/worktree/merge`); toast(`${t('Fusionné dans')} ${s.worktree.base}`); loadChanges().catch(() => { }); }
     catch (e) { alert(e.message); }
   }
+
+  // ---------------------------------------------------------------- Aperçu de l'application (lib/preview.js, 3.113)
+  // adresses locales affichées par la session ; cadre isolé (sandbox : scripts et formulaires du site, sans accès à CSM)
+  let previewUrl = null, previewFor = null;
+  async function loadPreview(force) {
+    const el = $('#tab-preview'), id = active;
+    let list = [];
+    try { list = await api('GET', `/api/sessions/${id}/preview`); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    if (id !== active) return;
+    if (previewFor !== id) { previewFor = id; previewUrl = null; }
+    if (!previewUrl || !list.some(x => x.url === previewUrl)) previewUrl = (list.find(x => x.alive) || list[0])?.url || previewUrl;
+    const frame = el.querySelector('iframe.pvFrame');
+    if (frame && !force && frame.dataset.url === previewUrl) { renderPreviewBar(el, list); return; } // pas de rechargement inutile
+    el.innerHTML = `<div class="pvBar"></div>${previewUrl ? `<iframe class="pvFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals" referrerpolicy="no-referrer" data-url="${esc(previewUrl)}" src="${esc(previewUrl)}"></iframe>`
+      : `<p class="hint">${t('Aucun serveur local vu dans cette session. Quand Claude lance l’application (npm run dev, dotnet run…), son adresse (http://localhost:…) apparaît ici. Tu peux aussi en saisir une.')}</p>`}`;
+    renderPreviewBar(el, list);
+  }
+  function renderPreviewBar(el, list) {
+    const bar = el.querySelector('.pvBar'); if (!bar) return;
+    bar.innerHTML = `<select id="pvSel" title="${t('Serveurs locaux vus dans la session')}">${list.map(x => `<option value="${esc(x.url)}"${x.url === previewUrl ? ' selected' : ''}>${x.alive ? '●' : '○'} ${esc(x.url)}</option>`).join('')}<option value="">${t('Autre adresse…')}</option></select>
+      <input id="pvUrl" placeholder="${t('Adresse locale à afficher (ex. http://localhost:5173)')}" spellcheck="false" hidden>
+      <button class="icon" data-pv="reload" title="${t('Recharger')}">⟳</button><button class="icon" data-pv="open" title="${t('Ouvrir dans le navigateur')}">↗</button>`;
+    const sel = bar.querySelector('#pvSel'), inp = bar.querySelector('#pvUrl');
+    const go = v => {
+      if (!/^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}(\/|$)/.test(v)) { toast(t('Seulement une adresse locale (http://localhost:port)'), true); return; }
+      previewUrl = v; loadPreview(true).catch(() => { });
+    };
+    const manual = () => { sel.hidden = !list.length; inp.hidden = false; inp.value = previewUrl || 'http://localhost:'; inp.focus(); };
+    if (!list.length) manual();
+    sel.onchange = () => { if (sel.value) go(sel.value); else manual(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') go(inp.value.trim()); if (e.key === 'Escape' && list.length) { inp.hidden = true; sel.hidden = false; sel.value = previewUrl || ''; } };
+    bar.querySelector('[data-pv=reload]').onclick = () => { const f = el.querySelector('iframe.pvFrame'); if (f) f.src = f.dataset.url; else loadPreview(true).catch(() => { }); };
+    bar.querySelector('[data-pv=open]').onclick = () => { if (previewUrl) window.open(previewUrl, '_blank'); };
+  }
+  window.addEventListener('csm:preview', e => { if (e.detail?.id === active && open && tab === 'preview') loadPreview().catch(() => { }); });
 
   // ---------------------------------------------------------------- Chronologie
   const ICON = { Read: '📖', Edit: '✏️', MultiEdit: '✏️', Write: '📝', Bash: '▶', Grep: '🔎', Glob: '🗂', WebFetch: '🌐', WebSearch: '🌐', Task: '🤖', Agent: '🤖', TodoWrite: '☑', NotebookEdit: '📓' };

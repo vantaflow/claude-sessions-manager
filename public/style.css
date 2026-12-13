@@ -1266,3 +1266,10 @@ label:has(> .comboList) { position: relative; }
 .tsHead { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-weight: 600; }
 .tsOk { color: var(--ok); } .tsKo { color: #e06c75; } .tsRun { color: var(--work); }
 .tsOut { max-height: 50vh; overflow: auto; font-size: 11.5px; line-height: 1.4; background: var(--term); border: 1px solid var(--line); border-radius: 6px; padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* aperçu de l'application (panneau, 3.113) */
+#tab-preview:not([hidden]) { display: flex; flex-direction: column; padding: 8px; gap: 6px; }
+.pvBar { display: flex; gap: 6px; align-items: center; }
+.pvBar input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 7px; background: var(--panel); color: var(--fg); font-size: 12.5px; }
+.pvBar select { flex: 1; min-width: 0; height: 30px; border: 1px solid var(--line2); border-radius: 7px; background: var(--panel); color: var(--fg); font-size: 12.5px; }
+.pvFrame { flex: 1; min-height: 300px; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
