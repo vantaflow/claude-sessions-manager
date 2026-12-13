@@ -1753,6 +1753,26 @@ test('Modifications : onglet Tests (commande reconnue, échec, envoi possible)',
   }
 });
 
+test('Aperçu : un serveur local affiché dans un cadre isolé', async () => {
+  const http = require('http');
+  const srv = http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html' }); r.end('<h1 id="ok">Mon appli</h1>'); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'apercu' })).id, WORK);
+  try {
+    await win.waitForFunction(id => sessions.has(id), sid);
+    await win.evaluate(id => { select(id); window.csmFeatures.showPanel('preview'); }, sid);
+    await win.waitForSelector('#tab-preview #pvUrl:not([hidden])');
+    await win.fill('#tab-preview #pvUrl', `http://localhost:${port}/`);
+    await win.press('#tab-preview #pvUrl', 'Enter');
+    const frame = await (await win.waitForSelector('#tab-preview iframe.pvFrame')).contentFrame();
+    await frame.waitForSelector('#ok');
+    assert.equal(await frame.textContent('#ok'), 'Mon appli');
+    assert.match(await win.getAttribute('#tab-preview iframe.pvFrame', 'sandbox'), /allow-scripts/);
+    if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
+  } finally { srv.close(); await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { }); }
+});
+
 test('Mémoire : fiche du projet (CLAUDE.md affiché, modifié depuis le panneau)', async () => {
   const dir = path.join(TMP, 'projet-fiche'); fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Mon projet\n\n- tests : `npm test`\n');

@@ -546,6 +546,8 @@ function connect() {
       window.dispatchEvent(new CustomEvent(`csm:${m.t}`, { detail: m })); // party mode (public/party.js)
     } else if (m.t === 'templates' || m.t === 'prompts') {
       window.dispatchEvent(new CustomEvent(`csm:${m.t}`, { detail: m[m.t] }));
+    } else if (m.t === 'preview') {
+      window.dispatchEvent(new CustomEvent('csm:preview', { detail: m })); // nouvelle adresse locale vue (public/panel.js)
     } else if (m.t === 'tests') {
       window.dispatchEvent(new CustomEvent('csm:tests', { detail: m })); // tests du projet terminés (public/panel.js)
       if (m.id !== active || document.hidden) toast(`${sessions.get(m.id)?.name || ''} : ${m.code === 0 ? '✓ ' + t('tests réussis') : '✗ ' + t('tests en échec')}`, m.code !== 0);
