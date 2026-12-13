@@ -1695,11 +1695,12 @@ async function panelReady(id, tab, selector) {
   }
 }
 // attente avec diagnostic (CI) : texte du panneau joint à l'erreur
-async function waitPanel(fn, arg, what, dir) {
-  // fenêtre cachée (tests) : pas d'actualisation périodique du panneau ; relancée ici toutes les 5 s
-  const tick = setInterval(() => { win.evaluate(() => window.csmFeatures.showPanel('changes')).catch(() => { }); }, 5000);
+async function waitPanel(fn, arg, what, dir, sid) {
+  // fenêtre cachée (tests) : pas d'actualisation périodique du panneau ; relancée ici toutes les 5 s, sur la bonne
+  // session (une suppression du test précédent, arrivée en retard, peut en avoir sélectionné une autre)
+  const tick = setInterval(() => { win.evaluate(id => { if (id && active !== id) select(id); window.csmFeatures.showPanel('changes'); }, sid).catch(() => { }); }, 5000);
   try { await win.waitForFunction(fn, arg, { timeout: 60000 }); } catch (e) {
-    const txt = await win.evaluate(() => ({ text: (document.querySelector('#tab-changes')?.innerText || '').slice(0, 600), cmd: document.querySelector('#tsCommand')?.value })).catch(err => ({ err: err.message }));
+    const txt = await win.evaluate(id => ({ active, wanted: id, cwd: sessions.get(active)?.cwd, text: (document.querySelector('#tab-changes')?.innerText || '').slice(0, 600), cmd: document.querySelector('#tsCommand')?.value }), sid).catch(err => ({ err: err.message }));
     let disk = null;
     if (dir) {
       const { spawnSync } = require('child_process');
@@ -1797,11 +1798,11 @@ test('Modifications : onglet Tests (commande reconnue, échec, envoi possible)',
     await win.waitForFunction(id => sessions.has(id), sid);
     await panelReady(sid, 'changes', '#tab-changes .gitTabs [data-view=tests]');
     await press('#tab-changes .gitTabs [data-view=tests]');
-    await waitPanel(() => document.querySelector('#tsCommand')?.value === 'npm test', null, 'commande reconnue « npm test »', repo);
+    await waitPanel(() => document.querySelector('#tsCommand')?.value === 'npm test', null, 'commande reconnue « npm test »', repo, sid);
     // lancée : une commande node directe (npm, lent à démarrer sur les machines de la CI, est testé côté serveur)
     await win.fill('#tsCommand', 'node -e "console.log(\'1 test en échec\'); process.exit(1)"');
     await press('#tab-changes [data-ts=run]');
-    await waitPanel(() => /1 test en échec/.test(document.querySelector('#tab-changes .tsOut')?.textContent || '') && !!document.querySelector('#tab-changes .tsKo'), null, 'échec affiché', repo);
+    await waitPanel(() => /1 test en échec/.test(document.querySelector('#tab-changes .tsOut')?.textContent || '') && !!document.querySelector('#tab-changes .tsKo'), null, 'échec affiché', repo, sid);
     assert.ok(await win.$('#tab-changes [data-ts=send]'), 'bouton Corriger');
     if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
   } finally {
