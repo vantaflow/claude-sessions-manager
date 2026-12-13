@@ -2,7 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.115.0] — 2026-12-13
+## [3.115.1] — 2026-12-13
+Reprend la 3.115.0, non publiée.
+### Corrigé
+- Fiche du projet (onglet Mémoire) : une actualisation du panneau pendant la modification du CLAUDE.md effaçait la saisie ; la fiche en cours de modification est gardée.
+
+## [3.115.0] — 2026-12-13 (non publiée)
 ### Sécurité
 - Une requête marquée « autre machine » doit porter la clé du relais du pilotage à distance (en mémoire du serveur seulement) : une session ne peut plus se faire passer pour une autre machine.
 ### Ajouté

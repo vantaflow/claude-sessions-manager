@@ -1903,6 +1903,10 @@ test('Mémoire : fiche du projet (CLAUDE.md affiché, modifié depuis le panneau
     await press('#pcard [data-a=edit]');
     await win.waitForSelector('#pcard textarea.pedit');
     await win.fill('#pcard textarea.pedit', '# Mon projet\n\nnouvelle consigne\n');
+    // actualisation du panneau pendant la saisie (événement de la mémoire, CI lente) : la saisie reste
+    await win.evaluate(() => window.csmFeatures.showMemory());
+    await new Promise(r => setTimeout(r, 800));
+    assert.equal(await win.inputValue('#pcard textarea.pedit'), '# Mon projet\n\nnouvelle consigne\n', 'saisie gardée');
     await press('#pcard [data-a=save]');
     await win.waitForFunction(() => /nouvelle consigne/.test(document.querySelector('#pcard .pmd')?.textContent || ''));
     assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /nouvelle consigne/);

@@ -16,3 +16,4 @@ lancé par : utilisateur
 | 2026-12-13 | verifier | en cours | relecture du vérificateur : 1 bloquant (en-tête « autre machine » forgeable) + 5 importants corrigés (clé du relais en mémoire, pr réservé à l’utilisateur, Azure sans push, publier vérifie le propriétaire, noms de machine avec espaces) + mineurs | node --test (tests touchés) : pass 11 fail 0 | 40 min |
 | 2026-12-13 | verifier | fait | suites complètes après corrections | node --test serveur : pass 281 fail 0 ; app : pass 80 fail 0 | 30 min |
 | 2026-12-13 | livrer | fait | version 3.115.0, tag v3.115.0, poussée sur main et feat/native | git tag v3.115.0 | 5 min |
+| 2026-12-13 | livrer | repris | CI macOS : fiche du projet effacée par une actualisation pendant la saisie (vrai défaut) corrigée ; 3.115.0 non publiée → 3.115.1 | test « fiche du projet » : échoue sans la correction, passe avec | 20 min |
