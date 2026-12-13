@@ -152,7 +152,31 @@
   }
   // Sections dans l'ordre d'affichage. « > » : actions seulement ; « / » : prompts seulement.
   const SECTIONS = [['session', 'Sessions', 15], ['action', 'Actions', 20], ['prompt', 'Prompts', 10], ['skill', 'Skills', 10], ['template', 'Modèles', 8], ['history', 'Conversations', 10]];
+  // « >>MACHINE[/session] texte » : saisie directe vers une autre machine de l'espace de synchro (POST /api/peers/user,
+  // lib/peers.js). Sans session : l'équivalent de la session active là-bas. Remis comme si tu l'avais tapé sur place.
+  let peerMachines = null;
+  async function machinesItems(raw) {
+    if (!peerMachines) { try { peerMachines = (await api('GET', '/api/remote/machines')).filter(m => m.peers); } catch { peerMachines = []; } setTimeout(() => { peerMachines = null; }, 60e3); }
+    const m = /^>>\s*([^\s/]*)(?:\/(\S+))?\s*([\s\S]*)$/.exec(raw);
+    const name = m?.[1] || '', session = m?.[2] || '', text = (m?.[3] || '').trim();
+    const head = { head: t('Envoyer à une autre machine'), sec: 'machine' };
+    const hit = peerMachines.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (hit && text) {
+      const where = session ? `${hit.name} › ${session}` : `${hit.name} › ${t('équivalent de')} ${sessions.get(active)?.name || '?'}`;
+      return [head, { sec: 'machine', icon: 'send', label: `${t('Envoyer à')} ${where}`, sub: text.slice(0, 120), q: '', run: () => sendToMachine(hit.name, session, text) }];
+    }
+    const list = peerMachines.filter(x => x.name.toLowerCase().startsWith(name.toLowerCase()))
+      .map(x => ({ sec: 'machine', icon: 'send', label: `>>${x.name}`, sub: t('écris ta demande après le nom (ex. >>MACHINE éteins le PC)'), q: '', keep: `>>${x.name} ` }));
+    return list.length ? [head, ...list] : [head, { sec: 'machine', icon: 'send', label: t('Aucune machine de ton espace ne reçoit les demandes'), sub: t('Réglages › Sessions : sessions des autres machines'), q: '', keep: raw }];
+  }
+  async function sendToMachine(machine, session, message) {
+    try {
+      const r = await api('POST', '/api/peers/user', { machine, session, message, from: active });
+      toast(r.text || `${t('Envoyé à')} ${machine}`);
+    } catch (e) { toast(`${machine} : ${e.message}`, true); }
+  }
   async function build(raw) {
+    if (raw.startsWith('>>')) return machinesItems(raw);
     const mode = raw[0] === '>' ? 'action' : raw[0] === '/' ? 'prompt' : raw[0] === '@' ? 'skill' : '';
     const q = (mode ? raw.slice(1) : raw).trim();
     const all = [
@@ -205,6 +229,7 @@
   }
   function run(i, pane) {
     const x = items[i]; if (!x || x.head) return;
+    if (x.keep != null) { $('#palInput').value = x.keep; $('#palInput').focus(); renderPalette(); return; } // complète la saisie
     $('#dlgPalette').close();
     const ix = RECENT.indexOf(x.label); if (ix >= 0) RECENT.splice(ix, 1);
     RECENT.unshift(x.label); RECENT.length = Math.min(RECENT.length, 20); LS.set('csm.recent', RECENT);
@@ -213,7 +238,7 @@
   // Pied de palette : aides clavier (⌘ sur Mac).
   (() => {
     const foot = $('#palFoot'); if (!foot) return;
-    const bits = [[['↑↓'], t('naviguer')], [['Entrée'], t('ouvrir')], [[IS_MAC ? '⌘' : 'Ctrl', 'Entrée'], t('dans un panneau')], [['>'], t('commandes')], [['/'], t('prompts')], [['@'], t('skills')]];
+    const bits = [[['↑↓'], t('naviguer')], [['Entrée'], t('ouvrir')], [[IS_MAC ? '⌘' : 'Ctrl', 'Entrée'], t('dans un panneau')], [['>'], t('commandes')], [['/'], t('prompts')], [['@'], t('skills')], [['>>'], t('autre machine')]];
     bits.forEach(([keys, label]) => {
       const sp = document.createElement('span');
       for (const k of keys) { const e = document.createElement('kbd'); e.textContent = k; sp.append(e); }
