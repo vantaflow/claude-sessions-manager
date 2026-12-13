@@ -1689,7 +1689,9 @@ async function panelReady(id, tab, selector) {
     const state = await win.evaluate(([sid, t]) => ({ active, wanted: sid, known: sessions.has(sid), status: sessions.get(sid)?.status,
       panelHidden: document.querySelector('#panel')?.hidden, tab: document.querySelector('.ptabs .on')?.dataset.tab,
       content: (document.querySelector('#tab-' + t)?.innerText || '').slice(0, 400) }), [id, tab]).catch(err => ({ err: err.message }));
-    throw new Error(`${e.message}\nattendu : ${selector}\nétat : ${JSON.stringify(state)}`);
+    const git = await win.evaluate(sid => api('GET', `/api/sessions/${sid}/git`).then(r => ({ repo: r.repo, why: r.why, cwd: sessions.get(sid)?.cwd })), id).catch(err => ({ err: err.message }));
+    if (git.cwd) git.dotGit = fs.existsSync(path.join(git.cwd, '.git'));
+    throw new Error(`${e.message}\nattendu : ${selector}\nétat : ${JSON.stringify(state)}\ngit : ${JSON.stringify(git)}`);
   }
 }
 const press = sel => win.evaluate(s => document.querySelector(s).click(), sel); // bouton déclenché sans attendre la stabilité de l'animation

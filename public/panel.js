@@ -149,7 +149,7 @@
     const st = gitState;
     if (!st) { el.innerHTML = `<p class="hint">${t('Chargement…')}</p>`; return; }
     if (st.error) { el.innerHTML = `<p class="err">${esc(st.error)}</p>`; return; }
-    if (!st.repo) { el.innerHTML = `<p class="hint">${t('Le dossier de cette session n’est pas un dépôt git.')}</p>`; return; }
+    if (!st.repo) { el.innerHTML = '<p class="hint">' + t('Le dossier de cette session n’est pas un dépôt git.') + (st.why ? '<br><small>' + esc(st.why) + '</small>' : '') + '</p>'; return; }
     // vues chargées à part : erreurs affichées dans la vue elle-même
     if (gitView === 'log') { renderLog(el).catch(() => { }); return; }
     if (gitView === 'branches') { renderBranches(el).catch(() => { }); return; }
