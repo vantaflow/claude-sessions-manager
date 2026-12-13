@@ -2,7 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.113.0] — 2026-12-13
+## [3.114.0] — 2026-12-13
+Reprend les 3.112.0 et 3.113.0, non publiées (tests de l'interface ajustés aux machines lentes de GitHub).
+### Ajouté
+- Azure DevOps, en lecture seule : les work items liés à la branche (numéro dans son nom, « feature/12345-… ») ou à sa pull request s'affichent dans la barre de l'hébergeur du panneau Modifications (type, numéro, état, titre, assigné, lien vers Azure Boards) ; « Proposer un message » ajoute « AB#12345 » au message de commit (Azure fait le lien au push). CSM n'écrit rien dans Azure Boards.
+- Panneau Modifications : quand git ne voit pas de dépôt, sa raison s'affiche sous le message.
+### Corrigé
+- Panneau Modifications : le message « pas un dépôt git » pouvait rester à l'écran avec la vue Historique, Branches ou Tests gardée ; il est redessiné, et une réponse « pas un dépôt » est redemandée une fois après 2 s (git un instant indisponible à l'ouverture d'une session).
+
+## [3.113.0] — 2026-12-13 (non publiée)
 Reprend la 3.112.0, non publiée (deux nouveaux tests de l'interface trop lents pour les machines de GitHub : ils attendent maintenant que le panneau soit prêt).
 ### Ajouté
 - Onglet **Tests** du panneau Modifications : la commande de test du projet est reconnue (npm/pnpm/yarn/bun, just, make, cargo, go, dotnet, pytest, Gradle, Maven, Dart/Flutter) ou choisie (gardée par dossier) ; lancer, arrêter, résultat et fin de la sortie, « Corriger » envoie l'échec à la session ; notification à la fin. Environnement de la session (secrets du coffre compris), 30 min au plus.
