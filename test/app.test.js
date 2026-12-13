@@ -331,7 +331,7 @@ test('skills : fenêtre Skills disponibles (Ctrl+Alt+K, barre latérale), Lancer
   await win.waitForSelector('#dlgPalette[open]');
   await win.keyboard.type('@revue');
   await win.waitForFunction(() => [...document.querySelectorAll('#palList li.palSec')].map(x => x.textContent).join('|') === 'Skills');
-  assert.match(await win.textContent('#palList li.sel'), /\/revue-e2e/);
+  await win.waitForFunction(() => /\/revue-e2e/.test(document.querySelector('#palList li.sel')?.textContent || ''), null, { timeout: 10000 }); // frappe finie et liste filtrée
   await win.keyboard.press('Escape');
   await win.evaluate(() => LS.set('csm.skillKeys', {}));
 });
@@ -372,6 +372,36 @@ test('vue partagée : envoi groupé mis en file quand les sessions affichées tr
     const diag = await win.evaluate(ids => ids.map(id => { const s = sessions.get(id), b = terms.get(id).term.buffer.active, l = []; for (let y = Math.max(0, b.length - 10); y < b.length; y++) l.push(b.getLine(y).translateToString().trim()); return { cols: terms.get(id).term.cols, px: Math.round(terms.get(id).el.getBoundingClientRect().width), name: s.name, status: s.status, queue: s.queue, tail: l.filter(Boolean) }; }), ids);
     throw new Error(e.message + ' — ' + JSON.stringify(diag) + ' — états : ' + JSON.stringify(await win.evaluate(() => window.__st.slice(-40))));
   } finally { await win.evaluate(() => { delete sessions.set; }); await layoutTo('1'); }
+});
+
+test('skills : « Créer » un skill depuis la fenêtre Skills (formulaire, erreur affichée, élément listé) ; agents listés', async () => {
+  await win.evaluate(() => select([...sessions.values()].find(s => s.name === 'e2e').id));
+  await win.evaluate(() => window.csmFeatures.openSkills());
+  await win.waitForSelector('#dlgSkills[open] li[data-c]');
+  await win.click('#skillNew');
+  await win.waitForSelector('#skillForm:not([hidden])');
+  await win.fill('#skName', 'cree-e2e');
+  await win.fill('#skDesc', 'Créé depuis la fenêtre');
+  await win.fill('#skBody', 'Dis bonjour.');
+  await win.click('#skSave');
+  await win.waitForSelector('#dlgSkills li[data-c="/cree-e2e"]', { timeout: 20000 });
+  assert.ok(fs.existsSync(path.join(HOME, '.claude', 'skills', 'cree-e2e', 'SKILL.md')));
+  assert.ok(await win.$eval('#skillForm', f => f.hidden), 'formulaire refermé');
+  // même nom : erreur dans le formulaire, saisie gardée
+  await win.click('#skillNew');
+  await win.fill('#skName', 'cree-e2e'); await win.fill('#skDesc', 'bis'); await win.fill('#skBody', 'garde-moi');
+  await win.click('#skSave');
+  await win.waitForFunction(() => /existe déjà/.test(document.querySelector('#skErr')?.textContent || ''));
+  assert.equal(await win.inputValue('#skBody'), 'garde-moi');
+  await win.click('#skCancel');
+  // agents : badge et texte écrit par « Lancer »
+  fs.mkdirSync(path.join(HOME, '.claude', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(HOME, '.claude', 'agents', 'aide-e2e.md'), '---\nname: aide-e2e\ndescription: Un agent de test\n---\nTu aides.\n');
+  await win.evaluate(() => { document.querySelector('#dlgSkills').close(); return window.csmFeatures.openSkills(); });
+  await win.waitForSelector('#dlgSkills li[data-c="@aide-e2e"] .skKind');
+  await win.evaluate(() => document.querySelector('#dlgSkills').close());
+  fs.rmSync(path.join(HOME, '.claude', 'skills', 'cree-e2e'), { recursive: true, force: true });
+  fs.rmSync(path.join(HOME, '.claude', 'agents', 'aide-e2e.md'), { force: true });
 });
 
 test('barre latérale : « Rechercher, agir… » sur une ligne, boutons Skills et Party de même taille', async () => {

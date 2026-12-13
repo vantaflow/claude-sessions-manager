@@ -11,3 +11,5 @@ lancé par : utilisateur
 | 2026-12-13 | realiser S-01 | fait | plugin csm chargé (2e --plugin-dir), réglage csmTools, ligne de contexte, case dans Réglages | node --test « Skills et agents de CSM|Chantier : plugin|réglages » : pass 11 fail 0 | 15 min |
 | 2026-12-13 | realiser S-02 | fait | 8 skills + 4 agents (Bash seulement pour testeur), en-têtes YAML entre guillemets ; /api/skills liste aussi les plugins livrés (chantier, csm) | node --test : pass 5 fail 0 ; claude plugin validate plugin/csm : « Validation passed » | 25 min |
 | 2026-12-13 | realiser S-03 | fait | POST /api/skills (skill/agent, perso/dossier, 400/409, refus à distance), agents listés (@nom, @plugin:nom) | node --test « création d’un skill|Skills et agents de CSM|skills » : pass 6 fail 0 | 15 min |
+| 2026-12-13 | realiser S-04 | fait | fenêtre Skills : « ＋ Créer » (formulaire, erreur gardée), agents listés et « Utilise l’agent … pour : » ; course corrigée dans le test palette @ | node --test test/app.test.js : pass 79 fail 0 | 30 min |
+| 2026-12-13 | realiser S-05 | fait | CHANGELOG 3.115.0, README (puce + section), site, guide, traductions | npm run guide : 22 sections | 10 min |

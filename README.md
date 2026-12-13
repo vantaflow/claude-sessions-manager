@@ -8,11 +8,11 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 ### Nouveautés
 
+- **Skills et agents de CSM** (3.115) : `/csm:relire`, `/csm:commit`, `/csm:pr`, `/csm:tests`, `/csm:publier`, `/csm:reprise`, `/csm:debat`, `/csm:memoire` et des agents (relecteur, explorateur, testeur, sécurité) dans chaque session ; « ＋ Créer » dans la fenêtre Skills pour ajouter les tiens.
 - **Méthode Chantier** (3.110) : `/chantier <besoin>` mène un développement de bout en bout — cadrer, concevoir (débat Claude + Mistral), découper en stories, réaliser test d'abord, vérifier avec preuves, livrer — sans te solliciter ; documents dans `docs/chantiers/`.
 - **Développer plus sûrement** (3.109 – 3.114) : « Revenir avant cette demande » remet les fichiers comme avant un tour de Claude ; chemins `fichier:ligne` du terminal ouverts dans l'éditeur ; astuces de CSM dans Claude ; connexion à Claude refaite toute seule avant sa fin ; relecture du diff par Claude avant commit ; alerte quand deux sessions modifient le même fichier ; fiche du projet (`CLAUDE.md` modifiable, décisions et choses à faire) dans l'onglet Mémoire ; onglets Tests et Aperçu de l'application, tableau des sessions en colonnes (Ctrl+Alt+J) ; work items Azure Boards de la branche affichés (lecture seule).
 - **Mot de passe maître, verrou de groupe, sessions toujours actives** (3.108) : toute l'application verrouillée par un mot de passe ; un mot de passe pour tout un groupe ; sessions jamais mises en veille cochées dans Réglages › Veille.
 - **MCP prêts au démarrage** (3.107) : CSM attend que les serveurs MCP répondent (Wi-Fi, VPN) avant de relancer les sessions, au plus 2 min ; sinon il le signale dans la session (tape `/mcp`).
-- **Git dans le panneau Modifications** (3.106) : historique en graphe, branches (basculer, créer), récupérer / tirer / pousser, message de commit écrit par Claude ; GitHub et Azure DevOps : CI, pull requests de la branche, création d'une PR.
 
 Détail de chaque version : [CHANGELOG.md](CHANGELOG.md). Une version de 3.59.1 à 3.64.3 ne trouve pas les mises à jour : installe la dernière à la main une fois ([§ 17](#17-mises-à-jour)).
 
@@ -264,6 +264,25 @@ Bouton **Skills** (pièce de puzzle, à droite de « Rechercher, agir… » en h
 - **⌨** range un skill sur un raccourci <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>1</kbd>…<kbd>9</kbd>, utilisable depuis le terminal (re-clic pour le retirer). Les raccourcis sont rappelés en haut de la fenêtre.
 - Palette (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>) : section **Skills** ; le préfixe `@` n'affiche qu'eux.
 - Les **commandes** (`~/.claude/commands/*.md`, `.claude/commands` du dossier, celles des plugins) y figurent aussi, marquées « commande », avec les mêmes boutons *Lancer* et ⌨.
+- Les **agents** (`~/.claude/agents`, `.claude/agents` du dossier, ceux des plugins) y figurent aussi, marqués « agent » : *Lancer* écrit « Utilise l'agent … pour : ».
+- **＋ Créer** ajoute un skill (`/nom`) ou un agent, **personnel** (`~/.claude`) ou du **dossier de la session active** (`.claude/`) : nom, description (quand l'utiliser), consignes en Markdown. Un fichier existant n'est jamais écrasé. Les skills personnels suivent la synchro de `~/.claude/skills` si elle est cochée.
+
+#### Skills et agents de CSM
+
+Chaque session reçoit le plugin **csm** livré avec l'application (Réglages › *Skills et agents de CSM dans toutes les sessions*, coché par défaut ; indépendant de la méthode Chantier) :
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `/csm:relire` | relit le diff non commité, remarques classées bloquant / important / mineur avec `fichier:ligne` |
+| `/csm:commit` | message dans la langue et le style des commits du dépôt (`AB#n` si la branche porte un numéro Azure), commit ; ne pousse jamais |
+| `/csm:pr` | GitHub : pousse la branche courante (jamais `--force`) et ouvre la PR ; Azure DevOps : titre et description seulement, rien n'est créé |
+| `/csm:tests` | trouve et lance les tests, explique les échecs ; corrige seulement si tu écris « corrige » |
+| `/csm:publier` | version, CHANGELOG, tag et push selon les conventions du dépôt ; seulement quand tu la tapes |
+| `/csm:reprise` | où on en était dans ce dossier (mémoire, git, chantier), sans rien modifier |
+| `/csm:debat` | ton sujet débattu par Claude et Mistral (Vibe, lecture seule) |
+| `/csm:memoire` | ce qui a été fait ou décidé, cherché dans la mémoire de CSM |
+
+Agents : `csm:relecteur`, `csm:explorateur`, `csm:securite` (lecture seule, sans Bash) et `csm:testeur`.
 - Les plugins coupés (réglages de Claude Code ou du dossier, claude-mem quand la mémoire IA est active) n'apparaissent pas.
 
 ## 9. Historique et sessions ouvertes dans un terminal
