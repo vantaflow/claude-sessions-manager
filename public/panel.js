@@ -426,13 +426,42 @@ ${c.h.slice(0, 10)}">
   // demande / où on en est / ensuite et ses observations groupées par type ; puis les autres sessions du dossier.
   const OBS = [['todo', '☐', 'À faire'], ['decision', '◆', 'Décisions'], ['fix', '✔', 'Corrections'], ['change', '✎', 'Changements'], ['discovery', '🔎', 'Découvertes'], ['preference', '★', 'Préférences']];
   const topicOpen = new Map(); // sujet ouvert / replié à la main (par défaut : seul le premier est ouvert)
+  // Fiche du projet (lib/projectcard.js) : CLAUDE.md du projet (lu, modifiable) ; décisions et choses à faire du dossier
+  let cardOpen = LS.get('csm.cardOpen', true);
+  function renderCard(box, c, id) {
+    if (!box) return;
+    const item = o => `<li><span class="mt">${esc(o.title)}</span>${o.body ? ` — ${esc(o.body)}` : ''}${o.session ? `<small>« ${esc(o.session)} »</small>` : ''}</li>`;
+    box.classList.toggle('open', cardOpen);
+    box.innerHTML = `<header><b>📋 ${t('Fiche du projet')}</b><small title="${esc(c.file)}">CLAUDE.md</small><span class="spacer"></span>
+        <button type="button" data-a="edit">${c.exists ? t('Modifier') : t('Créer le CLAUDE.md')}</button></header>
+      <div class="pbody">
+        <div class="pmd">${c.exists ? '' : `<p class="hint">${t('Pas encore de CLAUDE.md : les consignes du projet que Claude lit au début de chaque session (conventions, commandes de test, pièges).')}</p>`}</div>
+        ${c.decisions.length ? `<div class="mobs"><b>✅ ${t('Décisions du dossier')}</b><ul>${c.decisions.map(item).join('')}</ul></div>` : ''}
+        ${c.todos.length ? `<div class="mobs"><b>☐ ${t('À faire dans ce dossier')}</b><ul>${c.todos.map(item).join('')}</ul></div>` : ''}
+      </div>`;
+    if (c.exists) box.querySelector('.pmd').append(window.renderMarkdown ? window.renderMarkdown(c.content) : Object.assign(document.createElement('pre'), { textContent: c.content }));
+    box.querySelector('header b').onclick = () => { cardOpen = !cardOpen; LS.set('csm.cardOpen', cardOpen); box.classList.toggle('open', cardOpen); };
+    box.querySelector('[data-a=edit]').onclick = () => {
+      cardOpen = true; box.classList.add('open');
+      const md = box.querySelector('.pmd');
+      md.innerHTML = `<textarea class="pedit" spellcheck="false" rows="14"></textarea><div class="row"><span class="spacer"></span><button type="button" data-a="cancel">${t('Annuler')}</button><button type="button" class="primary" data-a="save">${t('Enregistrer')}</button></div>`;
+      const ta = md.querySelector('textarea'); ta.value = c.content || '# ' + t('Projet') + '\n\n'; ta.focus();
+      md.querySelector('[data-a=cancel]').onclick = () => renderCard(box, c, id);
+      md.querySelector('[data-a=save]').onclick = async () => {
+        try { await api('PUT', `/api/sessions/${id}/project`, { content: ta.value }); toast(t('CLAUDE.md enregistré')); renderCard(box, { ...c, exists: true, content: ta.value }, id); }
+        catch (e) { toast(e.message, true); }
+      };
+    };
+  }
   async function loadMemory() {
     const el = $('#tab-memory'), id = active, s = sessions.get(id);
     if (!s) { el.innerHTML = ''; return; }
     const cid = s.claudeSessionId;
-    let d;
-    try { d = cid ? await api('GET', `/api/memory/ai/session/${cid}?cwd=${encodeURIComponent(s.cwd || '')}`) : null; }
-    catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    let d, card = null;
+    try {
+      [d, card] = await Promise.all([cid ? api('GET', `/api/memory/ai/session/${cid}?cwd=${encodeURIComponent(s.cwd || '')}`) : null,
+        api('GET', `/api/sessions/${id}/project`).catch(() => null)]);
+    } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     if (id !== active) return;
     const fmt = ts => ts ? new Date(ts).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     if (d && !d.enabled) { el.innerHTML = `<p class="hint">${t('Mémoire IA coupée (Réglages › Mémoire).')}</p>`; return; }
@@ -457,10 +486,11 @@ ${c.h.slice(0, 10)}">
           ${obsHtml(e.obs)}
         </div></section>`;
     };
-    el.innerHTML = `<div class="memHead"><small class="hint">${esc(state)}</small>${cid ? `<button type="button" data-a="now" title="${t('Analyse tout de suite la partie de la conversation pas encore analysée')}">${t('Analyser maintenant')}</button>` : ''}</div>
+    el.innerHTML = `<section class="pcard" id="pcard"></section><div class="memHead"><small class="hint">${esc(state)}</small>${cid ? `<button type="button" data-a="now" title="${t('Analyse tout de suite la partie de la conversation pas encore analysée')}">${t('Analyser maintenant')}</button>` : ''}</div>
       ${d?.topics.length ? (d.topics.length > 1 ? `<h3>${d.topics.length} ${t('sujets dans cette session')}</h3>` : '') + d.topics.map(topic).join('') : ''}
       ${d?.others.length ? `<h3>${t('Dans ce dossier')}</h3><ul class="mothers">${d.others.map(o => `<li><b>${esc(o.title)}</b><small>${esc(fmt(o.updated))}${o.machine ? ' · ' + esc(o.machine) : ''}</small><p>${esc(o.state)}</p>${o.next && o.next !== 'rien' ? `<p class="mnext">${t('Ensuite')} : ${esc(o.next)}</p>` : ''}</li>`).join('')}</ul>` : ''}
       <p class="hint">${t('Corriger ou oublier une fiche : Réglages › Mémoire.')}</p>`;
+    if (card) renderCard($('#pcard'), card, id); else $('#pcard')?.remove();
     el.querySelectorAll('.mtopic header').forEach(h => { h.onclick = () => { const sec = h.parentElement; topicOpen.set(sec.dataset.id, sec.classList.toggle('open')); }; });
     el.querySelector('[data-a=now]')?.addEventListener('click', async () => {
       try { await api('POST', `/api/memory/ai/analyze/${cid}`); toast(t('Analyse demandée')); } catch (err) { toast(err.message, true); }

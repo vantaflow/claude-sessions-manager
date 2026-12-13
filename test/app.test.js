@@ -1710,6 +1710,23 @@ test('Modifications : onglets Historique (graphe) et Branches, détail d’un co
   }
 });
 
+test('Mémoire : fiche du projet (CLAUDE.md affiché, modifié depuis le panneau)', async () => {
+  const dir = path.join(TMP, 'projet-fiche'); fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Mon projet\n\n- tests : `npm test`\n');
+  const sid = await win.evaluate(async cwd => (await api('POST', '/api/sessions', { cwd, name: 'fiche' })).id, dir);
+  try {
+    await win.waitForFunction(id => sessions.has(id), sid);
+    await win.evaluate(id => { select(id); window.csmFeatures.showPanel('memory'); }, sid);
+    await win.waitForFunction(() => /Mon projet/.test(document.querySelector('#pcard .pmd')?.textContent || ''));
+    await win.click('#pcard [data-a=edit]');
+    await win.fill('#pcard textarea.pedit', '# Mon projet\n\nnouvelle consigne\n');
+    await win.click('#pcard [data-a=save]');
+    await win.waitForFunction(() => /nouvelle consigne/.test(document.querySelector('#pcard .pmd')?.textContent || ''));
+    assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /nouvelle consigne/);
+    if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
+  } finally { await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { }); }
+});
+
 test('zone de notification : choisie depuis un menu, plus d’option « réduire »', async () => {
   assert.equal(await win.evaluate(() => !!document.querySelector('[data-set=minimizeToTray]')), false);
   const labels = await win.evaluate(() => sessionItems([...sessions.keys()][0]).filter(Array.isArray).map(x => x[0]));
