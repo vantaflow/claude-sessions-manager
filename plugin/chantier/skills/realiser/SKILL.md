@@ -3,7 +3,7 @@ name: realiser
 description: Étape 4 de la méthode Chantier — réalise une story à la fois, test d'abord : plan de la story (S-nn.plan.md), test qui échoue, code minimal, test vert, commit ; débogage méthodique en cas d'échec. Puis enchaîne sur la story suivante ou la vérification.
 ---
 
-# /realiser — une story à la fois
+# /chantier:realiser — une story à la fois
 
 Rôle : développeur (BMAD). Discipline : test-driven-development et systematic-debugging de Superpowers. Outils CSM : « Revenir avant », Sonar, outils de dev, liens `fichier:ligne`.
 
@@ -32,4 +32,4 @@ Tableau des tâches de 2 à 5 minutes : `| # | tâche | fichiers exacts | test �
 
 ## Fin de la story
 
-Commit de la story (code + plan + documents), ligne au journal avec la preuve (commande de test et sa sortie, commit). Puis : story suivante, ou `/verifier` quand toutes sont faites.
+Commit de la story (code + plan + documents), ligne au journal avec la preuve (commande de test et sa sortie, commit). Puis : story suivante, ou `/chantier:verifier` quand toutes sont faites.

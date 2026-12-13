@@ -18,7 +18,7 @@ const HOME = path.join(TMP, 'home'), DATA = path.join(TMP, 'data'), WORK = path.
 for (const d of [HOME, DATA, WORK, path.join(TMP, 'mem')]) fs.mkdirSync(d, { recursive: true });
 const ENV = {
   ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', HOME, USERPROFILE: HOME,
-  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
+  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_CHECKPOINT_MAX_FILES: '40', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
   CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
   CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
   CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
@@ -3822,7 +3822,11 @@ test('revenir avant une demande : copie des fichiers à l’envoi, retour (cré�
   for (const f of ['a.txt', 'b.txt']) fs.writeFileSync(path.join(repo, f), `${f} départ\n`);
   fs.writeFileSync(path.join(repo, 'win.txt'), 'ligne 1\r\nligne 2\r\n');
   g('add', '.'); g('commit', '-qm', 'init');
-  // fichiers anciens et index rafraîchi : git ne les relit pas (comme sous Windows, sans « racy git »)
+  // fichiers écrits par git (checkout), comme dans un vrai dossier de travail ; puis anciens et index rafraîchi : git
+  // ne les relit pas (comme sous Windows, sans « racy git »)
+  for (const f of ['a.txt', 'b.txt', 'win.txt']) fs.rmSync(path.join(repo, f));
+  g('checkout', '--', '.');
+  const orig = Object.fromEntries(['a.txt', 'b.txt', 'win.txt'].map(f => [f, fs.readFileSync(path.join(repo, f))]));
   const past = new Date(Date.now() - 3600e3);
   for (const f of ['a.txt', 'b.txt', 'win.txt', '.gitignore']) fs.utimesSync(path.join(repo, f), past, past);
   g('update-index', '--refresh');
@@ -3846,9 +3850,7 @@ test('revenir avant une demande : copie des fichiers à l’envoi, retour (cré�
     assert.deepEqual(d.files.map(f => `${f.st} ${f.path}`).sort(), ['A nouveau.txt', 'D b.txt', 'M a.txt', 'M brouillon.txt', 'M win.txt']);
     const r = await api('POST', `/api/sessions/${S.id}/checkpoints/${cps[0].at}/restore`);
     assert.equal(r.files, 5); assert.equal(r.removed, 1);
-    assert.equal(fs.readFileSync(path.join(repo, 'win.txt'), 'utf8'), 'ligne 1\r\nligne 2\r\n', 'fins de ligne Windows gardées');
-    assert.equal(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8'), 'a.txt départ\n');
-    assert.equal(fs.readFileSync(path.join(repo, 'b.txt'), 'utf8'), 'b.txt départ\n');
+    for (const f of ['a.txt', 'b.txt', 'win.txt']) assert.ok(fs.readFileSync(path.join(repo, f)).equals(orig[f]), `${f} remis à l'octet près`);
     assert.equal(fs.readFileSync(path.join(repo, 'brouillon.txt'), 'utf8'), 'pas encore commité\n');
     assert.ok(!fs.existsSync(path.join(repo, 'nouveau.txt')), 'fichier créé depuis : retiré');
     assert.ok(fs.existsSync(path.join(repo, 'build', 'x.js')), 'fichier ignoré par git : jamais touché');
@@ -3892,6 +3894,45 @@ test('Chantier : plugin chargé dans chaque session (réglage actif), absent ré
     assert.doesNotMatch((await api('POST', '/api/hook', { csm: B.id, event: 'start', data: { source: 'startup' } })).context || '', /méthode Chantier/, 'pas de ligne de contexte');
   }
   finally { await api('DELETE', `/api/sessions/${B.id}`); await api('PUT', '/api/settings', { chantier: true }); }
+});
+
+test('revenir avant une demande : dépôt imbriqué jamais touché ; trop de fichiers non suivis → pas de copie ; ouverture de fichier (erreurs)', async () => {
+  const repo = path.join(TMP, 'repo-retour-2');
+  fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'a\n'); g('add', '.'); g('commit', '-qm', 'init');
+  const S = await api('POST', '/api/sessions', { cwd: repo, name: 'retour-2' });
+  try {
+    await idle(S.id);
+    // ouverture de fichier : introuvable, dossier, chemin vide
+    assert.equal((await req('POST', `/api/sessions/${S.id}/open-file`, { path: 'absent.js', line: 3 })).status, 404);
+    fs.mkdirSync(path.join(repo, 'dossier'));
+    assert.equal((await req('POST', `/api/sessions/${S.id}/open-file`, { path: 'dossier' })).status, 400);
+    assert.equal((await req('POST', `/api/sessions/${S.id}/open-file`, { path: '' })).status, 400);
+    fs.rmdirSync(path.join(repo, 'dossier'));
+    // un dépôt git cloné dans le dossier après la copie : listé à part, jamais supprimé par le retour
+    await api('POST', '/api/hook', { csm: S.id, event: 'working', data: { prompt: 'clone un dépôt' } });
+    await api('POST', '/api/hook', { csm: S.id, event: 'idle', data: {} });
+    const [cp] = await api('GET', `/api/sessions/${S.id}/checkpoints`);
+    const sub = path.join(repo, 'imbrique');
+    fs.mkdirSync(sub); execFileSync('git', ['init', '-q'], { cwd: sub, env: ENV });
+    fs.writeFileSync(path.join(sub, 'x.txt'), 'x'); execFileSync('git', ['add', '.'], { cwd: sub, env: ENV }); execFileSync('git', ['commit', '-qm', 'x'], { cwd: sub, env: ENV });
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'modifié\n');
+    const d = await api('GET', `/api/sessions/${S.id}/checkpoints/${cp.at}`);
+    assert.deepEqual(d.nested, ['imbrique']); assert.deepEqual(d.files.map(f => f.path), ['a.txt']);
+    await api('POST', `/api/sessions/${S.id}/checkpoints/${cp.at}/restore`);
+    assert.equal(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8'), 'a\n');
+    assert.ok(fs.existsSync(path.join(sub, 'x.txt')), 'dépôt imbriqué intact');
+    // plus de fichiers non suivis que le seuil (40 dans les tests) : aucune copie (jamais de copie partielle)
+    const before = (await api('GET', `/api/sessions/${S.id}/checkpoints`)).length;
+    fs.mkdirSync(path.join(repo, 'gros'));
+    for (let i = 0; i < 50; i++) fs.writeFileSync(path.join(repo, 'gros', `f${i}.txt`), String(i));
+    await api('POST', '/api/hook', { csm: S.id, event: 'working', data: { prompt: 'demande avec 50 fichiers non suivis' } });
+    await api('POST', '/api/hook', { csm: S.id, event: 'idle', data: {} });
+    assert.equal((await api('GET', `/api/sessions/${S.id}/checkpoints`)).length, before, 'pas de copie');
+    assert.doesNotMatch(execFileSync('git', ['log', '--all', '--format=%s'], { cwd: repo, env: ENV, encoding: 'utf8' }), /clone un dépôt/, 'texte des demandes jamais dans git');
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
 });
 
 test('audit : git « annuler » — fichier ajouté supprimé, renommage défait, rien d’autre dé-indexé', async () => {

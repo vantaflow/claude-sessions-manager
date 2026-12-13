@@ -5,11 +5,11 @@ description: Règles communes de la méthode Chantier de CSM (documents, journal
 
 # Méthode Chantier — règles communes
 
-Chantier réunit les **rôles et documents de BMAD**, la **discipline de Superpowers** et les **outils de Claude Sessions Manager (CSM)**. Six étapes, dans l'ordre : `/cadrer` → `/concevoir` → `/decouper` → `/realiser` (une story à la fois) → `/verifier` → `/livrer`. `/chantier` démarre ou reprend.
+Chantier réunit les **rôles et documents de BMAD**, la **discipline de Superpowers** et les **outils de Claude Sessions Manager (CSM)**. Six étapes, dans l'ordre : `/chantier:cadrer` → `/chantier:concevoir` → `/chantier:decouper` → `/chantier:realiser` (une story à la fois) → `/chantier:verifier` → `/chantier:livrer`. `/chantier` démarre ou reprend.
 
 ## Documents
 
-Dans `docs/chantiers/<slug>/` du dépôt (slug : minuscules, chiffres, tirets, unique) — ou, si le dossier a le réglage « documents hors du dépôt » (dépôt public ou sensible), dans `~/.csm-chantiers/<dépôt>/<slug>/` :
+Dans `docs/chantiers/<slug>/` du dépôt (slug : minuscules, chiffres, tirets, unique) — ou **hors du dépôt**, dans `~/.csm-chantiers/<dépôt>/<slug>/`, quand l'utilisateur l'a demandé ou que sa mémoire le dit (dépôt public ou contenu sensible, ex. métier d'un client dans un dépôt public) :
 
 | Fichier | Écrit par |
 |---|---|
@@ -41,11 +41,13 @@ Aucune attente de l'utilisateur entre les étapes, publication comprise. Chaque 
 
 Les écarts de **forme** (numérotation, nombre de critères, mot manquant) se corrigent tout de suite et ne comptent pas comme un échec. Deux échecs **de fond** de suite d'une même porte → suspendre (ligne « suspendu » au journal) et faire un compte rendu court à l'utilisateur.
 
+**Publication** : sans attendre l'utilisateur seulement pour un chantier qu'il a lancé lui-même (`lancé par : utilisateur` en tête du journal) ; un chantier démarré par Claude de lui-même s'arrête au commit local et au compte rendu.
+
 **Seule une action destructive ou hors du projet** (suppression de données ou de branches d'autrui, autre dépôt, services tiers, comptes, dépenses) attend l'accord de l'utilisateur.
 
 ## Changement en cours de route
 
-Une découverte qui change le périmètre → retour à `/cadrer` : `brief.md` mis à jour avec une nouvelle hypothèse `H-n`, seules les stories touchées redécoupées, ligne « repris » au journal.
+Une découverte qui change le périmètre → retour à `/chantier:cadrer` : `brief.md` mis à jour avec une nouvelle hypothèse `H-n`, seules les stories touchées redécoupées, ligne « repris » au journal.
 
 ## Outils de CSM à utiliser (ne pas les contourner)
 

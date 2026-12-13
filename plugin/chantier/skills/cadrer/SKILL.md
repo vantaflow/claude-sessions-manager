@@ -3,7 +3,7 @@ name: cadrer
 description: Étape 1 de la méthode Chantier — transforme un besoin brut (texte, fichier, capture, idée en vrac) en brief.md : problème, pour qui, objectif, périmètre, hypothèses H-n, critères de réussite, propositions d'amélioration. Sans poser de question. À utiliser au début d'un chantier ou quand le périmètre change.
 ---
 
-# /cadrer — brief.md
+# /chantier:cadrer — brief.md
 
 Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpowers, **sans question** (forge).
 
@@ -34,4 +34,4 @@ Sections, dans cet ordre :
 
 ## Fin
 
-Ligne au journal (`cadrer | fait | … | brief.md | durée`), puis enchaîner sur `/concevoir`.
+Ligne au journal (`cadrer | fait | … | brief.md | durée`), puis enchaîner sur `/chantier:concevoir`.

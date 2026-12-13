@@ -169,8 +169,6 @@ function replyLanguage(st) {
   const ui = st.lang && st.lang !== 'auto' ? st.lang : sys ? (sys === 'fr' ? 'fr' : 'en') : '';
   return REPLY_LANGS[ui] || '';
 }
-// Messages d'attente en darija (écrits en lettres latines, comme sur un téléphone), affichés par Claude Code
-// pendant qu'il travaille, suivis de « … »
 // Astuces de CSM sous le message d'attente de Claude Code (réglage csmTips ; réglage spinnerTipsOverride de Claude
 // Code), mêlées à ses propres astuces : ce que CSM sait faire et qu'on ne découvre pas seul
 const CSM_TIPS = {
@@ -208,6 +206,8 @@ const CSM_TIPS = {
   ],
 };
 const CHANTIER_PLUGIN = path.join(__dirname, 'plugin', 'chantier');
+// Messages d'attente en darija (écrits en lettres latines, comme sur un téléphone), affichés par Claude Code
+// pendant qu'il travaille, suivis de « … »
 const DARIJA_VERBS = [
   // Darija spéciale développeur
   "Kan-khemem a sahbi",
@@ -684,14 +684,14 @@ function followName(s) {
 }
 // --name (nom de la session dès le lancement) : seulement si cette version de Claude Code le connaît
 // --chrome (Claude in Chrome) : idem, lu dans la même aide
-let nameFlag = { bin: '', ok: null, chrome: null, ready: null };
+let nameFlag = { bin: '', ok: null, chrome: null, plugin: null, ready: null };
 function checkNameFlag() {
   const bin = claudeBin();
   if (nameFlag.bin === bin && nameFlag.ready) return nameFlag.ready;
-  nameFlag = { bin, ok: null, chrome: null, ready: null };
+  nameFlag = { bin, ok: null, chrome: null, plugin: null, ready: null };
   const cur = nameFlag;
   cur.ready = new Promise(resolve => execFile(bin, [...splitArgs(process.env.CSM_CLAUDE_ARGS || ''), '--help'], { timeout: 8000, windowsHide: true, encoding: 'utf8' },
-    (err, out) => { cur.ok = !err && /(^|\s)--name\b/.test(out || ''); cur.chrome = !err && /(^|\s)--chrome\b/.test(out || ''); resolve(cur.ok); }));
+    (err, out) => { cur.ok = !err && /(^|\s)--name\b/.test(out || ''); cur.chrome = !err && /(^|\s)--chrome\b/.test(out || ''); cur.plugin = !err && /(^|\s)--plugin-dir\b/.test(out || ''); resolve(cur.ok); }));
   return cur.ready;
 }
 
@@ -758,7 +758,11 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     if (nameFlag.chrome) args.push('--chrome');
   }
   // méthode Chantier (plugin fourni avec CSM, plugin/chantier) : chargée à chaque lancement, jamais mémorisée dans s.args
-  if (ctx.getSettings?.().chantier !== false && fs.existsSync(CHANTIER_PLUGIN)) args.push('--plugin-dir', CHANTIER_PLUGIN);
+  // (seulement si ce Claude Code connaît --plugin-dir : un ancien refuserait de démarrer)
+  if (ctx.getSettings?.().chantier !== false && fs.existsSync(CHANTIER_PLUGIN)) {
+    if (nameFlag.bin !== claudeBin()) checkNameFlag();
+    if (nameFlag.plugin) args.push('--plugin-dir', CHANTIER_PLUGIN);
+  }
   args.push(...(ctx.remoteArgs?.(s) || [])); // accès depuis l'app Claude (lib/remote.js)
   args.push(...(ctx.typeArgs?.(s) || [])); // type de session d'une extension : consignes (lib/extensions.js)
   args.push(...(ctx.mcpArgs?.(s) || [])); // recherche dans la mémoire IA (MCP csm-memoire, lib/memai)
