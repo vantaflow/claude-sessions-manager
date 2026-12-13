@@ -424,9 +424,20 @@
     <h2>Skills disponibles</h2>
     <input id="skillQ" aria-label="Chercher un skill" type="search" placeholder="Chercher un skill…" autocomplete="off" spellcheck="false">
     <small id="skillCount" class="hint"></small>
+    <button id="skillNew" title="Créer un skill ou un agent">＋ Créer</button>
     <button id="skillClose" class="icon" title="Fermer">✕</button>
   </div>
-  <p class="hint skIntro">Tous les skills que Claude Code peut lancer dans CSM : les tiens, ceux des plugins activés et ceux du dossier de la session active. <b>Lancer</b> écrit <code>/nom</code> dans la session active : ajoute ta demande puis Entrée. <b>⌨</b> le range sur <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.</p>
+  <p class="hint skIntro">Tous les skills que Claude Code peut lancer dans CSM : les tiens, ceux des plugins activés et ceux du dossier de la session active. <b>Lancer</b> écrit <code>/nom</code> dans la session active (pour un agent : « Utilise l'agent… ») : ajoute ta demande puis Entrée. <b>＋ Créer</b> ajoute un skill ou un agent. <b>⌨</b> le range sur <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.</p>
+  <div id="skillForm" class="skForm" hidden>
+    <div class="skRow">
+      <label>Type <select id="skKind"><option value="skill">Skill (/nom)</option><option value="agent">Agent (sous-agent)</option></select></label>
+      <label>Où <select id="skScope"><option value="user">Personnel (toutes les sessions)</option><option value="project">Dossier de la session active</option></select></label>
+      <label>Nom <input id="skName" placeholder="mon-skill" autocomplete="off" spellcheck="false" maxlength="63"></label>
+    </div>
+    <label>Description <small class="hint">(quand l'utiliser : Claude s'en sert pour le choisir)</small><input id="skDesc" maxlength="300" autocomplete="off"></label>
+    <label>Consignes <small class="hint">(Markdown)</small><textarea id="skBody" rows="8" spellcheck="false"></textarea></label>
+    <div class="skRow"><span id="skErr" class="err"></span><span class="grow"></span><button id="skCancel" type="button">Annuler</button><button id="skSave" type="button" class="primary">Enregistrer</button></div>
+  </div>
   <ul id="skillList" class="prompts skills"></ul>
 </dialog>
 

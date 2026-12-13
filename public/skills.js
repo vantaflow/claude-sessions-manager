@@ -19,6 +19,7 @@
   // Écrit la commande dans la saisie de la session active, sans valider.
   function useSkill(cmd) {
     const tt = terms.get(active);
+    if (cmd.startsWith('@')) cmd = `${t('Utilise l’agent')} ${cmd.slice(1)} ${t('pour :')}`; // agent : demande en clair
     if (!tt) { toast(t('Ouvre ou sélectionne une session pour y lancer un skill'), true); return; }
     if ($('#dlgSkills').open) $('#dlgSkills').close();
     tt.term.paste(cmd + ' ');
@@ -53,7 +54,7 @@
     for (const x of shown.filter(x => x.source === 'project')) add(`${t('Dossier de la session active')}${s ? ' · ' + s.name : ''}`, x);
     const item = x => {
       const k = slotOf(x.command);
-      return `<li data-c="${esc(x.command)}"><div class="pmeta"><span class="skName">${esc(x.command)}${x.kind === 'command' ? ` <span class="skKind">${t('commande')}</span>` : ''}${x.args ? ` <small>${esc(x.args)}</small>` : ''}</span>
+      return `<li data-c="${esc(x.command)}"><div class="pmeta"><span class="skName">${esc(x.command)}${x.kind === 'command' || x.kind === 'agent' ? ` <span class="skKind">${t(x.kind === 'agent' ? 'agent' : 'commande')}</span>` : ''}${x.args ? ` <small>${esc(x.args)}</small>` : ''}</span>
         <span class="acts"><button data-a="key" class="${k ? 'on' : ''}" title="${k ? t('Retirer le raccourci') : t('Donner un raccourci Ctrl+Maj+1…9')}">${k ? `⌨ ${k}` : '⌨'}</button><button data-a="use" title="${t('Écrire la commande dans la saisie de la session active')}">${t('Lancer')}</button></span></div>
         <div class="ptext">${esc(x.description || t('(sans description)'))}</div></li>`;
     };
@@ -70,19 +71,40 @@
       li.querySelector('[data-a=key]').onclick = () => { setSlot(c); render(); };
     });
     ul.querySelectorAll('[data-f]').forEach(b => { b.onclick = () => useSkill(b.dataset.f); });
-    const nCmd = list.filter(x => x.kind === 'command').length;
-    $('#skillCount').textContent = `${list.length - nCmd} ${t('skill(s)')}${nCmd ? ` · ${nCmd} ${t('commande(s)')}` : ''}`;
+    const nCmd = list.filter(x => x.kind === 'command').length, nAg = list.filter(x => x.kind === 'agent').length;
+    $('#skillCount').textContent = `${list.length - nCmd - nAg} ${t('skill(s)')}${nCmd ? ` · ${nCmd} ${t('commande(s)')}` : ''}${nAg ? ` · ${nAg} ${t('agent(s)')}` : ''}`;
   }
 
   F.openSkills = async () => {
     const d = $('#dlgSkills');
     if (d.open) { d.close(); return; }
-    q = ''; $('#skillQ').value = '';
+    q = ''; $('#skillQ').value = ''; showForm(false);
     $('#skillList').innerHTML = `<li class="hint">${t('Chargement…')}</li>`;
     d.showModal(); $('#skillQ').focus();
     try { list = await skillsFor(active); } catch (e) { $('#skillList').innerHTML = `<li class="err">${esc(e.message)}</li>`; return; }
     render();
   };
+  // création d'un skill ou d'un agent (POST /api/skills, lib/skills.js) : formulaire dans la fenêtre
+  function showForm(on) {
+    $('#skillForm').hidden = !on; $('#skErr').textContent = '';
+    if (!on) return;
+    for (const id of ['#skName', '#skDesc', '#skBody']) $(id).value = '';
+    $('#skScope').querySelector('[value=project]').disabled = !sessions.get(active);
+    $('#skName').focus();
+  }
+  async function saveForm() {
+    const b = { kind: $('#skKind').value, scope: $('#skScope').value, session: active, name: $('#skName').value.trim(), description: $('#skDesc').value, body: $('#skBody').value };
+    $('#skSave').disabled = true; $('#skErr').textContent = '';
+    try {
+      const r = await api('POST', '/api/skills', b);
+      showForm(false); toast(`${r.command} ${t('créé')}`);
+      list = await skillsFor(active); render();
+    } catch (e) { $('#skErr').textContent = t(String(e.message || e)); }
+    finally { $('#skSave').disabled = false; }
+  }
+  $('#skillNew').onclick = () => showForm($('#skillForm').hidden);
+  $('#skCancel').onclick = () => showForm(false);
+  $('#skSave').onclick = () => saveForm();
   $('#skillQ').oninput = e => { q = e.target.value; render(); };
   $('#skillClose').onclick = () => $('#dlgSkills').close();
   $('#btnSkills').onclick = () => F.openSkills();
