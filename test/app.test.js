@@ -1694,6 +1694,13 @@ async function panelReady(id, tab, selector) {
     throw new Error(`${e.message}\nattendu : ${selector}\nétat : ${JSON.stringify(state)}\ngit : ${JSON.stringify(git)}`);
   }
 }
+// attente avec diagnostic (CI) : texte du panneau joint à l'erreur
+async function waitPanel(fn, arg, what) {
+  try { await win.waitForFunction(fn, arg, { timeout: 60000 }); } catch (e) {
+    const txt = await win.evaluate(() => ({ text: (document.querySelector('#tab-changes')?.innerText || '').slice(0, 600), cmd: document.querySelector('#tsCommand')?.value })).catch(err => ({ err: err.message }));
+    throw new Error(`${e.message}\nattendu : ${what}\npanneau : ${JSON.stringify(txt)}`);
+  }
+}
 const press = sel => win.evaluate(s => document.querySelector(s).click(), sel); // bouton déclenché sans attendre la stabilité de l'animation
 
 test('Modifications : onglets Historique (graphe) et Branches, détail d’un commit, bascule de branche', async () => {
@@ -1782,11 +1789,11 @@ test('Modifications : onglet Tests (commande reconnue, échec, envoi possible)',
     await win.waitForFunction(id => sessions.has(id), sid);
     await panelReady(sid, 'changes', '#tab-changes .gitTabs [data-view=tests]');
     await press('#tab-changes .gitTabs [data-view=tests]');
-    await win.waitForFunction(() => document.querySelector('#tsCommand')?.value === 'npm test', null, { timeout: 30000 }); // commande reconnue
+    await waitPanel(() => document.querySelector('#tsCommand')?.value === 'npm test', null, 'commande reconnue « npm test »');
     // lancée : une commande node directe (npm, lent à démarrer sur les machines de la CI, est testé côté serveur)
     await win.fill('#tsCommand', 'node -e "console.log(\'1 test en échec\'); process.exit(1)"');
     await press('#tab-changes [data-ts=run]');
-    await win.waitForFunction(() => /1 test en échec/.test(document.querySelector('#tab-changes .tsOut')?.textContent || '') && !!document.querySelector('#tab-changes .tsKo'), null, { timeout: 60000 });
+    await waitPanel(() => /1 test en échec/.test(document.querySelector('#tab-changes .tsOut')?.textContent || '') && !!document.querySelector('#tab-changes .tsKo'), null, 'échec affiché');
     assert.ok(await win.$('#tab-changes [data-ts=send]'), 'bouton Corriger');
     if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
   } finally {
