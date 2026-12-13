@@ -14,3 +14,5 @@ lancé par : utilisateur
 | 2026-12-13 | realiser S-04 | fait | fenêtre Skills : « ＋ Créer » (formulaire, erreur gardée), agents listés et « Utilise l’agent … pour : » ; course corrigée dans le test palette @ | node --test test/app.test.js : pass 79 fail 0 | 30 min |
 | 2026-12-13 | realiser S-05 | fait | CHANGELOG 3.115.0, README (puce + section), site, guide, traductions | npm run guide : 22 sections | 10 min |
 | 2026-12-13 | verifier | en cours | relecture du vérificateur : 1 bloquant (en-tête « autre machine » forgeable) + 5 importants corrigés (clé du relais en mémoire, pr réservé à l’utilisateur, Azure sans push, publier vérifie le propriétaire, noms de machine avec espaces) + mineurs | node --test (tests touchés) : pass 11 fail 0 | 40 min |
+| 2026-12-13 | verifier | fait | suites complètes après corrections | node --test serveur : pass 281 fail 0 ; app : pass 80 fail 0 | 30 min |
+| 2026-12-13 | livrer | fait | version 3.115.0, tag v3.115.0, poussée sur main et feat/native | git tag v3.115.0 | 5 min |
