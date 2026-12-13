@@ -4019,6 +4019,30 @@ test('revenir avant une demande : copie des fichiers à l’envoi, retour (cré�
   await waitFor(() => !g('for-each-ref', 'refs/csm/').trim() || null, 5000, 'copies retirées avec la session');
 });
 
+test('Skills et agents de CSM : plugin csm chargé avec Chantier, coupé seul par son réglage ; ligne de contexte', async () => {
+  const argsOf = async id => {
+    const a = await idle(id);
+    const f = [fs.realpathSync(WORK), WORK].map(w => path.join(HOME, '.claude', 'projects', w.replace(/[^a-zA-Z0-9]/g, '-'), `${a.claudeSessionId}.args.json`)).find(x => fs.existsSync(x));
+    return JSON.parse(fs.readFileSync(f, 'utf8'));
+  };
+  const chantier = path.join(ROOT, 'plugin', 'chantier'), csm = path.join(ROOT, 'plugin', 'csm');
+  const meta = JSON.parse(fs.readFileSync(path.join(csm, '.claude-plugin', 'plugin.json'), 'utf8'));
+  assert.equal(meta.name, 'csm');
+  const dirsOf = args => args.flatMap((a, k) => (a === '--plugin-dir' ? [path.resolve(args[k + 1])] : []));
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'outils-on' });
+  try {
+    assert.deepEqual(dirsOf(await argsOf(A.id)), [chantier, csm]);
+    assert.ok(!/plugin-dir/.test((await session(A.id)).args || ''), 'jamais mémorisé');
+    assert.match((await api('POST', '/api/hook', { csm: A.id, event: 'start', data: { source: 'startup' } })).context || '', /Skills et agents de CSM.*\/csm:relire/);
+  } finally { await api('DELETE', `/api/sessions/${A.id}`); }
+  await api('PUT', '/api/settings', { csmTools: false });
+  const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'outils-off' });
+  try {
+    assert.deepEqual(dirsOf(await argsOf(B.id)), [chantier], 'Chantier gardé, csm retiré');
+    assert.doesNotMatch((await api('POST', '/api/hook', { csm: B.id, event: 'start', data: { source: 'startup' } })).context || '', /Skills et agents de CSM/);
+  } finally { await api('DELETE', `/api/sessions/${B.id}`); await api('PUT', '/api/settings', { csmTools: true }); }
+});
+
 test('Chantier : plugin chargé dans chaque session (réglage actif), absent réglage coupé, jamais mémorisé ; ligne de contexte ; livré avec l’app', async () => {
   const argsOf = async id => {
     const a = await idle(id);
@@ -4040,7 +4064,7 @@ test('Chantier : plugin chargé dans chaque session (réglage actif), absent ré
   await api('PUT', '/api/settings', { chantier: false });
   const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'chantier-off' });
   try {
-    assert.ok(!(await argsOf(B.id)).includes('--plugin-dir'), 'réglage coupé : rien de chargé');
+    assert.ok(!(await argsOf(B.id)).some(a => path.resolve(a) === dir), 'réglage coupé : Chantier non chargé');
     assert.doesNotMatch((await api('POST', '/api/hook', { csm: B.id, event: 'start', data: { source: 'startup' } })).context || '', /méthode Chantier/, 'pas de ligne de contexte');
   }
   finally { await api('DELETE', `/api/sessions/${B.id}`); await api('PUT', '/api/settings', { chantier: true }); }

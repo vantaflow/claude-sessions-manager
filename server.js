@@ -206,6 +206,7 @@ const CSM_TIPS = {
   ],
 };
 const CHANTIER_PLUGIN = path.join(__dirname, 'plugin', 'chantier');
+const CSM_PLUGIN = path.join(__dirname, 'plugin', 'csm'); // skills et agents de CSM (/csm:relire…)
 // Messages d'attente en darija (écrits en lettres latines, comme sur un téléphone), affichés par Claude Code
 // pendant qu'il travaille, suivis de « … »
 const DARIJA_VERBS = [
@@ -762,6 +763,11 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   if (ctx.getSettings?.().chantier !== false && fs.existsSync(CHANTIER_PLUGIN)) {
     if (nameFlag.bin !== claudeBin()) checkNameFlag();
     if (nameFlag.plugin) args.push('--plugin-dir', CHANTIER_PLUGIN);
+  }
+  // skills et agents de CSM (plugin/csm) : même chargement, réglage à part (csmTools)
+  if (ctx.getSettings?.().csmTools !== false && fs.existsSync(CSM_PLUGIN)) {
+    if (nameFlag.bin !== claudeBin()) checkNameFlag();
+    if (nameFlag.plugin) args.push('--plugin-dir', CSM_PLUGIN);
   }
   args.push(...(ctx.remoteArgs?.(s) || [])); // accès depuis l'app Claude (lib/remote.js)
   args.push(...(ctx.typeArgs?.(s) || [])); // type de session d'une extension : consignes (lib/extensions.js)
