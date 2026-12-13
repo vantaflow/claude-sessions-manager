@@ -26,7 +26,7 @@ function send() {
     // SessionStart : le serveur renvoie la mémoire des sessions précédentes, donnée à Claude comme contexte
     let out = '';
     res.setEncoding('utf8');
-    res.on('data', c => { if (event === 'start' || event === 'idle' || event === 'guard') out += c; });
+    res.on('data', c => { if (event === 'start' || event === 'idle' || event === 'guard' || event === 'working') out += c; });
     res.on('end', () => {
       try { const text = output(event, JSON.parse(out || '{}')); if (text) process.stdout.write(text); } catch { }
       process.exit(0);

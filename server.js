@@ -1427,7 +1427,12 @@ const server = http.createServer(async (req, res) => {
       }
       else if (event === 'end') emit('end', s);
       else if (event === 'quota') { emit('quota', s, data || {}); return json(res, 200, {}); } // barre d'état : quotas (lib/queue.js)
-      else if (event === 'working') { setStatus(s, 'working', data && data.tool_name ? data.tool_name : ''); emit('working', s, data || {}); }
+      else if (event === 'working') {
+        setStatus(s, 'working', data && data.tool_name ? data.tool_name : ''); emit('working', s, data || {});
+        // une autre session ouverte vient d'écrire ce fichier : Claude Code demande avant d'écrire (lib/conflicts.js)
+        const clash = data?.tool_input?.file_path ? ctx.fileWrite?.(s, data.tool_input.file_path) : null;
+        if (clash) hookOut = clash;
+      }
       // « Claude is waiting for your input » : simple rappel de Claude Code après ~1 min d'inactivité (idle_prompt),
       // pas une question. La session reste prête ; seules les vraies demandes (autorisation…) la font attendre.
       else if (event === 'attention' && (data?.notification_type === 'idle_prompt' || /waiting for your input/i.test(data?.message || ''))) {
@@ -1767,7 +1772,7 @@ ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle
 ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
 ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
-for (const mod of ['csmcontext', 'lock', 'master', 'git', 'checkpoints', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait']) {
+for (const mod of ['csmcontext', 'lock', 'master', 'git', 'checkpoints', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'conflicts', 'tokenopt-remove', 'sleep', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
   // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log

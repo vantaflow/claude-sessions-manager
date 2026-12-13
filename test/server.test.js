@@ -484,6 +484,29 @@ test('outils de dev fournis avec CSM : le bon programme publié est choisi pour 
     hyperfine: 'hyperfine-v2.0.0-x86_64-pc-windows-msvc.zip', delta: 'delta-0.23.0-x86_64-pc-windows-msvc.zip', just: 'just-1.59.0-x86_64-pc-windows-msvc.zip', typos: 'typos-v1.53.0-x86_64-pc-windows-msvc.zip' });
 });
 
+test('deux sessions sur le même fichier : la seconde demande avant d’écrire (une fois), pas pour son propre travail', async () => {
+  const dir = path.join(TMP, 'meme-fichier'); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'app.js'), 'x');
+  const A = await api('POST', '/api/sessions', { cwd: dir, name: 'premiere' });
+  const B = await api('POST', '/api/sessions', { cwd: dir, name: 'seconde' });
+  const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+  const write = async (id, file) => (await req('POST', '/api/hook', { csm: id, event: 'working', data: { tool_name: 'Edit', tool_input: { file_path: file } } }, { headers: { 'X-CSM-Token': hook } })).body || {};
+  try {
+    await idle(A.id); await idle(B.id);
+    assert.deepEqual(await write(A.id, path.join(dir, 'app.js')), {}, 'premier à écrire : rien');
+    assert.deepEqual(await write(A.id, 'app.js'), {}, 'son propre fichier (chemin relatif) : rien');
+    const r = await write(B.id, path.join(dir, 'app.js'));
+    assert.equal(r.decision, 'ask');
+    assert.match(r.reason, /« premiere » a aussi modifié app\.js/);
+    assert.deepEqual(await write(B.id, path.join(dir, 'app.js')), {}, 'déjà demandé : plus de question');
+    assert.deepEqual(await write(B.id, path.join(dir, 'autre.js')), {}, 'autre fichier : rien');
+    // sortie du hook attendue par Claude Code
+    const { output } = require('../lib/hookdata');
+    assert.deepEqual(JSON.parse(output('working', r)).hookSpecificOutput, { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: r.reason });
+    assert.equal(output('working', {}), '');
+  } finally { await api('DELETE', `/api/sessions/${A.id}`); await api('DELETE', `/api/sessions/${B.id}`); }
+});
+
 test('coffre : valeur sur plusieurs lignes refusée', async () => {
   assert.equal((await req('POST', '/api/vault', { name: 'MULTI', kind: 'secret', value: 'a\nb', targets: {} })).status, 400);
 });
