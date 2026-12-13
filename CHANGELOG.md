@@ -2,12 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.111.0] — 2026-12-13
+## [3.112.0] — 2026-12-13
+Reprend les 3.110.0 et 3.111.0, non publiées (un test de « Revenir avant cette demande » échouait sur les machines Windows de GitHub, où git convertit les fins de ligne : il ne dépend plus de ce réglage).
 ### Ajouté
+- Relecture avant commit (panneau Modifications, bouton « Relire ») : Claude (sonnet) relit le diff de la session, fichiers nouveaux compris, sans outils ni rien modifier ; remarques classées (bloquant, important, mineur) avec fichier, ligne et correction proposée, repérées sous la ligne dans le diff ; « Corriger » les envoie à la session (dans sa file si elle travaille).
 - Deux sessions sur le même fichier : quand une session va écrire un fichier qu'une autre session encore ouverte a modifié dans les 2 dernières heures, Claude Code demande avant d'écrire (avec la raison : nom de l'autre session, quand), une fois par session et par fichier ; l'interface prévient sur les deux sessions. Rien n'est bloqué sans toi ; un worktree par session évite le cas.
 - Fiche du projet en tête de l'onglet Mémoire : le `CLAUDE.md` du projet (racine du dépôt git), affiché en Markdown et modifiable sur place (fins de ligne du fichier gardées, 256 Ko au plus), avec les décisions et les choses à faire du dossier retenues par la mémoire IA (toutes sessions, toutes machines).
 
-## [3.110.0] — 2026-12-12
+## [3.110.0] — 2026-12-12 (non publiée)
 ### Ajouté
 - Méthode **Chantier** fournie avec CSM (plugin chargé dans chaque session, réglage `chantier`) : `/chantier <besoin>` enchaîne cadrer, concevoir, découper, réaliser, vérifier, livrer, avec des portes automatiques entre les étapes (second avis de Mistral, liste de contrôle, tests) et des documents dans `docs/chantiers/<nom>/` (brief, conception avec débat, stories BMAD, plans, journal à preuves). 4 rôles : concepteur, développeur, vérificateur, Mistral. Réunit les rôles de BMAD, la discipline de Superpowers et les outils de CSM ; remplace forge et livrer. Exemple complet : `docs/chantiers/chantier/`.
 - Astuce de CSM et ligne du contexte de session pour la méthode Chantier.
