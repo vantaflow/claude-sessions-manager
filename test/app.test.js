@@ -1727,6 +1727,7 @@ test('Modifications : relecture avant commit (remarques, repère dans le diff)',
     await win.waitForFunction(() => /division par zéro/.test(document.querySelector('#reviewBox .rvList')?.textContent || ''), null, { timeout: 30000 });
     await win.click('#reviewBox .rvList li');
     await win.waitForFunction(() => /division par zéro/.test(document.querySelector('#diffView .dnote')?.textContent || ''));
+    assert.match(await win.textContent('#reviewBox .rvList'), /calc\.js:1.*division par zéro/s);
     if (process.env.CSM_SHOT) await win.locator('#panel').screenshot({ path: process.env.CSM_SHOT });
   } finally { await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { }); }
 });
