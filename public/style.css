@@ -968,6 +968,7 @@ button.coBadge { cursor: pointer; color: var(--work); border-color: color-mix(in
 .setCard > label.check > span b { font-weight: 600; }
 .setCard > p.hint { padding: 0 16px 11px; margin-top: -6px; font-size: 12px; color: var(--dim); }
 .setCard > p.hint:empty { display: none; }
+.setCard > .acts { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 16px 14px; }
 .setCard > label[data-sub] + p.hint { padding-left: 34px; }
 /* cases à cocher des réglages : interrupteurs, à droite */
 #dlgSettings label.check { display: flex; align-items: center; gap: 12px; }
