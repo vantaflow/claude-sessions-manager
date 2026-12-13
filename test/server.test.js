@@ -514,6 +514,21 @@ test('tests du projet : commande reconnue, échec puis réussite, commande chois
   } finally { await api('DELETE', `/api/sessions/${S.id}`); }
 });
 
+test('tableau des sessions : état, modifications du dépôt (fichiers, lignes), dernier résultat des tests', async () => {
+  const repo = path.join(TMP, 'repo-tableau'); fs.mkdirSync(repo);
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(repo, 'a.txt'), 'un\n'); g('add', '.'); g('commit', '-qm', 'init');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'un\ndeux\ntrois\n'); fs.writeFileSync(path.join(repo, 'b.txt'), 'nouveau\n');
+  const S = await api('POST', '/api/sessions', { cwd: repo, name: 'tableau' });
+  try {
+    await idle(S.id);
+    const card = (await api('GET', '/api/board')).find(x => x.id === S.id);
+    assert.equal(card.name, 'tableau'); assert.equal(card.alive, true);
+    assert.deepEqual({ ...card.git, repo: undefined }, { branch: 'main', files: 2, add: 2, del: 0, repo: undefined });
+    assert.equal(card.tests, null);
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+});
+
 test('aperçu : adresses locales repérées dans la sortie (codes de couleur, port de CSM ignoré), joignables ou non', async () => {
   const { urlsIn } = require('../lib/preview');
   assert.deepEqual(urlsIn('  ➜  Local:   \x1b[36mhttp://localhost:\x1b[1m5173\x1b[22m/\x1b[39m', 7890), [{ port: 5173, url: 'http://localhost:5173/' }]);
