@@ -10,3 +10,4 @@ lancé par : utilisateur
 | 2026-12-13 | decouper | fait | 5 stories (11 points) ; porte du vérificateur passée, écarts de forme corrigés | stories/S-01…S-05 ; « PORTE : PASSÉE » | 10 min |
 | 2026-12-13 | realiser S-01 | fait | plugin csm chargé (2e --plugin-dir), réglage csmTools, ligne de contexte, case dans Réglages | node --test « Skills et agents de CSM|Chantier : plugin|réglages » : pass 11 fail 0 | 15 min |
 | 2026-12-13 | realiser S-02 | fait | 8 skills + 4 agents (Bash seulement pour testeur), en-têtes YAML entre guillemets ; /api/skills liste aussi les plugins livrés (chantier, csm) | node --test : pass 5 fail 0 ; claude plugin validate plugin/csm : « Validation passed » | 25 min |
+| 2026-12-13 | realiser S-03 | fait | POST /api/skills (skill/agent, perso/dossier, 400/409, refus à distance), agents listés (@nom, @plugin:nom) | node --test « création d’un skill|Skills et agents de CSM|skills » : pass 6 fail 0 | 15 min |

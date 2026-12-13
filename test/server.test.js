@@ -4019,6 +4019,38 @@ test('revenir avant une demande : copie des fichiers à l’envoi, retour (cré�
   await waitFor(() => !g('for-each-ref', 'refs/csm/').trim() || null, 5000, 'copies retirées avec la session');
 });
 
+test('Skills : création d’un skill ou d’un agent (personnel ou du dossier), refus et agents listés', async () => {
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'creer-skill' });
+  const userSkill = path.join(HOME, '.claude', 'skills', 'essai-cree', 'SKILL.md'), userAgent = path.join(HOME, '.claude', 'agents', 'agent-cree.md');
+  const projSkill = path.join(WORK, '.claude', 'skills', 'essai-projet', 'SKILL.md');
+  try {
+    const r = await api('POST', '/api/skills', { kind: 'skill', scope: 'user', name: 'essai-cree', description: 'Dit "bonjour" : test\nsur deux lignes', body: '# Essai\nDis bonjour.' });
+    assert.equal(r.command, '/essai-cree');
+    const { frontmatter } = require('../lib/skills');
+    const fm = frontmatter(fs.readFileSync(userSkill, 'utf8'));
+    assert.equal(fm.name, 'essai-cree'); assert.equal(fm.description, 'Dit "bonjour" : test sur deux lignes');
+    assert.match(fs.readFileSync(userSkill, 'utf8'), /Dis bonjour\./);
+    assert.equal((await api('POST', '/api/skills', { kind: 'agent', scope: 'user', name: 'agent-cree', description: 'Un agent', body: 'Tu aides.' })).command, '@agent-cree');
+    assert.match(fs.readFileSync(userAgent, 'utf8'), /^---\nname: agent-cree\n/);
+    await api('POST', '/api/skills', { kind: 'skill', scope: 'project', session: S.id, name: 'essai-projet', description: 'Du dossier', body: 'x' });
+    assert.ok(fs.existsSync(projSkill));
+    // refus
+    for (const [b, code] of [[{ name: 'Majuscule' }, 400], [{ name: '../x' }, 400], [{ name: 'a'.repeat(64) }, 400], [{ name: 'ok', body: 'x'.repeat(65 * 1024) }, 400],
+      [{ name: 'ok', kind: 'autre' }, 400], [{ name: 'ok', scope: 'project', session: 'inconnue' }, 400], [{ name: 'ok', description: '' }, 400], [{ name: 'essai-cree' }, 409]])
+      assert.equal((await req('POST', '/api/skills', { kind: 'skill', scope: 'user', description: 'd', body: 'b', ...b })).status, code, JSON.stringify(b).slice(0, 60));
+    assert.match(fs.readFileSync(userSkill, 'utf8'), /Dis bonjour\./, '409 : rien d’écrasé');
+    assert.equal((await req('POST', '/api/skills', { kind: 'skill', scope: 'user', name: 'distant', description: 'd', body: 'b' }, { headers: { 'x-csm-remote': '1' } })).status, 403, 'pilotage à distance refusé');
+    // liste : skills et agents
+    const list = await api('GET', `/api/skills?session=${S.id}`);
+    const by = c => list.find(x => x.command === c);
+    assert.equal(by('/essai-cree')?.kind, 'skill'); assert.equal(by('/essai-projet')?.source, 'project');
+    assert.equal(by('@agent-cree')?.kind, 'agent'); assert.equal(by('@csm:relecteur')?.kind, 'agent');
+  } finally {
+    await api('DELETE', `/api/sessions/${S.id}`);
+    for (const f of [path.dirname(userSkill), userAgent, path.join(WORK, '.claude', 'skills')]) fs.rmSync(f, { recursive: true, force: true });
+  }
+});
+
 test('Skills et agents de CSM : en-têtes et règles des 8 skills et 4 agents ; listés par /api/skills', async () => {
   const { frontmatter } = require('../lib/skills');
   const dir = path.join(ROOT, 'plugin', 'csm');
