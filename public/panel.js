@@ -610,6 +610,7 @@ ${c.h.slice(0, 10)}">
   let cardOpen = LS.get('csm.cardOpen', true);
   function renderCard(box, c, id) {
     if (!box) return;
+    box.dataset.sid = id;
     const item = o => `<li><span class="mt">${esc(o.title)}</span>${o.body ? ` — ${esc(o.body)}` : ''}${o.session ? `<small>« ${esc(o.session)} »</small>` : ''}</li>`;
     box.classList.toggle('open', cardOpen);
     box.innerHTML = `<header><b>📋 ${t('Fiche du projet')}</b><small title="${esc(c.file)}">CLAUDE.md</small><span class="spacer"></span>
@@ -666,11 +667,14 @@ ${c.h.slice(0, 10)}">
           ${obsHtml(e.obs)}
         </div></section>`;
     };
+    // fiche du projet en cours de modification : gardée telle quelle (sinon l'actualisation efface la saisie)
+    const editing = $('#pcard')?.querySelector('textarea.pedit') && $('#pcard').dataset.sid === id ? $('#pcard') : null;
     el.innerHTML = `<section class="pcard" id="pcard"></section><div class="memHead"><small class="hint">${esc(state)}</small>${cid ? `<button type="button" data-a="now" title="${t('Analyse tout de suite la partie de la conversation pas encore analysée')}">${t('Analyser maintenant')}</button>` : ''}</div>
       ${d?.topics.length ? (d.topics.length > 1 ? `<h3>${d.topics.length} ${t('sujets dans cette session')}</h3>` : '') + d.topics.map(topic).join('') : ''}
       ${d?.others.length ? `<h3>${t('Dans ce dossier')}</h3><ul class="mothers">${d.others.map(o => `<li><b>${esc(o.title)}</b><small>${esc(fmt(o.updated))}${o.machine ? ' · ' + esc(o.machine) : ''}</small><p>${esc(o.state)}</p>${o.next && o.next !== 'rien' ? `<p class="mnext">${t('Ensuite')} : ${esc(o.next)}</p>` : ''}</li>`).join('')}</ul>` : ''}
       <p class="hint">${t('Corriger ou oublier une fiche : Réglages › Mémoire.')}</p>`;
-    if (card) renderCard($('#pcard'), card, id); else $('#pcard')?.remove();
+    if (editing) $('#pcard').replaceWith(editing);
+    else if (card) renderCard($('#pcard'), card, id); else $('#pcard')?.remove();
     el.querySelectorAll('.mtopic header').forEach(h => { h.onclick = () => { const sec = h.parentElement; topicOpen.set(sec.dataset.id, sec.classList.toggle('open')); }; });
     el.querySelector('[data-a=now]')?.addEventListener('click', async () => {
       try { await api('POST', `/api/memory/ai/analyze/${cid}`); toast(t('Analyse demandée')); } catch (err) { toast(err.message, true); }
