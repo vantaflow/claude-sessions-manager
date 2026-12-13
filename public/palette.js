@@ -154,20 +154,41 @@
   const SECTIONS = [['session', 'Sessions', 15], ['action', 'Actions', 20], ['prompt', 'Prompts', 10], ['skill', 'Skills', 10], ['template', 'Modèles', 8], ['history', 'Conversations', 10]];
   // « >>MACHINE[/session] texte » : saisie directe vers une autre machine de l'espace de synchro (POST /api/peers/user,
   // lib/peers.js). Sans session : l'équivalent de la session active là-bas. Remis comme si tu l'avais tapé sur place.
-  let peerMachines = null;
+  let peerMachines = null; // promesse de la liste (une seule requête à la fois, gardée 1 min)
+  const machinesList = () => {
+    if (!peerMachines) {
+      peerMachines = api('GET', '/api/remote/machines').then(l => l.filter(m => m.peers), () => []);
+      setTimeout(() => { peerMachines = null; }, 60e3);
+    }
+    return peerMachines;
+  };
+  // nom de machine : le plus long nom connu qui commence la saisie (les noms peuvent contenir des espaces) ;
+  // session facultative : « /nom » ou « /"nom avec espaces" »
+  function parseTarget(rest, list) {
+    const low = rest.toLowerCase();
+    const hit = list.filter(x => low.startsWith(x.name.toLowerCase()) && /^(\s|\/|$)/.test(rest.slice(x.name.length)))
+      .sort((a, b) => b.name.length - a.name.length)[0];
+    if (!hit) return { hit: null };
+    let after = rest.slice(hit.name.length), session = '';
+    const q = /^\/"([^"]+)"/.exec(after) || /^\/(\S+)/.exec(after);
+    if (q) { session = q[1]; after = after.slice(q[0].length); }
+    return { hit, session, text: after.trim() };
+  }
   async function machinesItems(raw) {
-    if (!peerMachines) { try { peerMachines = (await api('GET', '/api/remote/machines')).filter(m => m.peers); } catch { peerMachines = []; } setTimeout(() => { peerMachines = null; }, 60e3); }
-    const m = /^>>\s*([^\s/]*)(?:\/(\S+))?\s*([\s\S]*)$/.exec(raw);
-    const name = m?.[1] || '', session = m?.[2] || '', text = (m?.[3] || '').trim();
+    const list = await machinesList();
+    const rest = raw.slice(2).trimStart();
     const head = { head: t('Envoyer à une autre machine'), sec: 'machine' };
-    const hit = peerMachines.find(x => x.name.toLowerCase() === name.toLowerCase());
+    const { hit, session, text } = parseTarget(rest, list);
     if (hit && text) {
-      const where = session ? `${hit.name} › ${session}` : `${hit.name} › ${t('équivalent de')} ${sessions.get(active)?.name || '?'}`;
+      const s = sessions.get(active);
+      if (!session && !s?.syncId) return [head, { sec: 'machine', icon: 'send', label: t('Session active non synchronisée : préciser la session'), sub: `>>${hit.name}/"${t('nom de la session')}" ${text.slice(0, 60)}`, q: '', keep: raw }];
+      const where = session ? `${hit.name} › ${session}` : `${hit.name} › ${t('équivalent de')} ${s.name}`;
       return [head, { sec: 'machine', icon: 'send', label: `${t('Envoyer à')} ${where}`, sub: text.slice(0, 120), q: '', run: () => sendToMachine(hit.name, session, text) }];
     }
-    const list = peerMachines.filter(x => x.name.toLowerCase().startsWith(name.toLowerCase()))
+    const word = rest.toLowerCase();
+    const cands = list.filter(x => x.name.toLowerCase().startsWith(word) || word.startsWith(x.name.toLowerCase()))
       .map(x => ({ sec: 'machine', icon: 'send', label: `>>${x.name}`, sub: t('écris ta demande après le nom (ex. >>MACHINE éteins le PC)'), q: '', keep: `>>${x.name} ` }));
-    return list.length ? [head, ...list] : [head, { sec: 'machine', icon: 'send', label: t('Aucune machine de ton espace ne reçoit les demandes'), sub: t('Réglages › Sessions : sessions des autres machines'), q: '', keep: raw }];
+    return cands.length ? [head, ...cands] : [head, { sec: 'machine', icon: 'send', label: t('Aucune machine de ton espace ne reçoit les demandes'), sub: t('Réglages › Sessions : sessions des autres machines'), q: '', keep: raw }];
   }
   async function sendToMachine(machine, session, message) {
     try {
@@ -198,7 +219,10 @@
   }
   const selectable = () => items.map((x, i) => (x.head ? -1 : i)).filter(i => i >= 0);
   async function renderPalette() {
-    items = await build($('#palInput').value.trimStart());
+    const asked = $('#palInput').value;
+    const got = await build(asked.trimStart());
+    if ($('#palInput').value !== asked) return; // saisie changée pendant le calcul : le rendu suivant l'emporte
+    items = got;
     const ok = selectable();
     if (!ok.includes(sel)) sel = ok.find(i => i >= sel) ?? ok[ok.length - 1] ?? 0;
     const ul = $('#palList'); ul.textContent = '';
@@ -229,7 +253,7 @@
   }
   function run(i, pane) {
     const x = items[i]; if (!x || x.head) return;
-    if (x.keep != null) { $('#palInput').value = x.keep; $('#palInput').focus(); renderPalette(); return; } // complète la saisie
+    if (x.keep != null) { $('#palInput').value = x.keep; $('#palInput').focus(); renderPalette().catch(() => { }); return; } // complète la saisie
     $('#dlgPalette').close();
     const ix = RECENT.indexOf(x.label); if (ix >= 0) RECENT.splice(ix, 1);
     RECENT.unshift(x.label); RECENT.length = Math.min(RECENT.length, 20); LS.set('csm.recent', RECENT);

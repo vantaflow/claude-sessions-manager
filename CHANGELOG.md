@@ -3,6 +3,8 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [3.115.0] — 2026-12-13
+### Sécurité
+- Une requête marquée « autre machine » doit porter la clé du relais du pilotage à distance (en mémoire du serveur seulement) : une session ne peut plus se faire passer pour une autre machine.
 ### Ajouté
 - Skills et agents de CSM, chargés dans chaque session (plugin `csm` livré avec l'app, réglage « Skills et agents de CSM » dans Réglages › Claude) : `/csm:relire` (relecture avant commit), `/csm:commit` (message dans le style du dépôt, sans push), `/csm:pr` (GitHub ; sur Azure DevOps, titre et description seulement, rien n'est créé), `/csm:tests` (lance, explique, corrige si on le demande), `/csm:publier` (seulement tapé par toi), `/csm:reprise` (où on en était), `/csm:debat` (avis de Mistral), `/csm:memoire` ; agents `relecteur`, `explorateur`, `securite` (lecture seule) et `testeur`.
 - Fenêtre Skills : « ＋ Créer » ajoute un skill ou un agent, personnel ou du dossier de la session, sans jamais écraser un fichier existant ; les agents y sont listés, « Lancer » écrit « Utilise l'agent … pour : ».

@@ -371,6 +371,8 @@ const EN = {
   "RTK (Rust Token Killer, rtk-ai/rtk, Apache-2.0) filtre la sortie des commandes que lance Claude (git, tests, ls, grep…) avant qu'elle n'arrive dans le contexte : jusqu'à 90 % de tokens en moins. Installé et mis à jour par l'app, actif dans toutes les sessions, anciennes comprises (à leur relance).": "RTK (Rust Token Killer, rtk-ai/rtk, Apache-2.0) filters the output of the commands Claude runs (git, tests, ls, grep…) before it reaches the context: up to 90% fewer tokens. Installed and updated by the app, active in every session, existing ones included (when they restart).",
   'Claude in Chrome dans toutes les sessions': 'Claude in Chrome in every session',
   'Envoyer à une autre machine': 'Send to another machine',
+  'Session active non synchronisée : préciser la session': 'Active session not synced: name the session',
+  'nom de la session': 'session name',
   'Envoyer à': 'Send to',
   'équivalent de': 'counterpart of',
   'écris ta demande après le nom (ex. >>MACHINE éteins le PC)': 'type your request after the name (e.g. >>MACHINE shut down the PC)',

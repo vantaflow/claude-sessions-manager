@@ -89,11 +89,13 @@
     $('#skillForm').hidden = !on; $('#skErr').textContent = '';
     if (!on) return;
     for (const id of ['#skName', '#skDesc', '#skBody']) $(id).value = '';
-    $('#skScope').querySelector('[value=project]').disabled = !sessions.get(active);
+    const noSession = !sessions.get(active);
+    $('#skScope').querySelector('[value=project]').disabled = noSession;
+    if (noSession) $('#skScope').value = 'user';
     $('#skName').focus();
   }
   async function saveForm() {
-    const b = { kind: $('#skKind').value, scope: $('#skScope').value, session: active, name: $('#skName').value.trim(), description: $('#skDesc').value, body: $('#skBody').value };
+    const b = { kind: $('#skKind').value, scope: $('#skScope').value, session: active, name: $('#skName').value.trim().toLowerCase(), description: $('#skDesc').value, body: $('#skBody').value };
     $('#skSave').disabled = true; $('#skErr').textContent = '';
     try {
       const r = await api('POST', '/api/skills', b);
