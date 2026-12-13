@@ -1730,6 +1730,27 @@ test('Modifications : onglets Historique (graphe) et Branches, détail d’un co
   }
 });
 
+test('Modifications : dossier devenu un dépôt pendant que la vue Tests est gardée → onglets affichés', async () => {
+  const { execFileSync } = require('child_process');
+  const repo = path.join(TMP, 'depot-vue-gardee'), later = path.join(TMP, 'devient-depot');
+  fs.mkdirSync(repo); fs.mkdirSync(later);
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo, env });
+  const [r, n] = await win.evaluate(async ([a, b]) => [(await api('POST', '/api/sessions', { cwd: a, name: 'depot' })).id, (await api('POST', '/api/sessions', { cwd: b, name: 'devient-depot' })).id], [repo, later]);
+  try {
+    await win.waitForFunction(([a, b]) => sessions.has(a) && sessions.has(b), [r, n]);
+    await panelReady(r, 'changes', '#tab-changes .gitTabs [data-view=tests]');
+    await press('#tab-changes .gitTabs [data-view=tests]'); // vue Tests gardée
+    await win.evaluate(id => { select(id); window.csmFeatures.showPanel('changes'); }, n);
+    await win.waitForFunction(() => /pas un dépôt git/.test(document.querySelector('#tab-changes')?.innerText || ''), null, { timeout: 20000 });
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: later, env });
+    await win.evaluate(() => window.csmFeatures.showPanel('changes')); // actualisation, comme celle des 20 s
+    await win.waitForFunction(() => !!document.querySelector('#tab-changes .gitTabs'), null, { timeout: 20000 });
+  } finally {
+    await win.evaluate(() => document.querySelector('#tab-changes .gitTabs [data-view=files]')?.click()).catch(() => { });
+    for (const id of [r, n]) await win.evaluate(x => api('DELETE', `/api/sessions/${x}`), id).catch(() => { });
+  }
+});
+
 test('Modifications : relecture avant commit (remarques, repère dans le diff)', async () => {
   const { execFileSync } = require('child_process');
   const repo = path.join(TMP, 'depot-relecture'); fs.mkdirSync(repo);
