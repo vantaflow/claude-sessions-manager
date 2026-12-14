@@ -564,7 +564,7 @@ function publicView(s) {
   return {
     id: s.id, name: s.name, cwd: s.cwd, args: s.args, status: s.status, message: s.message,
     typedBy: s.typedBy || '', claudeSessionId: s.lock ? null : s.claudeSessionId, createdAt: s.createdAt, lastActivity: s.lastActivity,
-    statusSince: s.statusSince, alive: !!s.pty, order: s.order, ...extra(s),
+    statusSince: s.statusSince, alive: !!s.pty, bgShells: s.pty && s.bgShells || undefined, order: s.order, ...extra(s),
     typeInfo: s.type ? ctx.typeInfo?.(s) || null : undefined, // type de session d'une extension (lib/extensions.js)
     // verrouillée : ni message (peut citer une commande), ni texte des prompts en attente
     ...(s.lock ? { locked: true, lockHint: s.lock.hint || '', lockGroup: s.lock.group || undefined, message: '', queue: s.queue ? s.queue.map(q => ({ id: q.id, text: '' })) : undefined } : {}),
@@ -863,11 +863,24 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   });
 }
 
+// Shells lancés en arrière-plan par Claude (« 1 shell still running », « · 2 shells · » dans le bas de l'écran) :
+// la session travaille encore même au repos. Lu dans la fin de la sortie, au plus une fois par seconde.
+function shellsSoon(s) {
+  if (s.shellTimer) return;
+  s.shellTimer = setTimeout(() => {
+    s.shellTimer = null;
+    const tail = stripAnsi(s.buf.slice(-4000)), m = [...tail.matchAll(/\b(\d{1,2}) (?:background )?shells?\b/g)].pop();
+    const n = m && tail.length - m.index < 1500 ? Number(m[1]) : 0; // seulement dans le bas de l'écran actuel
+    if ((s.bgShells || 0) !== n) { s.bgShells = n || undefined; broadcast({ t: 'session', s: publicView(s) }); }
+  }, 1000);
+  s.shellTimer.unref?.();
+}
 // Position de la fin de la sortie (nombre de caractères écrits depuis le démarrage du serveur) : la fenêtre la garde
 // avec la copie d'un terminal libéré (public/app.js syncTerms) et ne redemande que la suite.
 const bufEnd = s => (s.bufCut || 0) + s.buf.length;
 function appendOut(s, d) {
   s.buf += d; s.bufDirty = true;
+  shellsSoon(s);
   if (s.buf.length > SCROLLBACK_MAX) {
     // coupe au prochain saut de ligne pour limiter les séquences d'échappement tronquées
     let cut = s.buf.length - SCROLLBACK_MAX;

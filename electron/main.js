@@ -742,7 +742,7 @@ function setupUpdates() {
         // attend son quota bloque l'installation ; et toutes doivent être calmes depuis QUIET_MS (une session au repos
         // depuis 30 s est souvent entre deux étapes d'un travail en cours)
         const now = Date.now();
-        const busy = list.filter(s => s.alive && (['working', 'attention', 'starting'].includes(s.status) || s.queue?.length || s.quotaWait || now - (s.statusSince || 0) < QUIET_MS));
+        const busy = list.filter(s => s.alive && (['working', 'attention', 'starting'].includes(s.status) || s.queue?.length || s.quotaWait || s.bgShells > 0 || now - (s.statusSince || 0) < QUIET_MS));
         return busy.length ? `session active (ou depuis moins de ${QUIET_MS / 60000} min) : ${busy.map(s => s.name || s.id).join(', ').slice(0, 200)}` : '';
       })();
       if (why !== lastWhy) { lastWhy = why; if (why) updLog(`[maj] installation automatique en attente : ${why}`); }
