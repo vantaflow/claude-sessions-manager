@@ -972,6 +972,8 @@ button.coBadge { cursor: pointer; color: var(--work); border-color: color-mix(in
 .setCard > label[data-sub] + p.hint { padding-left: 34px; }
 /* cases à cocher des réglages : interrupteurs, à droite */
 #dlgSettings label.check { display: flex; align-items: center; gap: 12px; }
+/* texte à gauche, interrupteur toujours aligné à droite, même dans une liste ou un sous-réglage (pas seulement en enfant direct d'une carte) */
+#dlgSettings label.check > span { flex: 1; min-width: 0; }
 #dlgSettings label.check > input[type=checkbox] { order: 2; margin-left: auto; }
 #dlgSettings label.check > input[type=checkbox], .setCard input[type=checkbox] {
   appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 23px; border-radius: 99px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; border: 0; margin: 0; }
@@ -1005,7 +1007,6 @@ details.setAdv > fieldset { margin: 0 10px 10px; }
 .setCard > .row { padding: 0 16px 12px; margin: 0; }
 /* Synchronisation : interrupteurs de la configuration de Claude alignés sur ceux du dessus (à gauche) */
 #dlgSettings .syncWhat label.check { padding: 8px 0; }
-#dlgSettings .syncWhat label.check > input[type=checkbox] { order: 0; margin-left: 0; }
 #dlgSettings .syncWhat label.check > span { flex: 1; }
 /* un seul défilement : la fenêtre ne défile jamais, la page (et la barre latérale si l'écran est bas) seulement */
 dialog.settings { height: min(720px, 90vh); overflow: hidden; }

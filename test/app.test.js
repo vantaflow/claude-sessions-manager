@@ -1914,6 +1914,22 @@ test('Mémoire : fiche du projet (CLAUDE.md affiché, modifié depuis le panneau
   } finally { await win.evaluate(id => api('DELETE', `/api/sessions/${id}`), sid).catch(() => { }); }
 });
 
+test('réglages : chaque interrupteur aligné à droite de sa ligne (listes et sous-réglages compris)', async () => {
+  await win.evaluate(() => document.querySelector('#btnSettings').click());
+  await win.waitForSelector('#dlgSettings[open]');
+  const off = [];
+  for (const tab of await win.$$eval('#dlgSettings .setNav [data-st]', l => l.map(x => x.dataset.st))) {
+    await win.evaluate(k => document.querySelector(`#dlgSettings .setNav [data-st="${k}"]`).click(), tab);
+    off.push(...await win.evaluate(() => [...document.querySelectorAll('#dlgSettings label.check')].filter(l => l.offsetParent).flatMap(l => {
+      const c = l.querySelector(':scope > input[type=checkbox]');
+      const gap = c ? l.getBoundingClientRect().right - parseFloat(getComputedStyle(l).paddingRight) - c.getBoundingClientRect().right : 0;
+      return gap > 4 ? [`${l.textContent.trim().slice(0, 50)} (${Math.round(gap)} px)`] : [];
+    })));
+  }
+  assert.deepEqual([...new Set(off)], [], 'interrupteurs décollés du bord droit');
+  await win.evaluate(() => document.querySelector('#dlgSettings').close());
+});
+
 test('zone de notification : choisie depuis un menu, plus d’option « réduire »', async () => {
   assert.equal(await win.evaluate(() => !!document.querySelector('[data-set=minimizeToTray]')), false);
   const labels = await win.evaluate(() => sessionItems([...sessions.keys()][0]).filter(Array.isArray).map(x => x[0]));
