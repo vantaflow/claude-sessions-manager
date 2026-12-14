@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.115.6] — 2026-12-14
+### Corrigé
+- Une session en veille se relance dès qu'on l'ouvre dans la liste, même si elle était déjà affichée quand elle s'est endormie (avant, rien ne partait tant que l'affichage ne changeait pas).
+
 ## [3.115.5] — 2026-12-14
 ### Corrigé
 - Réglages › Mise en veille : le titre « Toujours actives » et la liste des sessions ne sont plus collés au bord de la carte.
