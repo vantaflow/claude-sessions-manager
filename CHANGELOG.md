@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.115.5] — 2026-12-14
+### Corrigé
+- Réglages › Mise en veille : le titre « Toujours actives » et la liste des sessions ne sont plus collés au bord de la carte.
+
 ## [3.115.4] — 2026-12-14
 ### Ajouté
 - Liste des sessions : une icône ☀ à côté du nom signale les sessions réglées sur « Ne jamais mettre en veille ».
