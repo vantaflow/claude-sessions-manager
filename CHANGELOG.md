@@ -2,7 +2,8 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [3.116.2] — 2026-12-14
+Reprend la 3.116.1, non publiée (un test sans rapport a échoué sous Windows sur GitHub) : mise à jour automatique jamais en plein travail, boutons du coffre en icônes.
 ### Corrigé
 - Une session dont Claude a laissé des shells tourner en arrière-plan (« 1 shell still running ») compte comme au travail : filtre « Travaillent », mention « 1 shell en cours » sous son nom ; elle n'est pas mise en veille (ce qui couperait le shell) et retient la mise à jour automatique.
 
