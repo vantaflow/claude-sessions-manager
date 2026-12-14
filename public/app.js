@@ -159,7 +159,11 @@ function ensureTerm(id) {
   });
   el.addEventListener('paste', e => {
     const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
-    if (!files.length) return; // texte : xterm s'en charge
+    if (!files.length) { // texte : xterm s'en charge, sauf s'il est énorme (voir bigPaste)
+      const txt = e.clipboardData?.getData('text/plain') || '';
+      if (bigPaste(id, txt)) { e.preventDefault(); e.stopImmediatePropagation(); }
+      return;
+    }
     e.preventDefault(); e.stopImmediatePropagation();
     attachFiles(id, files).catch(() => { });
   }, true); // phase de capture : avant le gestionnaire de xterm, qui ne garderait que le texte
@@ -454,6 +458,16 @@ function renderPanes() {
   sendShown();
   renderPaneFrames();
   requestAnimationFrame(() => fitAll(true));
+}
+
+// Texte collé énorme (journal, export…) : envoyé tel quel dans le terminal, il fige la session (des Mo écrits
+// dans le pty). Au-delà de BIG_PASTE caractères, il est joint comme un fichier texte : Claude reçoit son chemin.
+const BIG_PASTE = 100000;
+function bigPaste(id, txt) {
+  if (!txt || txt.length <= BIG_PASTE) return false;
+  const f = new File([txt], `texte-colle-${Date.now()}.txt`, { type: 'text/plain' });
+  attachFiles(id, [f]).catch(() => { });
+  return true;
 }
 
 // ------------------------------------------------------------------ WebSocket
@@ -1295,7 +1309,7 @@ function terminalItems(id) {
     ['Coller', async () => {
       const imgs = await clip.images();
       if (imgs.length) return attachFiles(id, imgs);
-      const txt = await clip.read(); if (txt) term.paste(txt); term.focus();
+      const txt = await clip.read(); if (txt && !bigPaste(id, txt)) term.paste(txt); term.focus();
     }, { kbd: IS_MAC ? '⌘V' : 'Ctrl+V' }],
     ['Joindre un fichier…', () => pickFiles(id)],
     ['Tout sélectionner', () => term.selectAll()],

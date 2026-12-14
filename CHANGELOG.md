@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.115.7] — 2026-12-14
+### Corrigé
+- Coller un texte énorme (plus de 100 000 caractères : journal, export…) ne fige plus la session : il est joint comme fichier texte et Claude reçoit son chemin, comme une image collée.
+
 ## [3.115.6] — 2026-12-14
 ### Corrigé
 - Une session en veille se relance dès qu'on l'ouvre dans la liste, même si elle était déjà affichée quand elle s'est endormie (avant, rien ne partait tant que l'affichage ne changeait pas).
