@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.116.4] — 2026-12-14
+### Modifié
+- Réglages › Synchronisation : « Changer de code » est rangé dans une zone repliée « Couper l'accès d'une machine (perdue, volée, vendue) » qui explique ce qu'il fait : aucune donnée perdue, les autres machines retrouvent tout en saisissant le nouveau code.
+### Ajouté
+- Bouton « Annuler » pendant un changement de code, tant que l'ancien espace n'est pas effacé : l'ancien code reste alors valable et rien ne change.
+### Corrigé
+- Le bandeau de mise à jour ne garde de la place pour les boutons de Windows que lorsqu'il est tout en haut (tableau des sessions, party mode) ; sous la barre de session, ses boutons restent à droite.
+
 ## [3.116.3] — 2026-12-14
 Reprend les 3.116.1 et 3.116.2, non publiées (tests sur GitHub : un sans rapport, puis le nouveau test des shells qui gênait le suivant) : mise à jour automatique jamais en plein travail, boutons du coffre en icônes.
 ### Corrigé

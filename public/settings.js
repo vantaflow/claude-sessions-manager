@@ -480,15 +480,19 @@
     });
   }
   $('#syncRotate').onclick = async () => {
-    if (!confirm(t('Changer de code ? Un nouveau code est créé, tout part de cette machine vers le nouvel espace, et l’ancien est effacé du serveur : les machines restées sur l’ancien code ne se synchronisent plus jusqu’à ce que tu y saisisses le nouveau.'))) return;
-    const b = $('#syncRotate'); b.disabled = true; b.textContent = t('Changement en cours…');
+    if (!confirm(t('Changer de code ? Rien n’est perdu : tout part de cette machine vers un nouvel espace, puis l’ancien est effacé du serveur. Tes autres machines arrêtent de se synchroniser jusqu’à ce que tu y saisisses le nouveau code ; elles retrouvent alors tout comme avant. Annulable tant que l’ancien espace n’est pas effacé.'))) return;
+    const b = $('#syncRotate'), c = $('#syncRotateCancel'); b.disabled = true; b.textContent = t('Changement en cours…'); c.hidden = false; c.disabled = false;
     try {
       const r = await api('POST', '/api/sync/rotate', {});
       SETTINGS.syncCode = r.code;
       alert(t('Nouveau code (à saisir sur tes autres machines, Réglages › Synchronisation › J’ai déjà un code) :') + '\n\n' + r.code);
       loadSync().catch(() => { });
-    } catch (e) { alert(e.message); }
-    finally { b.disabled = false; b.textContent = t('Changer de code (couper l’accès d’une machine)…'); renderMachines(true).catch(() => { }); }
+    } catch (e) { (/annulé/.test(e.message) ? toast : alert)(e.message); }
+    finally { b.disabled = false; b.textContent = t('Changer de code…'); c.hidden = true; renderMachines(true).catch(() => { }); }
+  };
+  $('#syncRotateCancel').onclick = async () => {
+    const c = $('#syncRotateCancel'); c.disabled = true;
+    try { await api('POST', '/api/sync/rotate/cancel', {}); toast(t('Annulation demandée : elle prend effet à la fin de l’étape en cours.')); } catch (e) { toast(e.message, true); c.disabled = false; }
   };
 
   // ---------------------------------------------------------------- mémoire (fiches, notes de Claude Code, claude-mem)
