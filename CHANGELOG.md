@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.116.5] — 2026-12-14
+### Corrigé
+- Synchro : une coupure réseau de quelques secondes ne fait plus échouer un gros envoi (« conversations : fetch failed ») ; chaque envoi ou lecture coupé est réessayé jusqu'à 4 fois (après 3, 6 puis 9 s). Utile surtout après un changement de code, quand tout l'historique des conversations repart (des centaines de morceaux de 1 Mo).
+
 ## [3.116.4] — 2026-12-14
 ### Modifié
 - Réglages › Synchronisation : « Changer de code » est rangé dans une zone repliée « Couper l'accès d'une machine (perdue, volée, vendue) » qui explique ce qu'il fait : aucune donnée perdue, les autres machines retrouvent tout en saisissant le nouveau code.
