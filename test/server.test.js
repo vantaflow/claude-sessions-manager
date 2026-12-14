@@ -1034,6 +1034,38 @@ test('accès depuis l’app Claude (Remote Control)', async () => {
   c.ws.close();
 });
 
+test('Remote Control : une session verrouillée par mot de passe est retirée de l’app Claude, rendue au retrait du verrou, jamais relancée avec', async () => {
+  const c = await wsClient();
+  const R = await api('POST', '/api/sessions', { cwd: WORK, name: 'secrete', remote: true });
+  const count = () => (c.out[R.id] || '').split('echo: /remote-control').length - 1;
+  // ticket de déverrouillage (comme la fenêtre) : terminal de la session verrouillée visible, routes permises
+  const ticket = () => new Promise(r => {
+    const h = raw => { const m = JSON.parse(raw); if (m.t === 'unlock-result' && m.id === R.id) { c.ws.off('message', h); r(m.ticket); } };
+    c.ws.on('message', h); c.out[R.id] = ''; c.ws.send(JSON.stringify({ t: 'unlock', id: R.id, password: 'motdepasse' }));
+  });
+  try {
+    await waitFor(() => (c.out[R.id] || '').includes('REMOTE:secrete'), 10000, 'ouverte à l’app Claude');
+    await idle(R.id);
+    await api('POST', `/api/sessions/${R.id}/lock`, { password: 'motdepasse' });
+    let tk = await ticket();
+    await waitFor(() => count() === 1, 10000, 'verrou : /remote-control envoyé (retirée de l’app Claude)');
+    const unlock = { headers: { 'X-CSM-Unlock': `${R.id}:${tk}` } };
+    // verrouillée : rouvrir Remote Control ne fait rien
+    assert.equal((await req('POST', `/api/sessions/${R.id}/remote`, { on: true }, unlock)).status, 200);
+    await new Promise(r => setTimeout(r, 800));
+    assert.equal(count(), 1, 'verrouillée : pas rouverte');
+    // relance d'une session verrouillée : lancée sans --remote-control
+    c.out[R.id] = '';
+    assert.equal((await req('POST', `/api/sessions/${R.id}/restart`, {}, unlock)).status < 400, true);
+    await new Promise(r => setTimeout(r, 1500));
+    assert.ok(!(c.out[R.id] || '').includes('REMOTE:'), 'relancée sans Remote Control');
+    await new Promise(r => setTimeout(r, 2000)); // verrouillée : son état n'est pas lisible sans ticket
+    c.out[R.id] = '';
+    await api('POST', `/api/sessions/${R.id}/unlock-remove`, { password: 'motdepasse' });
+    await waitFor(() => count() === 1, 10000, 'verrou retiré : rendue à l’app Claude');
+  } finally { await req('POST', `/api/sessions/${R.id}/unlock-remove`, { password: 'motdepasse' }); await api('DELETE', `/api/sessions/${R.id}`); c.ws.close(); }
+});
+
 test('ramener une session de terminal : le modèle de la conversation est conservé', async () => {
   // conversation « sonnet » ouverte dans un terminal (registre ~/.claude/sessions/<pid>.json)
   const id = '11111111-2222-4333-8444-555555555555';

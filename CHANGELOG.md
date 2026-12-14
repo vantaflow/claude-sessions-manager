@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.115.3] — 2026-12-14
+### Sécurité
+- Session verrouillée par mot de passe : retirée de l'app Claude (Remote Control, claude.ai/code) dès le verrou posé, jamais relancée avec, et rendue à l'app Claude quand le mot de passe est retiré. Avant, elle restait consultable depuis l'app Claude. Aussi pour un groupe verrouillé et une session rangée dans un groupe verrouillé.
+
 ## [3.115.2] — 2026-12-14
 ### Corrigé
 - Réglages : chaque interrupteur est aligné à droite de sa ligne, y compris dans les listes et les sous-réglages (sessions toujours actives, ce que la synchro partage, pilotage à distance) ; un test vérifie tous les onglets pour qu'un nouveau réglage ne revienne pas collé à son texte.
