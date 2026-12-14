@@ -1,5 +1,5 @@
 'use strict';
-// Menu « Coffre » : PAT Azure DevOps et secrets (lib/vault). Les valeurs ne sont jamais affichées : « Copier » les
+// Menu « Coffre » : PAT Azure DevOps et secrets (lib/vault). Valeurs masquées par défaut : « Afficher » et « Copier » les
 // demande une à une, après confirmation.
 (() => {
   const $ = s => document.querySelector(s);
@@ -32,8 +32,8 @@
       const orgs = Object.entries(it.orgs).map(([o, r]) => `<span class="vOrg ${r.ok ? 'ok' : 'bad'}" title="${esc(when(r.at))}">${r.ok ? '✓' : '✗'} ${esc(o)}</span>`).join(' ');
       const tg = [it.targets.keychain && `${t('trousseau')} « ${esc(it.targets.keychain)} »`, it.targets.env && `${t('variable')} ${esc(it.targets.env)}`].filter(Boolean).join(' · ');
       const pend = it.pendingTargets ? `<small class="vPend">${t('Reçu avec une cible à poser sur cette machine')} (${tg}) : ${t('pas posée sans ton accord.')} <button type="button" data-a="apply">${t('Utiliser ici aussi')}</button></small>` : '';
-      return `<li data-id="${esc(it.id)}"><span class="vGrip" title="${t('Glisser pour déplacer')}" aria-hidden="true">⋮⋮</span><div><b>${it.isDefault ? '★ ' : ''}${esc(it.name)}</b><small>${esc(t(KIND[it.pat ? "azure-pat" : it.kind]))}${tg ? ' · ' + tg : ''}${it.folders.length ? ' · ' + t('dossiers') + ' : ' + it.folders.map(esc).join(', ') : ''} · ${esc(it.origin || '')} · ${esc(when(it.updated))}</small>${orgs ? `<small>${orgs}</small>` : ''}${pend}<span class="vEdit" hidden><input type="password" autocomplete="off" spellcheck="false" placeholder="${t('Nouvelle valeur')}"><button type="button" data-a="editOk" class="primary">${t('Remplacer')}</button><button type="button" data-a="editNo">${t('Annuler')}</button></span></div>
-        <span class="acts">${it.pat ? `<button type="button" data-a="check">${t('Vérifier')}</button>${it.isDefault ? '' : `<button type="button" data-a="def">${t('Par défaut')}</button>`}` : ''}<button type="button" data-a="copy">${t('Copier')}</button><button type="button" data-a="edit">${t('Remplacer')}</button><button type="button" data-a="del" class="danger">${t('Supprimer')}</button></span></li>`;
+      return `<li data-id="${esc(it.id)}"><span class="vGrip" title="${t('Glisser pour déplacer')}" aria-hidden="true">⋮⋮</span><div><b>${it.isDefault ? '★ ' : ''}${esc(it.name)}</b><small>${esc(t(KIND[it.pat ? "azure-pat" : it.kind]))}${tg ? ' · ' + tg : ''}${it.folders.length ? ' · ' + t('dossiers') + ' : ' + it.folders.map(esc).join(', ') : ''} · ${esc(it.origin || '')} · ${esc(when(it.updated))}</small>${orgs ? `<small>${orgs}</small>` : ''}${pend}<code class="vVal" hidden></code><span class="vEdit" hidden><input type="password" autocomplete="off" spellcheck="false" placeholder="${t('Nouvelle valeur')}"><button type="button" class="pwEye" data-a="editEye" aria-pressed="false" title="${t('Afficher la valeur')}" aria-label="${t('Afficher la valeur')}">👁</button><button type="button" data-a="editOk" class="primary">${t('Remplacer')}</button><button type="button" data-a="editNo">${t('Annuler')}</button></span></div>
+        <span class="acts">${it.pat ? `<button type="button" data-a="check">${t('Vérifier')}</button>${it.isDefault ? '' : `<button type="button" data-a="def">${t('Par défaut')}</button>`}` : ''}<button type="button" data-a="show">${t('Afficher')}</button><button type="button" data-a="copy">${t('Copier')}</button><button type="button" data-a="edit">${t('Remplacer')}</button><button type="button" data-a="del" class="danger">${t('Supprimer')}</button></span></li>`;
     }).join('')}</ul>` : `<p class="hint">${t('Le coffre est vide.')}</p>`);
     if (D.declared.length) parts.push(`<b>${t('Demandés par les extensions')}</b><ul class="results">${D.declared.map((x, i) => `<li><div><b>${esc(x.name)}</b><small>${esc(x.extName)}${x.description ? ' · ' + esc(x.description) : ''}</small></div><span class="acts"><button type="button" data-decl="${i}">${t('Ajouter au coffre')}</button></span></li>`).join('')}</ul>`);
     box.innerHTML = parts.join('');
@@ -77,17 +77,29 @@
           if (b.dataset.a === 'copy') {
             if (!confirm(`${t('Copier la valeur de')} « ${it.name} » ${t('dans le presse-papiers ?')}`)) return;
             clip.copy((await api('POST', `/api/vault/${id}/reveal`)).value).catch(() => { }); toast(t('Copié'));
+          } else if (b.dataset.a === 'show') { // affichée à la demande, masquée par défaut (et à chaque rechargement de la liste)
+            const c = li.querySelector('.vVal');
+            if (c.hidden) { c.textContent = (await api('POST', `/api/vault/${id}/reveal`)).value; c.hidden = false; b.textContent = t('Masquer'); }
+            else { c.textContent = ''; c.hidden = true; b.textContent = t('Afficher'); }
+            return;
+          } else if (b.dataset.a === 'editEye') {
+            const i = li.querySelector('.vEdit input'), on = i.type === 'password';
+            i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', String(on)); i.focus();
+            return;
           } else if (b.dataset.a === 'check') {
             b.disabled = true; b.textContent = t('Vérification…');
             const r = await api('POST', `/api/vault/${id}/check`, {});
             const n = Object.keys(r.results).length;
             toast(n ? Object.entries(r.results).map(([o, v]) => `${o} : ${t(v === 'ok' ? 'accepté' : v === 'refused' ? 'refusé' : 'injoignable')}`).join(' · ') : t('Aucune organisation connue : ouvre une session dans un dépôt Azure DevOps.'));
           } else if (b.dataset.a === 'def') await api('PATCH', `/api/vault/${id}`, { isDefault: true });
-          else if (b.dataset.a === 'edit') { const e = li.querySelector('.vEdit'); e.hidden = false; e.querySelector('input').focus(); return; }
-          else if (b.dataset.a === 'editNo') { li.querySelector('.vEdit').hidden = true; return; }
+          else if (b.dataset.a === 'edit') { // champ prérempli avec la valeur actuelle (masquée ; 👁 pour la voir)
+            const e = li.querySelector('.vEdit'), i = e.querySelector('input');
+            i.value = (await api('POST', `/api/vault/${id}/reveal`)).value || ''; e.hidden = false; i.focus(); i.select(); return;
+          }
+          else if (b.dataset.a === 'editNo') { const e = li.querySelector('.vEdit'); e.querySelector('input').value = ''; e.hidden = true; return; }
           else if (b.dataset.a === 'editOk') {
             const v = li.querySelector('.vEdit input').value;
-            if (!v) return;
+            if (!v || v === it.value) return;
             await withOverwrite(o => api('PATCH', `/api/vault/${id}`, { value: v, ...o })); toast(t('Remplacé'));
           } else if (b.dataset.a === 'apply') { await withOverwrite(o => api('PATCH', `/api/vault/${id}`, { applyTargets: true, ...o })); toast(t('Cible posée sur cette machine')); }
           else if (b.dataset.a === 'del') {

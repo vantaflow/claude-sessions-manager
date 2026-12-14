@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.115.10] — 2026-12-14
+### Ajouté
+- Coffre : bouton « Afficher » sur chaque secret (valeur masquée par défaut, de nouveau masquée en rouvrant le coffre) ; « Remplacer » préremplit le champ avec la valeur actuelle, masquée, avec 👁 pour la voir.
+
 ## [3.115.9] — 2026-12-14
 ### Ajouté
 - Coffre › Ajouter : bouton 👁 pour afficher la valeur tapée avant de l'enregistrer (masquée de nouveau après l'ajout). Les valeurs déjà dans le coffre restent jamais réaffichées.
