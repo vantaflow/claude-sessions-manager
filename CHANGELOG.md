@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.115.9] — 2026-12-14
+### Ajouté
+- Coffre › Ajouter : bouton 👁 pour afficher la valeur tapée avant de l'enregistrer (masquée de nouveau après l'ajout). Les valeurs déjà dans le coffre restent jamais réaffichées.
+
 ## [3.115.8] — 2026-12-14
 ### Corrigé
 - Windows : le bandeau de mise à jour (et celui du serveur à redémarrer) ne passe plus sous les boutons Réduire / Agrandir / Fermer ; « Redémarrer pour mettre à jour » et « Plus tard » restent entiers et cliquables.

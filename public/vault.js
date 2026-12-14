@@ -171,7 +171,7 @@
     const btn = $('#vaultAdd'), label = btn.textContent;
     btn.disabled = true; btn.textContent = t('Ajout en cours…');
     let added;
-    try { added = await withOverwrite(o => api('POST', '/api/vault', { ...body, ...o })); $('#vaultValue').value = ''; $('#vaultName').value = ''; toast(t('Ajouté au coffre')); } catch (e) { return err(e); } finally { btn.disabled = false; btn.textContent = label; }
+    try { added = await withOverwrite(o => api('POST', '/api/vault', { ...body, ...o })); $('#vaultValue').value = ''; $('#vaultValue').type = 'password'; $('#vaultEye')?.setAttribute('aria-pressed', 'false'); $('#vaultName').value = ''; toast(t('Ajouté au coffre')); } catch (e) { return err(e); } finally { btn.disabled = false; btn.textContent = label; }
     await load().catch(() => { });
     // le nouveau secret, mis en évidence dans la liste
     const li = added?.id && dlg.querySelector(`.vaultList li[data-id="${CSS.escape(added.id)}"]`);
@@ -184,3 +184,13 @@
   F.openVault = () => { if (!dlg.open) dlg.showModal(); load().catch(() => { }); };
   $('#btnVault')?.addEventListener('click', () => F.openVault());
 })();
+
+// Coffre › Ajouter : 👁 affiche ou masque la valeur tapée (masquée de nouveau après l'ajout)
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('#vaultEye'); if (!b) return;
+  e.preventDefault();
+  const i = document.querySelector('#vaultValue'), show = i.type === 'password';
+  i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show));
+  const lb = show ? 'Masquer la valeur' : 'Afficher la valeur', tl = typeof t === 'function' ? t(lb) : lb;
+  b.title = tl; b.setAttribute('aria-label', tl); i.focus();
+});

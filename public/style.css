@@ -1317,3 +1317,7 @@ body.winTitle .boardView > header button { -webkit-app-region: no-drag; }
 #dlgSkills .skRow { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 #dlgSkills .skRow label { flex: 1 1 140px; }
 #dlgSkills .skRow .grow { flex: 1; }
+.pwRow { display: flex; gap: 6px; align-items: center; }
+.pwRow > input { flex: 1; min-width: 0; }
+.pwEye { flex: none; padding: 6px 10px; }
+.pwEye[aria-pressed=true] { background: var(--line); }
