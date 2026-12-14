@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.116.1] — 2026-12-14
+### Corrigé
+- Mise à jour automatique : CSM ne redémarre plus en plein travail. Avant, seule une session « au travail » à l'instant du contrôle la retenait : une session entre deux étapes, qui attendait une réponse, démarrait ou avait une file d'attente laissait passer l'installation. Maintenant toutes les sessions doivent être au repos, sans file ni attente de quota, depuis au moins 15 minutes ; sinon la mise à jour attend (ou « Redémarrer pour mettre à jour » à la main).
+### Modifié
+- Coffre : les boutons des secrets (Vérifier, Par défaut, Afficher, Copier, Remplacer, Supprimer) sont des icônes, avec leur nom en infobulle ; le nom et les détails du secret ont la place de s'afficher.
+
 ## [3.116.0] — 2026-12-14
 ### Ajouté
 - Agent `csm:transactions`, garde-fou des changements transactionnels (paiement, débit/crédit, solde, virement, facture, écriture comptable, SQL qui modifie des montants ou des statuts) : atomicité, idempotence (rejeu sans double débit), concurrence, montants exacts, transitions de statut, reprise et audit, tests ; rend « VERDICT : OK » ou « VERDICT : BLOQUÉ ». Les sessions le lancent avant de commiter un tel changement et ne commitent pas un verdict bloqué sans l'accord de l'utilisateur ; `/csm:relire` le lance aussi.

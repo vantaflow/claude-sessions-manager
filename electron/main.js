@@ -726,6 +726,7 @@ app.whenReady().then(async () => {
   // erreur silencieuse ici a bloqué toutes les mises à jour)
   try { updates = setupUpdates(); } catch (e) { updLog(`[maj] module des mises à jour indisponible : ${e.stack || e.message}`); }
 });
+const QUIET_MS = Number(process.env.CSM_UPDATE_QUIET_MS) || 15 * 60000; // calme exigé avant une installation automatique
 function setupUpdates() {
   return require('./updater')({
     enabled: async () => ((await serverGet('/api/settings')) || {}).autoUpdate !== false,
@@ -737,8 +738,12 @@ function setupUpdates() {
         if (!inBackground() && powerMonitor.getSystemIdleTime() < 300) return 'fenêtre au premier plan et ordinateur utilisé';
         const list = await serverGet('/api/sessions');
         if (!Array.isArray(list)) return 'serveur local injoignable';
-        const busy = list.filter(s => s.alive && s.status === 'working');
-        return busy.length ? `session au travail : ${busy.map(s => s.name || s.id).join(', ').slice(0, 200)}` : '';
+        // jamais en plein travail : une session qui travaille, démarre, attend une réponse, a une file d'attente ou
+        // attend son quota bloque l'installation ; et toutes doivent être calmes depuis QUIET_MS (une session au repos
+        // depuis 30 s est souvent entre deux étapes d'un travail en cours)
+        const now = Date.now();
+        const busy = list.filter(s => s.alive && (['working', 'attention', 'starting'].includes(s.status) || s.queue?.length || s.quotaWait || now - (s.statusSince || 0) < QUIET_MS));
+        return busy.length ? `session active (ou depuis moins de ${QUIET_MS / 60000} min) : ${busy.map(s => s.name || s.id).join(', ').slice(0, 200)}` : '';
       })();
       if (why !== lastWhy) { lastWhy = why; if (why) updLog(`[maj] installation automatique en attente : ${why}`); }
       return !why;

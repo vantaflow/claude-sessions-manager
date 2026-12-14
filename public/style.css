@@ -1323,3 +1323,6 @@ body.winTitle .boardView > header button { -webkit-app-region: no-drag; }
 .pwEye[aria-pressed=true] { background: var(--line); }
 .vaultList .vVal { display: block; margin-top: 4px; padding: 4px 8px; border-radius: 6px; background: var(--line); font-size: 12px; word-break: break-all; user-select: text; }
 .vaultList .vVal[hidden] { display: none; }
+.vIcons { gap: 4px; flex-wrap: nowrap; }
+.vIcons .icBtn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 32px; padding: 0; }
+.vIcons .icBtn.danger { color: var(--err, #c0392b); }
