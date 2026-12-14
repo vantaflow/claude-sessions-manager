@@ -3,6 +3,18 @@
 // demande une à une, après confirmation.
 (() => {
   const $ = s => document.querySelector(s);
+  // boutons des secrets : icônes seules (libellé en infobulle et pour les lecteurs d'écran), pour tenir sur une ligne
+  const svg = d => `<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d.split('|').map(x => `<path d="${x}"/>`).join('')}</svg>`;
+  const IC = {
+    check: svg('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z|M9 12l2 2 4-4'),
+    star: svg('M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z'),
+    eye: svg('M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z|M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'),
+    eyeOff: svg('M3 3l18 18|M10.6 5.1A10.5 10.5 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1|M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6|M9.9 9.9a3 3 0 0 0 4.2 4.2'),
+    copy: svg('M9 9h11v11H9z|M5 15H4V4h11v1'),
+    edit: svg('M12 20h9|M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'),
+    del: svg('M3 6h18|M8 6V4h8v2|M19 6l-1 14H6L5 6|M10 11v6|M14 11v6'),
+  };
+  const ib = (a, label, icon, cls = '') => `<button type="button" data-a="${a}" class="icBtn ${cls}" title="${t(label)}" aria-label="${t(label)}">${icon}</button>`;
   const dlg = $('#dlgVault');
   if (!dlg) return;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -33,7 +45,7 @@
       const tg = [it.targets.keychain && `${t('trousseau')} « ${esc(it.targets.keychain)} »`, it.targets.env && `${t('variable')} ${esc(it.targets.env)}`].filter(Boolean).join(' · ');
       const pend = it.pendingTargets ? `<small class="vPend">${t('Reçu avec une cible à poser sur cette machine')} (${tg}) : ${t('pas posée sans ton accord.')} <button type="button" data-a="apply">${t('Utiliser ici aussi')}</button></small>` : '';
       return `<li data-id="${esc(it.id)}"><span class="vGrip" title="${t('Glisser pour déplacer')}" aria-hidden="true">⋮⋮</span><div><b>${it.isDefault ? '★ ' : ''}${esc(it.name)}</b><small>${esc(t(KIND[it.pat ? "azure-pat" : it.kind]))}${tg ? ' · ' + tg : ''}${it.folders.length ? ' · ' + t('dossiers') + ' : ' + it.folders.map(esc).join(', ') : ''} · ${esc(it.origin || '')} · ${esc(when(it.updated))}</small>${orgs ? `<small>${orgs}</small>` : ''}${pend}<code class="vVal" hidden></code><span class="vEdit" hidden><input type="password" autocomplete="off" spellcheck="false" placeholder="${t('Nouvelle valeur')}"><button type="button" class="pwEye" data-a="editEye" aria-pressed="false" title="${t('Afficher la valeur')}" aria-label="${t('Afficher la valeur')}">👁</button><button type="button" data-a="editOk" class="primary">${t('Remplacer')}</button><button type="button" data-a="editNo">${t('Annuler')}</button></span></div>
-        <span class="acts">${it.pat ? `<button type="button" data-a="check">${t('Vérifier')}</button>${it.isDefault ? '' : `<button type="button" data-a="def">${t('Par défaut')}</button>`}` : ''}<button type="button" data-a="show">${t('Afficher')}</button><button type="button" data-a="copy">${t('Copier')}</button><button type="button" data-a="edit">${t('Remplacer')}</button><button type="button" data-a="del" class="danger">${t('Supprimer')}</button></span></li>`;
+        <span class="acts vIcons">${it.pat ? `${ib('check', 'Vérifier', IC.check)}${it.isDefault ? '' : ib('def', 'Par défaut', IC.star)}` : ''}${ib('show', 'Afficher', IC.eye)}${ib('copy', 'Copier', IC.copy)}${ib('edit', 'Remplacer', IC.edit)}${ib('del', 'Supprimer', IC.del, 'danger')}</span></li>`;
     }).join('')}</ul>` : `<p class="hint">${t('Le coffre est vide.')}</p>`);
     if (D.declared.length) parts.push(`<b>${t('Demandés par les extensions')}</b><ul class="results">${D.declared.map((x, i) => `<li><div><b>${esc(x.name)}</b><small>${esc(x.extName)}${x.description ? ' · ' + esc(x.description) : ''}</small></div><span class="acts"><button type="button" data-decl="${i}">${t('Ajouter au coffre')}</button></span></li>`).join('')}</ul>`);
     box.innerHTML = parts.join('');
@@ -79,15 +91,16 @@
             clip.copy((await api('POST', `/api/vault/${id}/reveal`)).value).catch(() => { }); toast(t('Copié'));
           } else if (b.dataset.a === 'show') { // affichée à la demande, masquée par défaut (et à chaque rechargement de la liste)
             const c = li.querySelector('.vVal');
-            if (c.hidden) { c.textContent = (await api('POST', `/api/vault/${id}/reveal`)).value; c.hidden = false; b.textContent = t('Masquer'); }
-            else { c.textContent = ''; c.hidden = true; b.textContent = t('Afficher'); }
+            const lab = on => { b.innerHTML = on ? IC.eyeOff : IC.eye; b.title = t(on ? 'Masquer' : 'Afficher'); b.setAttribute('aria-label', b.title); };
+            if (c.hidden) { c.textContent = (await api('POST', `/api/vault/${id}/reveal`)).value; c.hidden = false; lab(true); }
+            else { c.textContent = ''; c.hidden = true; lab(false); }
             return;
           } else if (b.dataset.a === 'editEye') {
             const i = li.querySelector('.vEdit input'), on = i.type === 'password';
             i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', String(on)); i.focus();
             return;
           } else if (b.dataset.a === 'check') {
-            b.disabled = true; b.textContent = t('Vérification…');
+            b.disabled = true; b.title = t('Vérification…');
             const r = await api('POST', `/api/vault/${id}/check`, {});
             const n = Object.keys(r.results).length;
             toast(n ? Object.entries(r.results).map(([o, v]) => `${o} : ${t(v === 'ok' ? 'accepté' : v === 'refused' ? 'refusé' : 'injoignable')}`).join(' · ') : t('Aucune organisation connue : ouvre une session dans un dépôt Azure DevOps.'));
