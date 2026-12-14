@@ -9,6 +9,7 @@ argument-hint: "[fichiers ou sujet à regarder]"
 1. Rassembler le changement : `git status --short`, `git diff`, `git diff --cached`, et le contenu des fichiers nouveaux (non suivis, hors `.gitignore`). Gros diff : commencer par `git diff --stat`, puis lire fichier par fichier.
 2. Pour un diff de plus de ~300 lignes, confier une partie à l'agent `csm:relecteur` (lui donner le diff dans la demande : il n'a pas Bash).
 3. Chercher, dans l'ordre : bugs (logique, cas limites, null, concurrence, erreurs avalées), sécurité (secret en clair, injection, chemin non vérifié), régressions (comportement existant changé, tests supprimés), puis lisibilité. Vérifier chaque remarque en lisant le code autour : pas de supposition.
+3 bis. Changement transactionnel (paiement, débit/crédit, solde, virement, facture, écriture comptable, SQL qui modifie des montants ou des statuts) : lancer aussi l'agent `csm:transactions` avec le diff et reprendre ses points ; son « VERDICT : BLOQUÉ » est un **bloquant**.
 4. Rendre une liste courte, la plus grave d'abord : `bloquant | important | mineur` — `fichier:ligne` — le problème en une phrase — la correction proposée. Rien à signaler : le dire en une ligne.
 5. Ne rien modifier sans demande. L'utilisateur peut aussi utiliser « Relire » dans le panneau Modifications de CSM.
 

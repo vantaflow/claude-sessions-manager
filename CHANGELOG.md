@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.116.0] — 2026-12-14
+### Ajouté
+- Agent `csm:transactions`, garde-fou des changements transactionnels (paiement, débit/crédit, solde, virement, facture, écriture comptable, SQL qui modifie des montants ou des statuts) : atomicité, idempotence (rejeu sans double débit), concurrence, montants exacts, transitions de statut, reprise et audit, tests ; rend « VERDICT : OK » ou « VERDICT : BLOQUÉ ». Les sessions le lancent avant de commiter un tel changement et ne commitent pas un verdict bloqué sans l'accord de l'utilisateur ; `/csm:relire` le lance aussi.
+
 ## [3.115.10] — 2026-12-14
 ### Ajouté
 - Coffre : bouton « Afficher » sur chaque secret (valeur masquée par défaut, de nouveau masquée en rouvrant le coffre) ; « Remplacer » préremplit le champ avec la valeur actuelle, masquée, avec 👁 pour la voir.
