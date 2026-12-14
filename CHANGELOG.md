@@ -2,7 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.116.7] — 2026-12-14
+## [3.116.8] — 2026-12-14
+Reprend les 3.116.6 et 3.116.7, non publiées (délai des nouveaux essais réseau raccourci dans les tests).
+
+## [3.116.7] — 2026-12-14 (non publiée)
 Reprend la 3.116.6, non publiée.
 ### Corrigé
 - Synchro : après un changement de code (nouvel espace), chaque machine tirait de nouvelles identités pour toutes ses sessions, et chacune recevait celles des autres en double. Les identités sont maintenant gardées ; les doublons déjà créés (même conversation Claude venue de deux machines) sont fusionnés de la même façon sur chaque machine, chacune gardant sa propre session (ouverte, en veille ou créée ici).
