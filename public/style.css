@@ -1036,6 +1036,8 @@ dialog.settings { height: min(760px, calc(100vh - 32px)); max-height: none; }
 .term .toBottom[hidden] { display: none; }
 /* Windows : barre de titre fondue (boutons de Windows dessinés à droite de la barre de session, environ 138 px) */
 body.winTitle #bar { padding-right: 150px; -webkit-app-region: drag; }
+body.winTitle .stale { padding-right: 150px; -webkit-app-region: drag; }
+body.winTitle .stale :is(button, a) { -webkit-app-region: no-drag; }
 /* vue du party mode : son en-tête passe sous les boutons Réduire / Agrandir / Fermer de Windows ; place réservée, poignée */
 body.winTitle .partyView > header { padding-right: 150px; -webkit-app-region: drag; }
 body.winTitle .partyView > header :is(button, input, select, a) { -webkit-app-region: no-drag; }

@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.115.8] — 2026-12-14
+### Corrigé
+- Windows : le bandeau de mise à jour (et celui du serveur à redémarrer) ne passe plus sous les boutons Réduire / Agrandir / Fermer ; « Redémarrer pour mettre à jour » et « Plus tard » restent entiers et cliquables.
+
 ## [3.115.7] — 2026-12-14
 ### Corrigé
 - Coller un texte énorme (plus de 100 000 caractères : journal, export…) ne fige plus la session : il est joint comme fichier texte et Claude reçoit son chemin, comme une image collée.
