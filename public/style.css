@@ -940,6 +940,7 @@ button.coBadge { cursor: pointer; color: var(--work); border-color: color-mix(in
 .coDlg textarea { width: 100%; }
 .coPick { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
 .collabIc { margin-left: 4px; font-size: 11px; flex: none; }
+.noSleepIc { color: #d9a400; }
 .coCard.drop { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 
 /* ---------------------------------------------------------------- Réglages réorganisés (3.98) */

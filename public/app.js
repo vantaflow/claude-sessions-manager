@@ -912,6 +912,7 @@ function render() {
     li.querySelector('.n').textContent = (s.locked ? (window.csmFeatures.isLockedHere?.(s.id) ? '🔒 ' : '🔓 ') : '') + s.name;
     const co = window.csmFeatures.collabOf?.(s.id) || []; // partagée avec des contacts (public/salons.js)
     if (co.length) { const c = document.createElement('span'); c.className = 'collabIc'; c.textContent = '🤝'; c.title = `${t('Partagée avec')} ${co.join(', ')}`; li.querySelector('.n').after(c); }
+    if (s.noSleep) { const z = document.createElement('span'); z.className = 'collabIc noSleepIc'; z.textContent = '☀'; z.title = t('Jamais mise en veille'); z.setAttribute('aria-label', z.title); li.querySelector('.n').after(z); }
     li.querySelector('.dot').textContent = '';
     li.querySelector('.dot').dataset.initial = (s.name || '?').trim().charAt(0).toUpperCase();
     const subEl = li.querySelector('.sub');

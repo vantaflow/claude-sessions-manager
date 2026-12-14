@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.115.4] — 2026-12-14
+### Ajouté
+- Liste des sessions : une icône ☀ à côté du nom signale les sessions réglées sur « Ne jamais mettre en veille ».
+
 ## [3.115.3] — 2026-12-14
 ### Sécurité
 - Session verrouillée par mot de passe : retirée de l'app Claude (Remote Control, claude.ai/code) dès le verrou posé, jamais relancée avec, et rendue à l'app Claude quand le mot de passe est retiré. Avant, elle restait consultable depuis l'app Claude. Aussi pour un groupe verrouillé et une session rangée dans un groupe verrouillé.
