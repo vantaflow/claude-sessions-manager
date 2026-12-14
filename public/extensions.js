@@ -257,14 +257,21 @@
       const inp = el('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: ti.input.placeholder || '', 'aria-label': ti.input.label || t('Valeur') });
       inp.value = inputVals.get(id) || '';
       if (b.contains(document.activeElement) && document.activeElement.closest('.tvInput')) queueMicrotask(() => inp.focus()); // vue mise à jour pendant la saisie
-      inp.addEventListener('input', () => inputVals.set(id, inp.value));
-      const form = el('form', { class: 'tvInput' }, ti.input.label ? el('label', { text: ti.input.label }) : null, inp,
-        el('button', { type: 'submit', class: 'primary', text: ti.input.button || t('Envoyer') }));
+      inp.id = `tvIn-${id}`;
+      const send = el('button', { type: 'submit', class: 'primary', text: ti.input.button || t('Envoyer') });
+      const clear = el('button', { type: 'button', class: 'tvClear', title: t('Effacer'), 'aria-label': t('Effacer'), text: '×' });
+      const sync = () => { const has = !!inp.value.trim(); send.disabled = !has; clear.hidden = !inp.value; }; // bouton actif seulement avec une valeur
+      inp.addEventListener('input', () => { inputVals.set(id, inp.value); sync(); });
+      clear.onclick = () => { inp.value = ''; inputVals.delete(id); sync(); inp.focus(); };
+      const form = el('form', { class: 'tvInput' }, ti.input.label ? el('label', { text: ti.input.label, for: inp.id }) : null, inp, clear, send);
       form.onsubmit = async e => {
         e.preventDefault();
         if (!inp.value.trim()) return inp.focus();
+        send.disabled = true;
         if (await act(id, { input: inp.value })) { inputVals.delete(id); inp.value = ''; }
+        sync();
       };
+      sync();
       head.append(form);
     }
     const empty = !v || (!v.sections?.length && !items.length && !v.verdict && !v.next);

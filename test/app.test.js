@@ -856,7 +856,18 @@ test('extensions : modèle dans Nouvelle session, affichage dédié rempli par C
   const seen = txt => win.waitForFunction(([id, txt]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt], { timeout: 20000 });
   await seen('analyse-e2e T-42 $&');
   // champ de l'affichage : envoyé avec son bouton, vidé ensuite
+  const send = '.term.show .typeView .tvInput button[type=submit]';
+  assert.equal(await win.$eval(send, b => b.disabled), true, 'bouton inactif tant que le champ est vide');
+  await win.fill('.term.show .typeView .tvInput input', 'a-effacer');
+  assert.equal(await win.$eval(send, b => b.disabled), false);
+  await win.click('.term.show .typeView .tvInput .tvClear');
+  assert.equal(await win.inputValue('.term.show .typeView .tvInput input'), '', 'croix : champ vidé');
+  assert.equal(await win.$eval(send, b => b.disabled), true);
   await win.fill('.term.show .typeView .tvInput input', '25077 36200');
+  if (process.env.CSM_SHOT_INPUT) { // capture d'une zone de l'écran (la vue peut se redessiner pendant une capture d'élément)
+    const r = await win.evaluate(() => { const b = document.querySelector('.term.show .typeView .tvHead').getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; });
+    await win.screenshot({ path: process.env.CSM_SHOT_INPUT, clip: r });
+  }
   await win.click('.term.show .typeView .tvInput button:has-text("Analyser")');
   await seen('points-e2e 25077 36200');
   assert.equal(await win.inputValue('.term.show .typeView .tvInput input'), '');
