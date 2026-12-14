@@ -843,7 +843,7 @@ function ago(ts) {
 // actif = toutes les sessions ; un clic sur le filtre actif le retire.
 // « En cours » : sessions lancées (Claude tourne), quel que soit leur état ; ni arrêtées, ni en pause, ni en veille
 // « En veille » : toute session qui ne tourne pas (arrêtée, en pause ou endormie) ; En cours + En veille = total
-const ST_FILTERS = { all: () => true, running: s => !!s.alive, sleeping: s => !s.alive, working: s => s.status === 'working', attention: s => s.status === 'attention' };
+const ST_FILTERS = { all: () => true, running: s => !!s.alive, sleeping: s => !s.alive, working: s => s.status === 'working' || (s.alive && s.bgShells > 0), attention: s => s.status === 'attention' };
 // débats du party mode (spec 8.1) : En cours = en cours ou en pause, En veille = terminés, Travaillent = appel en cours,
 // Attendent = en pause
 // un débat terminé reste « En cours » le même temps qu'une session au repos avant sa veille (Réglages › veille ; 0 = toujours)
@@ -965,7 +965,8 @@ setInterval(render, 15000);
 function stateText(s, sep) {
   if (!s.alive && s.sleeping) return t('en veille');
   if (!s.alive && s.paused) return /^en pause sur /.test(s.message || '') ? t('en pause sur') + ' ' + s.message.slice(13) : t('en pause');
-  return `${STATUS_LABEL[s.status] || s.status}${s.message && s.status !== 'working' ? sep + t(s.message) : ''}`;
+  const sh = s.alive && s.bgShells > 0 && s.status !== 'working' ? `${sep}${s.bgShells} ${t(s.bgShells > 1 ? 'shells en cours' : 'shell en cours')}` : '';
+  return `${STATUS_LABEL[s.status] || s.status}${s.message && s.status !== 'working' ? sep + t(s.message) : ''}${sh}`;
 }
 // Analyse Sonar (lib/sonar.js) : activée pour la session (choix de la session, sinon réglage général)
 const sonarOn = s => (s.sonar === true || s.sonar === false ? s.sonar : !!SETTINGS.sonar);

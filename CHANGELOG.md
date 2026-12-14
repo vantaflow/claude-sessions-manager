@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Corrigé
+- Une session dont Claude a laissé des shells tourner en arrière-plan (« 1 shell still running ») compte comme au travail : filtre « Travaillent », mention « 1 shell en cours » sous son nom ; elle n'est pas mise en veille (ce qui couperait le shell) et retient la mise à jour automatique.
+
 ## [3.116.1] — 2026-12-14
 ### Corrigé
 - Mise à jour automatique : CSM ne redémarre plus en plein travail. Avant, seule une session « au travail » à l'instant du contrôle la retenait : une session entre deux étapes, qui attendait une réponse, démarrait ou avait une file d'attente laissait passer l'installation. Maintenant toutes les sessions doivent être au repos, sans file ni attente de quota, depuis au moins 15 minutes ; sinon la mise à jour attend (ou « Redémarrer pour mettre à jour » à la main).
