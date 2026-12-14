@@ -1036,7 +1036,7 @@ dialog.settings { height: min(760px, calc(100vh - 32px)); max-height: none; }
 .term .toBottom[hidden] { display: none; }
 /* Windows : barre de titre fondue (boutons de Windows dessinés à droite de la barre de session, environ 138 px) */
 body.winTitle #bar { padding-right: 150px; -webkit-app-region: drag; }
-body.winTitle .stale { padding-right: 150px; -webkit-app-region: drag; }
+body.winTitle:is(.boardOn, .partyOn) .stale { padding-right: 150px; -webkit-app-region: drag; } /* barre de session masquée : le bandeau est tout en haut, sous les boutons de Windows */
 body.winTitle .stale :is(button, a) { -webkit-app-region: no-drag; }
 /* vue du party mode : son en-tête passe sous les boutons Réduire / Agrandir / Fermer de Windows ; place réservée, poignée */
 body.winTitle .partyView > header { padding-right: 150px; -webkit-app-region: drag; }
@@ -1326,3 +1326,7 @@ body.winTitle .boardView > header button { -webkit-app-region: no-drag; }
 .vIcons { gap: 4px; flex-wrap: nowrap; }
 .vIcons .icBtn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 32px; padding: 0; }
 .vIcons .icBtn.danger { color: var(--err, #c0392b); }
+details.syncDanger { margin-top: 8px; }
+details.syncDanger > summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+details.syncDanger[open] > summary { margin-bottom: 6px; }
+details.syncDanger .setRowBtn { display: flex; gap: 8px; }

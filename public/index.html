@@ -860,7 +860,10 @@
             <p class="hint">Le dossier personnel est reconnu tout seul ({home}). Déclare le même alias sur chaque machine pour les dossiers rangés ailleurs (ex. code=D:\dev sur le PC, code=~/dev sur le Mac).</p>
             <label>Serveur de synchro <input data-set="syncServer" id="syncServer" spellcheck="false" placeholder="https://…"></label>
             <p class="hint">Vide = serveur par défaut. Pour héberger le tien, voir sync-worker/ dans le dépôt.</p>
-            <div class="setRowBtn"><button type="button" id="syncRotate" class="danger">Changer de code (couper l'accès d'une machine)…</button></div>
+            <details class="syncDanger"><summary>Couper l'accès d'une machine (perdue, volée, vendue)</summary>
+              <p class="hint">Crée un <b>nouveau code</b> de synchronisation. Tout ce qui est sur cette machine (sessions, mémoire, coffre, réglages) part dans un nouvel espace, puis l'ancien espace est effacé du serveur. <b>Aucune donnée n'est perdue</b> : chaque machine garde les siennes sur son disque. Les autres machines arrêtent de se synchroniser jusqu'à ce que tu y saisisses le nouveau code (Réglages › Synchronisation › « J'ai déjà un code ») ; une machine qui reçoit le nouveau code retrouve tout comme avant. Celle qui ne le reçoit pas (la machine perdue) n'a plus accès à rien. Annulable tant que l'ancien espace n'est pas effacé.</p>
+              <div class="setRowBtn"><button type="button" id="syncRotate" class="danger">Changer de code…</button><button type="button" id="syncRotateCancel" hidden>Annuler</button></div>
+            </details>
           </div>
           <fieldset class="syncWhat" id="remoteBox">
             <legend>Pilotage à distance</legend>

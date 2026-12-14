@@ -5754,3 +5754,8 @@ test('shells en arrière-plan : comptés depuis le bas de l’écran, la session
   } finally { c.ws.close(); await api('DELETE', `/api/sessions/${X.id}`); }
 });
 
+
+test('synchro : annuler un changement de code sans changement en cours est refusé proprement', async () => {
+  const r = await req('POST', '/api/sync/rotate/cancel', {});
+  assert.equal(r.status, 409);
+});
