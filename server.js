@@ -1824,6 +1824,7 @@ const SHUTDOWN_SYNC_MS = Number(process.env.CSM_SHUTDOWN_SYNC_MS) || 12000;
 async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
+  ctx.shuttingDown = true; // synchro finale : pas de nouvel essai réseau (lib/sync.js), l'arrêt reste rapide
   if (ctx.isWiping?.()) process.exit(0); // autodestruction : ni sauvegarde ni dernière synchro
   persist(); // avant de tuer : les sessions ouvertes seront restaurées au prochain démarrage
   ctx.partyShutdown?.(); // débats du mode party en cours : mis en pause (lib/party.js)

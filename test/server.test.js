@@ -2279,6 +2279,46 @@ test('synchro : une session créée juste après la saisie d’un nouveau code n
   }
 });
 
+test('synchro : doublons d’un ancien changement de code fusionnés de la même façon sur chaque machine', () => {
+  const { planTwins } = require('../lib/sync');
+  const mac = [{ id: 'm1', syncId: 'zz', claudeSessionId: 'c1', origin: 'MAC', sleeping: true }, { id: 'm2', syncId: 'aa', claudeSessionId: 'c1', origin: 'PC' }];
+  const pc = [{ id: 'p1', syncId: 'aa', claudeSessionId: 'c1', origin: 'PC', pty: {} }, { id: 'p2', syncId: 'zz', claudeSessionId: 'c1', origin: 'MAC' }];
+  const a = planTwins(mac, 'MAC').changes[0], b = planTwins(pc, 'PC').changes[0];
+  assert.equal(a.keep, 'aa'); assert.equal(b.keep, 'aa', 'même identité gardée partout');
+  assert.equal(a.survivor.id, 'm1', 'Mac : sa session en veille reste'); assert.deepEqual(a.remove.map(x => x.id), ['m2']); assert.deepEqual(a.drop, ['zz']);
+  assert.equal(b.survivor.id, 'p1', 'PC : sa session ouverte reste'); assert.deepEqual(b.remove.map(x => x.id), ['p2']);
+  // jamais touchés : copies d'une même machine, deux copies ouvertes, sans conversation
+  assert.equal(planTwins([{ id: 'x', syncId: 'a', claudeSessionId: 'c', origin: 'MAC' }, { id: 'y', syncId: 'b', claudeSessionId: 'c', origin: 'MAC' }], 'MAC').changes.length, 0);
+  assert.equal(planTwins([{ id: 'x', syncId: 'a', claudeSessionId: 'c', origin: 'MAC', pty: {} }, { id: 'y', syncId: 'b', claudeSessionId: 'c', origin: 'PC', pty: {} }], 'MAC').changes.length, 0);
+  assert.equal(planTwins([{ id: 'x', syncId: 'a', origin: 'MAC' }, { id: 'y', syncId: 'b', origin: 'PC' }], 'MAC').changes.length, 0);
+});
+
+test('synchro : nouvel espace (code changé sur les deux machines) : sessions gardées sans doublon', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const K1 = 'g'.repeat(32), K2 = 'h'.repeat(32);
+  const fake = await fakeSyncServer([K1, K2]);
+  const B = await secondServer();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'garde-son-id' });
+  const both = async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); };
+  const countB = async () => (await B.call('GET', '/api/sessions')).body.filter(x => x.name === 'garde-son-id').length;
+  const countA = async () => (await api('GET', '/api/sessions')).filter(x => x.name === 'garde-son-id').length;
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, K1), syncMachine: 'mac-id' });
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, K1), syncMachine: 'pc-id' });
+    await waitFor(async () => { await both(); return (await countB()) === 1; }, 15000, 'copie reçue sur B');
+    // nouvel espace : les deux machines changent de code
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, K2) });
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, K2) });
+    for (let i = 0; i < 4; i++) { await both(); await sleep(400); }
+    assert.equal(await countB(), 1, 'B : pas de doublon'); assert.equal(await countA(), 1, 'A : pas de doublon');
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' });
+    await api('DELETE', `/api/sessions/${S.id}`);
+    for (const x of (await api('GET', '/api/sessions')).filter(x => x.name === 'garde-son-id')) await api('DELETE', `/api/sessions/${x.id}`);
+    await B.stop(); fake.srv.close();
+  }
+});
+
 test('pilotage : un pilote resté muet (avis de fermeture perdu) est retiré, un pilote actif reste', async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 'q'.repeat(32);

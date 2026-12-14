@@ -2,7 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [3.116.6] — 2026-12-14
+## [3.116.7] — 2026-12-14
+Reprend la 3.116.6, non publiée.
+### Corrigé
+- Synchro : après un changement de code (nouvel espace), chaque machine tirait de nouvelles identités pour toutes ses sessions, et chacune recevait celles des autres en double. Les identités sont maintenant gardées ; les doublons déjà créés (même conversation Claude venue de deux machines) sont fusionnés de la même façon sur chaque machine, chacune gardant sa propre session (ouverte, en veille ou créée ici).
+- Synchro : à l'arrêt de l'app, pas de nouvel essai réseau (3.116.5) — l'arrêt reste rapide même sans réseau.
+
+## [3.116.6] — 2026-12-14 (non publiée)
 ### Modifié
 - Affichage dédié d'une extension : le champ (ex. numéros de tickets) devient une seule barre — libellé, champ, croix pour effacer et bouton accolés, à la hauteur des boutons d'action ; halo d'accent au focus au lieu du contour noir ; exemple grisé en italique (plus pris pour une valeur saisie) ; bouton inactif tant que le champ est vide ; numéros en police à chasse fixe.
 
