@@ -109,15 +109,6 @@ test('session : démarrage, hooks, échange, état', async () => {
   c.ws.close();
 });
 
-test('shells en arrière-plan : comptés depuis le bas de l’écran, la session reste « au travail »', async () => {
-  const c = await wsClient();
-  c.input(S.id, 'done · 2 shells still running\r');
-  await waitFor(async () => (await session(S.id)).bgShells === 2, 10000, 'bgShells = 2');
-  c.input(S.id, 'x'.repeat(1700) + '\r'); // le bas de l'écran n'en parle plus
-  await waitFor(async () => !(await session(S.id)).bgShells, 10000, 'bgShells retombé');
-  c.ws.close();
-});
-
 test('mémoire des sessions : résumé capté, puis donné à la session suivante du même dossier', async () => {
   const s = await session(S.id);
   const m = await waitFor(async () => { const r = await api('GET', '/api/memory'); return r.items.find(e => e.id === s.claudeSessionId && e.last) ? r : null; }, 15000, 'fiche mémoire');
@@ -5750,3 +5741,16 @@ test('party mode : session arrêtée → rien d\'envoyé (pendingSend) ; session
     assert.equal((await api('GET', '/api/party')).find(x => x.id === d.id).sessionId, null);
   } finally { await api('PUT', '/api/settings', { partyMode: false }); }
 });
+
+test('shells en arrière-plan : comptés depuis le bas de l’écran, la session reste « au travail »', async () => {
+  const X = await api('POST', '/api/sessions', { cwd: WORK, name: 'shells' });
+  const c = await wsClient();
+  try {
+    await idle(X.id);
+    c.input(X.id, 'done · 2 shells still running\r');
+    await waitFor(async () => (await session(X.id)).bgShells === 2, 10000, 'bgShells = 2');
+    c.input(X.id, 'x'.repeat(1700) + '\r'); // le bas de l'écran n'en parle plus
+    await waitFor(async () => !(await session(X.id)).bgShells, 10000, 'bgShells retombé');
+  } finally { c.ws.close(); await api('DELETE', `/api/sessions/${X.id}`); }
+});
+
