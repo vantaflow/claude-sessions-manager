@@ -282,7 +282,9 @@ Chaque session reçoit le plugin **csm** livré avec l'application (Réglages �
 | `/csm:debat` | ton sujet débattu par Claude et Mistral (Vibe, lecture seule) |
 | `/csm:memoire` | ce qui a été fait ou décidé, cherché dans la mémoire de CSM |
 
-Agents : `csm:relecteur`, `csm:explorateur`, `csm:securite` (lecture seule, sans Bash) et `csm:testeur`.
+Agents : `csm:relecteur`, `csm:explorateur`, `csm:securite`, `csm:transactions` (lecture seule, sans Bash) et `csm:testeur`.
+
+`csm:transactions` est le garde-fou des changements transactionnels (paiement, débit/crédit, solde, virement, facture, écriture comptable, SQL qui modifie des montants) : atomicité, idempotence (rejeu sans double débit), concurrence, montants exacts, statuts, reprise et audit. Les sessions le lancent d'elles-mêmes avant de commiter un tel changement et ne le commitent pas tant qu'il rend « VERDICT : BLOQUÉ » (sauf accord de l'utilisateur) ; `/csm:relire` le lance aussi.
 - Les plugins coupés (réglages de Claude Code ou du dossier, claude-mem quand la mémoire IA est active) n'apparaissent pas.
 
 ## 9. Historique et sessions ouvertes dans un terminal

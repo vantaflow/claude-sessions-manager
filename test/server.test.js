@@ -4112,7 +4112,7 @@ test('Skills et agents de CSM : en-têtes et règles des 8 skills et 4 agents ; 
   const pr = fs.readFileSync(path.join(dir, 'skills', 'pr', 'SKILL.md'), 'utf8');
   assert.match(pr, /--force/); assert.match(pr, /gh auth login/);
   assert.match(fs.readFileSync(path.join(dir, 'skills', 'commit', 'SKILL.md'), 'utf8'), /ne pousse jamais/i);
-  for (const n of ['relecteur', 'explorateur', 'testeur', 'securite']) {
+  for (const n of ['relecteur', 'explorateur', 'testeur', 'securite', 'transactions']) {
     const fm = frontmatter(fs.readFileSync(path.join(dir, 'agents', n + '.md'), 'utf8'));
     assert.equal(fm.name, n); assert.ok(fm.description && fm.description.length <= 300, `${n} : description`); assert.ok(fm.tools, `${n} : outils`);
     if (n !== 'testeur') assert.doesNotMatch(fm.tools, /Bash|Edit|Write/, `${n} : lecture seule`);
