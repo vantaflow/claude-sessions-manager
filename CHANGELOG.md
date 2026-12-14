@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.115.2] — 2026-12-14
+### Corrigé
+- Réglages : chaque interrupteur est aligné à droite de sa ligne, y compris dans les listes et les sous-réglages (sessions toujours actives, ce que la synchro partage, pilotage à distance) ; un test vérifie tous les onglets pour qu'un nouveau réglage ne revienne pas collé à son texte.
+
 ## [3.115.1] — 2026-12-13
 Reprend la 3.115.0, non publiée.
 ### Corrigé
