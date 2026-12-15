@@ -147,7 +147,8 @@
     if (!typeOf($('#vaultType').value)) $('#vaultType').value = t(PAT_T); // valeur de départ dans la langue de l'app
   };
   // Nom = variable d'environnement : sans espace, en majuscules (lettres, chiffres, _)
-  const varName = v => String(v).trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_').replace(/^[^A-Z]+/, '').replace(/_+$/, '').slice(0, 64);
+  const trimUnderscores = v => { let e = v.length; while (e > 0 && v[e - 1] === '_') e--; return v.slice(0, e); };
+  const varName = v => trimUnderscores(String(v).trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_').replace(/^[^A-Z]+/, '')).slice(0, 64);
   let lastAuto = '';
   function syncType() {
     const ty = typeOf($('#vaultType').value);

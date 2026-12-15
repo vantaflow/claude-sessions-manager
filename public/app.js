@@ -80,7 +80,7 @@ async function api(method, url, body) {
 // Chemins de fichiers dans le terminal (sortie de Claude, erreurs, tests) : « src/app.js:42:7 », « ./lib/x.ts »,
 // « C:\proj\a.cs(12,5) ». Un chemin avec un dossier ou un numéro de ligne, et une extension commençant par une lettre
 // (pas « 3.109 » ni « e.g. ») ; jamais dans une adresse web. Clic : ouvert dans l'éditeur (le serveur vérifie qu'il existe).
-const FILE_RE = /(?:[A-Za-z]:[\\/]|~[\\/]|\.{1,2}[\\/]|[\\/])?(?:[\w.@-]+[\\/])*[\w@-][\w.@-]*\.[A-Za-z][A-Za-z0-9]{0,7}(?:(?::(\d+))(?::(\d+))?|\((\d+)(?:,(\d+))?\))?/g;
+const FILE_RE = /(?:[A-Za-z]:[\\/]|~[\\/]|\.{1,2}[\\/]|[\\/])?(?:[\w.@-]{1,120}[\\/]){0,40}[\w@-][\w.@-]{0,120}\.[A-Za-z][A-Za-z0-9]{0,7}(?:(?::(\d{1,7}))(?::(\d{1,5}))?|\((\d{1,7})(?:,(\d{1,5}))?\))?/g; // quantificateurs bornés (pas de retour arrière sans fin)
 function fileLinks(term, id) {
   return {
     provideLinks(y, done) {
