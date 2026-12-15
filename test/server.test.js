@@ -5473,9 +5473,17 @@ test('fenêtre à la demande (lazy) : texte des seuls terminaux demandés, relec
     ws.send(JSON.stringify({ t: 'sub', ids: [B.id] }));
     ws.send(JSON.stringify({ t: 'input', id: A.id, d: 'lazy-3\r' }));
     await waitFor(() => got.some(m => m.t === 'act' && m.id === A.id), 10000, 'A cachée : activité');
-    await new Promise(r => setTimeout(r, 500));
-    ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id], from: { [A.id]: p } }));
-    const delta = await waitFor(() => got.find(m => m.t === 'replay' && m.id === A.id && m.delta), 5000, 'suite de A');
+    // l'activité part dès l'écho de la frappe ; la réponse « echo: lazy-3 » peut arriver plus tard sur une machine
+    // lente (macOS Intel de GitHub) : on redemande la suite jusqu'à l'avoir, au lieu d'une attente fixe
+    let delta;
+    for (let i = 0; i < 20; i++) {
+      await new Promise(r => setTimeout(r, 500));
+      const seen = got.length;
+      ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id], from: { [A.id]: p } }));
+      delta = await waitFor(() => got.slice(seen).find(m => m.t === 'replay' && m.id === A.id && m.delta), 5000, 'suite de A');
+      if (delta.d.includes('echo: lazy-3')) break;
+      ws.send(JSON.stringify({ t: 'sub', ids: [B.id] }));
+    }
     assert.ok(delta.d.includes('echo: lazy-3') && !delta.d.includes('echo: lazy-1') && !delta.d.includes('FAUX CLAUDE'), 'seulement la suite');
     assert.ok(delta.p > p);
     ws.send(JSON.stringify({ t: 'sub', ids: [B.id] }));
