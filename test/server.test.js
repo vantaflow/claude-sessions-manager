@@ -5465,6 +5465,7 @@ test('fenêtre à la demande (lazy) : texte des seuls terminaux demandés, relec
     await waitFor(() => got.some(m => m.t === 'act' && m.id === B.id), 10000, 'activité de B signalée');
     assert.equal(got.filter(m => (m.t === 'out' || m.t === 'replay') && m.id === B.id).length, 0, 'pas le texte de B');
     // B demandée ensuite : sa relecture contient ce qu'elle a écrit entre-temps ; A n'est pas relue une 2e fois
+    await waitFor(async () => (await session(B.id)).message === 'terminé', 15000, 'B a répondu'); // machine lente : réponse de B écrite
     ws.send(JSON.stringify({ t: 'sub', ids: [A.id, B.id] }));
     await waitFor(() => got.some(m => m.t === 'replay' && m.id === B.id && m.d.includes('echo: lazy-2')), 5000, 'relecture de B');
     assert.equal(got.filter(m => m.t === 'replay' && m.id === A.id).length, 1);

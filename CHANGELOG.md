@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.116.11] — 2026-12-15
+Reprend les 3.116.4 à 3.116.10 : test de la fenêtre à la demande stabilisé (attend la réponse de la deuxième session).
+
 ## [3.116.10] — 2026-12-15
 ### Ajouté
 - Affichages d'extension : le brouillon d'un commentaire est ouvert en entier par défaut (lisible sans clic, « Replier » pour le réduire) ; un brouillon qui contient un schéma dessiné s'affiche en police à chasse fixe.
