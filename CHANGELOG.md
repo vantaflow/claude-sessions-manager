@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.116.12] — 2026-12-15
+### Corrigé
+- Collaboration : le message d'un contact vérifié qui parle seulement de mot de passe, de jeton ou de PAT (une revue de code en parle tout le temps) arrive directement dans la session partagée, sans « à valider ». Les deux sessions discutent seules. Restent retenues jusqu'à ton accord : les demandes d'effacer, de pousser du code, de déployer, de lancer une commande système ou sur tes autres projets, et tout message d'un contact non vérifié.
+
 ## [3.116.11] — 2026-12-15
 Reprend les 3.116.4 à 3.116.10 : test de la fenêtre à la demande stabilisé (attend la réponse de la deuxième session).
 
