@@ -1338,3 +1338,9 @@ details.syncDanger { margin-top: 8px; }
 details.syncDanger > summary { cursor: pointer; color: var(--dim); font-size: 13px; }
 details.syncDanger[open] > summary { margin-bottom: 6px; }
 details.syncDanger .setRowBtn { display: flex; gap: 8px; }
+/* verdict : vert (ok) et rouge (ko) bien visibles en tête */
+.typeView .tvVerdict.lv-ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); }
+.typeView .tvVerdict.lv-ko { border-color: color-mix(in srgb, #d0453a 60%, var(--line)); background: color-mix(in srgb, #d0453a 9%, var(--panel)); }
+.typeView .lv-ko .tvVIcon { background: color-mix(in srgb, #d0453a 18%, transparent); color: #d0453a; }
+.typeView .tvVerdict.lv-ok .tvVMain p { color: var(--ok); font-weight: 600; }
+.typeView .tvVerdict.lv-ko .tvVMain p { color: #d0453a; font-weight: 600; }
