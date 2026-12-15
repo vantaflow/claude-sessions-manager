@@ -173,24 +173,25 @@
     if (s.kind === 'checklist') box.append(el('ul', { class: 'tvCheck' }, s.items.map(x => el('li', { class: x.done ? 'done' : '' },
       el('span', { class: 'tvBox', 'aria-hidden': 'true', text: x.done ? '✓' : '' }), el('span', {}, el('span', { text: x.label }), x.hint ? el('small', { text: x.hint }) : null)))));
     if (s.kind === 'draft') {
-      // replié sur une ligne d'aperçu ; « Relire » l'ouvre (et il reste ouvert pendant les mises à jour)
-      if (!openDrafts.has(key)) {
+      // ouvert par défaut, en entier (texte lisible sans clic) ; « Replier » le réduit à une ligne d'aperçu, gardé pendant les mises à jour
+      if (openDrafts.has('-' + key)) {
         const first = (s.text.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 2).join(' ')).slice(0, 220);
         box.classList.add('tvDraftClosed');
         box.append(el('div', { class: 'tvPreview' }, el('p', { text: first }),
-          el('button', { type: 'button', text: t('Relire'), onclick: () => { openDrafts.add(key); renderView(id); } })));
+          el('button', { type: 'button', text: t('Relire'), onclick: () => { openDrafts.delete('-' + key); renderView(id); } })));
         return box;
       }
-      const ta = el('textarea', { rows: String(Math.min(14, Math.max(3, s.text.split('\n').length + Math.ceil(s.text.length / 140)))), 'aria-label': s.title || t('Brouillon') });
+      const ta = el('textarea', { rows: String(Math.min(40, Math.max(3, s.text.split('\n').length + Math.ceil(s.text.length / 110)))), 'aria-label': s.title || t('Brouillon') });
       // texte en cours de relecture gardé tel quel quand Claude met l'affichage à jour (sauf s'il propose un nouveau texte)
       const kept = draftVals.get(key);
       ta.value = kept && kept.base === s.text ? kept.value : s.text;
       ta.addEventListener('input', () => draftVals.set(key, { base: s.text, value: ta.value }));
+      if (/```|[─│┌┐└┘├┤▶◀▲▼→←]/.test(ta.value)) ta.classList.add('tvDiag'); // schéma dessiné en texte : police à chasse fixe
       box.append(ta, el('div', { class: 'tvActs' }, s.actions.map((a, j) => el('button', {
         type: 'button', class: j === 0 ? 'primary' : '', text: a.label,
         onclick: () => act(id, { item, section: i, index: j, draft: ta.value }),
       })), el('button', { type: 'button', text: t('Copier'), onclick: () => navigator.clipboard.writeText(ta.value).then(() => toast(t('Copié'))) }),
-      el('button', { type: 'button', class: 'tvLink', text: t('Replier'), onclick: () => { openDrafts.delete(key); renderView(id); } })));
+      el('button', { type: 'button', class: 'tvLink', text: t('Replier'), onclick: () => { openDrafts.add('-' + key); renderView(id); } })));
     }
     return box;
   }

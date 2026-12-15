@@ -2,8 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [3.116.10] — 2026-12-15
 ### Ajouté
+- Affichages d'extension : le brouillon d'un commentaire est ouvert en entier par défaut (lisible sans clic, « Replier » pour le réduire) ; un brouillon qui contient un schéma dessiné s'affiche en police à chasse fixe.
 - Affichages d'extension : verdict rouge (`"level": "ko"`, ou `"error"`) pour « À corriger » ; le verdict vert (`ok`) et rouge sont teintés et en gras en tête de l'affichage.
 
 ## [3.116.9] — 2026-12-15
