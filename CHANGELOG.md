@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.116.13] — 2026-12-15
+### Corrigé
+- Qualité (SonarCloud, fiabilité du nouveau code) : expressions régulières sans retour arrière coûteux (liens fichier:ligne du terminal, version de git et de Vibe, adresses Azure DevOps, noms de variables du coffre, noms de fichiers Windows), conversions numériques explicites, traduction en double retirée. Aucun changement de comportement.
+
 ## [3.116.12] — 2026-12-15
 ### Corrigé
 - Collaboration : le message d'un contact vérifié qui parle seulement de mot de passe, de jeton ou de PAT (une revue de code en parle tout le temps) arrive directement dans la session partagée, sans « à valider ». Les deux sessions discutent seules. Restent retenues jusqu'à ton accord : les demandes d'effacer, de pousser du code, de déployer, de lancer une commande système ou sur tes autres projets, et tout message d'un contact non vérifié.

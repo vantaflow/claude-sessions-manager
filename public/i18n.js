@@ -374,7 +374,7 @@ const EN = {
   'Effacer': 'Clear',
   'Session active non synchronisée : préciser la session': 'Active session not synced: name the session',
   'nom de la session': 'session name',
-  'Envoyer à': 'Send to',
+  
   'équivalent de': 'counterpart of',
   'écris ta demande après le nom (ex. >>MACHINE éteins le PC)': 'type your request after the name (e.g. >>MACHINE shut down the PC)',
   'Aucune machine de ton espace ne reçoit les demandes': 'No machine in your space accepts requests',
