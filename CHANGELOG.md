@@ -2,6 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.116.9] — 2026-12-15
+Reprend les 3.116.4 à 3.116.8, non publiées (tests instables sur les machines macOS Intel de GitHub) ; le test de la fenêtre à la demande ne dépend plus d'une attente fixe.
+
 ## [3.116.8] — 2026-12-14
 Reprend les 3.116.6 et 3.116.7, non publiées (délai des nouveaux essais réseau raccourci dans les tests).
 
