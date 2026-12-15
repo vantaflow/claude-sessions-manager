@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Ajouté
+- Affichages d'extension : verdict rouge (`"level": "ko"`, ou `"error"`) pour « À corriger » ; le verdict vert (`ok`) et rouge sont teintés et en gras en tête de l'affichage.
+
 ## [3.116.9] — 2026-12-15
 Reprend les 3.116.4 à 3.116.8, non publiées (tests instables sur les machines macOS Intel de GitHub) ; le test de la fenêtre à la demande ne dépend plus d'une attente fixe.
 
