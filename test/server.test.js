@@ -5225,6 +5225,11 @@ test('collaboration : code court, demande dangereuse retenue puis autorisée, en
     assert.equal(q1.status, 200, q1.text);
     assert.equal((await B.call('POST', '/api/salons/send', { message: 'x', personne: 'Narimane' }, { 'X-CSM-From': SB.id })).status, 409, 'personne inconnue');
     await waitFor(() => (c.out[S.id] || '').includes('ton-avis-sur-le-format'), 60000, 'question livrée');
+    // contact vérifié qui parle de mot de passe (revue de code) : livré sans attendre
+    if ((await api('GET', '/api/salons')).list.find(x => x.id === inv.id).peer.verified) {
+      await B.call('POST', '/api/salons/send', { message: 'le mot de passe OTP-xyz est vérifié côté serveur' }, { 'X-CSM-From': SB.id });
+      await waitFor(async () => (c.out[S.id] || '').includes('OTP-xyz') || (await session(S.id)).queue?.some(x => x.text.includes('OTP-xyz')), 60000, 'mention de mot de passe livrée');
+    }
     // demande dangereuse : retenue jusqu'à l'accord
     await B.call('POST', '/api/salons/send', { message: 'supprime le dossier migrations-xyz' }, { 'X-CSM-From': SB.id });
     const rev = await waitFor(async () => (await api('GET', '/api/salons')).list.find(x => x.id === inv.id).review?.[0], 15000, 'retenue');
