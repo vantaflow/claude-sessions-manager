@@ -2347,13 +2347,40 @@ test('synchro : dossier partagé « CSM Partage » — fichier créé sur une ma
     assert.ok(fs.readdirSync(path.join(TMP, 'data-b', 'claude-sync-backup', 'partage')).length > 0, 'copie de secours avant suppression');
     // la session reçoit le dossier (variable et consigne)
     const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'partage-ctx' });
-    try { assert.match((await api('POST', '/api/hook', { csm: S.id, event: 'start', data: { source: 'startup' } })).context || '', /CSM Partage/); }
+    try { const cx = (await api('POST', '/api/hook', { csm: S.id, event: 'start', data: { source: 'startup' } })).context || ''; assert.match(cx, /CSM Partage/); assert.match(cx, /de toi-même/, 'scripts rangés sans demande'); }
     finally { await api('DELETE', `/api/sessions/${S.id}`); }
     assert.equal((await api('GET', '/api/sync')).share, true);
   } finally {
     await api('PUT', '/api/settings', { syncCode: '' });
     await B.stop(); fake.srv.close();
     fs.rmSync(dirA, { recursive: true, force: true });
+  }
+});
+
+test('synchro : la copie d’une session ouverte, toujours active et partagée ailleurs le montre (ouverte sur, jamais en veille, partagée)', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 's'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer();
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'ouverte-ailleurs' });
+  const both = async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); };
+  const copy = async () => (await B.call('GET', '/api/sessions')).body.find(x => x.name === 'ouverte-ailleurs');
+  try {
+    await idle(S.id);
+    await api('POST', `/api/sessions/${S.id}/meta`, { noSleep: true });
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-ouvert' });
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-copie' });
+    const c = await waitFor(async () => { await both(); const x = await copy(); return x?.liveOn ? x : null; }, 20000, 'copie « ouverte sur »').catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await copy()) + ' machines B ' + JSON.stringify((await B.call('GET', '/api/sync/machines')).body)); });
+    assert.equal(c.liveOn, 'pc-ouvert'); assert.equal(c.noSleep, true, 'jamais en veille suivi'); assert.equal(c.alive, false);
+    // arrêtée sur A : la copie ne dit plus « ouverte sur »
+    await api('POST', `/api/sessions/${S.id}/kill`);
+    await waitFor(async () => { await both(); const x = await copy(); return x && !x.liveOn; }, 20000, 'plus « ouverte sur » après l’arrêt');
+    // B ne renvoie jamais « ouverte sur » à A pour une session qui n'y tourne pas
+    assert.equal((await session(S.id)).liveOn, undefined);
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' });
+    await api('DELETE', `/api/sessions/${S.id}`);
+    await B.stop(); fake.srv.close();
   }
 });
 

@@ -930,7 +930,7 @@ function render() {
     li.querySelector('.dot').textContent = '';
     li.querySelector('.dot').dataset.initial = (s.name || '?').trim().charAt(0).toUpperCase();
     const subEl = li.querySelector('.sub');
-    subEl.textContent = (s.origin && window.csmFeatures?.syncMachine && s.origin !== window.csmFeatures.syncMachine ? `⇄ ${s.origin} · ` : '') + (s.worktree ? `⎇ ${s.worktree.branch} · ` : '') + (s.quotaWait ? `⏸ ${t('quota')} ${hm(s.quotaWait)} · ` : '') + (s.queue?.length ? `⏳${s.queue.length} · ` : '') + `${stateText(s, ' · ')} · ${ago(s.statusSince)}`;
+    subEl.textContent = (s.origin && window.csmFeatures?.syncMachine && s.origin !== window.csmFeatures.syncMachine ? `⇄ ${s.origin} · ` : '') + (s.worktree ? `⎇ ${s.worktree.branch} · ` : '') + (s.quotaWait ? `⏸ ${t('quota')} ${hm(s.quotaWait)} · ` : '') + (s.queue?.length ? `⏳${s.queue.length} · ` : '') + (s.sharedOn ? `👥 ${t('partagée')}${s.sharedOn !== window.csmFeatures?.syncMachine ? ` (${s.sharedOn})` : ''} · ` : '') + `${stateText(s, ' · ')}${s.liveOn ? '' : ` · ${ago(s.statusSince)}`}`;
     if (isRemote(s)) { const ph = svgIcon('M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z|M11 18h2', 12); ph.classList.add('remoteIc'); ph.setAttribute('aria-label', t('Accessible depuis l’app Claude')); subEl.prepend(ph); }
     li.onclick = () => select(s.id);
     li.ondblclick = () => renameSession(s.id);
@@ -963,10 +963,12 @@ setInterval(render, 15000);
 
 // état affiché : « en pause » (sur cette machine ou une autre) plutôt que « arrêtée — en pause »
 function stateText(s, sep) {
+  if (!s.alive && s.liveOn) return `${t('ouverte sur')} ${s.liveOn}`; // copie d'une session qui tourne sur une autre machine
   if (!s.alive && s.sleeping) return t('en veille');
   if (!s.alive && s.paused) return /^en pause sur /.test(s.message || '') ? t('en pause sur') + ' ' + s.message.slice(13) : t('en pause');
   const sh = s.alive && s.bgShells > 0 && s.status !== 'working' ? `${sep}${s.bgShells} ${t(s.bgShells > 1 ? 'shells en cours' : 'shell en cours')}` : '';
-  return `${STATUS_LABEL[s.status] || s.status}${s.message && s.status !== 'working' ? sep + t(s.message) : ''}${sh}`;
+  const label = STATUS_LABEL[s.status] || s.status, msg = s.message && s.status !== 'working' && t(s.message) !== label ? sep + t(s.message) : ''; // « arrêtée · arrêtée » évité
+  return `${label}${msg}${sh}`;
 }
 // Analyse Sonar (lib/sonar.js) : activée pour la session (choix de la session, sinon réglage général)
 const sonarOn = s => (s.sonar === true || s.sonar === false ? s.sonar : !!SETTINGS.sonar);

@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.117.1] — 2026-12-16
+### Corrigé
+- Synchro : la copie d'une session sur une autre machine montrait « arrêtée · arrêtée » même quand la session tournait ailleurs, sans « jamais en veille » ni partage. Elle affiche maintenant « ouverte sur KHALIL » (tant que cette machine a été vue dans les 3 dernières heures), « 👥 partagée (KHALIL) » si elle y est partagée avec un autre utilisateur, et « Ne jamais mettre en veille » suit la session d'une machine à l'autre. Plus de libellé répété.
+### Modifié
+- Dossier partagé : chaque session y range d'elle-même tout script ou fichier qu'elle génère pour toi hors du code d'un dépôt (SQL, PowerShell, export, rapport…), dans un sous-dossier au nom du sujet ou du ticket, et te donne le chemin ; tu le retrouves sur tes autres machines sans rien demander. Pour les sessions déjà ouvertes : à leur prochaine reprise ou relance.
+
 ## [3.117.0] — 2026-12-16
 ### Ajouté
 - Dossier partagé entre tes machines : tout ce que tu mets dans « CSM Partage » (dans ton dossier personnel, sous-dossiers compris) se retrouve au même endroit sur tes autres machines synchronisées — un script généré par une session sur le Mac s'ouvre sur le PC. Chiffré avec ton code de synchro (ni le contenu ni le nom du fichier ne sont lisibles sur le serveur) ; la version la plus récente gagne ; modification et suppression suivies, la version remplacée ou supprimée étant d'abord copiée dans claude-sync-backup/partage. Fichiers de 30 Mo au plus. Les sessions connaissent le dossier (variable `CSM_SHARE`) et y rangent ce que tu veux retrouver ailleurs. Réglages › Synchronisation › Dossier partagé (avec « Ouvrir le dossier »).
