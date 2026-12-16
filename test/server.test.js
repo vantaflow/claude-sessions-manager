@@ -5906,3 +5906,42 @@ test('synchroniser une session : refus clair sans synchro configurée, 404 pour 
     assert.ok([200, 400].includes(r.status), r.text);
   } finally { await api('DELETE', `/api/sessions/${X.id}`); }
 });
+
+test('synchro : session ouverte et au repos ici, suite de la même conversation écrite sur l’autre machine : reçue et reprise', async () => {
+  const { encodeCode, seal, txVersion } = require('../lib/sync');
+  const KEY = 'h'.repeat(32);
+  const aad = (uid, m) => `t|${uid}|${m.cid}|${m.ver}|${m.updatedAt}`;
+  const fake = await fakeSyncServer([KEY]);
+  const c = await wsClient();
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'win-test' });
+    const s = await api('POST', '/api/sessions', { cwd: WORK, name: 'ouverte-ici' });
+    await waitFor(async () => (await session(s.id)).status === 'idle', 15000, 'session prête');
+    c.ws.send(JSON.stringify({ t: 'input', id: s.id, d: 'debut-ici\r' }));
+    await waitFor(() => (c.out[s.id] || '').includes('echo: debut-ici'), 15000, 'réponse');
+    await waitFor(async () => (await session(s.id)).status === 'idle', 15000, 'au repos');
+    const cid = (await session(s.id)).claudeSessionId;
+    const uid = await waitFor(async () => { await api('POST', '/api/sync/now'); return (await session(s.id)).syncId; }, 10000, 'identifiant de synchro');
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.tx(KEY).meta.get(uid)?.origin === 'win-test'; }, 15000, 'conversation envoyée');
+    // l'autre machine continue la même conversation pendant que la session reste ouverte ici
+    const file = path.join(HOME, '.claude', 'projects', fs.realpathSync(WORK).replace(/[^a-zA-Z0-9]/g, '-'), cid + '.jsonl');
+    const raw = Buffer.concat([fs.readFileSync(file), Buffer.from(JSON.stringify({ type: 'user', message: { role: 'user', content: 'suite-sur-le-mac' }, sessionId: cid }) + '\n')]);
+    const ver = txVersion(KEY, raw), m = { cid, ver, chunks: 1, updatedAt: Date.now() + 2000, origin: 'mac' };
+    const blob = seal(KEY, raw, aad(uid, m));
+    fake.tx(KEY).chunks.set(`${uid}/${ver}/0`, blob);
+    fake.tx(KEY).meta.set(uid, { ...m, size: blob.length });
+    const r = await api('POST', `/api/sessions/${s.id}/sync`);
+    assert.equal(r.ok, true);
+    assert.match(fs.readFileSync(file, 'utf8'), /suite-sur-le-mac/);
+    await waitFor(() => (c.out[s.id] || '').includes('reprise ' + cid.slice(0, 8)), 15000, 'session relancée sur la suite reçue');
+    // la relance n'ajoute que des lignes techniques : rien ne repart vers l'autre machine
+    await waitFor(async () => (await session(s.id)).status === 'idle', 15000, 'reprise prête');
+    await api('POST', '/api/sync/now'); await api('POST', '/api/sync/now');
+    assert.equal(fake.tx(KEY).meta.get(uid).ver, ver, 'pas de renvoi de la version reçue');
+    await api('DELETE', `/api/sessions/${s.id}`);
+  } finally {
+    c.ws.close();
+    await api('PUT', '/api/settings', { syncCode: '' });
+    fake.srv.close();
+  }
+});
