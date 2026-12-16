@@ -1292,7 +1292,7 @@ const SECURITY_HEADERS = {
     "img-src 'self' data: blob:", "font-src 'self' data:",
     `connect-src 'self' ws://127.0.0.1:${PORT} ws://localhost:${PORT}`,
     // aperçu de l'application en développement (lib/preview.js) : seulement des serveurs locaux, dans un cadre isolé
-    "frame-src http://localhost:* http://127.0.0.1:*",
+    "frame-src http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:*",
     "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
   ].join('; '),
   'X-Content-Type-Options': 'nosniff',

@@ -534,6 +534,7 @@ test('aperçu : adresses locales repérées dans la sortie (codes de couleur, po
   assert.deepEqual(urlsIn('  ➜  Local:   \x1b[36mhttp://localhost:\x1b[1m5173\x1b[22m/\x1b[39m', 7890), [{ port: 5173, url: 'http://localhost:5173/' }]);
   assert.deepEqual(urlsIn('Now listening on: http://127.0.0.1:5000.', 7890), [{ port: 5000, url: 'http://localhost:5000/' }]);
   assert.deepEqual(urlsIn('CSM http://localhost:7890/x et https://example.com:443', 7890), []);
+  assert.deepEqual(urlsIn('Now listening on: https://localhost:44342', 7890), [{ port: 44342, url: 'https://localhost:44342/' }], 'https gardé');
   const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'apercu' });
   try { assert.deepEqual(await api('GET', `/api/sessions/${S.id}/preview`), []); } finally { await api('DELETE', `/api/sessions/${S.id}`); }
   const csp = (await req('GET', '/')).text && (await new Promise(r => http.get({ host: '127.0.0.1', port: PORT, path: '/' }, x => r(x.headers['content-security-policy']))));
