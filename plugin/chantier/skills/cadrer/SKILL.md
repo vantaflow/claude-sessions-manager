@@ -1,37 +1,48 @@
 ---
 name: cadrer
-description: Étape 1 de la méthode Chantier — transforme un besoin brut (texte, fichier, capture, idée en vrac) en brief.md : problème, pour qui, objectif, périmètre, hypothèses H-n, critères de réussite, propositions d'amélioration. Sans poser de question. À utiliser au début d'un chantier ou quand le périmètre change.
+description: "Étape 1 de la méthode Chantier — transforme un besoin brut en brief.md (problème, périmètre, hypothèses H-n, critères de réussite, propositions) et dresse l'état des lieux (etat-des-lieux.md : build et tests de départ, cartographie, zones à risque, ou mode création pour un projet neuf). Sans poser de question."
 ---
 
-# /chantier:cadrer — brief.md
+# /chantier:cadrer — brief.md et etat-des-lieux.md
 
-Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpowers, **sans question** (forge).
+Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpowers, **sans question**.
 
 ## 1. Chercher l'existant d'abord
 
 - Mémoire de CSM : `mcp__csm-memoire__chercher` sur les mots du besoin (déjà fait ? déjà décidé ?).
-- Le code : structure, stack, conventions, ce qui existe déjà (agent `Explore` pour un gros dépôt).
+- Le code : structure, stack, conventions (agent `Explore` ou `csm:explorateur` pour un gros dépôt).
 - Les documents d'autres chantiers sous `docs/chantiers/`.
 
 ## 2. Écrire `brief.md`
 
-Sections, dans cet ordre :
-1. **Le problème** (ce qui ne va pas aujourd'hui, concrètement).
-2. **Pour qui** (acteurs).
-3. **Objectif** (mesurable si possible).
-4. **Périmètre** et **hors périmètre** (ce que le besoin exclut ou qui est sans lien).
-5. **À valider en priorité** (si une ambiguïté bloquante a été tranchée).
-6. **Hypothèses** `H-1`, `H-2`… : chaque manque devient une hypothèse raisonnable, écrite pour être corrigée d'une ligne.
+1. **Le problème** (concret). 2. **Pour qui**. 3. **Objectif** (mesurable si possible).
+4. **Périmètre** et **hors périmètre**.
+5. **À valider en priorité** (ambiguïté bloquante tranchée).
+6. **Hypothèses** `H-1`, `H-2`… : chaque manque devient une hypothèse raisonnable, corrigeable d'une ligne.
 7. **Critères de réussite** numérotés, vérifiables.
 8. **Ce qui existe déjà et sera réutilisé.**
-9. **Propositions d'amélioration** : manques, simplifications, valeur ajoutée, qualité, risques ; chacune avec effort (S/M/L) et impact (faible/moyen/fort), triées impact/effort, gains rapides en premier.
+9. **Propositions d'amélioration** : chacune avec son impact (faible / moyen / fort), gains rapides en premier.
+
+## 3. Écrire `etat-des-lieux.md`
+
+**Projet existant** :
+1. **Barrière de départ** : trouver et lancer les commandes du projet (compilation, lint, tests, analyse statique, Sonar si disponible) ; coller les commandes et leurs sorties. Ce qui échoue **déjà** est noté comme dette de départ : il ne sera ni imputé au chantier ni bloquant pour lui, sauf s'il est dans le périmètre.
+2. **Cartographie** des zones touchées : fichiers, modules, appelants, contrats (API, schéma de base, formats de fichiers), avec `fichier:ligne`.
+3. **Zones à risque** : code sans tests, données de production, migrations, sécurité, montants (le chantier sera alors **sensible**).
+4. **Tests de caractérisation** à écrire si une zone touchée n'a pas de tests (comportement actuel figé avant de le changer) : deviennent les premières tâches de la story concernée.
+5. **Outil de mutation** disponible pour le langage (Stryker, mutmut, PIT) ou « aucun ».
+
+**Mode création** (pas de dépôt, ou dépôt vide) :
+1. Contraintes connues (plateforme, hébergement, préférences de l'utilisateur dans sa mémoire).
+2. Candidats de stack à comparer en conception (langage, framework, base, test, CI).
+3. Ce que devra contenir le socle (story S-01) : squelette, lint, outil de test avec un premier test, CI, README, `.gitignore`.
 
 ## Règles
 
-- **Aucune question** à l'utilisateur. Deux lectures possibles qui donnent deux produits différents → en choisir une, la signaler dans « À valider en priorité », continuer.
-- Partir de ce qui existe, pas d'une page blanche ; suivre les préférences connues de l'utilisateur (mémoire).
-- Un changement de périmètre en cours de chantier revient ici : mettre `brief.md` à jour (nouvelle `H-n`), noter « repris » au journal.
+- **Aucune question** à l'utilisateur : deux lectures possibles → en choisir une, la signaler dans « À valider en priorité », continuer.
+- Partir de ce qui existe ; suivre les préférences connues de l'utilisateur (mémoire).
+- Un changement de périmètre en cours de chantier revient ici : `brief.md` mis à jour (nouvelle `H-n`), « repris » au journal.
 
 ## Fin
 
-Ligne au journal (`cadrer | fait | … | brief.md | durée`), puis enchaîner sur `/chantier:concevoir`.
+Ligne au journal (`cadrer | fait | … | brief.md, etat-des-lieux.md (sortie de la barrière de départ)`), puis enchaîner sur `/chantier:concevoir`.

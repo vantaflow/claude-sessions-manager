@@ -1425,29 +1425,38 @@ test('Chantier : skills et rôles présents, avec les règles exigées par les s
   const P = path.join(__dirname, '..', 'plugin', 'chantier');
   const read = f => fs.readFileSync(path.join(P, f), 'utf8');
   const fm = t => (/^---\n([\s\S]*?)\n---/.exec(t) || [])[1] || '';
-  for (const s of ['chantier', 'methode', 'cadrer', 'concevoir', 'decouper', 'realiser', 'verifier', 'livrer']) {
+  for (const s of ['chantier', 'methode', 'cadrer', 'concevoir', 'decouper', 'realiser', 'auditer', 'corriger', 'verifier', 'livrer']) {
     const t = read(`skills/${s}/SKILL.md`);
     assert.match(fm(t), new RegExp(`name: ${s}\\b`), `${s} : nom`);
     assert.match(fm(t), /description: .{40,}/, `${s} : description`);
     assert.ok(t.split('\n').length < 140, `${s} : court (< 140 lignes)`);
   }
-  for (const a of ['concepteur', 'developpeur', 'verificateur', 'mistral']) {
+  for (const a of ['concepteur', 'developpeur', 'verificateur', 'mistral', 'planificateur', 'adversarial', 'mutation', 'securite', 'transactions', 'simplificateur', 'architecture']) {
     const t = read(`agents/${a}.md`);
     assert.match(fm(t), new RegExp(`name: ${a}\\b`)); assert.match(fm(t), /description: .{40,}/); assert.match(fm(t), /tools: /);
     if (a !== 'developpeur') assert.doesNotMatch(fm(t), /tools: .*\b(Edit|Write)\b/, `${a} : lecture seule`);
   }
   const rules = {
-    'skills/chantier/SKILL.md': [/format: 1/, /journal\.md/, /docs\/chantiers\//, /plus récent/, /hors du dépôt/],
-    'skills/methode/SKILL.md': [/\| date \| étape \| état \| fait \/ décidé \| preuve \| durée \|/, /en cours, fait, suspendu, repris, annulé/, /coffre/, /dépôt public/, /amélioration/, /attribution/, /porte/i, /forme/],
-    'skills/cadrer/SKILL.md': [/H-\d|H-n/, /aucune question/i, /À valider en priorité/, /impact/, /chercher/],
-    'skills/concevoir/SKILL.md': [/2 (à|ou) 3 approches/, /D-n/, /mistral/i, /P0/, /deux échecs/i],
-    'skills/decouper/SKILL.md': [/Given|Étant donné/, /2 à 5/, /verificateur/, /Epic 0/, /≤ 8|8/, /enchaîne/i],
-    'skills/realiser/SKILL.md': [/\.plan\.md/, /test qui échoue|échoue d'abord/i, /Revenir avant/, /Sonar/],
-    'skills/verifier/SKILL.md': [/preuve/i, /2 cycles/, /journal/],
-    'skills/livrer/SKILL.md': [/CHANGELOG/, /attribution/, /destructive/i, /compte rendu/i],
-    'agents/mistral.md': [/vibe/, /Mistral ·/, /lecture seule/i],
-    'agents/verificateur.md': [/PORTE : PASSÉE|PORTE : ÉCHOUÉE/, /forme/],
-    'agents/concepteur.md': [/P0/, /sans le contexte|sans contexte/],
+    'skills/chantier/SKILL.md': [/format: 2/, /journal\.md/, /docs\/chantiers\//, /plus récent/, /hors du dépôt/, /auditer, corriger/],
+    'skills/methode/SKILL.md': [/\| date \| étape \| état \| fait \/ décidé \| preuve \|/, /en cours, fait, suspendu, repris, annulé/, /coffre/, /dépôt public/, /amélioration/, /attribution/, /porte/i, /forme/, /Aucune estimation/, /haute.*moyenne.*basse/, /constats\.md/, /accepté comme risque/, /non reproductible/, /déjà corrigé/, /adversarial-mistral\.md/, /Deux niveaux de contrôle/],
+    'skills/cadrer/SKILL.md': [/H-\d|H-n/, /aucune question/i, /À valider en priorité/, /impact/, /chercher/, /etat-des-lieux\.md/, /Mode création/, /caractérisation/],
+    'skills/concevoir/SKILL.md': [/2 (à|ou) 3 approches/, /D-n/, /mistral/i, /haute/, /deux échecs/i, /Barrière build et qualité/, /retour arrière/],
+    'skills/decouper/SKILL.md': [/Étant donné/, /En tant que/, /2 à 5/, /verificateur/, /Epic 0/, /Sensible/, /enchaîne/i, /Aucune estimation/],
+    'skills/realiser/SKILL.md': [/\.plan\.md/, /planificateur/, /échouer/, /Revenir avant/, /bloquante/, /preuves\/S-nn\/barriere\.md/, /story sensible/i],
+    'skills/auditer/SKILL.md': [/adversarial-mistral\.md/, /mutation/, /securite/, /simplificateur/, /architecture/, /Dédoublonner/, /à neuf/, /Claude \/ Mistral/],
+    'skills/corriger/SKILL.md': [/vérifié dans le code/, /accepté comme risque/, /non reproductible/, /déjà corrigé/, /seulement les revues touchées/, /2 cycles/],
+    'skills/verifier/SKILL.md': [/preuve/i, /pas confiance/, /VÉRIFICATION : CONFORME/, /retour arrière/, /rapport-final\.md/, /journal/],
+    'skills/livrer/SKILL.md': [/CHANGELOG/, /attribution/, /destructive/i, /compte rendu/i, /retour arrière/],
+    'agents/mistral.md': [/vibe/, /Mistral ·/, /lecture seule/i, /relecture/, /read_file/],
+    'agents/verificateur.md': [/PORTE : PASSÉE|PORTE : ÉCHOUÉE/, /forme/, /VÉRIFICATION : CONFORME/, /Relancer/],
+    'agents/concepteur.md': [/haute/, /sans le contexte|sans contexte/],
+    'agents/planificateur.md': [/critère d'acceptation/, /Réutilisé/, /aucun fichier/i],
+    'agents/adversarial.md': [/ADV-/, /sans preuve/, /sans le contexte/],
+    'agents/mutation.md': [/Stryker/, /mutmut/, /PIT/, /70 %/, /équivalent/i, /justification/, /worktree/],
+    'agents/securite.md': [/SEC-/, /IDOR/, /Préconditions/, /protections déjà présentes/],
+    'agents/transactions.md': [/TRX-/, /idempotence/i, /VERDICT : BLOQUÉ/],
+    'agents/simplificateur.md': [/SIM-/, /Équivalence/],
+    'agents/architecture.md': [/ARC-/, /conséquence concrète/],
   };
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
 });
