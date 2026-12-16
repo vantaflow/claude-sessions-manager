@@ -543,6 +543,11 @@
           <div id="noSleepList" class="noSleepList"></div>
         </div>
         <div class="setCard">
+          <h3>Espace disque</h3>
+          <label>Effacer les historiques de sous-agents de Claude plus vieux que <select data-set="claudeCleanDays"><option value="0">Jamais</option><option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option></select></label>
+          <p class="hint">Claude garde sans limite l'historique de chaque sous-agent et les grosses sorties de ses outils (plusieurs Go à la longue). Aucune reprise de session ne s'en sert. Nettoyés une fois par jour ; tes conversations, elles, ne sont jamais effacées.</p>
+        </div>
+        <div class="setCard">
           <h3>Claude Code</h3>
           <label class="check"><input type="checkbox" data-set="trustFolders"> <span>Faire confiance au dossier de chaque session</span></label>
           <p class="hint">Claude Code ne demande plus « Do you trust the files in this folder? » au lancement d'une session : son dossier est approuvé d'avance, quel qu'il soit.</p>
