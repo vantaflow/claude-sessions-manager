@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.117.3] — 2026-12-16
+### Corrigé
+- Synchro : une session relancée ici avant la fin du téléchargement de sa conversation (longue conversation venue de l'autre machine) démarrait sur une conversation neuve et vide, et y restait : l'écran d'accueil de Claude Code au lieu des échanges faits sur l'autre machine. Tant qu'elle n'a reçu aucun message ici, la conversation reçue est maintenant écrite et la session relancée dessus.
+
 ## [3.117.2] — 2026-12-16
 ### Corrigé
 - Réglages › Synchronisation › Avancé : « Couper l'accès d'une machine » encadré en couleur d'alerte, texte et bouton décollés du bord (ils étaient collés).
