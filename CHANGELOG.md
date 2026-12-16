@@ -2,7 +2,7 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [3.118.2] — 2026-12-16
 ### Corrigé
 - Messages d'une autre session (file d'attente, « réveiller ») : s'il arrive pendant que tu tapes dans le terminal, il attend que tu aies envoyé ou effacé ton texte (au plus 10 min sans frappe). Avant, il partait collé à ton message inachevé.
 
