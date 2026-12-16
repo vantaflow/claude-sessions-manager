@@ -5945,3 +5945,23 @@ test('synchro : session ouverte et au repos ici, suite de la même conversation 
     fake.srv.close();
   }
 });
+
+test('file d’attente : un message d’une autre session attend que le texte tapé dans le terminal soit envoyé', async () => {
+  const c = await wsClient();
+  const s = await api('POST', '/api/sessions', { cwd: WORK, name: 'saisie-en-cours' });
+  try {
+    await waitFor(async () => (await session(s.id)).status === 'idle', 15000, 'session prête');
+    c.input(s.id, 'texte-inacheve'); // tapé, pas encore envoyé
+    await api('PUT', `/api/sessions/${s.id}/queue`, [{ text: 'message-de-session' }]);
+    await new Promise(r => setTimeout(r, 2500));
+    assert.doesNotMatch(c.out[s.id] || '', /echo: .*message-de-session/, 'pas envoyé pendant la saisie');
+    assert.equal((await session(s.id)).queue?.length, 1, 'toujours en file');
+    c.input(s.id, '\r'); // l'utilisateur envoie son texte
+    await waitFor(() => (c.out[s.id] || '').includes('echo: texte-inacheve'), 15000, 'texte de l’utilisateur seul');
+    await waitFor(() => (c.out[s.id] || '').includes('echo: message-de-session'), 20000, 'message parti ensuite');
+    assert.doesNotMatch(c.out[s.id], /echo: texte-inachev\S*message-de-session/, 'jamais collés');
+  } finally {
+    c.ws.close();
+    await api('DELETE', `/api/sessions/${s.id}`);
+  }
+});
