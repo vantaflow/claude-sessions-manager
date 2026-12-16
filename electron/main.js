@@ -411,7 +411,7 @@ function hardenSession() {
       const key = k.toLowerCase();
       if (key === 'x-frame-options') continue;
       if (key === 'content-security-policy') {
-        const pol = [].concat(v).map(p => p.split(';').filter(x => !/^\s*frame-ancestors\b/i.test(x)).join(';'));
+        const pol = [v].flat().map(p => p.split(';').filter(x => !/^\s*frame-ancestors\b/i.test(x)).join(';'));
         h[k] = pol;
         continue;
       }
