@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.117.5] — 2026-12-16
+Reprend la mise en page de la 3.117.2 (non publiée).
+### Corrigé
+- Consignes données aux sessions au démarrage : avec la mémoire des sessions précédentes elles dépassaient 10 Ko, et Claude Code n'en montrait alors que les 2 premiers Ko à la session (le reste dans un fichier qu'elle ne lit pas) — dossier partagé, coffre, outils de dev, qualité du code étaient ignorés. Le tout tient maintenant en 9 000 octets : les consignes de CSM entières, puis la mémoire, coupée à une ligne avec un renvoi vers l'outil de recherche. Le dossier partagé (« le partage ») est en tête, juste après la ligne de la session ; trois consignes raccourcies sans en changer le sens.
+
 ## [3.117.4] — 2026-12-16
 ### Ajouté
 - « Synchroniser maintenant » dans le menu de chaque session (⋯ ou clic droit) : envoie ou récupère tout de suite sa conversation ; si elle tourne ici sur une conversation vide, elle reprend celle de l'autre machine.
