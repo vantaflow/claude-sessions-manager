@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.117.6] — 2026-12-16
+### Ajouté
+- Sessions : avant un gros chantier dans un dépôt où une autre session travaille aussi (ici, ou la même session sur une autre machine), elles la préviennent d'abord et se répartissent le travail, puis récupèrent ses changements avant de commencer et de pousser.
+
 ## [3.117.5] — 2026-12-16
 Reprend la mise en page de la 3.117.2 (non publiée).
 ### Corrigé
