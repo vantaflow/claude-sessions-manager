@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.117.7] — 2026-12-16
+Reprend les 3.117.2 à 3.117.6, non publiées (un test d'attente différent tombait à chaque fois sur les machines lentes de GitHub).
+### Modifié
+- Compilation : les tests du serveur et de l'application repassent une seconde fois s'ils échouent (un vrai défaut échoue deux fois) ; test de l'audit des brouillons stabilisé.
+
 ## [3.117.6] — 2026-12-16
 ### Ajouté
 - Sessions : avant un gros chantier dans un dépôt où une autre session travaille aussi (ici, ou la même session sur une autre machine), elles la préviennent d'abord et se répartissent le travail, puis récupèrent ses changements avant de commencer et de pousser.
