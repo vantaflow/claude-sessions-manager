@@ -401,7 +401,37 @@ function hardenSession() {
   ses.setPermissionRequestHandler((wc, perm, cb, details) => cb(allowed.has(perm) && sameOrigin(details.requestingUrl || wc.getURL())));
   ses.setPermissionCheckHandler((wc, perm, origin) => allowed.has(perm) && sameOrigin(origin + '/'));
   ses.on('will-download', e => e.preventDefault());
+  // Aperçu (panneau latéral) : l'application en développement de la session, dans un cadre. Beaucoup interdisent
+  // d'être affichées dans un cadre (X-Frame-Options, CSP frame-ancestors : ASP.NET, ABP…) et la page restait blanche ;
+  // ces deux interdictions sont retirées, pour les adresses locales seulement, jamais pour CSM lui-même.
+  ses.webRequest.onHeadersReceived((d, cb) => {
+    if (d.resourceType !== 'subFrame' || !localDev(d.url)) return cb({});
+    const h = {};
+    for (const [k, v] of Object.entries(d.responseHeaders || {})) {
+      const key = k.toLowerCase();
+      if (key === 'x-frame-options') continue;
+      if (key === 'content-security-policy') {
+        const pol = [].concat(v).map(p => p.split(';').filter(x => !/^\s*frame-ancestors\b/i.test(x)).join(';'));
+        h[k] = pol;
+        continue;
+      }
+      h[k] = v;
+    }
+    cb({ responseHeaders: h });
+  });
 }
+// adresse locale d'une application en développement (pas le serveur de CSM)
+function localDev(u) {
+  try {
+    const x = new URL(u);
+    return ['localhost', '127.0.0.1', '[::1]'].includes(x.hostname) && /^https?:$/.test(x.protocol) && Number(x.port || (x.protocol === 'https:' ? 443 : 80)) !== PORT;
+  } catch { return false; }
+}
+// certificat de développement local (IIS Express, dotnet dev-certs) : accepté pour l'Aperçu seulement
+app.on('certificate-error', (e, wc, url, err, cert, cb) => {
+  if (localDev(url) && wc === win?.webContents) { e.preventDefault(); return cb(true); }
+  cb(false);
+});
 
 // IPC : uniquement depuis la page du serveur local.
 function trusted(e) { return sameOrigin(e.senderFrame?.url || ''); }

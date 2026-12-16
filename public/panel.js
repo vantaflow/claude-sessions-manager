@@ -519,7 +519,7 @@ ${c.h.slice(0, 10)}">
       + '<button class="icon" data-pv="reload" title="' + t('Recharger') + '">⟳</button><button class="icon" data-pv="open" title="' + t('Ouvrir dans le navigateur') + '">↗</button>';
     const sel = bar.querySelector('#pvSel'), inp = bar.querySelector('#pvUrl');
     const go = v => {
-      if (!/^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}(\/|$)/.test(v)) { toast(t('Seulement une adresse locale (http://localhost:port)'), true); return; }
+      if (!/^https?:\/\/(localhost|127\.0\.0\.1):\d{2,5}(\/|$)/.test(v)) { toast(t('Seulement une adresse locale (http(s)://localhost:port)'), true); return; }
       previewUrl = v; loadPreview(true).catch(() => { });
     };
     const manual = () => { sel.hidden = !list.length; inp.hidden = false; inp.value = previewUrl || 'http://localhost:'; inp.focus(); };

@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.118.3] — 2026-12-16
+### Corrigé
+- Aperçu : les applications qui refusent d'être affichées dans un cadre (ASP.NET, ABP… : X-Frame-Options, CSP frame-ancestors) restaient une page blanche ; ce refus est ignoré pour les adresses locales seulement. Les adresses en https (IIS Express, ports 443xx) gardent leur https, et le certificat de développement local est accepté dans l'Aperçu.
+
 ## [3.118.2] — 2026-12-16
 ### Corrigé
 - Messages d'une autre session (file d'attente, « réveiller ») : s'il arrive pendant que tu tapes dans le terminal, il attend que tu aies envoyé ou effacé ton texte (au plus 10 min sans frappe). Avant, il partait collé à ton message inachevé.
