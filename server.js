@@ -944,8 +944,22 @@ function splitInput(d) {
   }
   return out;
 }
+// Longueur approchée du texte en cours de saisie dans l'invite de Claude : Entrée, Ctrl+C ou Ctrl+U la remettent à
+// zéro, Retour arrière la réduit, une séquence d'échappement (flèches…) ne compte pas, un collage compte.
+function draftAfter(len, d) {
+  const sub = d.replace(/\x1b\[20[01]~/g, '');
+  const cut = Math.max(sub.lastIndexOf('\r'), sub.lastIndexOf('\x03'), sub.lastIndexOf('\x15'));
+  if (cut >= 0) { len = 0; d = sub.slice(cut + 1); } else d = sub;
+  d = d.replace(/\x1b(?:\[[0-9;?]*[ -/]*[@-~]|O.|.)?/g, '');
+  for (const ch of d) {
+    if (ch === '\x7f' || ch === '\b') len = Math.max(0, len - 1);
+    else if (ch >= ' ' || ch === '\n') len++;
+  }
+  return len;
+}
 function ptyInput(s, d) {
   s.inputAt = Date.now(); // saisie récente : pas de relance pour réglages qui couperait le message (on('idle') plus bas)
+  s.draftLen = draftAfter(s.draftLen || 0, d); // texte tapé et pas encore envoyé : la file d'attente l'attend (lib/queue.js)
   if (!s.inQ?.length && d.length <= IN_CHUNK) { s.pty.write(d); return; }
   (s.inQ ||= []).push(...splitInput(d));
   if (s.inBusy) return;
