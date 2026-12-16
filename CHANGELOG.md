@@ -2,7 +2,7 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [3.118.1] — 2026-12-16
 ### Ajouté
 - Espace disque : CSM efface une fois par jour les historiques de sous-agents et les grosses sorties d'outils que Claude garde sans limite (plus vieux que 30 jours, réglable dans Réglages › Espace disque, « Jamais » possible). Aucune reprise ne s'en sert ; les conversations ne sont jamais effacées.
 ### Corrigé
