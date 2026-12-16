@@ -777,6 +777,8 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   args.push(...(ctx.typeArgs?.(s) || [])); // type de session d'une extension : consignes (lib/extensions.js)
   args.push(...(ctx.mcpArgs?.(s) || [])); // recherche dans la mémoire IA (MCP csm-memoire, lib/memai)
   const env = { ...process.env, CSM_ID: s.id, CSM_PORT: String(PORT), CSM_TOKEN: HOOK_TOKEN, COLORTERM: 'truecolor' };
+  const share = ctx.syncEnabled?.() && ctx.shareDir?.(); // dossier partagé entre machines (lib/sync.js)
+  if (share) env.CSM_SHARE = share;
   // RTK (lib/rtk.js) : les commandes réécrites par son hook appellent « rtk » (dossier du programme en tête du PATH)
   const rtkDir = ctx.rtkDir?.();
   if (rtkDir) { const k = Object.keys(env).find(x => /^path$/i.test(x)) || 'PATH'; env[k] = rtkDir + path.delimiter + (env[k] || ''); }

@@ -764,3 +764,6 @@
   window.addEventListener('csm:ws', e => { if (e.detail.t === 'sessions' || e.detail.t === 'session' || e.detail.t === 'removed') setTimeout(render, 0); });
   render();
 })();
+
+// Réglages › Synchronisation : ouvrir le dossier partagé (lib/sync.js, syncShare)
+document.querySelector('#shareOpen')?.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); api('POST', '/api/share/open').catch(err => toast(err.message, true)); });
