@@ -4573,9 +4573,12 @@ test('audit : view-action — {draft} pris tel quel ($&), échappements retirés
     // brouillon : « $& » et « $' » gardés tels quels (pas de motif de remplacement)
     c.ws.send(JSON.stringify({ t: 'input', id: s.id, d: 'ecris-vue\r' }));
     await waitFor(async () => (await api('GET', `/api/sessions/${s.id}/view`)).view, 10000, 'vue écrite');
+    // machine lente : la vue est écrite avant la fin du tour ; idle() pouvait répondre « prête » sur l'état d'avant
+    // et le brouillon partait en plein tour (perdu). On attend la réponse du tour, puis son état « prête ».
+    await waitFor(() => (c.out[s.id] || '').includes('echo: ecris-vue'), 20000, 'tour de la vue fini');
     await idle(s.id);
     await api('POST', `/api/sessions/${s.id}/view-action`, { section: 2, index: 0, draft: 'prix $& et $\' fin\x1b[31m' });
-    await waitFor(() => (c.out[s.id] || '').includes('echo: publie : prix $& et $\' fin[31m'), 20000, 'brouillon tel quel');
+    await waitFor(() => (c.out[s.id] || '').includes('echo: publie : prix $& et $\' fin[31m'), 40000, 'brouillon tel quel');
   } finally {
     c.ws.close();
     if (s) await api('DELETE', `/api/sessions/${s.id}`).catch(() => { });
