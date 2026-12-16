@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.118.4] — 2026-12-16
+### Corrigé
+- Commit : « Relire », « Proposer un message » et « Committer tout » restent sur une seule ligne, même dans un panneau étroit (les libellés se raccourcissent au besoin).
+
 ## [3.118.3] — 2026-12-16
 ### Corrigé
 - Aperçu : les applications qui refusent d'être affichées dans un cadre (ASP.NET, ABP… : X-Frame-Options, CSP frame-ancestors) restaient une page blanche ; ce refus est ignoré pour les adresses locales seulement. Les adresses en https (IIS Express, ports 443xx) gardent leur https, et le certificat de développement local est accepté dans l'Aperçu.

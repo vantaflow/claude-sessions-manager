@@ -1274,7 +1274,7 @@ label:has(> .comboList) { position: relative; }
 .rvList small { display: block; color: var(--dim); margin-top: 2px; }
 .dnote { display: inline-block; margin: 2px 0; padding: 1px 6px; border-radius: 4px; font-family: inherit; white-space: pre-wrap; background: color-mix(in srgb, var(--work) 18%, transparent); }
 .dnote.bloquant { background: color-mix(in srgb, #e06c75 22%, transparent); }
-.commit .row { flex-wrap: wrap; } .commit .row button { white-space: nowrap; }
+.commit .row { flex-wrap: nowrap; align-items: center; } .commit .row .spacer { flex: 1 1 0; min-width: 0; } .commit .row button { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .rvHead { flex-wrap: wrap; } .rvHead b, .rvHead small, .rvHead button { white-space: nowrap; }
 
 /* tests du projet (panneau Modifications, 3.113) */
