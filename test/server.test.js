@@ -5878,3 +5878,12 @@ test('synchro : annuler un changement de code sans changement en cours est refus
   const r = await req('POST', '/api/sync/rotate/cancel', {});
   assert.equal(r.status, 409);
 });
+
+test('synchroniser une session : refus clair sans synchro configurée, 404 pour une session inconnue', async () => {
+  assert.equal((await req('POST', '/api/sessions/inconnue/sync', {})).status, 404);
+  const X = await api('POST', '/api/sessions', { cwd: WORK, name: 'sync-une' });
+  try {
+    const r = await req('POST', `/api/sessions/${X.id}/sync`, {});
+    assert.ok([200, 400].includes(r.status), r.text);
+  } finally { await api('DELETE', `/api/sessions/${X.id}`); }
+});

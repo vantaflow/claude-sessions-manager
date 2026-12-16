@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.117.4] — 2026-12-16
+### Ajouté
+- « Synchroniser maintenant » dans le menu de chaque session (⋯ ou clic droit) : envoie ou récupère tout de suite sa conversation ; si elle tourne ici sur une conversation vide, elle reprend celle de l'autre machine.
+
 ## [3.117.3] — 2026-12-16
 ### Corrigé
 - Synchro : une session relancée ici avant la fin du téléchargement de sa conversation (longue conversation venue de l'autre machine) démarrait sur une conversation neuve et vide, et y restait : l'écran d'accueil de Claude Code au lieu des échanges faits sur l'autre machine. Tant qu'elle n'a reçu aucun message ici, la conversation reçue est maintenant écrite et la session relancée dessus.

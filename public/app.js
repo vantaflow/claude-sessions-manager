@@ -1429,6 +1429,7 @@ function moreItems(id) {
     '-',
     [t('Mettre en pause'), () => pauseSession(id), { disabled: !s.alive }],
     [t('Mettre en veille'), () => api('POST', `/api/sessions/${id}/sleep`).catch(e => toast(t(e.message), true)), { disabled: !s.alive || s.status === 'working' || s.status === 'attention' }],
+    [t('Synchroniser maintenant'), async () => { try { const r = await api('POST', `/api/sessions/${id}/sync`); toast(r.switched ? t('Conversation de l’autre machine reprise') : t('Session synchronisée')); } catch (e) { toast(e.message, true); } }],
     [s.noSleep ? t('Autoriser la mise en veille') : t('Ne jamais mettre en veille'), () => api('POST', `/api/sessions/${id}/meta`, { noSleep: !s.noSleep })],
     [sonarOn(s) ? t('Désactiver l’analyse Sonar pour cette session') : t('Activer l’analyse Sonar pour cette session'), () => api('POST', `/api/sessions/${id}/meta`, { sonar: !sonarOn(s) })],
     [window.csmFeatures.quotaStopLabel?.(s) || t('Plafond de quota…'), () => window.csmFeatures.openQuotaStop(id)],
