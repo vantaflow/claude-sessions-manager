@@ -573,6 +573,8 @@ function publicView(s) {
   };
 }
 
+const { fitContext } = require('./lib/csmcontext'); // contexte de démarrage sous 9 000 octets
+
 function setStatus(s, status, message) {
   if (s.status === status && s.message === message) return;
   s.status = status;
@@ -1453,7 +1455,7 @@ const server = http.createServer(async (req, res) => {
         // mémoire native (lib/memory.js) : contexte des sessions précédentes du dossier, affiché à Claude par hook.js.
         // Pas après un compactage : le résumé l'inclut déjà, le réinjecter remplirait le contexte pour rien.
         // + contexte CSM (lib/csmcontext.js) : à chaque démarrage, compactage compris (le résumé ne le garde pas toujours)
-        const context = [ctx.csmContext?.(s) || '', data && data.source === 'compact' ? '' : ctx.memoryContext?.(s, data && data.session_id) || ''].filter(Boolean).join('\n\n');
+        const context = fitContext(ctx.csmContext?.(s) || '', data && data.source === 'compact' ? '' : ctx.memoryContext?.(s, data && data.session_id) || '');
         // résumé visible dans le terminal (mémoire IA), aux mêmes moments : pas après un compactage
         const display = data && data.source === 'compact' ? '' : ctx.memoryDisplay?.(s, data && data.session_id) || '';
         broadcast({ t: 'session', s: publicView(s) });

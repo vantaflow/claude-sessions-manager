@@ -2347,7 +2347,13 @@ test('synchro : dossier partagé « CSM Partage » — fichier créé sur une ma
     assert.ok(fs.readdirSync(path.join(TMP, 'data-b', 'claude-sync-backup', 'partage')).length > 0, 'copie de secours avant suppression');
     // la session reçoit le dossier (variable et consigne)
     const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'partage-ctx' });
-    try { const cx = (await api('POST', '/api/hook', { csm: S.id, event: 'start', data: { source: 'startup' } })).context || ''; assert.match(cx, /CSM Partage/); assert.match(cx, /de toi-même/, 'scripts rangés sans demande'); }
+    try {
+      const cx = (await api('POST', '/api/hook', { csm: S.id, event: 'start', data: { source: 'startup' } })).context || '';
+      assert.match(cx, /CSM Partage/); assert.match(cx, /de toi-même/, 'scripts rangés sans demande');
+      // dans les 2 premiers Ko (ce que Claude Code montre quand le contexte déborde) et contexte sous 9 000 octets
+      assert.ok(Buffer.byteLength(cx.slice(0, cx.indexOf('CSM Partage'))) < 2000, 'consigne du partage en tête');
+      assert.ok(Buffer.byteLength(cx) <= 9000, `contexte trop long : ${Buffer.byteLength(cx)} octets`);
+    }
     finally { await api('DELETE', `/api/sessions/${S.id}`); }
     assert.equal((await api('GET', '/api/sync')).share, true);
   } finally {
@@ -2382,6 +2388,16 @@ test('synchro : la copie d’une session ouverte, toujours active et partagée a
     await api('DELETE', `/api/sessions/${S.id}`);
     await B.stop(); fake.srv.close();
   }
+});
+
+test('contexte de démarrage : jamais plus de 9 000 octets (Claude Code coupe au-delà), consignes de CSM gardées, mémoire coupée à une ligne', () => {
+  const { fitContext } = require('../lib/csmcontext');
+  const csm = '# Contexte CSM\n' + 'consigne '.repeat(800), mem = '# Mémoire\n' + Array.from({ length: 300 }, (_, i) => `- fiche ${i} ${'é'.repeat(40)}`).join('\n');
+  const r = fitContext(csm, mem);
+  assert.ok(Buffer.byteLength(r) <= 9000, String(Buffer.byteLength(r)));
+  assert.ok(r.startsWith(csm), 'consignes de CSM entières');
+  assert.match(r, /suite de la mémoire : outil `mcp__csm-memoire__chercher`/);
+  assert.equal(fitContext('a', 'b'), 'a\n\nb'); assert.equal(fitContext('a', ''), 'a');
 });
 
 test('pilotage : un pilote resté muet (avis de fermeture perdu) est retiré, un pilote actif reste', async () => {
