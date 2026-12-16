@@ -1941,6 +1941,22 @@ test('réglages : chaque interrupteur aligné à droite de sa ligne (listes et s
   await win.evaluate(() => document.querySelector('#dlgSettings').close());
 });
 
+test('réglages : « Couper l’accès d’une machine » encadré et aéré (texte et bouton décollés du bord)', async () => {
+  await win.evaluate(() => document.querySelector('#btnSettings').click());
+  await win.waitForSelector('#dlgSettings[open]');
+  await win.evaluate(() => document.querySelector('#dlgSettings .setNav [data-st="sync"]').click());
+  const ok = await win.evaluate(() => {
+    const d = document.querySelector('details.syncDanger'); if (!d) return 'absent';
+    d.open = true; let n = d; while ((n = n.parentElement)) { if (n.hidden) n.hidden = false; if (n.tagName === 'DETAILS') n.open = true; }
+    d.scrollIntoView({ block: 'center' });
+    const box = d.getBoundingClientRect(), p = d.querySelector('p').getBoundingClientRect(), btn = d.querySelector('button').getBoundingClientRect();
+    return { textGap: Math.round(p.left - box.left), btnGap: Math.round(btn.left - box.left), bottomGap: Math.round(box.bottom - btn.bottom) };
+  });
+  if (process.env.CSM_SHOT_DANGER) { const r = await win.evaluate(() => { const b = document.querySelector('details.syncDanger').getBoundingClientRect(); return { x: b.x - 8, y: b.y - 8, width: b.width + 16, height: b.height + 16 }; }); await win.screenshot({ path: process.env.CSM_SHOT_DANGER, clip: r }); }
+  assert.ok(ok.textGap >= 10 && ok.btnGap >= 10 && ok.bottomGap >= 10, JSON.stringify(ok));
+  await win.evaluate(() => document.querySelector('#dlgSettings').close());
+});
+
 test('zone de notification : choisie depuis un menu, plus d’option « réduire »', async () => {
   assert.equal(await win.evaluate(() => !!document.querySelector('[data-set=minimizeToTray]')), false);
   const labels = await win.evaluate(() => sessionItems([...sessions.keys()][0]).filter(Array.isArray).map(x => x[0]));
