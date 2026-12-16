@@ -2319,6 +2319,44 @@ test('synchro : nouvel espace (code changé sur les deux machines) : sessions ga
   }
 });
 
+test('synchro : dossier partagé « CSM Partage » — fichier créé sur une machine retrouvé sur l’autre, modification et suppression suivies, chiffré', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'p'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer();
+  const dirA = path.join(HOME, 'CSM Partage'), dirB = path.join(TMP, 'home-b', 'CSM Partage');
+  const both = async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); };
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-partage' });
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-partage' });
+    fs.mkdirSync(path.join(dirA, 'scripts'), { recursive: true });
+    fs.writeFileSync(path.join(dirA, 'scripts', 'reprise.sql'), 'SELECT 1; -- secret-du-script');
+    const fileB = path.join(dirB, 'scripts', 'reprise.sql');
+    await waitFor(async () => { await both(); return fs.existsSync(fileB); }, 20000, 'fichier arrivé sur B');
+    assert.equal(fs.readFileSync(fileB, 'utf8'), 'SELECT 1; -- secret-du-script');
+    // chiffré sur le serveur : ni le contenu ni le nom n'y sont lisibles
+    const stored = JSON.stringify([...fake.tx(KEY).meta.entries()]) + [...(fake.tx(KEY).chunks?.values?.() || [])].map(b => Buffer.from(b).toString('latin1')).join('');
+    assert.doesNotMatch(stored, /secret-du-script|reprise\.sql/);
+    // modifié sur B → revient sur A
+    await sleep(1100);
+    fs.writeFileSync(fileB, 'SELECT 2;');
+    await waitFor(async () => { await both(); return fs.readFileSync(path.join(dirA, 'scripts', 'reprise.sql'), 'utf8') === 'SELECT 2;'; }, 20000, 'modification revenue sur A');
+    // supprimé sur A → supprimé sur B (copie gardée)
+    fs.rmSync(path.join(dirA, 'scripts', 'reprise.sql'));
+    await waitFor(async () => { await both(); return !fs.existsSync(fileB); }, 20000, 'suppression suivie sur B');
+    assert.ok(fs.readdirSync(path.join(TMP, 'data-b', 'claude-sync-backup', 'partage')).length > 0, 'copie de secours avant suppression');
+    // la session reçoit le dossier (variable et consigne)
+    const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'partage-ctx' });
+    try { assert.match((await api('POST', '/api/hook', { csm: S.id, event: 'start', data: { source: 'startup' } })).context || '', /CSM Partage/); }
+    finally { await api('DELETE', `/api/sessions/${S.id}`); }
+    assert.equal((await api('GET', '/api/sync')).share, true);
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' });
+    await B.stop(); fake.srv.close();
+    fs.rmSync(dirA, { recursive: true, force: true });
+  }
+});
+
 test('pilotage : un pilote resté muet (avis de fermeture perdu) est retiré, un pilote actif reste', async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 'q'.repeat(32);
