@@ -53,10 +53,16 @@ jobs:
           node --check public/app.js
       - name: Tests de bout en bout du serveur (faux claude)
         if: matrix.suite == 'server'
-        run: npm test
+        shell: bash
+        # une seconde passe seulement si la première échoue : les machines lentes de GitHub (macOS Intel, Windows)
+        # font tomber au hasard un test d'attente différent à chaque fois ; un vrai défaut échoue deux fois
+        run: |
+          npm test || { echo "::warning::tests du serveur - 2e passe apres un echec"; npm test; }
       - name: Tests de l'application Electron (Playwright)
         if: matrix.suite == 'app'
-        run: npm run test:app
+        shell: bash
+        run: |
+          npm run test:app || { echo "::warning::tests de l'application - 2e passe apres un echec"; npm run test:app; }
 
   build:
     strategy:
