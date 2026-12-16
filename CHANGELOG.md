@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Modifié
+- Méthode Chantier refondue (plugin 2.0.0) : contrôles indépendants et preuves vérifiables.
+  - Cadrer dresse un état des lieux (build et tests de départ, zones à risque, tests de caractérisation) ou passe en mode création pour un projet neuf ; concevoir fixe la barrière build et qualité, la migration et le retour arrière.
+  - Stories BMAD gardées, sans estimation ; une story à la fois : plan par l'agent planificateur, test d'abord, barrière bloquante avec preuves, revue sécurité et transactions immédiate pour une story sensible.
+  - Nouvelles étapes `/chantier:auditer` (relecture adversariale Claude et Mistral indépendantes, tests de mutation au seuil de 70 % avec équivalents justifiés, sécurité, transactions, simplification, architecture ; un rapport par agent puis registre unique dédoublonné) et `/chantier:corriger` (chaque constat vérifié dans le code et clos avec un statut justifié).
+  - Vérification finale indépendante (tests relancés, preuves et constats recontrôlés) et rapport final avec plan de retour arrière.
+  - Un seul vocabulaire de gravité (haute, moyenne, basse) ; journal en `format: 2` (les chantiers en format 1 se continuent).
+
 ## [3.118.4] — 2026-12-16
 ### Corrigé
 - Commit : « Relire », « Proposer un message » et « Committer tout » restent sur une seule ligne, même dans un panneau étroit (les libellés se raccourcissent au besoin).

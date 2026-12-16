@@ -10,7 +10,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 - **Dossier partagé entre tes machines** (3.117) : ce que tu mets dans « CSM Partage » (ou ce qu'une session y range) se retrouve au même endroit sur tes autres machines, chiffré ; Réglages › Synchronisation.
 - **Skills et agents de CSM** (3.115) : `/csm:relire`, `/csm:commit`, `/csm:pr`, `/csm:tests`, `/csm:publier`, `/csm:reprise`, `/csm:debat`, `/csm:memoire` et des agents (relecteur, explorateur, testeur, sécurité) dans chaque session ; « ＋ Créer » dans la fenêtre Skills pour ajouter les tiens.
-- **Méthode Chantier** (3.110) : `/chantier <besoin>` mène un développement de bout en bout — cadrer, concevoir (débat Claude + Mistral), découper en stories, réaliser test d'abord, vérifier avec preuves, livrer — sans te solliciter ; documents dans `docs/chantiers/`.
+- **Méthode Chantier** (3.119) : `/chantier <besoin>` mène un développement de bout en bout — stories BMAD, barrière build et qualité après chaque story, audits indépendants (relecture adversariale Claude et Mistral, mutation, sécurité, transactions, architecture, simplification), registre des constats, vérification finale indépendante — sans te solliciter ; preuves dans `docs/chantiers/`.
 - **Développer plus sûrement** (3.109 – 3.114) : « Revenir avant cette demande » remet les fichiers comme avant un tour de Claude ; chemins `fichier:ligne` du terminal ouverts dans l'éditeur ; astuces de CSM dans Claude ; connexion à Claude refaite toute seule avant sa fin ; relecture du diff par Claude avant commit ; alerte quand deux sessions modifient le même fichier ; fiche du projet (`CLAUDE.md` modifiable, décisions et choses à faire) dans l'onglet Mémoire ; onglets Tests et Aperçu de l'application, tableau des sessions en colonnes (Ctrl+Alt+J) ; work items Azure Boards de la branche affichés (lecture seule).
 - **Collaboration sur toutes tes machines, disque allégé** (3.118) : ton identité, tes contacts et l'interrupteur « Collaborer » sont les mêmes sur toutes tes machines ; CSM efface chaque jour les vieux historiques de sous-agents et sorties d'outils de Claude (Réglages › Sessions › Espace disque) ; une session ouverte reçoit la suite de sa conversation écrite sur l'autre machine.
 
@@ -226,21 +226,23 @@ Réglages › **Qualité du code**, ou pour une seule session : clic droit › *
 
 ### Méthode Chantier : développer de bout en bout
 
-`/chantier <besoin>` dans une session CSM mène un développement complet, en six étapes, sans te solliciter entre elles :
+`/chantier <besoin>` dans une session CSM mène un développement complet, sans te solliciter entre les étapes, avec des contrôles indépendants et des preuves vérifiables :
 
 | Étape | Commande | Ce qui est produit |
 |---|---|---|
-| Cadrer | `/cadrer` | `brief.md` : problème, périmètre, hypothèses `H-n`, critères de réussite, propositions |
-| Concevoir | `/concevoir` | `conception.md` : 2 à 3 approches, décisions `D-n`, relues par Mistral (débat) |
-| Découper | `/decouper` | `stories/S-nn.md` (BMAD, critères Étant donné / quand / alors), contrôlées par un vérificateur |
-| Réaliser | `/realiser` | une story à la fois, test d'abord (`S-nn.plan.md`, commits) |
-| Vérifier | `/verifier` | suite de tests, relecture, preuves dans le journal |
+| Cadrer | `/cadrer` | `brief.md` (périmètre, hypothèses `H-n`, critères de réussite) et `etat-des-lieux.md` (build et tests de départ, zones à risque ; mode création pour un projet neuf) |
+| Concevoir | `/concevoir` | `conception.md` : 2 à 3 approches, décisions `D-n`, barrière build et qualité, migration et retour arrière, relus par Mistral |
+| Découper | `/decouper` | stories BMAD (`stories/S-nn.md`, critères Étant donné / quand / alors, stories sensibles marquées), sans estimation |
+| Réaliser | `/realiser` | une story à la fois : plan du planificateur, test d'abord, **barrière bloquante** (build, lint, tests, analyse statique, Sonar), revue sécurité / transactions immédiate si la story est sensible |
+| Auditer | `/auditer` | relecture adversariale Claude **et** Mistral (indépendantes), tests de mutation (seuil 70 %), sécurité, transactions, simplification, architecture ; rapports séparés puis registre unique `constats.md` |
+| Corriger | `/corriger` | chaque constat vérifié dans le code puis clos avec un statut justifié (corrigé, rejeté, accepté comme risque, non reproductible, déjà corrigé) |
+| Vérifier | `/verifier` | vérification finale indépendante (tests relancés, preuves et constats recontrôlés), `rapport-final.md` avec plan de retour arrière |
 | Livrer | `/livrer` | CHANGELOG, version, PR ou publication, compte rendu |
 
-- **Documents** dans `docs/chantiers/<nom>/` du dépôt (ou hors du dépôt pour un dépôt public ou sensible), avec un `journal.md` à preuves (commande et sortie, commit) ; `/chantier` sans argument reprend là où on en était.
-- **Portes automatiques** entre les étapes (second avis, liste de contrôle, tests) : seule une action destructive ou hors du projet te demande ton accord.
-- **4 rôles** fournis (concepteur, développeur, vérificateur, Mistral) ; la méthode réunit les rôles et documents de BMAD, la discipline de Superpowers (brainstorming, test d'abord, débogage méthodique, vérification, relecture) et les outils de CSM (mémoire, débat, Sonar, « Revenir avant », panneau git, coffre).
-- Fournie avec CSM (plugin chargé dans chaque session), rien d'écrit dans `~/.claude` ; réglage `chantier` pour la couper. Exemple complet : [`docs/chantiers/chantier/`](docs/chantiers/chantier/) (la méthode s'est construite avec elle-même).
+- **Documents** dans `docs/chantiers/<nom>/` du dépôt (ou hors du dépôt pour un dépôt public ou sensible) : `journal.md` à preuves, `preuves/`, `rapports/` (un par agent, Claude et Mistral séparés pour comparer leurs angles morts), `constats.md` ; `/chantier` sans argument reprend là où on en était.
+- **11 agents** : planificateur, développeur, adversarial, Mistral, mutation, sécurité, transactions, simplificateur, architecture, concepteur, vérificateur ; les agents de revue sont en lecture seule et lancés sans le contexte de la conversation.
+- **Portes automatiques** (second avis, liste de contrôle, barrière, constats clos, vérification CONFORME) : seule une action destructive ou hors du projet te demande ton accord.
+- Fournie avec CSM (plugin chargé dans chaque session), rien d'écrit dans `~/.claude` ; réglage `chantier` pour la couper. Exemple : [`docs/chantiers/chantier/`](docs/chantiers/chantier/) (première version de la méthode, construite avec elle-même).
 
 ### Party mode : faire débattre Claude et Mistral
 

@@ -1,67 +1,94 @@
 ---
 name: methode
-description: Règles communes de la méthode Chantier de CSM (documents, journal, portes automatiques, publication, sécurité). Lue par toutes les étapes du chantier ; à consulter dès qu'un doute se pose sur la façon de travailler pendant un chantier.
+description: "Règles communes de la méthode Chantier de CSM (documents, journal, portes automatiques, agents et leur format de constat, registre, statuts, publication, sécurité). Lue par toutes les étapes du chantier ; à consulter dès qu'un doute se pose sur la façon de travailler pendant un chantier."
 ---
 
 # Méthode Chantier — règles communes
 
-Chantier réunit les **rôles et documents de BMAD**, la **discipline de Superpowers** et les **outils de Claude Sessions Manager (CSM)**. Six étapes, dans l'ordre : `/chantier:cadrer` → `/chantier:concevoir` → `/chantier:decouper` → `/chantier:realiser` (une story à la fois) → `/chantier:verifier` → `/chantier:livrer`. `/chantier` démarre ou reprend.
+Chantier réunit les **rôles et documents de BMAD** (epics, stories, critères d'acceptation), la **discipline de Superpowers** et les **outils de CSM**. Aucune estimation (ni points, ni durée) : c'est l'IA qui réalise.
+
+`/chantier:cadrer` → `/chantier:concevoir` → `/chantier:decouper` → `/chantier:realiser` (**une story à la fois** : plan → développement → barrière → audits de story sensible) → `/chantier:auditer` → `/chantier:corriger` → `/chantier:verifier` → `/chantier:livrer`. `/chantier` démarre ou reprend.
+
+## Deux niveaux de contrôle
+
+| Après **chaque story** (obligatoire, bloquant) | À l'échelle du **chantier** (obligatoire, avant livraison) |
+|---|---|
+| plan du `planificateur`, barrière build et qualité, et si la story est sensible : `securite` et/ou `transactions` sur son diff | `adversarial` (Claude) + `mistral` (mode relecture), `mutation`, `securite`, `transactions` si sensible, `simplificateur`, `architecture`, puis agrégation, corrections, vérification finale indépendante |
 
 ## Documents
 
-Dans `docs/chantiers/<slug>/` du dépôt (slug : minuscules, chiffres, tirets, unique) — ou **hors du dépôt**, dans `~/.csm-chantiers/<dépôt>/<slug>/`, quand l'utilisateur l'a demandé ou que sa mémoire le dit (dépôt public ou contenu sensible, ex. métier d'un client dans un dépôt public) :
+Dans `docs/chantiers/<slug>/` du dépôt — ou **hors du dépôt** (`~/.csm-chantiers/<dépôt>/<slug>/`) si l'utilisateur l'a demandé ou que sa mémoire le dit (dépôt public, contenu sensible) :
 
 | Fichier | Écrit par |
 |---|---|
-| `brief.md` | cadrer |
-| `conception.md` (avec la section « Débat ») | concevoir |
+| `brief.md`, `etat-des-lieux.md` | cadrer |
+| `conception.md` (Débat, Barrière, Migration et retour arrière) | concevoir |
 | `stories/S-nn.md` | découper |
-| `stories/S-nn.plan.md` | réaliser, au début de chaque story |
+| `stories/S-nn.plan.md` | réaliser (plan rendu par le `planificateur`) |
+| `preuves/S-nn/barriere.md`, `preuves/mutation/`, `preuves/final/` | réaliser, auditer, vérifier |
+| `rapports/<agent>[-S-nn].md`, `rapports/<agent>-relance-<n>.md` | session principale : la sortie **brute** de chaque agent, un fichier par agent et par passage (les agents de revue n'ont pas le droit d'écrire : la session enregistre leur rapport sans le retoucher) |
+| `constats.md` | registre unique, écrit **seulement** par l'agrégation (auditer) et par corriger |
+| `rapport-final.md` | vérifier puis livrer |
 | `journal.md` | chaque étape (une ligne à la fin) |
 
-Les documents d'une étape sont commités avec le code de cette étape (pas de commit séparé pour le journal).
+Hors du dépôt, les documents ne se commitent pas : seul le code l'est, et le journal cite les commits.
+
+Les agents de revue ne modifient aucun fichier : ils **rendent** leur rapport, que la session principale enregistre tel quel dans `rapports/`. Personne n'écrit directement dans `constats.md` pendant les audits. Les rapports de Claude et de Mistral restent séparés (`adversarial.md`, `adversarial-mistral.md`) pour comparer leurs constats et leurs angles morts.
+
+## Format d'un constat (tous les agents de revue)
+
+```
+### <PRÉFIXE>-<n> · <haute|moyenne|basse> · <fichier>:<ligne>
+- Problème : …            - Scénario : entrée ou état précis → ce qui se passe
+- Obtenu / attendu : …     - Impact : …
+- Correctif minimal : …    - Preuve : extrait du code cité (jamais un secret)
+```
+
+Préfixes : `ADV` (adversarial), `MIS` (Mistral), `MUT` (mutation), `SEC` (sécurité), `TRX` (transactions), `SIM` (simplificateur), `ARC` (architecture), `VER` (vérificateur). **Un seul vocabulaire de gravité**, pour tous les agents et les objections de conception : **haute** = perte, corruption ou fuite de données, faille exploitable, critère d'acceptation faux, plantage sur un cas normal (bloque la porte) ; **moyenne** = cas limite réaliste mal géré, régression mineure, test insuffisant ; **basse** = le reste. Aucun constat sans `fichier:ligne` et preuve dans le code ; un doute s'écrit « à vérifier », jamais comme un défaut confirmé.
+
+## Registre `constats.md`
+
+`| id | origine | trouvé par | fichier:ligne | gravité | statut | décision / justification | rapport |`
+
+Identifiants du registre : `C-1`, `C-2`… dans l'ordre d'agrégation ; la colonne « rapport » garde les identifiants d'origine (`ADV-3`, `MIS-2`…) et leurs fichiers.
+
+Statuts : **à traiter**, **accepté** (confirmé dans le code, à corriger), **corrigé** (commit), **rejeté** (justification), **accepté comme risque** (justification), **non reproductible** (ce qui a été essayé), **déjà corrigé** (commit). Aucun constat ne disparaît : seul un changement de statut justifié le clôt. « trouvé par » liste tous les agents qui l'ont signalé (ex. `Claude, Mistral`).
 
 ## Journal
 
-Commence par `format: 1`, puis un tableau à colonnes fixes :
-
-`| date | étape | état | fait / décidé | preuve | durée |`
-
+Commence par `format: 2`, puis : `| date | étape | état | fait / décidé | preuve |`
 - état ∈ en cours, fait, suspendu, repris, annulé ;
-- **preuve** : une commande et sa sortie collée, un commit, un lien — jamais « ça marche » ;
-- **un seul auteur** : la session principale, en ajout seulement (jamais un sous-agent, jamais de réécriture).
+- **preuve** : une commande et sa sortie, un commit, un fichier de `preuves/` — jamais « ça marche » ;
+- **un seul auteur** : la session principale, en ajout seulement.
 
 ## Portes automatiques — l'utilisateur n'est pas sollicité
 
-Aucune attente de l'utilisateur entre les étapes, publication comprise. Chaque étape passe sa porte avant la suivante :
-1. conception : second avis indépendant (agent `mistral`, sinon `concepteur` sans le contexte) sans objection P0 non traitée ;
-2. découpage : liste de contrôle de l'agent `verificateur` ;
-3. story : tests verts et vérification (au plus 2 cycles de correction) ;
-4. publication : tests locaux verts ; la CI tranche ensuite, un échec se corrige et se republie.
+1. conception : second avis indépendant sans objection haute ouverte ;
+2. découpage : liste de contrôle du `verificateur` ;
+3. story : barrière build et qualité verte, et aucun constat haute ouvert des audits de story sensible ;
+4. chantier : audits faits, constats tous clos (statut autre que à traiter / accepté) ;
+5. vérification finale indépendante : « VÉRIFICATION : CONFORME » ;
+6. publication : tests verts ; la CI tranche ensuite.
 
-Les écarts de **forme** (numérotation, nombre de critères, mot manquant) se corrigent tout de suite et ne comptent pas comme un échec. Deux échecs **de fond** de suite d'une même porte → suspendre (ligne « suspendu » au journal) et faire un compte rendu court à l'utilisateur.
+Les écarts de **forme** se corrigent tout de suite et ne comptent pas. **Deux échecs de fond** de suite d'une même porte → ligne « suspendu » au journal et compte rendu court.
 
-**Publication** : sans attendre l'utilisateur seulement pour un chantier qu'il a lancé lui-même (`lancé par : utilisateur` en tête du journal) ; un chantier démarré par Claude de lui-même s'arrête au commit local et au compte rendu.
+Publication sans attendre l'utilisateur seulement pour un chantier qu'il a lancé (`lancé par : utilisateur`). **Seule une action destructive ou hors du projet** (données ou branches d'autrui, autre dépôt, services tiers, comptes, dépenses) attend son accord.
 
-**Seule une action destructive ou hors du projet** (suppression de données ou de branches d'autrui, autre dépôt, services tiers, comptes, dépenses) attend l'accord de l'utilisateur.
+## Indépendance des relectures
+
+Chaque agent de revue est lancé **à neuf**, avec seulement : les chemins des documents (stories, conception), la plage git du diff et le dossier du dépôt. Jamais la conversation, jamais le rapport d'un autre agent, jamais une conclusion attendue (« vérifie que X est bon »).
 
 ## Changement en cours de route
 
-Une découverte qui change le périmètre → retour à `/chantier:cadrer` : `brief.md` mis à jour avec une nouvelle hypothèse `H-n`, seules les stories touchées redécoupées, ligne « repris » au journal.
+Une découverte qui change le périmètre → retour à `/chantier:cadrer` (nouvelle `H-n`), seules les stories touchées redécoupées, ligne « repris » au journal.
 
-## Outils de CSM à utiliser (ne pas les contourner)
+## Outils de CSM à utiliser
 
-- mémoire de CSM (`mcp__csm-memoire__chercher`) avant de décider ou de refaire ;
-- débat Claude + Mistral (agent `mistral`) pour la conception ;
-- un worktree par story si des stories sont menées en parallèle (option, pas le défaut) ;
-- « Revenir avant cette demande » (onglet Prompts de CSM) si une tentative part mal ;
-- Sonar en fin de tour : corriger ce qu'il signale ; outils de dev (oxlint, shellcheck, actionlint…) ;
-- secrets : uniquement par le **coffre** de CSM (variables d'environnement), jamais écrits dans un fichier ;
-- panneau Modifications (historique, branches, PR GitHub / Azure DevOps).
+Mémoire (`mcp__csm-memoire__chercher`) avant de décider ; débat Claude + Mistral ; « Revenir avant cette demande » si une tentative part mal ; Sonar en fin de tour et outils de dev (oxlint, shellcheck, actionlint…) ; secrets seulement par le **coffre** de CSM ; panneau Modifications (PR, CI).
 
 ## Règles permanentes
 
-- Commits et PR : **aucune ligne d'attribution** (ni Co-Authored-By, ni « Generated with »).
+- Commits et PR : **aucune ligne d'attribution**.
 - Aucun contenu métier d'un client dans un **dépôt public**.
-- Une gêne rencontrée avec CSM pendant le chantier devient une **amélioration** proposée (notée au journal).
-- Un chantier écrit dans un format plus récent que `format: 1` est lu sans être modifié : demander de mettre CSM à jour.
+- Une gêne avec CSM ou la méthode devient une **amélioration** proposée (notée au journal).
+- Un journal en `format: 1` se continue avec ses colonnes (durée « — ») ; un format plus récent que 2 se lit sans être modifié : demander de mettre CSM à jour.

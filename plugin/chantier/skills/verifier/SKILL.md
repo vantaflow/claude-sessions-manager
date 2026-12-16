@@ -1,27 +1,36 @@
 ---
 name: verifier
-description: Étape 5 de la méthode Chantier — prouve que le chantier est fini avant de le dire : suite de tests complète, critères d'acceptation de chaque story, relecture du code par l'agent verificateur, au plus 2 cycles de correction, preuves collées dans le journal.
+description: "Étape 7 de la méthode Chantier — vérification finale indépendante avant livraison : l'agent verificateur relance lui-même les tests, contrôle le diff final, les preuves réellement présentes, chaque critère d'acceptation, la résolution effective de chaque constat, mutation et sécurité ; rapport-final.md avec plan de retour arrière."
 ---
 
 # /chantier:verifier — rien n'est « fini » sans preuve
 
-Rôle : QA + relecteur (BMAD). Discipline : verification-before-completion et requesting-code-review de Superpowers. Outils CSM : tests du projet, Sonar, CI de l'hébergeur (panneau Modifications).
+Discipline : verification-before-completion de Superpowers. On ne fait **pas confiance** au rapport du développeur ni au journal : tout se recontrôle.
 
-## 1. Prouver
+## 1. Vérification indépendante
 
-1. Lancer la **suite de tests complète** du projet (pas seulement les tests touchés) ; coller la commande et sa sortie (nombre de réussites et d'échecs) dans le journal.
-2. Pour chaque story : relire ses critères d'acceptation et citer le test ou la commande qui prouve chacun.
-3. Lint et Sonar sur les fichiers modifiés.
+Lancer l'agent `verificateur` en mode **vérification finale**, à neuf, avec seulement : le dossier du dépôt, la plage du diff du chantier et le dossier du chantier. Il :
+1. **Relance** la barrière build et qualité et la **suite de tests complète** (pas seulement les tests touchés) et compare aux preuves enregistrées ;
+2. vérifie que chaque story est faite et que **chaque critère d'acceptation** est prouvé par un test ou une commande qu'il cite ;
+3. vérifie que les fichiers de `preuves/` et `rapports/` **existent** et correspondent à ce que le journal annonce ;
+4. pour chaque constat de `constats.md` : statut clos et justifié ; un « corrigé » est réellement corrigé dans le code au commit cité ;
+5. lit le rapport de mutation (score, équivalents justifiés) et les rapports de sécurité / transactions ;
+6. relit le **diff final** : aucun changement hors périmètre, aucun secret, aucun fichier de débogage ou temporaire ;
+7. rend des constats `VER` et **« VÉRIFICATION : CONFORME »** ou **« VÉRIFICATION : NON CONFORME »**.
 
-## 2. Relire
+Enregistrer sa sortie brute dans `rapports/verification-finale.md` et ses relances dans `preuves/final/`.
 
-Lancer l'agent `verificateur` sur le diff du chantier : bugs, sécurité (secrets, injections, droits), cas oubliés, écarts avec les décisions `D-n`. Il classe ses remarques (bloquant / important / mineur).
+## 2. Non conforme
 
-## 3. Corriger — au plus 2 cycles
+Les constats `VER` entrent au registre et passent par `/chantier:corriger`, puis nouvelle vérification indépendante. **Deux échecs de fond** de suite → « suspendu » et compte rendu court.
 
-- Corriger les remarques bloquantes et importantes, test d'abord ; relancer la preuve.
-- **Au plus 2 cycles** de correction automatique. Il reste du bloquant après le 2e → ligne « suspendu » au journal et compte rendu court à l'utilisateur.
+## 3. `rapport-final.md`
+
+- Contrôles réussis (barrière, tests : nombres, mutation : score, sécurité, transactions, architecture) avec le lien vers chaque preuve.
+- Constats : nombre par statut ; les **risques acceptés** et anomalies restantes, en clair.
+- Limitations (outil absent, Vibe indisponible, CI non lancée…).
+- **Plan de retour arrière** adapté au chantier (d'après « Migration et retour arrière » de `conception.md`) : commit ou version à restaurer, migration inverse, données à surveiller.
 
 ## Fin
 
-Ligne au journal (`verifier | fait | … | commande de test et sa sortie, CI | durée`) — la **preuve** est obligatoire : sans elle, l'étape n'est pas « fait ». Puis `/chantier:livrer`.
+Ligne au journal (`verifier | fait | CONFORME | rapport-final.md, preuves/final/`). Sans « CONFORME », l'étape n'est pas « fait ». Puis `/chantier:livrer`.

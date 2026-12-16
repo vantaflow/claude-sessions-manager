@@ -1,35 +1,45 @@
 ---
 name: realiser
-description: Étape 4 de la méthode Chantier — réalise une story à la fois, test d'abord : plan de la story (S-nn.plan.md), test qui échoue, code minimal, test vert, commit ; débogage méthodique en cas d'échec. Puis enchaîne sur la story suivante ou la vérification.
+description: "Étape 4 de la méthode Chantier — réalise une story à la fois : plan par l'agent planificateur (S-nn.plan.md), développement test d'abord, barrière build et qualité bloquante avec preuves, et pour une story sensible revue sécurité et/ou transactions immédiates sur son diff. Puis story suivante ou audits du chantier."
 ---
 
 # /chantier:realiser — une story à la fois
 
-Rôle : développeur (BMAD). Discipline : test-driven-development et systematic-debugging de Superpowers. Outils CSM : « Revenir avant », Sonar, outils de dev, liens `fichier:ligne`.
+Rôle : développeur (BMAD). Discipline : test-driven-development et systematic-debugging de Superpowers.
 
 ## 1. Choisir la story
 
-La première story dont les dépendances sont « fait » au journal. Ligne « en cours » au journal.
+La première story dont les dépendances sont « fait » au journal. Ligne « en cours » au journal. Noter le commit de départ (`git rev-parse HEAD`) : il borne le diff de la story.
 
-## 2. Écrire `stories/S-nn.plan.md` (avant tout code)
+## 2. Plan — agent `planificateur`
 
-Tableau des tâches de 2 à 5 minutes : `| # | tâche | fichiers exacts | test à écrire d'abord | commande de vérification et résultat attendu |`. Lire le code concerné maintenant (pas au découpage) pour que le plan soit juste.
+Lancer l'agent `planificateur` avec : le chemin de la story, `conception.md`, `etat-des-lieux.md` et le dossier du dépôt. Il ne modifie rien et rend un plan fondé sur les fichiers et classes réels : fichiers à créer ou modifier, réutilisation, approche, cas limites, risques, tests reliés aux critères d'acceptation, ambiguïtés et hypothèses.
+Enregistrer ce plan tel quel dans `stories/S-nn.plan.md`, puis le **valider** : chaque critère d'acceptation a au moins un test, chaque fichier cité existe (ou est marqué « à créer »), rien ne sort du périmètre de la story. Un plan incomplet se fait refaire par le planificateur avec la raison ; une ambiguïté qui change le périmètre → retour à cadrer. Ligne au journal : « plan validé ».
 
-## 3. Pour chaque tâche — test d'abord
+## 3. Développement — test d'abord
 
-1. Écrire le test, le lancer : il doit **échouer**, pour la bonne raison (garder la sortie).
-2. Écrire le code **minimal** qui le fait passer ; relancer : vert.
-3. Nettoyer si besoin, tests toujours verts.
-4. Un échec inattendu → **débogage méthodique** : reproduire, lire l'erreur entière, trouver la cause racine avant toute correction ; trois corrections ratées → remettre l'approche en question.
-5. Une tentative qui part mal → « Revenir avant cette demande » (onglet Prompts de CSM) plutôt que d'empiler des corrections.
+Suivre le plan, les conventions du dépôt et les critères d'acceptation. Pour chaque tâche :
+1. Écrire le test, le lancer : il doit **échouer** pour la bonne raison (garder la sortie). Tests de caractérisation d'abord si l'état des lieux en demande.
+2. Écrire le code **minimal** qui le fait passer ; relancer : vert. Nettoyer, tests toujours verts.
+3. Échec inattendu → **débogage méthodique** : reproduire, lire l'erreur entière, cause racine avant toute correction ; trois corrections ratées → remettre l'approche en question.
+4. Une tentative qui part mal → « Revenir avant cette demande » (onglet Prompts de CSM).
 
-## Règles
+Test d'abord **quand c'est pertinent**, c'est-à-dire par défaut ; une exception (consignes, documentation, réglage pur, mise en page) est nommée dans le plan avec sa raison et contrôlée autrement (test de structure, barrière). Secrets : seulement par le coffre. **Une story à la fois** : la story courante peut être confiée à l'agent `developpeur`, jamais deux stories en même temps.
 
-- Ne jamais écrire de code de production sans un test qui a échoué d'abord (sauf fichier de consignes ou de documentation, alors contrôlé par un test de structure).
-- Corriger ce que **Sonar** signale en fin de tour ; passer les outils de dev adaptés (oxlint, shellcheck, actionlint…).
-- Secrets : seulement par le coffre de CSM.
-- Parallélisme (sous-agent par story indépendante, un worktree chacun) : seulement si c'est demandé ou nettement plus rapide.
+## 4. Barrière build et qualité — obligatoire et bloquante
+
+C'est **toujours la session principale** qui lance la barrière et enregistre ses preuves, même si l'agent `developpeur` a rendu ses propres sorties. Lancer **toutes** les commandes de la section « Barrière » de `conception.md` : compilation de tous les projets concernés, lint, tests unitaires et d'intégration pertinents, analyse statique, Sonar si disponible, et les tests des fonctionnalités touchées (non-régression).
+- Enregistrer chaque commande et sa sortie (nombre de réussites et d'échecs) dans `preuves/S-nn/barriere.md`.
+- Un échec qui ne figurait pas dans la dette de départ (`etat-des-lieux.md`) **bloque** : corriger, relancer la barrière entière. La story suivante ne démarre pas tant qu'elle n'est pas verte.
+- Deux échecs de fond de suite → « suspendu » et compte rendu.
+
+## 5. Story sensible — audits immédiats
+
+Si la story est marquée **sensible**, ou si son diff touche authentification, droits, entrées externes, secrets, montants, paiements ou soldes :
+- lancer à neuf, sur le diff de la story (`<commit de départ>..HEAD`), `securite` **toujours**, et `transactions` dès que la story ou son diff touche des montants (l'agent transactions n'a rien à vérifier sans eux) ;
+- enregistrer leur sortie brute dans `rapports/securite-S-nn.md` / `rapports/transactions-S-nn.md` ;
+- tout constat **haute** se vérifie dans le code et se corrige avant la story suivante (puis barrière relancée) ; les autres attendent l'étape corriger. Tous rejoindront le registre à l'agrégation.
 
 ## Fin de la story
 
-Commit de la story (code + plan + documents), ligne au journal avec la preuve (commande de test et sa sortie, commit). Puis : story suivante, ou `/chantier:verifier` quand toutes sont faites.
+Commit de la story (code, plan, preuves, rapports), ligne au journal avec la preuve (`preuves/S-nn/barriere.md`, commit). Puis : story suivante, ou `/chantier:auditer` quand toutes sont faites.
