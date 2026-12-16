@@ -2,7 +2,7 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [3.118.0] — 2026-12-16
 ### Ajouté
 - Collaboration : synchronisée entre tes machines. Ton identité (empreinte et clés, chiffrées comme le coffre), tes contacts et l'interrupteur « Collaborer » sont les mêmes partout : tes amis te reconnaissent sur toutes tes machines sans rien refaire accepter. Un salon reste ouvert sur la machine où tourne la session partagée (les messages n'arrivent jamais en double) ; les autres machines l'affichent « ouvert sur … ». Une machine dont l'identité a déjà des contacts la garde, avec un avertissement.
 ### Corrigé
