@@ -1335,10 +1335,13 @@ body.winTitle .boardView > header button { -webkit-app-region: no-drag; }
 .vIcons { gap: 4px; flex-wrap: nowrap; }
 .vIcons .icBtn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 32px; padding: 0; }
 .vIcons .icBtn.danger { color: var(--err, #c0392b); }
-details.syncDanger { margin-top: 8px; }
-details.syncDanger > summary { cursor: pointer; color: var(--dim); font-size: 13px; }
-details.syncDanger[open] > summary { margin-bottom: 6px; }
-details.syncDanger .setRowBtn { display: flex; gap: 8px; }
+/* zone sensible de la synchro : encadrée, aérée, marquée en couleur d'alerte (3.117.2) */
+details.syncDanger { margin: 14px 0 4px; border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--warn) 4%, transparent); }
+details.syncDanger > summary { cursor: pointer; padding: 10px 14px; color: var(--warn); font-size: 13px; font-weight: 600; list-style-position: inside; }
+details.syncDanger > summary:hover { background: color-mix(in srgb, var(--warn) 7%, transparent); border-radius: 10px; }
+details.syncDanger[open] > summary { border-bottom: 1px solid color-mix(in srgb, var(--warn) 20%, var(--line)); border-radius: 10px 10px 0 0; }
+details.syncDanger > p.hint { margin: 12px 14px 14px; line-height: 1.6; }
+details.syncDanger .setRowBtn { display: flex; gap: 8px; padding: 0 14px 14px; margin: 0; }
 /* verdict : vert (ok) et rouge (ko) bien visibles en tête */
 .typeView .tvVerdict.lv-ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); }
 .typeView .tvVerdict.lv-ko { border-color: color-mix(in srgb, #d0453a 60%, var(--line)); background: color-mix(in srgb, #d0453a 9%, var(--panel)); }

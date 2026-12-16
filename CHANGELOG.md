@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.117.2] — 2026-12-16
+### Corrigé
+- Réglages › Synchronisation › Avancé : « Couper l'accès d'une machine » encadré en couleur d'alerte, texte et bouton décollés du bord (ils étaient collés).
+
 ## [3.117.1] — 2026-12-16
 ### Corrigé
 - Synchro : la copie d'une session sur une autre machine montrait « arrêtée · arrêtée » même quand la session tournait ailleurs, sans « jamais en veille » ni partage. Elle affiche maintenant « ouverte sur KHALIL » (tant que cette machine a été vue dans les 3 dernières heures), « 👥 partagée (KHALIL) » si elle y est partagée avec un autre utilisateur, et « Ne jamais mettre en veille » suit la session d'une machine à l'autre. Plus de libellé répété.
