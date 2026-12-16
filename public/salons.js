@@ -76,6 +76,14 @@
     $('#coAdd').disabled = !d.on;
     $('#coOffHint').hidden = d.on;
     if (!d.on) $('#coAddBox').hidden = true;
+    // synchronisée entre les machines (3.118) : identité gardée ici en cas de conflit, salons ouverts ailleurs
+    const where = (d.elsewhere || []).map(m => `<b>${esc(m.machine)}</b> : ${m.salons.map(x => esc(x.peer ? `${x.name} (${x.peer})` : x.name)).join(', ')}`);
+    const syncTxt = [
+      d.conflict ? t('Une autre de tes machines collabore avec une autre identité ({fp}) : celle d\'ici est gardée, car elle a déjà des contacts ou des salons.').replace('{fp}', esc(d.conflict)) : '',
+      where.length ? `${t('Ouverts sur tes autres machines (les messages y arrivent) :')} ${where.join(' · ')}` : '',
+    ].filter(Boolean);
+    $('#coSync').hidden = !syncTxt.length;
+    $('#coSync').innerHTML = syncTxt.join('<br>');
     // messages retenus (dangereux) : Autoriser / Refuser
     const rev = d.list.flatMap(s => (s.review || []).map(r => ({ ...r, salon: s.id, who: contactOf(s) })));
     $('#coReview').innerHTML = rev.length ? `<div class="coBox warn"><b>${t('À valider')}</b>${rev.map(r => `<div class="coRev" data-s="${esc(r.salon)}" data-r="${esc(r.rid)}">
