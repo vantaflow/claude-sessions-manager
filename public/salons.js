@@ -77,7 +77,8 @@
     $('#coOffHint').hidden = d.on;
     if (!d.on) $('#coAddBox').hidden = true;
     // synchronisée entre les machines (3.118) : identité gardée ici en cas de conflit, salons ouverts ailleurs
-    const where = (d.elsewhere || []).map(m => `<b>${esc(m.machine)}</b> : ${m.salons.map(x => esc(x.peer ? `${x.name} (${x.peer})` : x.name)).join(', ')}`);
+    const salonTxt = x => esc(x.peer ? x.name + ' (' + x.peer + ')' : x.name);
+    const where = (d.elsewhere || []).map(m => `<b>${esc(m.machine)}</b> : ${m.salons.map(salonTxt).join(', ')}`);
     const syncTxt = [
       d.conflict ? t('Une autre de tes machines collabore avec une autre identité ({fp}) : celle d\'ici est gardée, car elle a déjà des contacts ou des salons.').replace('{fp}', esc(d.conflict)) : '',
       where.length ? `${t('Ouverts sur tes autres machines (les messages y arrivent) :')} ${where.join(' · ')}` : '',
