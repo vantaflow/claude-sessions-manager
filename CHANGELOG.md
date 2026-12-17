@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.121.0] — 2026-12-17
+### Ajouté
+- Rechercher dans les sessions (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd>) cherche aussi dans le texte de **toutes les conversations** Claude Code, depuis leur début : celles qui ne sont plus dans un terminal, les anciennes et celles des sessions synchronisées depuis tes autres machines. Demandes et réponses seulement (pas les sorties d'outils), accents et casse ignorés, plus récentes d'abord, avec date, auteur et dossier. Un clic ouvre la session (reprise au besoin) avec la recherche du terminal sur le texte. Jamais dans une session verrouillée. Extrait texte gardé dans les données de CSM (`conv-text/`), mis à jour seulement avec ce qui a été ajouté.
+
 ## [3.120.0] — 2026-12-17
 ### Ajouté
 - Recherche dans une session : <kbd>⌘</kbd>+<kbd>F</kbd> (Mac) ou <kbd>Ctrl</kbd>+<kbd>F</kbd> (Windows) dans le terminal ouvre une barre de recherche ; toutes les occurrences surlignées dans l'historique gardé, compteur « n / total », <kbd>Entrée</kbd> / <kbd>Maj</kbd>+<kbd>Entrée</kbd> pour passer de l'une à l'autre, <kbd>Échap</kbd> pour revenir au terminal. Casse ignorée ; le texte sélectionné sert de recherche de départ. Rien n'est envoyé à Claude.

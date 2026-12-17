@@ -144,8 +144,8 @@ function findBar(term, search) {
   bar.querySelector('.prev').onclick = () => go(true);
   bar.querySelector('.next').onclick = () => go(false);
   bar.querySelector('.close').onclick = close;
-  const open = () => {
-    const sel = term.hasSelection() ? term.getSelection().split('\n')[0] : '';
+  const open = text => {
+    const sel = typeof text === 'string' ? text : term.hasSelection() ? term.getSelection().split('\n')[0] : '';
     if (sel) input.value = sel;
     bar.hidden = false; input.focus(); input.select();
     if (input.value) go(false);
@@ -262,7 +262,7 @@ function ensureTerm(id) {
     return true;
   });
   el.style.setProperty('--term-bg', termTheme().background); // fond de la marge du terminal
-  const t = { term, fit, el, ser, pos: null }; // pos : position de la sortie déjà écrite (serveur : bufEnd)
+  const t = { term, fit, el, ser, pos: null, find }; // pos : position de la sortie déjà écrite (serveur : bufEnd)
   terms.set(id, t);
   return t;
 }
