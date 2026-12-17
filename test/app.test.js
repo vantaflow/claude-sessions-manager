@@ -185,6 +185,36 @@ test('Alt+Entrée (et Cmd+Entrée sur Mac) : retour à la ligne pour Claude, san
   } finally { await win.evaluate(() => { window.send = window.__send; }); }
 });
 
+test('Cmd+F / Ctrl+F : recherche dans la session (n / total, Entrée, Maj+Entrée, Échap), sans rien envoyer à Claude', async () => {
+  await win.evaluate(() => new Promise(r => terms.get(active).term.write('\r\nzorglub un\r\nautre ligne\r\nZORGLUB deux\r\n', r)));
+  await win.evaluate(() => { window.__sent = []; window.__send = send; window.send = m => { window.__sent.push(m); }; });
+  try {
+    await win.click('.term.show');
+    await win.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f');
+    const bar = '.term.show .termFind';
+    await win.waitForSelector(`${bar}:not([hidden])`);
+    assert.ok(await win.evaluate(b => document.activeElement === document.querySelector(`${b} input`), bar));
+    await win.keyboard.type('zorglub');
+    const count = () => win.textContent(`${bar} .count`);
+    for (let i = 0; i < 20 && !/\/ 2$/.test(await count()); i++) await new Promise(r => setTimeout(r, 100));
+    assert.match(await count(), /^\d \/ 2$/); // casse ignorée : les deux lignes
+    const first = await count();
+    await win.keyboard.press('Enter');
+    await new Promise(r => setTimeout(r, 200));
+    assert.notEqual(await count(), first);
+    await win.keyboard.press('Shift+Enter');
+    await new Promise(r => setTimeout(r, 200));
+    assert.equal(await count(), first);
+    await win.fill(`${bar} input`, 'introuvable-xyz');
+    for (let i = 0; i < 20 && (await count()) !== 'Aucun résultat'; i++) await new Promise(r => setTimeout(r, 100));
+    assert.equal(await count(), 'Aucun résultat');
+    await win.keyboard.press('Escape');
+    assert.equal(await win.getAttribute(bar, 'hidden'), '');
+    assert.ok(await win.evaluate(() => document.activeElement === terms.get(active).term.textarea)); // retour au terminal
+    assert.deepEqual(await win.evaluate(() => window.__sent.filter(m => m.t === 'input')), []); // rien tapé chez Claude
+  } finally { await win.evaluate(() => { window.send = window.__send; }); }
+});
+
 test('Ctrl+Entrée : « Envoyer maintenant » de Claude Code (Ctrl+X Ctrl+S)', async () => {
   await win.evaluate(() => { window.__sent = []; window.__send = send; window.send = m => { window.__sent.push(m); }; });
   try {

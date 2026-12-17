@@ -309,6 +309,7 @@ Le fichier est copié dans un dossier temporaire et son chemin collé dans ta li
 ## 11. Palette, recherche, prompts, file d'attente, envoi groupé
 
 - **Palette de commandes** (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>) : quelques lettres pour aller à une session, reprendre une conversation, lancer un modèle, insérer un prompt ou exécuter une action (disposition, thème, réglages, diagnostic, verrouillage…). Les actions récentes remontent en tête. Résultats rangés par **sections** (Sessions, Actions, Prompts, Modèles, Conversations), terme surligné ; `>` ne montre que les commandes, `/` que les prompts ; <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Entrée</kbd> ouvre la session choisie dans un panneau de la vue partagée.
+- **Rechercher dans la session** (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>F</kbd> dans le terminal) : occurrences surlignées, « n / total », <kbd>Entrée</kbd> / <kbd>Maj</kbd>+<kbd>Entrée</kbd>, <kbd>Échap</kbd> pour fermer.
 - **Rechercher dans les sessions** (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd>) : un texte dans la sortie de toutes les sessions (celles sans terminal en mémoire sont cherchées par le serveur) ; clic = y aller.
 - **Bibliothèque de prompts** (⋯ › Insérer un prompt…, palette, Réglages › Bibliothèque › Prompts) : tes demandes réutilisables. Elle démarre avec 8 prompts prêts à l'emploi (relire les modifications, écrire les tests, expliquer du code, préparer un commit, corriger un bug, proposer un plan, documenter, résumer), modifiables et supprimables ; **+ Nouveau** pour ajouter les tiens. **Insérer** les place dans la ligne de saisie (tu relis, puis Entrée) ; **Envoyer** les soumet. Variables : `{dossier}`, `{branche}`, `{nom}`, `{selection}` (texte sélectionné dans le terminal).
 - **File d'attente** (⋯ › File d'attente…, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd>) : des prompts envoyés **un par un, automatiquement, chaque fois que Claude a fini** le précédent — « implémente », puis « ajoute les tests », puis « relis ». Le badge ⏳ indique le nombre en attente.
@@ -759,6 +760,7 @@ Sans synchronisation, un **fichier** suffit pour retrouver toutes tes sessions s
 | <kbd>Alt</kbd>+<kbd>Entrée</kbd> (<kbd>⌘</kbd>+<kbd>Entrée</kbd> aussi sur Mac) | dans le terminal : aller à la ligne dans le message à Claude, sans l'envoyer |
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> | palette de commandes |
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>,</kbd> | réglages |
+| <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>F</kbd> | dans le terminal : rechercher un texte dans la session (<kbd>Entrée</kbd> / <kbd>Maj</kbd>+<kbd>Entrée</kbd>, <kbd>Échap</kbd>) |
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd> | rechercher dans toutes les sessions |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | nouvelle session |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | historique |
