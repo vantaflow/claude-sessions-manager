@@ -4297,6 +4297,102 @@ test('Chantier : plugin chargé dans chaque session (réglage actif), absent ré
   finally { await api('DELETE', `/api/sessions/${B.id}`); await api('PUT', '/api/settings', { chantier: true }); }
 });
 
+// Lot P0 (S-02) : matrice de non-régression. Couper Chantier ne change rien d'autre : extensions de l'utilisateur
+// (skills, agents, commandes personnels et du projet, plugin Claude Code), .csm.json, arguments de lancement (modèle,
+// MCP, plugin csm), réglages, contexte (coffre, mémoire, outils), worktrees ; seule Chantier disparaît.
+test('Chantier coupé : matrice de non-régression (extensions, lancement, MCP, modèle, réglages, contexte, worktree)', async () => {
+  const CH = path.join(ROOT, 'plugin', 'chantier'), CSM = path.join(ROOT, 'plugin', 'csm');
+  const INCITE = /propose-la|plus de quelques lignes|propose(-la)? à l'utilisateur/;
+  const argsAt = async id => {
+    const a = await idle(id), cwd = a.worktree?.path || a.cwd;
+    const f = [fs.realpathSync(cwd), cwd].map(w => path.join(HOME, '.claude', 'projects', w.replace(/[^a-zA-Z0-9]/g, '-'), `${a.claudeSessionId}.args.json`)).find(x => fs.existsSync(x));
+    return JSON.parse(fs.readFileSync(f, 'utf8'));
+  };
+  const dirsOf = args => args.flatMap((a, k) => (a === '--plugin-dir' ? [path.resolve(args[k + 1])] : []));
+  // fichier --settings propre à chaque session ; couple --plugin-dir de Chantier retiré
+  const normArgs = args => args.flatMap((a, k) => {
+    if (a === '--plugin-dir' && path.resolve(args[k + 1]) === CH) return [];
+    if (k > 0 && args[k - 1] === '--plugin-dir' && path.resolve(a) === CH) return [];
+    if (k > 0 && args[k - 1] === '--settings') return ['<settings>'];
+    return [a];
+  });
+  const ctxOf = async id => (await api('POST', '/api/hook', { csm: id, event: 'start', data: { source: 'startup' } })).context || '';
+  const sansChantier = c => c.split('\n').filter(l => !/méthode Chantier/.test(l));
+  const write = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
+  const md = (n, d) => `---\nname: ${n}\ndescription: ${d}\n---\n\nConsignes de test.\n`;
+  // extensions personnelles, du projet et d'un plugin Claude Code installé
+  const U = path.join(HOME, '.claude'), mine = [path.join(U, 'skills', 'nr-skill'), path.join(U, 'agents', 'nr-agent.md'), path.join(U, 'commands', 'nr-cmd.md')];
+  write(path.join(mine[0], 'SKILL.md'), md('nr-skill', 'skill personnel de la matrice'));
+  write(mine[1], md('nr-agent', 'agent personnel de la matrice'));
+  write(mine[2], md('nr-cmd', 'commande personnelle de la matrice'));
+  const repo = path.join(TMP, 'nr-projet'), plug = path.join(TMP, 'nr-plugin');
+  write(path.join(repo, '.claude', 'skills', 'nr-projet-skill', 'SKILL.md'), md('nr-projet-skill', 'skill du projet de la matrice'));
+  write(path.join(repo, 'README.md'), 'matrice\n');
+  const g = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main'); g('add', '.'); g('commit', '-qm', 'init');
+  write(path.join(plug, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'nrplug' }));
+  write(path.join(plug, 'skills', 'nr-plug-skill', 'SKILL.md'), md('nr-plug-skill', 'skill du plugin de la matrice'));
+  const inst = path.join(U, 'plugins', 'installed_plugins.json'), oldInst = fs.existsSync(inst) ? fs.readFileSync(inst) : null;
+  write(inst, JSON.stringify({ version: 2, plugins: { ...(oldInst ? JSON.parse(oldInst).plugins : {}), 'nrplug@nr': [{ installPath: plug }] } }));
+  await api('POST', '/api/extensions', { content: JSON.stringify({ csm: 1, id: 'nr-ext', name: 'Matrice', templates: [{ id: 'modele', name: 'Modèle de la matrice' }] }) });
+  const made = [];
+  const phase = async tag => {
+    const skills = await api('GET', `/api/skills?cwd=${encodeURIComponent(repo)}`);
+    const ext = await api('GET', '/api/extensions'), set = await api('GET', '/api/settings');
+    const S = await api('POST', '/api/sessions', { cwd: repo, name: 'nr', args: '--model sonnet' }); made.push(S.id);
+    const args = await argsAt(S.id), ctx = await ctxOf(S.id);
+    const W = await api('POST', '/api/worktree/session', { cwd: repo, branch: `csm/nr-${tag}`, name: 'nr-wt' }); made.push(W.id);
+    await idle(W.id);
+    return { skills, ext, set, args, ctx, W, wctx: await ctxOf(W.id) };
+  };
+  try {
+    assert.notEqual((await api('GET', '/api/settings')).chantier, false, 'départ : Chantier actif');
+    // amorçage : la première session d'un serveur part avant la détection de --plugin-dir (claude --help, server.js
+    // checkNameFlag) ; une session jetable la déclenche, la matrice ne dépend pas de l'ordre des tests
+    const warm = await api('POST', '/api/sessions', { cwd: repo, name: 'nr-amorce' }); made.push(warm.id); await idle(warm.id);
+    const on = await phase('on');
+    await api('PUT', '/api/settings', { chantier: false });
+    const off = await phase('off');
+    // 1. skills, agents, commandes : identiques hors plugin chantier
+    const cmds = l => l.map(s => s.command);
+    for (const l of [on.skills, off.skills]) for (const c of ['/nr-skill', '@nr-agent', '/nr-cmd', '/nr-projet-skill', '/nrplug:nr-plug-skill']) assert.ok(cmds(l).includes(c), `${c} listé`);
+    assert.ok(on.skills.some(s => s.plugin === 'chantier') && !off.skills.some(s => s.plugin === 'chantier'), 'seul Chantier disparaît');
+    assert.deepEqual(on.skills.filter(s => s.plugin !== 'chantier'), off.skills);
+    // 2. arguments de lancement : identiques au --plugin-dir de Chantier près (modèle, MCP, plugin csm gardés)
+    for (const a of [on.args, off.args]) { assert.equal(a[a.indexOf('--model') + 1], 'sonnet'); assert.ok(a.includes('--mcp-config'), 'MCP csm-memoire'); }
+    assert.deepEqual(dirsOf(on.args), [CH, CSM]); assert.deepEqual(dirsOf(off.args), [CSM]);
+    assert.deepEqual(normArgs(on.args), normArgs(off.args));
+    // 3. .csm.json : liste identique, extension toujours active
+    assert.deepEqual(on.ext, off.ext);
+    assert.equal(off.ext.find(e => e.id === 'nr-ext')?.enabled, true);
+    // 4. réglages : seul chantier change ; contexte identique hors ligne Chantier (coffre, mémoire, outils CSM), sans incitation
+    const { chantier: c1, ...r1 } = on.set, { chantier: c2, ...r2 } = off.set;
+    assert.equal(c2, false); assert.notEqual(c1, false);
+    assert.deepEqual(r1, r2);
+    assert.deepEqual(sansChantier(on.ctx), sansChantier(off.ctx));
+    assert.match(on.ctx, /méthode Chantier/); assert.doesNotMatch(off.ctx, /Chantier|\/chantier/);
+    for (const c of [on.ctx, off.ctx]) { assert.match(c, /^- Secrets/m); assert.match(c, /Skills et agents de CSM/); assert.doesNotMatch(c, INCITE); }
+    // 5. worktree : créé de la même façon, branche dans le contexte
+    for (const [x, t] of [[on, 'on'], [off, 'off']]) {
+      assert.ok(fs.existsSync(x.W.worktree.path)); assert.equal(x.W.worktree.branch, `csm/nr-${t}`);
+      assert.match(g('branch', '--list', `csm/nr-${t}`), new RegExp(`csm/nr-${t}`));
+      assert.ok(x.wctx.includes(`\`csm/nr-${t}\``), 'branche dans le contexte');
+    }
+    const neutre = (c, t) => sansChantier(c.replaceAll(`nr-${t}`, 'nr-X'));
+    assert.deepEqual(neutre(on.wctx, 'on'), neutre(off.wctx, 'off'));
+  } finally {
+    await api('PUT', '/api/settings', { chantier: true });
+    for (const id of made) {
+      const s = await session(id);
+      if (s?.worktree) await req('POST', `/api/sessions/${id}/worktree/remove`, { deleteBranch: true });
+      await req('DELETE', `/api/sessions/${id}`);
+    }
+    await req('DELETE', '/api/extensions/nr-ext');
+    if (oldInst) fs.writeFileSync(inst, oldInst); else fs.rmSync(inst, { force: true });
+    for (const f of mine) fs.rmSync(f, { recursive: true, force: true });
+  }
+});
+
 test('revenir avant une demande : dépôt imbriqué jamais touché ; trop de fichiers non suivis → pas de copie ; ouverture de fichier (erreurs)', async () => {
   const repo = path.join(TMP, 'repo-retour-2');
   fs.mkdirSync(repo);
