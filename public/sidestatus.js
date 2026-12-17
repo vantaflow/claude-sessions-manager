@@ -45,5 +45,8 @@
   window.addEventListener('csm:quota', loadQuota);
   window.addEventListener('csm:sync', e => { sync = e.detail || sync; render(); });
   window.addEventListener('csm:ready', () => { loadQuota().catch(() => { }); loadSync().catch(() => { }); });
-  setInterval(render, 60e3); // « reset 13:21 » / jour affiché à jour
+  // les messages « sync » envoyés pendant une coupure du serveur sont perdus : état relu à chaque reconnexion
+  // et chaque minute (sinon « Synchro : erreur » restait affiché alors que les Réglages disaient « Synchronisé »)
+  window.addEventListener('csm:online', () => { loadQuota().catch(() => { }); loadSync().catch(() => { }); });
+  setInterval(() => { loadSync().catch(() => { }); }, 60e3); // relit et redessine (« reset 13:21 » / jour à jour)
 })();

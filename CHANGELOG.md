@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.119.1] — 2026-12-17
+### Corrigé
+- Barre latérale : « Synchro : erreur » pouvait rester affiché alors que les Réglages indiquaient « Synchronisé » (état perdu pendant une coupure du serveur) ; il est relu à chaque reconnexion et chaque minute.
+
 ## [3.119.0] — 2026-12-17
 ### Modifié
 - Méthode Chantier proposée seulement à la demande (« /chantier ») : plus jamais suggérée d'office dans une session libre ; la couper (réglage `chantier`) ne change ni skills, ni agents, ni extensions, ni MCP.
