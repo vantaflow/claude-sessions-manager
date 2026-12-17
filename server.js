@@ -10,6 +10,7 @@ const { stripAnsi } = require('./lib/ansi');
 const { trimEndChars } = require('./lib/strutil');
 const { execFile } = require('child_process');
 const { beforeLastCompaction } = require('./lib/history-render');
+const { createConvSearch } = require('./lib/convsearch');
 const pty = require('node-pty');
 const { WebSocketServer } = require('ws');
 const { ROOT, PORT, IS_WIN, IS_MAC, DATA, LEGACY_DATA, which, resolveClaude, stablePath, addBinDirToPath, claudeVersion, ptyColors } = require('./lib/config');
@@ -1735,6 +1736,19 @@ route('GET', /^\/api\/search$/, async ({ res, url }) => {
     }
   }
   json(res, 200, out);
+});
+// Recherche dans le texte de toutes les conversations (lib/convsearch.js), sessions des autres machines comprises ;
+// jamais dans celle d'une session verrouillée. Extraits préparés en arrière-plan 2 min après le lancement.
+const convSearch = createConvSearch({ projectsDir: PROJECTS, dataDir: DATA });
+setTimeout(() => convSearch.update().catch(() => { }), 120000).unref();
+route('GET', /^\/api\/search-conv$/, async ({ res, url }) => {
+  const { results, truncated } = await convSearch.search(url.searchParams.get('q') || '');
+  const locked = new Set([...sessions.values()].filter(s => s.lock && s.claudeSessionId).map(s => s.claudeSessionId));
+  const out = results.filter(r => !locked.has(r.conv)).map(r => {
+    const s = [...sessions.values()].find(x => x.claudeSessionId === r.conv);
+    return { ...r, session: s && !s.lock ? s.id : null };
+  });
+  json(res, 200, { results: out, truncated });
 });
 // Réglages de lancement changés (langue des réponses, mémoire, compactage…) : Claude Code ne les lit qu'au
 // démarrage. Sessions ouvertes avec d'anciens réglages : relancées dans leur conversation, tout de suite si elles

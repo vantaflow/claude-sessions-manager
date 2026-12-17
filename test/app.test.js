@@ -215,6 +215,24 @@ test('Cmd+F / Ctrl+F : recherche dans la session (n / total, Entrée, Maj+Entré
   } finally { await win.evaluate(() => { window.send = window.__send; }); }
 });
 
+test('Ctrl/Cmd+Maj+F : résultats aussi dans le texte de toutes les conversations (même hors terminal)', async () => {
+  const dir = path.join(HOME, '.claude', 'projects', '-ailleurs');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'cccccccc-1111-2222-3333-444444444444.jsonl'), [
+    { type: 'custom-title', customTitle: 'Vieille discussion' },
+    { type: 'user', timestamp: '2026-01-02T03:04:05Z', cwd: WORK, message: { role: 'user', content: 'On avait parlé du kumquat-archive ici' } },
+  ].map(o => JSON.stringify(o)).join('\n') + '\n');
+  await win.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+f' : 'Control+Shift+f');
+  await win.waitForSelector('#dlgSearch[open]');
+  await win.fill('#srchInput', 'kumquat-archive');
+  const row = await win.waitForSelector('#srchList li[data-c]', { timeout: 20000 });
+  const txt = await row.textContent();
+  assert.match(txt, /Vieille discussion/);
+  assert.match(txt, /On avait parlé du kumquat-archive ici/);
+  assert.equal(await row.$eval('mark', m => m.textContent), 'kumquat-archive');
+  await win.keyboard.press('Escape');
+});
+
 test('Ctrl+Entrée : « Envoyer maintenant » de Claude Code (Ctrl+X Ctrl+S)', async () => {
   await win.evaluate(() => { window.__sent = []; window.__send = send; window.send = m => { window.__sent.push(m); }; });
   try {

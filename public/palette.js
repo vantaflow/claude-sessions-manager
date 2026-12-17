@@ -315,8 +315,10 @@
         for (const r of more) { const s = sessions.get(r.id); if (s && out.length < 300) out.push({ s, y: -1, line: r.line, i: r.i }); }
       } catch { }
     }
-    $('#srchList').innerHTML = out.length ? out.map((r, k) => `<li data-k="${k}"><b>${esc(r.s.name)}</b><code>${esc(r.line.slice(Math.max(0, r.i - 40), r.i))}<mark>${esc(r.line.substr(r.i, q.length))}</mark>${esc(r.line.slice(r.i + q.length, r.i + q.length + 80))}</code></li>`).join('')
-      : q.length >= 2 ? `<li class="hint">${t('Aucun résultat dans les sessions.')}</li>` : '';
+    const head = out.length ? `<li class="srchHead">${t('Dans les terminaux ouverts')}</li>` : '';
+    $('#srchList').innerHTML = head + out.map((r, k) => `<li data-k="${k}"><b>${esc(r.s.name)}</b><code>${esc(r.line.slice(Math.max(0, r.i - 40), r.i))}<mark>${esc(r.line.substr(r.i, q.length))}</mark>${esc(r.line.slice(r.i + q.length, r.i + q.length + 80))}</code></li>`).join('')
+      + (q.length >= 2 ? `<li class="srchHead" id="srchConvHead">${t('Dans toutes les conversations (toutes machines)')} <small>${t('recherche…')}</small></li>` : '');
+    if (q.length >= 2) searchConversations(q);
     $('#srchList').querySelectorAll('li[data-k]').forEach(li => {
       li.onclick = () => {
         const r = out[+li.dataset.k];
@@ -330,6 +332,39 @@
           if (Date.now() - t0 < 3000) setTimeout(find, 100);
         };
         setTimeout(find, 100);
+      };
+    });
+  }
+
+  // Texte de toutes les conversations Claude (serveur : lib/convsearch.js), y compris celles qui ne sont plus
+  // dans un terminal et celles des autres machines synchronisées. Clic : la session (reprise au besoin), puis la
+  // barre de recherche du terminal ouverte sur le texte cherché.
+  async function searchConversations(q) {
+    let data;
+    try { data = await api('GET', `/api/search-conv?q=${encodeURIComponent(q)}`); } catch { data = { results: [] }; }
+    if ($('#srchInput').value.trim().toLowerCase() !== q || !$('#srchConvHead')) return; // frappe entre-temps
+    const list = data.results || [];
+    $('#srchConvHead').querySelector('small').textContent = list.length ? (data.truncated ? t('les plus récents') : '') : t('aucun résultat');
+    const when = ts => { const d = new Date(ts); return Number.isNaN(+d) ? '' : d.toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }); };
+    const html = list.map((r, k) => {
+      const name = (r.session && sessions.get(r.session)?.name) || r.title || r.conv.slice(0, 8);
+      const who = r.role === 'user' ? t('Toi') : 'Claude';
+      return `<li data-c="${k}"><div><b>${esc(name)}</b><small>${esc(when(r.ts))} · ${esc(who)}${r.cwd ? ' · ' + esc(r.cwd) : ''}</small></div>`
+        + `<code>${esc(r.snippet.slice(0, r.at))}<mark>${esc(r.snippet.substr(r.at, r.len))}</mark>${esc(r.snippet.slice(r.at + r.len))}</code></li>`;
+    }).join('');
+    $('#srchConvHead').insertAdjacentHTML('afterend', html);
+    $('#srchList').querySelectorAll('li[data-c]').forEach(li => {
+      li.onclick = async () => {
+        const r = list[+li.dataset.c];
+        $('#dlgSearch').close();
+        let id = r.session;
+        if (id && sessions.has(id)) select(id);
+        else {
+          await resumeHistory({ id: r.conv, cwd: r.cwd, title: r.title || r.conv.slice(0, 8), managed: false }).catch(e => toast(e.message, true));
+          id = [...sessions.values()].find(s => s.claudeSessionId === r.conv)?.id || active;
+        }
+        // le terminal relit son historique : barre de recherche ouverte ensuite sur le texte cherché
+        setTimeout(() => terms.get(id)?.find?.open(q), 600);
       };
     });
   }
