@@ -44,6 +44,7 @@ import { salonRoutes } from './salon.js';
 import { gate, wipeRoutes, adminRoutes, accountRoutes, audit } from './security.js';
 import { ACCOUNT_PAGE } from './account-page.js';
 export { Salon } from './salon.js';
+import { withDb } from './turso.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -532,6 +533,7 @@ async function currentRev(env, space) {
 
 export default {
   async fetch(req, env, ctx) {
+    env = withDb(env); // métadonnées sur Turso si TURSO_URL est défini (src/turso.js), sinon D1
     const url = new URL(req.url);
     if (url.pathname === '/health') return json({ ok: true });
     if (url.pathname === '/spaces') return req.method === 'POST' ? createSpace(req, env) : json({ error: 'method not allowed' }, 405);
@@ -642,6 +644,7 @@ export default {
   // ou d'une version qui n'est plus celle en vigueur (plus d'une heure), suppressions de plus de 90 jours, puis
   // recalcul de la place occupée. Par lots (suppressions groupées) pour rester sous la limite d'appels d'une exécution.
   async scheduled(event, env) {
+    env = withDb(env);
     const hourAgo = Date.now() - 3600e3;
     // conversation sans ligne de session (cf- configuration, nm-, ob- et mem- mémoires, sec- coffre : jamais de session)
     await env.DB.prepare(

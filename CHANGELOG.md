@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Modifié
+- Serveur de synchro (déployé le 17/12) : métadonnées sur **Turso** au lieu de D1, dont l'offre gratuite bloquait au-delà de 100 000 lignes écrites par jour (« serveur de synchro : HTTP 500 ») ; morceaux chiffrés sur **Backblaze B2** au lieu des Durable Objects. Toujours sans rien de facturé au dépassement. Nouvelle époque de stockage : chaque app renvoie une fois tout ce qu'elle a. Retour à D1 possible en retirant `TURSO_URL` de `sync-worker/wrangler.toml`.
+
 ## [3.121.0] — 2026-12-17
 ### Ajouté
 - Rechercher dans les sessions (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd>) cherche aussi dans le texte de **toutes les conversations** Claude Code, depuis leur début : celles qui ne sont plus dans un terminal, les anciennes et celles des sessions synchronisées depuis tes autres machines. Demandes et réponses seulement (pas les sorties d'outils), accents et casse ignorés, plus récentes d'abord, avec date, auteur et dossier. Un clic ouvre la session (reprise au besoin) avec la recherche du terminal sur le texte. Jamais dans une session verrouillée. Extrait texte gardé dans les données de CSM (`conv-text/`), mis à jour seulement avec ce qui a été ajouté.

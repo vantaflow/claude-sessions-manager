@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startS3Mock } from './s3-mock.mjs';
+import { startTursoMock, openDb } from './turso-mock.mjs';
 
 const DIR = path.dirname(fileURLToPath(new URL('.', import.meta.url)));
 // wrangler lancé par node directement : même commande sous Linux, macOS et Windows
@@ -17,7 +18,9 @@ const WRANGLER = process.execPath, W = path.join(DIR, 'node_modules', 'wrangler'
 const PORT = 8800 + Math.floor(Math.random() * 500);
 const U = `http://127.0.0.1:${PORT}`;
 const STATE = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-worker-'));
-let dev, s3;
+let dev, s3, turso, tdb;
+// CSM_TEST_DB=turso : métadonnées sur un faux serveur Turso (test/turso-mock.mjs) au lieu de D1
+const TURSO = process.env.CSM_TEST_DB === 'turso', TFILE = path.join(STATE, 'turso.sqlite');
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 async function space() {
@@ -33,7 +36,7 @@ async function space() {
   const getPart = (uid, ver, n) => fetch(`${U}/transcripts/${uid}/${ver}/${n}`, { headers: H });
   return { key, H, j, putPart, getPart };
 }
-const sql = cmd => JSON.parse(execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--json', '--command', cmd], { cwd: DIR, encoding: 'utf8' }))[0].results;
+const sql = cmd => TURSO ? (tdb || (tdb = openDb(TFILE))).prepare(cmd).all() : JSON.parse(execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--json', '--command', cmd], { cwd: DIR, encoding: 'utf8' }))[0].results;
 const usage = key => sql(`SELECT bytes FROM csm_usage WHERE space = '${sha(key)}'`)[0]?.bytes || 0;
 const V = c => c.repeat(32);
 // backoffice (src/security.js) : mot de passe et secret TOTP de test
@@ -51,9 +54,12 @@ function totpNow(secret = ADMIN_TOTP, t = Date.now()) {
 
 before(async () => {
   execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--file', 'schema.sql'], { cwd: DIR, stdio: 'ignore' });
+  if (TURSO) { const d = openDb(TFILE); d.exec(fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8')); d.close(); turso = await startTursoMock(TFILE, 'jeton-test'); }
   // passage S3 : backoffice au code TOTP seul (sans ADMIN_PASSWORD_HASH)
   const vars = ['RELAY_STALE_MS:1500', 'STORE_EPOCH:test-epoch', `ADMIN_TOTP:${ADMIN_TOTP}`];
   if (!TOTP_ONLY) vars.push(`ADMIN_PASSWORD_HASH:${ADMIN_HASH}`);
+  if (process.env.CSM_TEST_STORE !== 's3') vars.push('STORE:do'); // wrangler.toml peut viser S3 (production) : stockage choisi par le test
+  if (TURSO) vars.push(`TURSO_URL:http://127.0.0.1:${turso.port}`, 'TURSO_TOKEN:jeton-test');
   if (process.env.CSM_TEST_STORE === 's3') {
     s3 = await startS3Mock('csm-test');
     vars.push('STORE:s3', `S3_ENDPOINT:http://127.0.0.1:${s3.port}`, 'S3_BUCKET:csm-test', 'S3_REGION:test', 'S3_KEY_ID:id', 'S3_SECRET:secret');
@@ -65,7 +71,7 @@ before(async () => {
   }
   throw new Error('wrangler dev ne répond pas');
 });
-after(() => { dev?.kill(); s3?.close(); try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { } }); // Windows : fichiers encore verrouillés
+after(() => { dev?.kill(); s3?.close(); turso?.close(); tdb?.close(); try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { } }); // Windows : fichiers encore verrouillés
 
 test('conversation : envoi, relecture, nouvelle version, suppression de la session', async () => {
   const s = await space(), uid = 'sess-aaaaaa', blob = crypto.randomBytes(300000);
