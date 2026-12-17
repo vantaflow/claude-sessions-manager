@@ -1472,5 +1472,10 @@ test('Chantier (P0) : capacités supplémentaires, environnement détecté, orch
     'skills/realiser/SKILL.md': [/phase `story`/, /rapports\/<id>-S-nn\.md/],
     'skills/auditer/SKILL.md': [/phase `chantier`/, /rapports\/<id>\.md/, /préfixe des constats = `id`/i],
   };
+  // S-04 : détecter avant d'utiliser, analyse réutilisée
+  const add = (f, rs) => { rules[f] = [...(rules[f] || []), ...rs]; };
+  add('skills/cadrer/SKILL.md', [/\*\*Environnement\*\*/, /RAM libre/, /Docker seulement s'il est présent/, /commandes de détection/, /aucune valeur de variable, de secret ni de chaîne de connexion/i, /aucune installation/i, /empreinte \(sha256\)/, /commit/i, /sans section Environnement/]);
+  add('skills/methode/SKILL.md', [/## Détecter avant d'utiliser/, /« absent »/, /## Analyse réutilisée/, /empreinte a changé/, /cache/, /cœurs et RAM libre/]);
+  add('skills/verifier/SKILL.md', [/section Environnement/, /absent → limitation/]);
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
 });

@@ -25,6 +25,10 @@ Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpo
 
 ## 3. Écrire `etat-des-lieux.md`
 
+**En-tête** : commit analysé et **empreinte (sha256)** des fichiers de configuration (lockfiles, manifestes, csproj…) ; les étapes suivantes lisent ce fichier au lieu de réexplorer (skill `methode`).
+
+**Environnement** (projet existant ou création) : OS, architecture, cœurs, RAM libre, runtimes et versions, gestionnaires de paquets, outils build / test / lint / Sonar / mutation / E2E, navigateurs, bases locales ; Docker seulement s'il est présent. Obtenu par **commandes de détection** (`command -v`, `--version`…), citées : présence et version seulement, **aucune valeur de variable, de secret ni de chaîne de connexion** (jamais `env`, `set`, `printenv`) ; **aucune installation**. Un outil manquant s'écrit « absent » (limitation).
+
 **Projet existant** :
 1. **Barrière de départ** : trouver et lancer les commandes du projet (compilation, lint, tests, analyse statique, Sonar si disponible) ; coller les commandes et leurs sorties. Ce qui échoue **déjà** est noté comme dette de départ : il ne sera ni imputé au chantier ni bloquant pour lui, sauf s'il est dans le périmètre.
 2. **Cartographie** des zones touchées : fichiers, modules, appelants, contrats (API, schéma de base, formats de fichiers), avec `fichier:ligne`.
@@ -42,6 +46,7 @@ Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpo
 
 - **Aucune question** à l'utilisateur : deux lectures possibles → en choisir une, la signaler dans « À valider en priorité », continuer.
 - Partir de ce qui existe ; suivre les préférences connues de l'utilisateur (mémoire).
+- Chantier repris sans section Environnement (ancien `etat-des-lieux.md`) : la calculer avant de continuer.
 - Un changement de périmètre en cours de chantier revient ici : `brief.md` mis à jour (nouvelle `H-n`), « repris » au journal.
 
 ## Fin
