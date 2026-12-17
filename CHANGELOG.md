@@ -4,6 +4,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 ### Modifié
+- Commit : le message est proposé tout seul dès qu'il y a des fichiers modifiés (sans écraser un message tapé) ; dans un panneau étroit, « Relire », « Proposer un message » et « Committer tout » passent sur deux lignes au lieu d'être tronqués.
 - Méthode Chantier refondue (plugin 2.0.0) : contrôles indépendants et preuves vérifiables.
   - Cadrer dresse un état des lieux (build et tests de départ, zones à risque, tests de caractérisation) ou passe en mode création pour un projet neuf ; concevoir fixe la barrière build et qualité, la migration et le retour arrière.
   - Stories BMAD gardées, sans estimation ; une story à la fois : plan par l'agent planificateur, test d'abord, barrière bloquante avec preuves, revue sécurité et transactions immédiate pour une story sensible.

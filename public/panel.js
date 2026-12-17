@@ -192,10 +192,23 @@
       li.querySelector('[data-act=discard]').onclick = () => discard(files[+li.dataset.i]);
     });
     el.querySelector('[data-act=commit]')?.addEventListener('click', commit);
-    el.querySelector('[data-act=suggest]')?.addEventListener('click', suggest);
+    el.querySelector('[data-act=suggest]')?.addEventListener('click', () => suggest());
     el.querySelector('[data-act=review]')?.addEventListener('click', runReview);
     bindReview();
     if (selFile && files.some(f => f.path === selFile)) showDiff(selFile, true).catch(() => { });
+    autoMessage(files);
+  }
+
+  // message proposé tout seul dès qu'il y a des fichiers : une fois par état des fichiers, gardé entre deux rendus
+  const autoMsgs = new Map();
+  function autoMessage(files) {
+    const box = $('#commitMsg'); if (!box || !files.length) return;
+    const key = active + '|' + files.map(f => f.index + f.state + f.path).join(',');
+    const known = autoMsgs.get(key);
+    if (typeof known === 'string') { if (!box.value) box.value = known; return; }
+    if (known) return; // déjà demandé
+    autoMsgs.set(key, true);
+    suggest(true).then(m => { if (m) autoMsgs.set(key, m); }).catch(() => { });
   }
 
   // ---------------------------------------------------------------- historique (graphe)
@@ -455,15 +468,21 @@ ${c.h.slice(0, 10)}">
   }
 
   // message écrit par Claude (Haiku) d'après le diff ; repli : résumé des fichiers touchés
-  async function suggest() {
+  // auto : proposé à l'ouverture, sans voler le focus ni écraser un message déjà tapé
+  async function suggest(auto = false) {
     const btn = $('#tab-changes [data-act=suggest]'), box = $('#commitMsg');
     if (btn) { btn.disabled = true; btn.textContent = t('Claude écrit…'); }
     try {
       const { message } = await api('POST', `/api/sessions/${active}/git/message`, { lang: LANG });
-      if (message && $('#commitMsg') === box) { box.value = message; box.focus(); return; }
-    } catch (e) { toast(e.message, true); }
-    finally { if (btn?.isConnected) { btn.disabled = false; btn.textContent = '✨ ' + t('Proposer un message'); } }
-    suggestLocal();
+      const cur = $('#commitMsg');
+      if (message && cur && (cur === box || auto)) {
+        if (!auto || !cur.value.trim()) { cur.value = message; if (!auto) cur.focus(); }
+        return message;
+      }
+    } catch (e) { if (!auto) toast(e.message, true); }
+    finally { const b = $('#tab-changes [data-act=suggest]'); if (b) { b.disabled = false; b.textContent = '✨ ' + t('Proposer un message'); } }
+    if (!auto) suggestLocal();
+    return null;
   }
   function suggestLocal() {
     const files = gitState.files;
