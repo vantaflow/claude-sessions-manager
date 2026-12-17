@@ -105,6 +105,53 @@ function fileLinks(term, id) {
     },
   };
 }
+// Barre de recherche d'un terminal : occurrences surlignées, n / total, Entrée = suivante, Maj+Entrée = précédente,
+// Échap = fermer (retour au terminal). Cherche dans tout l'historique gardé (scrollback), sans tenir compte de la casse.
+function findBar(term, search) {
+  const tr = s => (globalThis.t ? globalThis.t(s) : s);
+  const bar = document.createElement('div');
+  bar.className = 'termFind'; bar.hidden = true;
+  bar.innerHTML = '<input type="search" spellcheck="false" autocomplete="off"><span class="count"></span>'
+    + '<button type="button" class="prev">↑</button><button type="button" class="next">↓</button><button type="button" class="close">✕</button>';
+  const input = bar.querySelector('input'), count = bar.querySelector('.count');
+  input.placeholder = tr('Rechercher dans la session');
+  bar.querySelector('.prev').title = tr('Précédente (Maj+Entrée)');
+  bar.querySelector('.next').title = tr('Suivante (Entrée)');
+  bar.querySelector('.close').title = tr('Fermer (Échap)');
+  const css = getComputedStyle(document.documentElement);
+  const accent = (css.getPropertyValue('--accent') || '').trim() || '#d97757';
+  const opts = {
+    decorations: { matchBackground: '#e5c07b88', matchOverviewRuler: '#e5c07b', activeMatchBackground: accent, activeMatchColorOverviewRuler: accent },
+  };
+  const go = back => {
+    const q = input.value;
+    if (!q) { search.clearDecorations(); count.textContent = ''; return; }
+    const found = back ? search.findPrevious(q, opts) : search.findNext(q, opts);
+    if (!found) count.textContent = tr('Aucun résultat');
+  };
+  search.onDidChangeResults?.(r => {
+    if (!input.value) { count.textContent = ''; return; }
+    count.textContent = r.resultCount ? `${r.resultIndex + 1} / ${r.resultCount}` : tr('Aucun résultat');
+  });
+  const close = () => { bar.hidden = true; search.clearDecorations(); term.clearSelection(); term.focus(); };
+  input.addEventListener('input', () => { search.clearActiveDecoration?.(); go(false); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if ((IS_MAC ? e.metaKey : e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); input.select(); }
+    e.stopPropagation(); // la saisie ne part ni vers Claude ni vers les raccourcis globaux
+  });
+  bar.querySelector('.prev').onclick = () => go(true);
+  bar.querySelector('.next').onclick = () => go(false);
+  bar.querySelector('.close').onclick = close;
+  const open = () => {
+    const sel = term.hasSelection() ? term.getSelection().split('\n')[0] : '';
+    if (sel) input.value = sel;
+    bar.hidden = false; input.focus(); input.select();
+    if (input.value) go(false);
+  };
+  return { bar, open, close };
+}
 function ensureTerm(id) {
   if (terms.has(id)) return terms.get(id);
   const el = document.createElement('div');
@@ -123,6 +170,8 @@ function ensureTerm(id) {
   const ser = window.SerializeAddon ? new SerializeAddon.SerializeAddon() : null; // copie avant libération (syncTerms)
   if (ser) term.loadAddon(ser);
   term.loadAddon(new WebLinksAddon.WebLinksAddon((e, uri) => window.open(uri, '_blank')));
+  const search = window.SearchAddon ? new SearchAddon.SearchAddon() : null; // Cmd+F / Ctrl+F : recherche dans la session
+  if (search) term.loadAddon(search);
   term.registerLinkProvider(fileLinks(term, id)); // « src/app.js:42 » : ouvert dans l'éditeur à la ligne (3.109)
   term.open(el);
   term.onData(d => { send({ t: 'input', id, d }); if (d.includes('\r')) attachmentsSent(id); });
@@ -139,6 +188,8 @@ function ensureTerm(id) {
   down.innerHTML = '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
   down.onclick = () => { term.scrollToBottom(); term.focus(); down.hidden = true; };
   el.appendChild(down);
+  const find = search ? findBar(term, search) : null;
+  if (find) el.appendChild(find.bar);
   const syncDown = () => { const b = term.buffer.active; down.hidden = b.viewportY >= b.baseY; };
   term.onScroll(syncDown);
   term.onWriteParsed?.(syncDown);
@@ -205,6 +256,8 @@ function ensureTerm(id) {
     if (!IS_MAC && e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') { e.preventDefault(); return false; } // rien de sélectionné : pas d'interruption non voulue
     if (!IS_MAC && e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'v') return false; // laisse l'événement paste natif
     if (!IS_MAC && e.shiftKey && !e.ctrlKey && e.key === 'Insert') return false; // idem
+    // Cmd+F (Mac) / Ctrl+F (Windows) : chercher un texte dans la session (Maj en plus : recherche dans toutes les sessions)
+    if (find && (IS_MAC ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') { find.open(); e.preventDefault(); return false; }
     if ((IS_MAC ? e.metaKey : e.ctrlKey) && (e.key === '=' || e.key === '+' || e.key === '-' || e.key === '0')) { zoom(e.key); e.preventDefault(); return false; }
     return true;
   });

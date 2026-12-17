@@ -1043,6 +1043,13 @@ dialog.settings { height: min(760px, calc(100vh - 32px)); max-height: none; }
 .term .toBottom { position: absolute; right: 18px; bottom: 14px; z-index: 6; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--line2, var(--line)); background: var(--panel2); color: var(--fg); box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
 .term .toBottom:hover { border-color: var(--accent); color: var(--accent); }
 .term .toBottom[hidden] { display: none; }
+.term .termFind { position: absolute; top: 8px; right: 18px; z-index: 7; display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 9px; border: 1px solid var(--line2, var(--line)); background: var(--panel2); color: var(--fg); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.term .termFind[hidden] { display: none; }
+.term .termFind input { width: 220px; max-width: 40vw; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; }
+.term .termFind input:focus { outline: none; border-color: var(--accent); }
+.term .termFind .count { min-width: 64px; text-align: center; font-size: 12px; opacity: .75; white-space: nowrap; }
+.term .termFind button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.term .termFind button:hover { background: var(--line); color: var(--accent); }
 /* Windows : barre de titre fondue (boutons de Windows dessinés à droite de la barre de session, environ 138 px) */
 body.winTitle #bar { padding-right: 150px; -webkit-app-region: drag; }
 body.winTitle:is(.boardOn, .partyOn) .stale { padding-right: 150px; -webkit-app-region: drag; } /* barre de session masquée : le bandeau est tout en haut, sous les boutons de Windows */

@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.120.0] — 2026-12-17
+### Ajouté
+- Recherche dans une session : <kbd>⌘</kbd>+<kbd>F</kbd> (Mac) ou <kbd>Ctrl</kbd>+<kbd>F</kbd> (Windows) dans le terminal ouvre une barre de recherche ; toutes les occurrences surlignées dans l'historique gardé, compteur « n / total », <kbd>Entrée</kbd> / <kbd>Maj</kbd>+<kbd>Entrée</kbd> pour passer de l'une à l'autre, <kbd>Échap</kbd> pour revenir au terminal. Casse ignorée ; le texte sélectionné sert de recherche de départ. Rien n'est envoyé à Claude.
+
 ## [3.119.1] — 2026-12-17
 ### Corrigé
 - Barre latérale : « Synchro : erreur » pouvait rester affiché alors que les Réglages indiquaient « Synchronisé » (état perdu pendant une coupure du serveur) ; il est relu à chaque reconnexion et chaque minute.

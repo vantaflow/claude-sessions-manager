@@ -1283,6 +1283,7 @@ const STATIC = {
   '/addon-web-links.js': 'node_modules/@xterm/addon-web-links/lib/addon-web-links.js',
   '/addon-webgl.js': 'node_modules/@xterm/addon-webgl/lib/addon-webgl.js',
   '/addon-serialize.js': 'node_modules/@xterm/addon-serialize/lib/addon-serialize.js',
+  '/addon-search.js': 'node_modules/@xterm/addon-search/lib/addon-search.js',
 };
 
 // Aucun script inline ni ressource externe ; WebSocket limité au serveur local ; pas d'intégration dans un cadre.
