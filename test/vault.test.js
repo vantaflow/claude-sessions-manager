@@ -136,3 +136,27 @@ test('coffre : valeurs relues après un premier échec au démarrage (PowerShell
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Lot P0 (S-01) : une session libre ne reçoit aucune incitation à passer par Chantier ; la méthode reste disponible
+// à la demande, et la couper ne retire que sa ligne (le coffre et les autres consignes restent identiques)
+test('contexte des sessions : Chantier disponible à la demande, jamais proposé d’office ; coupé, seule sa ligne disparaît', () => {
+  const OLD = '- Développement : méthode Chantier disponible (`/chantier <besoin>` pour démarrer ou reprendre) : cadrer, concevoir, découper, réaliser (barrière après chaque story), auditer (agents indépendants), corriger, vérifier, livrer, documents dans `docs/chantiers/<nom>/`. Pour un développement de plus de quelques lignes, propose-la à l\'utilisateur ; les étapes se lancent aussi par `/chantier:<étape>`.';
+  const INCITE = /propose-la|plus de quelques lignes|propose à l'utilisateur/;
+  let st = {};
+  const ctx = { route() { }, json() { }, readBody() { }, getSettings: () => ({ ...st }), PORT: 7890 };
+  require('../lib/csmcontext')(ctx);
+  const s = { id: 's1', name: 'libre', cwd: os.tmpdir() };
+  const on = ctx.csmContext(s);
+  st = { chantier: false };
+  const off = ctx.csmContext(s);
+  assert.match(on, /`\/chantier <besoin>`/);
+  assert.match(on, /à la demande/);
+  assert.doesNotMatch(on, INCITE, 'aucune incitation, Chantier actif');
+  assert.doesNotMatch(off, INCITE, 'aucune incitation, Chantier coupé');
+  assert.ok(!off.includes('Chantier') && !off.includes('/chantier'), 'coupé : aucune mention de Chantier');
+  const line = on.split('\n').filter(l => l.includes('/chantier'));
+  assert.equal(line.length, 1, 'une seule ligne Chantier');
+  assert.deepEqual(on.split('\n').filter(l => !l.includes('/chantier')), off.split('\n'), 'le reste du contexte est identique');
+  assert.ok(Buffer.byteLength(line[0]) < Buffer.byteLength(OLD), 'ligne plus courte que l’ancienne');
+  assert.ok(Buffer.byteLength(on) <= 9000, 'budget du contexte de démarrage');
+});
