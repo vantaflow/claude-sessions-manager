@@ -33,7 +33,7 @@
       const row = document.createElement('div'), dot = document.createElement('b'), txt = document.createElement('span');
       row.className = `syncLine${sync.lastError ? ' bad' : ''}`;
       row.title = sync.lastError || (sync.lastOk ? `${t('Dernière synchro')} : ${hm(sync.lastOk)}` : '');
-      txt.textContent = sync.lastError ? t('Synchro : erreur') : `${t('Synchronisé')}${machine ? ` · ${machine}` : sync.lastOk ? ` · ${hm(sync.lastOk)}` : ''}`;
+      txt.textContent = sync.lastError ? t('Synchro : erreur') : sync.catchingUp ? t('Synchro : rattrapage en cours…') : `${t('Synchronisé')}${machine ? ` · ${machine}` : sync.lastOk ? ` · ${hm(sync.lastOk)}` : ''}`;
       row.append(dot, txt);
       parts.push(row);
     }
