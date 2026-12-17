@@ -60,7 +60,7 @@ Commence par `format: 2`, puis : `| date | étape | état | fait / décidé | pr
 - état ∈ en cours, fait, suspendu, repris, annulé ;
 - **preuve** : une commande et sa sortie, un commit, un fichier de `preuves/` — jamais « ça marche » ;
 - **un seul auteur** : la session principale, en ajout seulement ;
-- **mesure du coût** (pas une estimation) : la preuve de la ligne de fin d'étape se termine par `durée : <n> min · contexte : <f> fichiers / <l> lignes`, ou `contexte : —` sans agent ; contexte = somme, sur les agents lancés pendant l'étape (relances comprises), des fichiers transmis et de leurs lignes (`wc -l`) ; la session principale ne compte pas. Durée = temps de travail effectif depuis la ligne « en cours » (suspension, veille et pause exclues) ; lignes comptées avec la commande disponible (ex. `wc -l`, sinon l'outil de lecture), noté. Le format reste 2 ; un journal `format: 1` garde ses colonnes : la mesure va dans sa colonne preuve, format inchangé.
+- **mesure du coût** (pas une estimation) : la preuve de la ligne de fin d'étape se termine par `durée : <n> min · contexte : <f> fichiers / <l> lignes`, ou `contexte : —` sans agent ; contexte = somme, sur les agents lancés pendant l'étape (relances comprises), des fichiers transmis et de leurs lignes (`wc -l`) ; la session principale ne compte pas. Durée = temps écoulé depuis la ligne « en cours », moins les intervalles entre une ligne « suspendu » et la ligne « repris » suivante (ces lignes portent leur heure) ; une veille sans ligne reste comptée et se signale « veille comprise » ; lignes comptées avec la commande disponible (ex. `wc -l`, sinon l'outil de lecture), noté. Le format reste 2 ; un journal `format: 1` garde ses colonnes : la mesure va dans sa colonne preuve, format inchangé.
 
 ## Portes automatiques — l'utilisateur n'est pas sollicité
 
@@ -94,7 +94,7 @@ Aucun outil n'est supposé : chaque étape choisit ses commandes dans la section
 ## Orchestration sobre
 
 - Parallélisme : au plus `min(cœurs / 2, 4)` agents à la fois, arrondi à l'entier inférieur, au moins 1 (cœurs relus au lancement) ; la borne vaut pour ce chantier : d'autres sessions actives sur la machine ne sont pas coordonnées en P0 (limitation). Le travail lourd = mutation, E2E, suite de tests complète, build complet ; mutation et E2E jamais en même temps qu'un autre travail lourd.
-- Un agent n'est lancé que si son déclencheur s'applique (ex. `transactions` sans montant) ; sinon « non lancé », noté au journal. Il reçoit seulement les **chemins utiles** : plage du diff, fichiers touchés, stories concernées.
+- Un agent n'est lancé que si son déclencheur s'applique (ex. `transactions` sans montant) ; sinon « non lancé », noté au journal. Il reçoit seulement les **chemins utiles** (liste de « Indépendance des relectures »).
 - Un délai par agent et par commande ; dépassement ou annulation → arrêt propre (processus ciblé, jamais par nom), l'étape reprend depuis le journal. Nettoyage garanti (worktrees jetables, serveurs, ports), noté au journal. Détail : `realiser`, `auditer`.
 
 ## Changement en cours de route
