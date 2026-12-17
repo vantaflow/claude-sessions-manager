@@ -2382,7 +2382,7 @@ test('synchro : dossier partagé — un fichier introuvable sur le serveur (404)
     const lost = fsUids()[0];
     for (const k of [...T.chunks.keys()]) if (k.startsWith(lost + '/')) T.chunks.delete(k);
     await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-404' });
-    await waitFor(async () => { await B.call('POST', '/api/sync/now'); return fs.existsSync(path.join(dirB, 'a-perdu.txt')) || fs.existsSync(path.join(dirB, 'b-garde.txt')); }, 20000, 'l’autre fichier reçu malgré le 404');
+    assert.ok(await waitFor(async () => { await B.call('POST', '/api/sync/now'); return fs.existsSync(path.join(dirB, 'a-perdu.txt')) || fs.existsSync(path.join(dirB, 'b-garde.txt')); }, 20000, 'l’autre fichier reçu malgré le 404'));
   } finally {
     await api('PUT', '/api/settings', { syncCode: '' });
     await B.stop(); fake.srv.close();
@@ -3622,7 +3622,7 @@ test('plafond de quota atteint en plein travail : demande envoyée tout de suite
     catch (e) { const x = await session(S.id); throw new Error(`${e.message} — ${x.status} ${x.alive} ${JSON.stringify(x.quotaStop)} — ${JSON.stringify((c.out[S.id] || '').slice(-600))}`); }
     // tour suivant : la demande, puis la pause
     await waitFor(() => (c.out[S.id] || '').includes('7 jours vient d’atteindre 95 %'), 10000, 'demande traitée');
-    await waitFor(async () => { const s = await session(S.id); return !s.alive && s.quotaStop.stage === 'done'; }, 15000, 'mise en pause');
+    assert.ok(await waitFor(async () => { const s = await session(S.id); return !s.alive && s.quotaStop.stage === 'done'; }, 15000, 'mise en pause'));
   } finally {
     c.ws.close();
     await api('DELETE', `/api/sessions/${S.id}`);
@@ -3671,7 +3671,7 @@ test('plafond de quota : session en pause reprise dès que le quota est remis à
     await api('POST', '/api/hook', { csm: B.id, event: 'working', data: {} });
     await api('POST', '/api/hook', { csm: B.id, event: 'quota', data: { pct: 10, resetAt: Date.now() + 3600e3, seven: { pct: 0, resetAt: R } } });
     await waitFor(async () => (await session(S.id)).alive, 15000, 'reprise automatique après la remise à zéro');
-    await waitFor(() => (c.out[S.id] || '').includes('Le quota Claude est réinitialisé'), 15000, 'message de reprise');
+    assert.ok(await waitFor(() => (c.out[S.id] || '').includes('Le quota Claude est réinitialisé'), 15000, 'message de reprise'));
   } finally {
     c.ws.close();
     await api('DELETE', `/api/sessions/${S.id}`); await api('DELETE', `/api/sessions/${B.id}`);
@@ -3714,7 +3714,7 @@ test('nom de session pour Claude Code (= /rename) : au lancement, au renommage d
     await waitFor(async () => (await session(S.id)).name === 'Depuis Claude', 15000, 'nom de l’app mis à jour');
     // relancée : le nom suit
     await api('POST', `/api/sessions/${S.id}/restart`);
-    await waitFor(() => (c.out[S.id] || '').includes('NOM:Depuis Claude'), 15000, 'nom gardé à la relance');
+    assert.ok(await waitFor(() => (c.out[S.id] || '').includes('NOM:Depuis Claude'), 15000, 'nom gardé à la relance'));
   } finally {
     c.ws.close();
     await api('DELETE', `/api/sessions/${S.id}`);
@@ -4008,7 +4008,7 @@ test('audit : deux « Relancer » en même temps → un seul claude (pas d’orp
     fs.appendFileSync(projectFile(cid), JSON.stringify({ type: 'system', subtype: 'compact_boundary', sessionId: cid }) + '\n');
     await Promise.all([api('POST', `/api/sessions/${S.id}/restart`), api('POST', `/api/sessions/${S.id}/restart`), api('POST', `/api/sessions/${S.id}/restart`)]);
     await idle(S.id);
-    await waitFor(() => alivePids(S.id).length === 1, 8000, 'un seul faux claude vivant');
+    assert.ok(await waitFor(() => alivePids(S.id).length === 1, 8000, 'un seul faux claude vivant'));
   } finally { c.ws.close(); await api('DELETE', `/api/sessions/${S.id}`); }
 });
 
@@ -4731,7 +4731,7 @@ test('audit : view-action — {draft} pris tel quel ($&), échappements retirés
     await waitFor(() => (c.out[s.id] || '').includes('echo: ecris-vue'), 20000, 'tour de la vue fini');
     await idle(s.id);
     await api('POST', `/api/sessions/${s.id}/view-action`, { section: 2, index: 0, draft: 'prix $& et $\' fin\x1b[31m' });
-    await waitFor(() => (c.out[s.id] || '').includes('echo: publie : prix $& et $\' fin[31m'), 40000, 'brouillon tel quel');
+    assert.ok(await waitFor(() => (c.out[s.id] || '').includes('echo: publie : prix $& et $\' fin[31m'), 40000, 'brouillon tel quel'));
   } finally {
     c.ws.close();
     if (s) await api('DELETE', `/api/sessions/${s.id}`).catch(() => { });
@@ -6041,7 +6041,7 @@ test('shells en arrière-plan : comptés depuis le bas de l’écran, la session
     c.input(X.id, 'done · 2 shells still running\r');
     await waitFor(async () => (await session(X.id)).bgShells === 2, 10000, 'bgShells = 2');
     c.input(X.id, 'x'.repeat(1700) + '\r'); // le bas de l'écran n'en parle plus
-    await waitFor(async () => !(await session(X.id)).bgShells, 10000, 'bgShells retombé');
+    assert.ok(await waitFor(async () => !(await session(X.id)).bgShells, 10000, 'bgShells retombé'));
   } finally { c.ws.close(); await api('DELETE', `/api/sessions/${X.id}`); }
 });
 

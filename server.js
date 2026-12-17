@@ -947,11 +947,14 @@ function splitInput(d) {
 }
 // Longueur approchée du texte en cours de saisie dans l'invite de Claude : Entrée, Ctrl+C ou Ctrl+U la remettent à
 // zéro, Retour arrière la réduit, une séquence d'échappement (flèches…) ne compte pas, un collage compte.
+const ESC_CHAR = String.fromCharCode(27);
+const PASTE_MARKS = new RegExp(`${ESC_CHAR}\\[20[01]~`, 'g'); // début / fin de collage
+const ESC_SEQ = new RegExp(`${ESC_CHAR}(?:\\[[0-9;?]*[ -/]*[@-~]|O.|.)?`, 'g'); // séquence d'échappement (flèches…)
 function draftAfter(len, d) {
-  const sub = d.replace(/\x1b\[20[01]~/g, '');
+  const sub = d.replace(PASTE_MARKS, '');
   const cut = Math.max(sub.lastIndexOf('\r'), sub.lastIndexOf('\x03'), sub.lastIndexOf('\x15'));
   if (cut >= 0) { len = 0; d = sub.slice(cut + 1); } else d = sub;
-  d = d.replace(/\x1b(?:\[[0-9;?]*[ -/]*[@-~]|O.|.)?/g, '');
+  d = d.replace(ESC_SEQ, '');
   for (const ch of d) {
     if (ch === '\x7f' || ch === '\b') len = Math.max(0, len - 1);
     else if (ch >= ' ' || ch === '\n') len++;

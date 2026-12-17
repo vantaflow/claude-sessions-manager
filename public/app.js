@@ -418,6 +418,7 @@ const LAYOUTS = { 1: 1, '2c': 2, '2r': 2, 4: 4 };
 let layout = LS.get('csm.layout', '1');
 let panes = LS.get('csm.panes', []);
 let focusedPane = 0;
+function setFocusedPane(k) { focusedPane = k; } // pour palette.js (autre script)
 const paneEls = () => [...$('#terms').querySelectorAll(':scope > .pane')];
 const visibleIds = () => panes.slice(0, LAYOUTS[layout] || 1).filter(id => id && sessions.has(id));
 

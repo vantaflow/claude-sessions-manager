@@ -85,6 +85,7 @@ test('créer une session depuis l’interface et échanger', async () => {
   await win.keyboard.type('bonjour e2e');
   await win.keyboard.press('Enter');
   await win.waitForFunction(() => { const tt = terms.get(active); const b = tt.term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: bonjour e2e')) return true; return false; }, null, { timeout: 45000 });
+  assert.ok(await win.evaluate(() => [...sessions.values()].some(s => s.name === 'e2e')), 'session créée');
 });
 
 test('clic droit sur une session : « Réduire dans la zone de notification » présent et range la fenêtre', async () => {
@@ -211,7 +212,7 @@ test('Cmd+F / Ctrl+F : recherche dans la session (n / total, Entrée, Maj+Entré
     await win.keyboard.press('Escape');
     assert.equal(await win.getAttribute(bar, 'hidden'), '');
     assert.ok(await win.evaluate(() => document.activeElement === terms.get(active).term.textarea)); // retour au terminal
-    assert.deepEqual(await win.evaluate(() => window.__sent.filter(m => m.t === 'input')), []); // rien tapé chez Claude
+    assert.deepEqual(await win.evaluate(() => window.__sent.filter(m => m.t === 'input' && !/^\x1b\[[IO]$/.test(m.d))), []); // rien tapé chez Claude (signaux de focus du terminal à part)
   } finally { await win.evaluate(() => { window.send = window.__send; }); }
 });
 
@@ -403,7 +404,7 @@ test('vue partagée : envoi groupé aux sessions affichées depuis la barre du b
 
 test('vue partagée : envoi groupé mis en file quand les sessions affichées travaillent', async () => {
   await layoutTo('2c');
-  await win.waitForSelector('#splitBar:not([hidden])');
+  assert.ok(await win.waitForSelector('#splitBar:not([hidden])'));
   const ids = await win.evaluate(() => visibleIds().filter(id => sessions.get(id)?.alive));
   const has = (id, txt) => win.evaluate(([id, txt]) => { const b = terms.get(id).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes(txt)) return true; return false; }, [id, txt]);
   // historique des états reçus par la fenêtre (diagnostic en cas d'échec)
@@ -1447,7 +1448,7 @@ const partyNew = async (topic, rounds) => {
   await win.fill('#pt-new [name=cwd]', WORK);
   await win.fill('#pt-new [name=rounds]', String(rounds));
   await win.click('#ptStart');
-  await win.waitForSelector('#pt-debate:not([hidden])');
+  assert.ok(await win.waitForSelector('#pt-debate:not([hidden])'));
 };
 
 test('party mode : activation propose l’installation de Vibe avec les limites', async () => {
@@ -1863,6 +1864,7 @@ test('Modifications : dossier devenu un dépôt pendant que la vue Tests est gar
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: later, env });
     await win.evaluate(() => window.csmFeatures.showPanel('changes')); // actualisation, comme celle des 20 s
     await win.waitForFunction(() => !!document.querySelector('#tab-changes .gitTabs'), null, { timeout: 20000 });
+    assert.ok(await win.$('#tab-changes .gitTabs'), 'onglets affichés');
   } finally {
     await win.evaluate(() => document.querySelector('#tab-changes .gitTabs [data-view=files]')?.click()).catch(() => { });
     for (const id of [r, n]) await win.evaluate(x => api('DELETE', `/api/sessions/${x}`), id).catch(() => { });

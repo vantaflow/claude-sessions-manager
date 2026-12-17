@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.122.1] — 2026-12-17
+### Corrigé
+- Publication : la 3.121.1 et la 3.122.0 n'ont pas été publiées (un test de la recherche Ctrl+F prenait sous Windows le signal « focus perdu » du terminal pour une saisie). Cette version les contient : synchro fluide et fichiers introuvables sans blocage.
+- Qualité (SonarCloud) : traduction en double, expressions régulières sans retour arrière coûteux, promesse de la recherche dans les conversations gérée, caractère de contrôle de l'expression des séquences d'échappement remplacé, tests aux assertions explicites.
+
 ## [3.122.0] — 2026-12-17
 ### Modifié
 - Synchro fluide : chaque étape (conversations, mémoires, coffre, dossier partagé, configuration de Claude) a une tranche d'une minute par tour, puis laisse passer les suivantes ; un gros renvoi ne bloque plus le reste. Tant qu'il reste du retard, les tours s'enchaînent aussitôt (au lieu d'attendre 5 min) ; plus de « synchro interrompue (trop longue) », mais « rattrapage en cours… » dans les Réglages et la barre latérale. Un fichier introuvable dans la configuration de Claude n'arrête plus la réception non plus.

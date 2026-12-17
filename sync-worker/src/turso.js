@@ -34,7 +34,9 @@ const toD1 = r => {
 const fail = e => Object.assign(new Error(`TURSO_ERROR: ${e?.message || 'erreur'}`), { code: e?.code });
 
 export function tursoDb(env, fetchImpl = fetch) {
-  const base = String(env.TURSO_URL).replace(/^libsql:\/\//, 'https://').replace(/\/+$/, '');
+  let base = String(env.TURSO_URL);
+  if (base.startsWith('libsql://')) base = 'https://' + base.slice('libsql://'.length);
+  while (base.endsWith('/')) base = base.slice(0, -1);
   async function pipeline(requests) {
     const r = await fetchImpl(`${base}/v2/pipeline`, {
       method: 'POST',
