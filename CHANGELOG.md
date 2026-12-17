@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.122.0] — 2026-12-17
+### Modifié
+- Synchro fluide : chaque étape (conversations, mémoires, coffre, dossier partagé, configuration de Claude) a une tranche d'une minute par tour, puis laisse passer les suivantes ; un gros renvoi ne bloque plus le reste. Tant qu'il reste du retard, les tours s'enchaînent aussitôt (au lieu d'attendre 5 min) ; plus de « synchro interrompue (trop longue) », mais « rattrapage en cours… » dans les Réglages et la barre latérale. Un fichier introuvable dans la configuration de Claude n'arrête plus la réception non plus.
+
 ## [3.121.1] — 2026-12-17
 ### Corrigé
 - Synchro : un fichier introuvable sur le serveur (version remplacée par une autre machine pendant la lecture, ou retirée) n'arrête plus la réception du dossier partagé, des mémoires et des notes : il est repris au tour suivant et les autres passent.

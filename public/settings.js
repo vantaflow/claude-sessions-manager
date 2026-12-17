@@ -309,7 +309,7 @@
     $('#syncStatus').textContent = st.invalid ? t('Code de synchro invalide : vérifie qu’il a bien 20 caractères (XXXX-XXXX-XXXX-XXXX-XXXX).')
       : !st.enabled ? t('Synchronisation désactivée.')
       : st.lastError ? `✗ ${st.lastError}`
-      : st.lastOk ? `✓ ${t('Synchronisé')} · ${when}${st.pending ? ` · ${st.pending} ${t('en attente')}` : ''}${memInfo(st)}`
+      : st.lastOk ? `✓ ${t('Synchronisé')} · ${when}${st.catchingUp ? ` · ${t('rattrapage en cours…')}` : ''}${st.pending ? ` · ${st.pending} ${t('en attente')}` : ''}${memInfo(st)}`
       : t('Synchronisation…');
     $('#syncStatus').classList.toggle('bad', !!(st.invalid || st.lastError));
   }

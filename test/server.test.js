@@ -2390,6 +2390,36 @@ test('synchro : dossier partagé — un fichier introuvable sur le serveur (404)
   }
 });
 
+test('synchro fluide : un gros rattrapage avance par tranches, en tours enchaînés tout seuls, sans erreur', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'r'.repeat(32), N = 12;
+  const fake = await fakeSyncServer([KEY]);
+  // B : tranche minuscule (≈ un élément par étape et par tour), intervalle d'une heure : seul le rattrapage fait avancer
+  const B = await secondServer({ CSM_SYNC_SLICE_MS: '1', CSM_SYNC_CATCHUP_MS: '50', CSM_SYNC_INTERVAL: '3600000' });
+  const dirA = path.join(HOME, 'CSM Partage'), dirB = path.join(TMP, 'home-b', 'CSM Partage');
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-fluide' });
+    fs.mkdirSync(dirA, { recursive: true });
+    for (let i = 0; i < N; i++) fs.writeFileSync(path.join(dirA, `f${i}.txt`), 'contenu ' + i);
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return [...fake.tx(KEY).meta.keys()].filter(u => u.startsWith('fs-')).length >= N; }, 20000, 'fichiers envoyés par A');
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-fluide' });
+    await B.call('POST', '/api/sync/now'); // un seul déclenchement : la suite vient des tours de rattrapage
+    let sawCatchUp = false;
+    await waitFor(async () => {
+      const st = (await B.call('GET', '/api/sync')).body;
+      if (st.catchingUp) sawCatchUp = true;
+      assert.doesNotMatch(st.lastError || '', /trop longue/);
+      return fs.existsSync(dirB) && fs.readdirSync(dirB).filter(f => /^f\d+\.txt$/.test(f)).length === N;
+    }, 30000, 'tous les fichiers reçus par B sans autre déclenchement');
+    assert.ok(sawCatchUp, 'rattrapage signalé (catchingUp)');
+    await waitFor(async () => !(await B.call('GET', '/api/sync')).body.catchingUp, 15000, 'rattrapage terminé');
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' });
+    await B.stop(); fake.srv.close();
+    fs.rmSync(dirA, { recursive: true, force: true });
+  }
+});
+
 test('synchro : la copie d’une session ouverte, toujours active et partagée ailleurs le montre (ouverte sur, jamais en veille, partagée)', async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 's'.repeat(32);
