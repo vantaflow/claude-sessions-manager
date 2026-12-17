@@ -148,7 +148,7 @@
     let k = -1;
     for (let i = 0; i < n; i++) if (!panes[i] || !sessions.has(panes[i])) { k = i; break; }
     if (k < 0) k = (focusedPane + 1) % n;
-    panes[k] = id; focusedPane = k; select(id);
+    panes[k] = id; setFocusedPane(k); select(id);
   }
   // Sections dans l'ordre d'affichage. « > » : actions seulement ; « / » : prompts seulement.
   const SECTIONS = [['session', 'Sessions', 15], ['action', 'Actions', 20], ['prompt', 'Prompts', 10], ['skill', 'Skills', 10], ['template', 'Modèles', 8], ['history', 'Conversations', 10]];
@@ -318,7 +318,7 @@
     const head = out.length ? `<li class="srchHead">${t('Dans les terminaux ouverts')}</li>` : '';
     $('#srchList').innerHTML = head + out.map((r, k) => `<li data-k="${k}"><b>${esc(r.s.name)}</b><code>${esc(r.line.slice(Math.max(0, r.i - 40), r.i))}<mark>${esc(r.line.substr(r.i, q.length))}</mark>${esc(r.line.slice(r.i + q.length, r.i + q.length + 80))}</code></li>`).join('')
       + (q.length >= 2 ? `<li class="srchHead" id="srchConvHead">${t('Dans toutes les conversations (toutes machines)')} <small>${t('recherche…')}</small></li>` : '');
-    if (q.length >= 2) searchConversations(q);
+    if (q.length >= 2) searchConversations(q).catch(() => { }); // échec réseau : section laissée sur « recherche… »
     $('#srchList').querySelectorAll('li[data-k]').forEach(li => {
       li.onclick = () => {
         const r = out[+li.dataset.k];
