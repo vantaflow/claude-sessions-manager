@@ -2,8 +2,9 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [3.119.0] — 2026-12-17
 ### Modifié
+- Méthode Chantier proposée seulement à la demande (« /chantier ») : plus jamais suggérée d'office dans une session libre ; la couper (réglage `chantier`) ne change ni skills, ni agents, ni extensions, ni MCP.
 - Commit : le message est proposé tout seul dès qu'il y a des fichiers modifiés (sans écraser un message tapé) ; dans un panneau étroit, « Relire », « Proposer un message » et « Committer tout » passent sur deux lignes au lieu d'être tronqués.
 - Méthode Chantier refondue (plugin 2.0.0) : contrôles indépendants et preuves vérifiables.
   - Cadrer dresse un état des lieux (build et tests de départ, zones à risque, tests de caractérisation) ou passe en mode création pour un projet neuf ; concevoir fixe la barrière build et qualité, la migration et le retour arrière.
