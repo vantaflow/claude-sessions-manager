@@ -1460,3 +1460,17 @@ test('Chantier : skills et rôles présents, avec les règles exigées par les s
   };
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
 });
+
+// Lot P0 : point d'extension (capacités supplémentaires, liste vide), détection, analyse réutilisée, orchestration sobre
+test('Chantier (P0) : capacités supplémentaires, environnement détecté, orchestration sobre et mesurée', () => {
+  const P = path.join(__dirname, '..', 'plugin', 'chantier');
+  const read = f => fs.readFileSync(path.join(P, f), 'utf8');
+  const rules = {
+    // S-03 : capacités supplémentaires
+    'skills/methode/SKILL.md': [/## Capacités supplémentaires/, /vide en P0/, /source future.*CSM/, /`id`.*`kind`.*`phase`.*`déclencheur`.*`agent`.*`sortie`/, /jamais bloquant/],
+    'skills/cadrer/SKILL.md': [/Capacités supplémentaires/, /prérequis manquants/, /« aucune »/],
+    'skills/realiser/SKILL.md': [/phase `story`/, /rapports\/<id>-S-nn\.md/],
+    'skills/auditer/SKILL.md': [/phase `chantier`/, /rapports\/<id>\.md/, /préfixe des constats = `id`/i],
+  };
+  for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
+});
