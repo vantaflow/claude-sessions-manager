@@ -29,6 +29,8 @@ Chaque agent est lancé **à neuf**, avec **seulement** : le dossier du dépôt,
 | `simplificateur` | `rapports/simplificateur.md` |
 | `architecture` | `rapports/architecture.md` |
 
+S'ajoutent au tableau les capacités supplémentaires (skill `methode`) de phase `chantier` dont le déclencheur s'applique : rapport `rapports/<id>.md`, préfixe des constats = `id` ; liste vide → rien.
+
 Un agent indisponible (Vibe absent, aucun outil de mutation) : le noter dans son rapport et au journal, **sans bloquer** ; jamais remplacer son rapport par un résumé.
 
 ## 3. Agrégation — registre unique `constats.md`

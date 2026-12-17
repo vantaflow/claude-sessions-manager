@@ -31,6 +31,7 @@ Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpo
 3. **Zones à risque** : code sans tests, données de production, migrations, sécurité, montants (le chantier sera alors **sensible**).
 4. **Tests de caractérisation** à écrire si une zone touchée n'a pas de tests (comportement actuel figé avant de le changer) : deviennent les premières tâches de la story concernée.
 5. **Outil de mutation** disponible pour le langage (Stryker, mutmut, PIT) ou « aucun ».
+6. **Capacités supplémentaires** (skill `methode`) : applicables, prérequis manquants, ou « aucune ».
 
 **Mode création** (pas de dépôt, ou dépôt vide) :
 1. Contraintes connues (plateforme, hébergement, préférences de l'utilisateur dans sa mémoire).

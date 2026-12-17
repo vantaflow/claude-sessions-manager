@@ -32,6 +32,7 @@ C'est **toujours la session principale** qui lance la barrière et enregistre se
 - Enregistrer chaque commande et sa sortie (nombre de réussites et d'échecs) dans `preuves/S-nn/barriere.md`.
 - Un échec qui ne figurait pas dans la dette de départ (`etat-des-lieux.md`) **bloque** : corriger, relancer la barrière entière. La story suivante ne démarre pas tant qu'elle n'est pas verte.
 - Deux échecs de fond de suite → « suspendu » et compte rendu.
+- Capacités supplémentaires (skill `methode`) de phase `story` dont le déclencheur s'applique : lancées aussi, à neuf, rapport `rapports/<id>-S-nn.md`, même règle que la section 5 pour un constat haute ; liste vide → rien.
 
 ## 5. Story sensible — audits immédiats
 

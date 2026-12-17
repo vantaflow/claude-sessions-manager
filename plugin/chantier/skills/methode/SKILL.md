@@ -78,6 +78,10 @@ Publication sans attendre l'utilisateur seulement pour un chantier qu'il a lanc�
 
 Chaque agent de revue est lancé **à neuf**, avec seulement : les chemins des documents (stories, conception), la plage git du diff et le dossier du dépôt. Jamais la conversation, jamais le rapport d'un autre agent, jamais une conclusion attendue (« vérifie que X est bon »).
 
+## Capacités supplémentaires
+
+En plus des agents de la méthode, la barrière et les audits lisent une liste de **capacités supplémentaires**, **vide en P0**. Sa source future est CSM (extensions déclarées), pas le texte de ce skill : cette section ne fait que réserver la place. Champs : `id`, `kind`, `phase` (`story` | `chantier`), `déclencheur`, `agent`, `sortie`. `realiser` et `auditer` lancent celles dont la phase correspond et dont le déclencheur s'applique, à neuf comme les autres ; préfixe des constats = `id`. Liste vide → rien ; prérequis manquant → limitation notée, **jamais bloquant**.
+
 ## Changement en cours de route
 
 Une découverte qui change le périmètre → retour à `/chantier:cadrer` (nouvelle `H-n`), seules les stories touchées redécoupées, ligne « repris » au journal.
