@@ -59,7 +59,8 @@ Statuts : **à traiter**, **accepté** (confirmé dans le code, à corriger), **
 Commence par `format: 2`, puis : `| date | étape | état | fait / décidé | preuve |`
 - état ∈ en cours, fait, suspendu, repris, annulé ;
 - **preuve** : une commande et sa sortie, un commit, un fichier de `preuves/` — jamais « ça marche » ;
-- **un seul auteur** : la session principale, en ajout seulement.
+- **un seul auteur** : la session principale, en ajout seulement ;
+- **mesure du coût** (pas une estimation) : la preuve de la ligne de fin d'étape se termine par `durée : <n> min · contexte : <f> fichiers / <l> lignes`, ou `contexte : —` sans agent ; contexte = somme, sur les agents lancés pendant l'étape (relances comprises), des fichiers transmis et de leurs lignes (`wc -l`) ; la session principale ne compte pas. La ligne « en cours » donne l'heure de début. Le format reste 2.
 
 ## Portes automatiques — l'utilisateur n'est pas sollicité
 
@@ -89,6 +90,12 @@ Aucun outil n'est supposé : chaque étape choisit ses commandes dans la section
 ## Analyse réutilisée
 
 Étapes et agents **lisent** `etat-des-lieux.md` (cartographie, zones à risque, Environnement) au lieu de réexplorer le dépôt. Recalcul seulement si l'empreinte a changé (commit et sha256 des fichiers de configuration de l'en-tête), et seulement la section touchée.
+
+## Orchestration sobre
+
+- Parallélisme : au plus `min(cœurs / 2, 4)` agents à la fois, au moins 1 (cœurs relus au lancement). Le travail lourd = mutation, E2E, suite de tests complète, build complet ; mutation et E2E jamais en même temps qu'un autre travail lourd.
+- Un agent n'est lancé que si son déclencheur s'applique (ex. `transactions` sans montant) ; sinon « non lancé », noté au journal. Il reçoit seulement les **chemins utiles** : plage du diff, fichiers touchés, stories concernées.
+- Un délai par agent et par commande ; dépassement ou annulation → arrêt propre (processus ciblé, jamais par nom), l'étape reprend depuis le journal. Nettoyage garanti (worktrees jetables, serveurs, ports), noté au journal. Détail : `realiser`, `auditer`.
 
 ## Changement en cours de route
 

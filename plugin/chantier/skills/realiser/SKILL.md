@@ -30,6 +30,7 @@ Test d'abord **quand c'est pertinent**, c'est-à-dire par défaut ; une exceptio
 
 C'est **toujours la session principale** qui lance la barrière et enregistre ses preuves, même si l'agent `developpeur` a rendu ses propres sorties. Lancer **toutes** les commandes de la section « Barrière » de `conception.md` : compilation de tous les projets concernés, lint, tests unitaires et d'intégration pertinents, analyse statique, Sonar si disponible, et les tests des fonctionnalités touchées (non-régression).
 - Enregistrer chaque commande et sa sortie (nombre de réussites et d'échecs) dans `preuves/S-nn/barriere.md`.
+- Suite complète et build complet sont du travail lourd (skill `methode`) : jamais en même temps qu'une mutation ou des E2E ; délai par commande, serveurs et ports de test arrêtés et nettoyés (noté).
 - Un échec qui ne figurait pas dans la dette de départ (`etat-des-lieux.md`) **bloque** : corriger, relancer la barrière entière. La story suivante ne démarre pas tant qu'elle n'est pas verte.
 - Deux échecs de fond de suite → « suspendu » et compte rendu.
 - Capacités supplémentaires (skill `methode`) de phase `story` dont le déclencheur s'applique : lancées aussi, à neuf, rapport `rapports/<id>-S-nn.md`, même règle que la section 5 pour un constat haute ; liste vide → rien.
@@ -43,4 +44,4 @@ Si la story est marquée **sensible**, ou si son diff touche authentification, d
 
 ## Fin de la story
 
-Commit de la story (code, plan, preuves, rapports), ligne au journal avec la preuve (`preuves/S-nn/barriere.md`, commit). Puis : story suivante, ou `/chantier:auditer` quand toutes sont faites.
+Commit de la story (code, plan, preuves, rapports), ligne au journal avec la preuve (`preuves/S-nn/barriere.md`, commit · durée : <n> min · contexte : <f> fichiers / <l> lignes). Puis : story suivante, ou `/chantier:auditer` quand toutes sont faites.
