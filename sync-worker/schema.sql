@@ -175,3 +175,41 @@ CREATE TABLE IF NOT EXISTS csm_invite_tries (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS csm_invite_tries_at ON csm_invite_tries(at);
+
+-- 17/12 : contenu des salons hors des Durable Objects (qui ne gardent que les connexions en direct).
+-- Accès (empreinte de la clé), date de création et de fermeture de chaque salon.
+CREATE TABLE IF NOT EXISTS csm_salon_meta (
+  id TEXT NOT NULL,
+  k  TEXT NOT NULL,
+  v  TEXT NOT NULL,
+  PRIMARY KEY (id, k)
+);
+-- Messages chiffrés par les apps (500 gardés, 30 jours) ; seq croissant par salon.
+CREATE TABLE IF NOT EXISTS csm_salon_msgs (
+  id  TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  at  INTEGER NOT NULL,
+  m   TEXT NOT NULL,
+  d   TEXT NOT NULL,
+  PRIMARY KEY (id, seq)
+);
+CREATE INDEX IF NOT EXISTS csm_salon_msgs_at ON csm_salon_msgs(at);
+-- Fichiers en transit (24 h au plus) : liste ici, morceaux chiffrés dans le stockage (clé salon-<id>/<f>/<n>).
+CREATE TABLE IF NOT EXISTS csm_salon_files (
+  id   TEXT NOT NULL,
+  f    TEXT NOT NULL,
+  n    INTEGER NOT NULL,
+  m    TEXT NOT NULL,
+  at   INTEGER NOT NULL,
+  size INTEGER NOT NULL,
+  PRIMARY KEY (id, f, n)
+);
+CREATE INDEX IF NOT EXISTS csm_salon_files_at ON csm_salon_files(at);
+-- Petites données de l'objet de chaque espace (accès web chiffrés, demandes, tickets) : owner = identifiant de l'objet.
+CREATE TABLE IF NOT EXISTS csm_kv (
+  owner TEXT NOT NULL,
+  k     TEXT NOT NULL,
+  v     TEXT NOT NULL,
+  at    INTEGER NOT NULL,
+  PRIMARY KEY (owner, k)
+);

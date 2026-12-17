@@ -101,12 +101,45 @@ function notify(env, ctx, space, req) {
 export class Hub {
   constructor(state, env) {
     this.state = state;
+    // petites données (accès web chiffrés, demandes, tickets) dans la base du Worker (Turso ou D1), plus dans l'objet
+    this.env = withDb(env || {});
+    this.owner = state.id.toString();
     this.staleMs = Number(env?.RELAY_STALE_MS) || 75e3;
     // morceaux chiffrés de l'espace (stockage "do") : table dans la base SQLite de l'objet
     this.blob = state.storage.sql ? blobHandler(state.storage.sql) : null;
     // « ping » de maintien de la connexion : répondu sans réveiller l'objet
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
+  // clé → valeur (JSON) ; copie unique des données gardées dans l'objet avant le 17/12
+  async kvReady() {
+    if (this.kvMigrated) return;
+    const st = this.state.storage, old = [];
+    for (const prefix of ['webcode:', 'webreq:', 'ticket:']) for (const [k, v] of await st.list({ prefix })) old.push([k, v]);
+    if (old.length) {
+      const now = Date.now();
+      await this.env.DB.batch(old.map(([k, v]) => this.env.DB.prepare('INSERT OR IGNORE INTO csm_kv (owner, k, v, at) VALUES (?, ?, ?, ?)').bind(this.owner, k, JSON.stringify(v), now)));
+      await st.delete(old.map(([k]) => k));
+    }
+    this.kvMigrated = true;
+  }
+  async kvGet(k) {
+    await this.kvReady();
+    const r = await this.env.DB.prepare('SELECT v FROM csm_kv WHERE owner = ? AND k = ?').bind(this.owner, k).first();
+    return r ? JSON.parse(r.v) : undefined;
+  }
+  async kvPut(k, v) { await this.kvReady(); await this.env.DB.prepare('INSERT OR REPLACE INTO csm_kv (owner, k, v, at) VALUES (?, ?, ?, ?)').bind(this.owner, k, JSON.stringify(v), Date.now()).run(); }
+  async kvTake(k) {
+    await this.kvReady();
+    const r = await this.env.DB.prepare('DELETE FROM csm_kv WHERE owner = ? AND k = ? RETURNING v').bind(this.owner, k).first();
+    return r ? JSON.parse(r.v) : undefined;
+  }
+  async kvDel(k) { await this.kvReady(); await this.env.DB.prepare('DELETE FROM csm_kv WHERE owner = ? AND k = ?').bind(this.owner, k).run(); }
+  async kvList(prefix) {
+    await this.kvReady();
+    const { results } = await this.env.DB.prepare('SELECT k, v FROM csm_kv WHERE owner = ? AND substr(k, 1, ?) = ?').bind(this.owner, prefix.length, prefix).all();
+    return results.map(r => [r.k, JSON.parse(r.v)]);
+  }
+
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/blob/')) return this.blob ? this.blob(req, url) : json({ error: 'stockage indisponible' }, 501);
@@ -138,36 +171,36 @@ export class Hub {
     // page Mon compte sans mot de passe ; le serveur ne peut pas la lire
     if (url.pathname === '/webcode') {
       const k = 'webcode:' + (url.searchParams.get('w') || '');
-      if (req.method === 'PUT') { await this.state.storage.put(k, await req.text()); return json({ ok: true }); }
-      if (req.method === 'DELETE') { await this.state.storage.delete(k); return json({ ok: true }); }
-      return json({ envelope: (await this.state.storage.get(k)) || '' });
+      if (req.method === 'PUT') { await this.kvPut(k, await req.text()); return json({ ok: true }); }
+      if (req.method === 'DELETE') { await this.kvDel(k); return json({ ok: true }); }
+      return json({ envelope: (await this.kvGet(k)) || '' });
     }
     if (url.pathname === '/webreq') {
-      const st = this.state.storage, dev = url.searchParams.get('dev') || '';
+      const dev = url.searchParams.get('dev') || '';
       if (req.method === 'PUT') {
         const b = await req.json().catch(() => ({}));
-        await st.put('webreq:' + b.dev, { box: b.box, at: Date.now(), state: 'pending' });
+        await this.kvPut('webreq:' + b.dev, { box: b.box, at: Date.now(), state: 'pending' });
         for (const ws of this.state.getWebSockets()) { if (this.state.getTags(ws).includes('relay')) continue; try { ws.send('webreq'); } catch { } }
         return json({ ok: true });
       }
       if (req.method === 'POST') { // résultat donné par la machine ; la demande (chiffrée) est retirée
         const b = await req.json().catch(() => ({}));
-        const cur = await st.get('webreq:' + dev);
+        const cur = await this.kvGet('webreq:' + dev);
         if (!cur || cur.state !== 'pending') return json({ error: 'aucune demande' }, 404);
-        await st.put('webreq:' + dev, { at: Date.now(), state: b.ok ? 'done' : 'refused', error: String(b.error || '').slice(0, 300) });
+        await this.kvPut('webreq:' + dev, { at: Date.now(), state: b.ok ? 'done' : 'refused', error: String(b.error || '').slice(0, 300) });
         return json({ ok: true });
       }
-      if (dev) { const r = await st.get('webreq:' + dev); return json(r && r.state === 'pending' ? { state: 'pending', box: r.box } : { state: r?.state || 'none' }); }
+      if (dev) { const r = await this.kvGet('webreq:' + dev); return json(r && r.state === 'pending' ? { state: 'pending', box: r.box } : { state: r?.state || 'none' }); }
       const out = [];
-      for (const [k, v] of await st.list({ prefix: 'webreq:' })) {
-        if (v.state !== 'pending' && Date.now() - v.at > 3600e3) { await st.delete(k); continue; }
+      for (const [k, v] of await this.kvList('webreq:')) {
+        if (v.state !== 'pending' && Date.now() - v.at > 3600e3) { await this.kvDel(k); continue; }
         out.push({ dev: k.slice(7), state: v.state, at: v.at, error: v.error || '' });
       }
       return json({ requests: out });
     }
     if (url.pathname === '/ticket') {
       const t = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
-      await this.state.storage.put('ticket:' + t, { dev: url.searchParams.get('dev'), gen: Number(url.searchParams.get('gen')), at: Date.now() });
+      await this.kvPut('ticket:' + t, { dev: url.searchParams.get('dev'), gen: Number(url.searchParams.get('gen')), at: Date.now() });
       return json({ ticket: t });
     }
     if (url.pathname === '/webgen') { // nouveau mot de passe : pilotes web de l'ancienne génération déconnectés
@@ -198,8 +231,7 @@ export class Hub {
     if (role !== 'pilot' || !CID.test(c)) return json({ error: 'pilote invalide' }, 400);
     let web = null;
     if (url.searchParams.has('ticket')) { // pilote web : ticket à usage unique
-      const k = 'ticket:' + url.searchParams.get('ticket'), t = await this.state.storage.get(k);
-      await this.state.storage.delete(k);
+      const t = await this.kvTake('ticket:' + url.searchParams.get('ticket')); // lu et effacé d'un coup : usage unique
       if (!t || t.dev !== dev || Date.now() - t.at > TICKET_MS) return json({ error: 'ticket' }, 401);
       web = t.gen;
     }

@@ -237,7 +237,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     }
     if (url.pathname === '/account/salons') {
       const { results } = await env.DB.prepare('SELECT id, at FROM csm_salons WHERE space = ? ORDER BY at DESC LIMIT ?').bind(space, ACCOUNT_SALONS).all();
-      const stats = env.SALON ? await Promise.all(results.map(r => env.SALON.get(env.SALON.idFromName(r.id)).fetch('https://salon/stats').then(x => x.json()).catch(() => ({})))) : [];
+      const stats = env.SALON ? await Promise.all(results.map(r => env.SALON.get(env.SALON.idFromName(r.id)).fetch('https://salon/stats?sid=' + r.id).then(x => x.json()).catch(() => ({})))) : [];
       return json({ salons: results.map((r, k) => ({ ...r, ...(stats[k] || {}) })) }, 200, sec);
     }
     return json({ error: 'not found' }, 404, sec);
@@ -268,7 +268,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     const id = String(b.id || '');
     const mine = /^[0-9a-f]{32}$/.test(id) && await env.DB.prepare('SELECT 1 FROM csm_salons WHERE id = ? AND space = ?').bind(id, space).first();
     if (!mine || !env.SALON) return json({ error: 'salon inconnu' }, 404, sec);
-    await env.SALON.get(env.SALON.idFromName(id)).fetch('https://salon/admin-close', { method: 'POST' });
+    await env.SALON.get(env.SALON.idFromName(id)).fetch('https://salon/admin-close?sid=' + id, { method: 'POST' });
     void audit(env, ctx, req, 'compte', 'salon fermé', { space, detail: id.slice(0, 8) });
     return json({ ok: true }, 200, sec);
   }
@@ -437,7 +437,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
       const { results } = await env.DB.prepare(`SELECT c.id, c.space, c.at, (SELECT label FROM csm_admin_labels l WHERE l.space = c.space) AS label,
         (SELECT name FROM csm_space_names n WHERE n.space = c.space) AS user FROM csm_salons c ORDER BY c.at DESC LIMIT ?`).bind(SALONS_SHOWN).all();
       const total = (await env.DB.prepare('SELECT COUNT(*) AS n FROM csm_salons').first()).n;
-      const stats = await Promise.all(results.map(r => env.SALON.get(env.SALON.idFromName(r.id)).fetch('https://salon/stats').then(x => x.json()).catch(() => ({}))));
+      const stats = await Promise.all(results.map(r => env.SALON.get(env.SALON.idFromName(r.id)).fetch('https://salon/stats?sid=' + r.id).then(x => x.json()).catch(() => ({}))));
       return json({ total, salons: results.map((r, i) => ({ ...r, ...stats[i] })) }, 200, sec);
     }
     if (url.pathname === '/admin/api/inactive') {
@@ -457,7 +457,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   if (url.pathname === '/admin/api/salon-close') {
     const id = String(b.id || '');
     if (!/^[0-9a-f]{32}$/.test(id) || !env.SALON) return json({ error: 'salon invalide' }, 400, sec);
-    await env.SALON.get(env.SALON.idFromName(id)).fetch('https://salon/admin-close', { method: 'POST' });
+    await env.SALON.get(env.SALON.idFromName(id)).fetch('https://salon/admin-close?sid=' + id, { method: 'POST' });
     void log('salon fermé', { detail: id });
     return json({ ok: true }, 200, sec);
   }

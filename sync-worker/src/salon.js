@@ -18,6 +18,9 @@
 // DELETE /salon/file?id=&m=&f= . Limites : 100 Mo par fichier, 300 Mo en attente par salon.
 // Limites : 500 messages gardés (30 jours), 48 Ko par message, 300 messages par heure et par salon, 8 connexions.
 
+import { withDb } from './turso.js';
+import { store } from './store.js';
+
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 export const SALON_ID = /^[0-9a-f]{32}$/;
 export const MEMBER = /^[0-9a-f]{16}$/;
@@ -34,35 +37,63 @@ function sameString(a, b) {
   return diff === 0;
 }
 
+// 17/12 : messages, accès et liste des fichiers dans la base du Worker (Turso, ou D1), morceaux des fichiers dans le
+// stockage des conversations (Backblaze B2…) : l'objet ne garde plus que les connexions en direct. Un salon créé
+// avant garde ses données dans la base SQLite de l'objet : copiées au premier accès, puis effacées de l'objet.
+// Le Worker transmet l'identifiant du salon (sid) à chaque appel : l'objet ne connaît pas son propre nom.
 export class Salon {
-  constructor(state) {
+  constructor(state, env) {
     this.state = state;
+    this.env = withDb(env || {});
     this.sql = state.storage.sql;
-    this.sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS msgs (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, m TEXT NOT NULL, d TEXT NOT NULL)');
-    this.sql.exec('CREATE TABLE IF NOT EXISTS files (f TEXT NOT NULL, n INTEGER NOT NULL, m TEXT NOT NULL, at INTEGER NOT NULL, size INTEGER NOT NULL, d BLOB NOT NULL, PRIMARY KEY (f, n))');
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
-  meta(k) { return this.sql.exec('SELECT v FROM meta WHERE k = ?', k).toArray()[0]?.v; }
+  get db() { return this.env.DB; }
+  async meta(k) { return (await this.db.prepare('SELECT v FROM csm_salon_meta WHERE id = ? AND k = ?').bind(this.id, k).first())?.v; }
+  fileKey(f, n) { return `salon-${this.id}/${f}/${n}`; }
+
+  // données d'un salon d'avant le 17/12 (base SQLite de l'objet) : copiées une fois dans la base du Worker
+  async migrate() {
+    if (this.migrated) return;
+    const has = t => this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", t).toArray().length > 0;
+    if (has('meta')) {
+      const meta = this.sql.exec('SELECT k, v FROM meta').toArray();
+      if (meta.length && !(await this.meta('auth'))) {
+        const st = meta.map(r => this.db.prepare('INSERT OR IGNORE INTO csm_salon_meta (id, k, v) VALUES (?, ?, ?)').bind(this.id, r.k, r.v));
+        if (has('msgs')) for (const r of this.sql.exec('SELECT seq, at, m, d FROM msgs').toArray()) st.push(this.db.prepare('INSERT OR IGNORE INTO csm_salon_msgs (id, seq, at, m, d) VALUES (?, ?, ?, ?, ?)').bind(this.id, r.seq, r.at, r.m, r.d));
+        for (let i = 0; i < st.length; i += 50) await this.db.batch(st.slice(i, i + 50));
+        if (has('files')) for (const r of this.sql.exec('SELECT f, n, m, at, size, d FROM files WHERE at > ?', Date.now() - FILE_TTL).toArray()) {
+          await store(this.env).put(this.fileKey(r.f, r.n), r.d);
+          await this.db.prepare('INSERT OR IGNORE INTO csm_salon_files (id, f, n, m, at, size) VALUES (?, ?, ?, ?, ?, ?)').bind(this.id, r.f, r.n, r.m, r.at, r.size).run();
+        }
+      }
+      for (const t of ['files', 'msgs', 'meta']) if (has(t)) this.sql.exec(`DROP TABLE ${t}`);
+    }
+    this.migrated = true;
+  }
 
   async fetch(req) {
     const url = new URL(req.url);
+    this.id = url.searchParams.get('sid') || '';
+    if (!SALON_ID.test(this.id)) return json({ error: 'salon invalide' }, 400);
+    await this.migrate();
     if (url.pathname === '/create') {
       const { auth } = await req.json().catch(() => ({}));
       if (!HEX64.test(String(auth || ''))) return json({ error: 'auth invalide' }, 400);
-      if (this.meta('auth')) return json({ error: 'salon existant' }, 409);
-      this.sql.exec('INSERT INTO meta (k, v) VALUES (?, ?), (?, ?)', 'auth', auth, 'at', String(Date.now()));
+      const ins = await this.db.prepare('INSERT OR IGNORE INTO csm_salon_meta (id, k, v) VALUES (?, ?, ?)').bind(this.id, 'auth', auth).run();
+      if (!ins.meta?.changes) return json({ error: 'salon existant' }, 409);
+      await this.db.prepare('INSERT OR IGNORE INTO csm_salon_meta (id, k, v) VALUES (?, ?, ?)').bind(this.id, 'at', String(Date.now())).run();
       return json({ ok: true });
     }
     if (url.pathname === '/stats') {
-      const r = this.sql.exec('SELECT COUNT(*) AS n, MAX(at) AS last FROM msgs').toArray()[0];
-      return json({ messages: r.n, last: r.last || null, sockets: this.state.getWebSockets().length, closed: !!this.meta('closed'), exists: !!this.meta('auth') });
+      const r = await this.db.prepare('SELECT COUNT(*) AS n, MAX(at) AS last FROM csm_salon_msgs WHERE id = ?').bind(this.id).first();
+      return json({ messages: r?.n || 0, last: r?.last || null, sockets: this.state.getWebSockets().length, closed: !!(await this.meta('closed')), exists: !!(await this.meta('auth')) });
     }
     if (url.pathname === '/admin-close') return this.close();
     // accès : empreinte de la clé du salon (calculée par le Worker, la clé ne reste pas)
-    const auth = this.meta('auth');
-    if (!auth || this.meta('closed')) return json({ error: 'salon inconnu ou fermé' }, 404);
+    const auth = await this.meta('auth');
+    if (!auth || (await this.meta('closed'))) return json({ error: 'salon inconnu ou fermé' }, 404);
     if (!sameString(url.searchParams.get('h') || '', auth)) return json({ error: 'unauthorized' }, 401);
     const m = url.searchParams.get('m') || '';
     if (url.pathname === '/close') return this.close();
@@ -76,46 +107,62 @@ export class Salon {
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server, ['m:' + m]);
     const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
-    for (const r of this.sql.exec('SELECT seq, at, m, d FROM msgs WHERE seq > ? ORDER BY seq LIMIT ?', after, KEEP).toArray()) {
-      try { server.send(JSON.stringify({ t: 'msg', ...r })); } catch { }
+    const { results } = await this.db.prepare('SELECT seq, at, m, d FROM csm_salon_msgs WHERE id = ? AND seq > ? ORDER BY seq LIMIT ?').bind(this.id, after, KEEP).all();
+    for (const r of results) {
+      try { server.send(JSON.stringify({ t: 'msg', seq: r.seq, at: r.at, m: r.m, d: r.d })); } catch { }
     }
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // fichiers expirés (plus de 24 h) : morceaux puis lignes
+  async purgeFiles(cond, ...args) {
+    const { results } = await this.db.prepare(`SELECT f, n FROM csm_salon_files WHERE id = ? AND ${cond}`).bind(this.id, ...args).all();
+    if (!results.length) return;
+    await store(this.env).del(results.map(r => this.fileKey(r.f, r.n)));
+    await this.db.prepare(`DELETE FROM csm_salon_files WHERE id = ? AND ${cond}`).bind(this.id, ...args).run();
   }
 
   // fichiers chiffrés (3.97) : dépôt d'un morceau, lecture, effacement ; ménage des plus de 24 h à chaque dépôt et par alarme
   async file(req, url, m) {
     const f = url.searchParams.get('f') || '', now = Date.now();
     if (!FILE_ID.test(f)) return json({ error: 'fichier invalide' }, 400);
-    if (req.method === 'DELETE') { this.sql.exec('DELETE FROM files WHERE f = ?', f); return json({ ok: true }); }
+    if (req.method === 'DELETE') { await this.purgeFiles('f = ?', f); return json({ ok: true }); }
     const n = Number(url.searchParams.get('n'));
     if (!Number.isInteger(n) || n < 0 || n > 200) return json({ error: 'morceau invalide' }, 400);
     if (req.method === 'GET') {
-      const r = this.sql.exec('SELECT d FROM files WHERE f = ? AND n = ?', f, n).toArray()[0];
-      return r ? new Response(r.d, { headers: { 'content-type': 'application/octet-stream' } }) : json({ error: 'fichier inconnu ou expiré' }, 404);
+      const row = await this.db.prepare('SELECT 1 AS x FROM csm_salon_files WHERE id = ? AND f = ? AND n = ? AND at >= ?').bind(this.id, f, n, now - FILE_TTL).first();
+      const d = row ? await store(this.env).get(this.fileKey(f, n)) : null;
+      return d ? new Response(d, { headers: { 'content-type': 'application/octet-stream' } }) : json({ error: 'fichier inconnu ou expiré' }, 404);
     }
     if (req.method !== 'PUT') return json({ error: 'method not allowed' }, 405);
     const body = new Uint8Array(await req.arrayBuffer());
     if (!body.length || body.length > CHUNK_MAX) return json({ error: 'morceau trop gros' }, 413);
-    this.sql.exec('DELETE FROM files WHERE at < ?', now - FILE_TTL);
-    const owner = this.sql.exec('SELECT m FROM files WHERE f = ? LIMIT 1', f).toArray()[0]?.m;
+    await this.purgeFiles('at < ?', now - FILE_TTL);
+    const owner = (await this.db.prepare('SELECT m FROM csm_salon_files WHERE id = ? AND f = ? LIMIT 1').bind(this.id, f).first())?.m;
     if (owner && owner !== m) return json({ error: 'fichier d’un autre membre' }, 403);
-    const cur = this.sql.exec('SELECT COALESCE(SUM(size), 0) AS t, COALESCE(SUM(CASE WHEN f = ? THEN size ELSE 0 END), 0) AS mine FROM files', f).toArray()[0];
+    const cur = await this.db.prepare('SELECT COALESCE(SUM(size), 0) AS t, COALESCE(SUM(CASE WHEN f = ? AND n <> ? THEN size ELSE 0 END), 0) AS mine, COALESCE(SUM(CASE WHEN f = ? AND n = ? THEN size ELSE 0 END), 0) AS same FROM csm_salon_files WHERE id = ?').bind(f, n, f, n, this.id).first();
     if (cur.mine + body.length > FILE_MAX) return json({ error: 'fichier trop gros (100 Mo au plus)' }, 413);
-    if (cur.t + body.length > FILES_MAX) return json({ error: 'trop de fichiers en attente dans ce salon (300 Mo)' }, 507);
-    this.sql.exec('INSERT OR REPLACE INTO files (f, n, m, at, size, d) VALUES (?, ?, ?, ?, ?, ?)', f, n, m, now, body.length, body);
+    if (cur.t - cur.same + body.length > FILES_MAX) return json({ error: 'trop de fichiers en attente dans ce salon (300 Mo)' }, 507);
+    await store(this.env).put(this.fileKey(f, n), body);
+    await this.db.prepare('INSERT OR REPLACE INTO csm_salon_files (id, f, n, m, at, size) VALUES (?, ?, ?, ?, ?, ?)').bind(this.id, f, n, m, now, body.length).run();
+    await this.state.storage.put('sid', this.id); // pour l'alarme, qui n'a pas d'adresse
     if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(now + FILE_TTL + 60e3);
     return json({ ok: true });
   }
   async alarm() {
-    this.sql.exec('DELETE FROM files WHERE at < ?', Date.now() - FILE_TTL);
-    const left = this.sql.exec('SELECT MIN(at) AS a FROM files').toArray()[0]?.a;
+    this.id = await this.state.storage.get('sid');
+    if (!SALON_ID.test(this.id || '')) return;
+    await this.purgeFiles('at < ?', Date.now() - FILE_TTL);
+    const left = (await this.db.prepare('SELECT MIN(at) AS a FROM csm_salon_files WHERE id = ?').bind(this.id).first())?.a;
     if (left) await this.state.storage.setAlarm(left + FILE_TTL + 60e3);
   }
 
-  close() {
-    this.sql.exec('DELETE FROM msgs');
-    this.sql.exec('DELETE FROM files');
-    this.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', 'closed', String(Date.now()));
+  async close() {
+    await this.purgeFiles('1 = 1');
+    await this.db.batch([
+      this.db.prepare('DELETE FROM csm_salon_msgs WHERE id = ?').bind(this.id),
+      this.db.prepare('INSERT OR REPLACE INTO csm_salon_meta (id, k, v) VALUES (?, ?, ?)').bind(this.id, 'closed', String(Date.now())),
+    ]);
     for (const ws of this.state.getWebSockets()) try { ws.close(4410, 'salon fermé'); } catch { }
     return json({ ok: true });
   }
@@ -135,10 +182,12 @@ export class Salon {
       for (const ws of this.state.getWebSockets()) if (!this.state.getTags(ws).includes('m:' + m)) try { ws.send(frame); } catch { }
       return json({ ok: true });
     }
-    const recent = this.sql.exec('SELECT COUNT(*) AS n FROM msgs WHERE at > ?', now - 3600e3).toArray()[0].n;
+    const recent = (await this.db.prepare('SELECT COUNT(*) AS n FROM csm_salon_msgs WHERE id = ? AND at > ?').bind(this.id, now - 3600e3).first()).n;
     if (recent >= PER_HOUR) return json({ error: `limite de ${PER_HOUR} messages par heure atteinte` }, 429);
-    const seq = this.sql.exec('INSERT INTO msgs (at, m, d) VALUES (?, ?, ?) RETURNING seq', now, m, d).toArray()[0].seq;
-    this.sql.exec('DELETE FROM msgs WHERE seq <= ? OR at < ?', seq - KEEP, now - KEEP_MS);
+    // numéro suivant calculé dans la même requête : deux envois simultanés ne prennent pas le même
+    const row = await this.db.prepare('INSERT INTO csm_salon_msgs (id, seq, at, m, d) SELECT ?1, COALESCE(MAX(seq), 0) + 1, ?2, ?3, ?4 FROM csm_salon_msgs WHERE id = ?1 RETURNING seq').bind(this.id, now, m, d).first();
+    const seq = row.seq;
+    await this.db.prepare('DELETE FROM csm_salon_msgs WHERE id = ? AND (seq <= ? OR at < ?)').bind(this.id, seq - KEEP, now - KEEP_MS).run();
     const frame = JSON.stringify({ t: 'msg', seq, at: now, m, d });
     for (const ws of this.state.getWebSockets()) try { ws.send(frame); } catch { }
     return json({ seq });
@@ -196,7 +245,7 @@ export async function salonRoutes(req, env, url, spaceOf, sha256) {
     const { auth } = await req.json().catch(() => ({}));
     if (!HEX64.test(String(auth || ''))) return json({ error: 'auth invalide' }, 400);
     const id = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-    const r = await env.SALON.get(env.SALON.idFromName(id)).fetch('https://salon/create', { method: 'POST', body: JSON.stringify({ auth }) });
+    const r = await env.SALON.get(env.SALON.idFromName(id)).fetch('https://salon/create?sid=' + id, { method: 'POST', body: JSON.stringify({ auth }) });
     if (!r.ok) return r;
     await env.DB.prepare('INSERT OR IGNORE INTO csm_salons (id, space, at) VALUES (?, ?, ?)').bind(id, space, Date.now()).run().catch(() => { }); // liste du backoffice
     return json({ id });
@@ -205,13 +254,13 @@ export async function salonRoutes(req, env, url, spaceOf, sha256) {
   if (!SALON_ID.test(id)) return json({ error: 'salon invalide' }, 400);
   const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (key.length < 32 || key.length > 128) return json({ error: 'unauthorized' }, 401);
-  const q = new URLSearchParams({ h: await sha256(key), m: url.searchParams.get('m') || '', after: url.searchParams.get('after') || '0', e: url.searchParams.get('e') === '1' ? '1' : '0' });
+  const q = new URLSearchParams({ sid: id, h: await sha256(key), m: url.searchParams.get('m') || '', after: url.searchParams.get('after') || '0', e: url.searchParams.get('e') === '1' ? '1' : '0' });
   const stub = env.SALON.get(env.SALON.idFromName(id));
   if (url.pathname === '/salon' && req.method === 'DELETE') return stub.fetch('https://salon/close?' + q);
   if (url.pathname === '/salon/live') return stub.fetch(new Request('https://salon/live?' + q, req));
   if (url.pathname === '/salon/file') {
     // morceau lu ici (borné) puis transmis : même raison que /salon/send
-    const fq = new URLSearchParams({ h: q.get('h'), m: q.get('m'), f: url.searchParams.get('f') || '', n: url.searchParams.get('n') || '0' });
+    const fq = new URLSearchParams({ sid: id, h: q.get('h'), m: q.get('m'), f: url.searchParams.get('f') || '', n: url.searchParams.get('n') || '0' });
     if (req.method === 'PUT') {
       if (Number(req.headers.get('content-length')) > 1024 * 1024 + 64) return json({ error: 'morceau trop gros' }, 413);
       const body = await req.arrayBuffer();

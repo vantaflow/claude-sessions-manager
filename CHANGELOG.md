@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ## [Non publié]
 ### Modifié
 - Serveur de synchro (déployé le 17/12) : métadonnées sur **Turso** au lieu de D1, dont l'offre gratuite bloquait au-delà de 100 000 lignes écrites par jour (« serveur de synchro : HTTP 500 ») ; morceaux chiffrés sur **Backblaze B2** au lieu des Durable Objects. Toujours sans rien de facturé au dépassement. Nouvelle époque de stockage : chaque app renvoie une fois tout ce qu'elle a. Retour à D1 possible en retirant `TURSO_URL` de `sync-worker/wrangler.toml`.
+- Serveur de synchro : salons (accès, messages, liste des fichiers) et petites données des espaces (accès web chiffrés, demandes, tickets) dans la base Turso, fichiers des salons sur Backblaze B2 ; les Durable Objects ne gardent plus que les connexions en direct. Données d'avant copiées automatiquement au premier accès.
 
 ## [3.121.0] — 2026-12-17
 ### Ajouté
