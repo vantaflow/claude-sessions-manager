@@ -13,11 +13,15 @@ Obligatoire avant la livraison, même si des audits de story ont déjà eu lieu.
 - Liste des fichiers modifiés : `git diff --name-only <départ>..HEAD`.
 - Ligne « en cours » au journal.
 
-## 2. Lancer les audits — indépendants, en parallèle
+## 2. Lancer les audits — indépendants, par vagues
 
-L'ordre de la méthode (relecture adversariale, mutation, sécurité, simplification, architecture) est celui de la lecture du registre ; comme aucun audit ne modifie le code ni ne lit le rapport d'un autre, ils tournent en même temps.
+L'ordre de la méthode (relecture adversariale, mutation, sécurité, simplification, architecture) est celui de la lecture du registre ; comme aucun audit ne modifie le code ni ne lit le rapport d'un autre, ils peuvent tourner en même temps, **par vagues** (orchestration sobre, skill `methode`) :
+- au plus `min(cœurs / 2, 4)` agents par vague (au moins 1), cœurs relus au lancement ;
+- `mutation` dans sa propre vague, jamais en même temps qu'un autre travail lourd (E2E, suite complète, build) ;
+- agent dont le déclencheur ne s'applique pas (ex. `transactions` sans montant) : non lancé, noté au journal ;
+- délai par agent ; dépassement ou annulation → arrêt propre, relance depuis le journal ; nettoyage (worktree jetable de la mutation, serveurs, ports) vérifié et noté au journal.
 
-Chaque agent est lancé **à neuf**, avec **seulement** : le dossier du dépôt, la plage du diff, les chemins de `brief.md`, `conception.md` et `stories/`. Jamais la conversation, jamais le rapport d'un autre, jamais une conclusion attendue.
+Chaque agent est lancé **à neuf**, avec **seulement** les chemins utiles : le dossier du dépôt, la plage du diff, la liste des fichiers touchés, les chemins de `brief.md`, `conception.md` et des stories concernées. Jamais la conversation, jamais le rapport d'un autre, jamais une conclusion attendue.
 
 | Agent | Rapport (sortie brute, enregistrée par la session principale) |
 |---|---|
@@ -46,4 +50,4 @@ Rien n'est corrigé pendant l'audit : aucun agent ne modifie de fichier.
 
 ## Fin
 
-Commit (`rapports/`, `preuves/mutation/`, `constats.md`), ligne au journal (`auditer | fait | n constats (haute/moyenne/basse), score de mutation | constats.md`), puis `/chantier:corriger`.
+Commit (`rapports/`, `preuves/mutation/`, `constats.md`), ligne au journal (`auditer | fait | n constats (haute/moyenne/basse), score de mutation | constats.md · durée : <n> min · contexte : <f> fichiers / <l> lignes`), puis `/chantier:corriger`.

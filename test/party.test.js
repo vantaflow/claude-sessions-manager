@@ -1477,5 +1477,11 @@ test('Chantier (P0) : capacités supplémentaires, environnement détecté, orch
   add('skills/cadrer/SKILL.md', [/\*\*Environnement\*\*/, /RAM libre/, /Docker seulement s'il est présent/, /commandes de détection/, /aucune valeur de variable, de secret ni de chaîne de connexion/i, /aucune installation/i, /empreinte \(sha256\)/, /commit/i, /sans section Environnement/]);
   add('skills/methode/SKILL.md', [/## Détecter avant d'utiliser/, /« absent »/, /## Analyse réutilisée/, /empreinte a changé/, /cache/, /cœurs et RAM libre/]);
   add('skills/verifier/SKILL.md', [/section Environnement/, /absent → limitation/]);
+  // S-05 : orchestration sobre et mesure du coût (journal toujours en format: 2)
+  add('skills/methode/SKILL.md', [/## Orchestration sobre/, /min\(cœurs \/ 2, 4\)/, /au moins 1/, /travail lourd.*mutation, E2E, suite de tests complète, build complet/, /non lancé.*noté/, /chemins utiles/, /délai/, /annul/, /reprend depuis le journal/, /worktrees jetables, serveurs, ports/,
+    /durée : <n> min · contexte : <f> fichiers \/ <l> lignes/, /contexte : —/, /relances comprises/, /wc -l/, /session principale ne compte pas/, /^format: 2|Commence par `format: 2`/m]);
+  add('skills/auditer/SKILL.md', [/vagues/, /min\(cœurs \/ 2, 4\)/, /mutation.*jamais en même temps/, /non lancé/, /chemins utiles/, /nettoyage/, /durée : <n> min · contexte :/]);
+  add('skills/realiser/SKILL.md', [/travail lourd/, /durée : <n> min · contexte :/]);
+  for (const f of ['methode', 'auditer', 'realiser', 'cadrer', 'verifier']) assert.ok(read(`skills/${f}/SKILL.md`).split('\n').length < 140, `${f} : < 140 lignes`);
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
 });
