@@ -50,16 +50,23 @@ jobs:
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::CLOUDFLARE_API_TOKEN absent : déploiement ignoré"; fi
       - if: steps.tok.outputs.ok == '1'
         run: npm ci --ignore-scripts --no-audit --no-fund
-      # migrations (déjà appliquées : « duplicate column » ignoré ; base neuve : « no such table » ignoré),
-      # puis schéma (uniquement des CREATE ... IF NOT EXISTS)
+      # base Turso (TURSO_URL dans wrangler.toml, secret TURSO_TOKEN) : schéma appliqué à Turso, D1 n'est plus touchée
       - if: steps.tok.outputs.ok == '1'
+        id: db
+        run: |
+          if grep -q '^TURSO_URL' wrangler.toml; then node scripts/turso-schema.mjs && echo "turso=1" >> "$GITHUB_OUTPUT"; fi
+        env:
+          TURSO_TOKEN: ${{ secrets.TURSO_TOKEN }}
+      # D1 : migrations (déjà appliquées : « duplicate column » ignoré ; base neuve : « no such table » ignoré),
+      # puis schéma (uniquement des CREATE ... IF NOT EXISTS)
+      - if: steps.tok.outputs.ok == '1' && steps.db.outputs.turso != '1'
         run: |
           for f in migrations/*.sql; do
             out=$(./node_modules/.bin/wrangler d1 execute csm-sync --remote --file "$f" 2>&1) && { echo "$f appliquée"; continue; }
             echo "$out" | grep -qiE 'duplicate column|no such table' && { echo "$f déjà appliquée ou inutile"; continue; }
             echo "$out"; exit 1
           done
-      - if: steps.tok.outputs.ok == '1'
+      - if: steps.tok.outputs.ok == '1' && steps.db.outputs.turso != '1'
         run: ./node_modules/.bin/wrangler d1 execute csm-sync --remote --file schema.sql
       - if: steps.tok.outputs.ok == '1'
         run: ./node_modules/.bin/wrangler deploy
