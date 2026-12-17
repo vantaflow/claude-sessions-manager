@@ -82,6 +82,14 @@ Chaque agent de revue est lancé **à neuf**, avec seulement : les chemins des d
 
 En plus des agents de la méthode, la barrière et les audits lisent une liste de **capacités supplémentaires**, **vide en P0**. Sa source future est CSM (extensions déclarées), pas le texte de ce skill : cette section ne fait que réserver la place. Champs : `id`, `kind`, `phase` (`story` | `chantier`), `déclencheur`, `agent`, `sortie`. `realiser` et `auditer` lancent celles dont la phase correspond et dont le déclencheur s'applique, à neuf comme les autres ; préfixe des constats = `id`. Liste vide → rien ; prérequis manquant → limitation notée, **jamais bloquant**.
 
+## Détecter avant d'utiliser
+
+Aucun outil n'est supposé : chaque étape choisit ses commandes dans la section **Environnement** de `etat-des-lieux.md` (écrite par cadrer) ; un outil manquant est noté « absent » comme limitation, l'étape continue sans échouer. Environnement est un **cache** : cœurs et RAM libre sont relus (commande triviale) au moment de lancer des agents ; section absente → la calculer d'abord.
+
+## Analyse réutilisée
+
+Étapes et agents **lisent** `etat-des-lieux.md` (cartographie, zones à risque, Environnement) au lieu de réexplorer le dépôt. Recalcul seulement si l'empreinte a changé (commit et sha256 des fichiers de configuration de l'en-tête), et seulement la section touchée.
+
 ## Changement en cours de route
 
 Une découverte qui change le périmètre → retour à `/chantier:cadrer` (nouvelle `H-n`), seules les stories touchées redécoupées, ligne « repris » au journal.
