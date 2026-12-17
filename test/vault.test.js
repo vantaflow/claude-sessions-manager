@@ -141,7 +141,7 @@ test('coffre : valeurs relues après un premier échec au démarrage (PowerShell
 // à la demande, et la couper ne retire que sa ligne (le coffre et les autres consignes restent identiques)
 test('contexte des sessions : Chantier disponible à la demande, jamais proposé d’office ; coupé, seule sa ligne disparaît', () => {
   const OLD = '- Développement : méthode Chantier disponible (`/chantier <besoin>` pour démarrer ou reprendre) : cadrer, concevoir, découper, réaliser (barrière après chaque story), auditer (agents indépendants), corriger, vérifier, livrer, documents dans `docs/chantiers/<nom>/`. Pour un développement de plus de quelques lignes, propose-la à l\'utilisateur ; les étapes se lancent aussi par `/chantier:<étape>`.';
-  const INCITE = /propose-la|plus de quelques lignes|propose(-la)? à l'utilisateur/;
+  const INCITE = /propose-la|plus de quelques lignes|propose à l'utilisateur/;
   let st = {};
   const ctx = { route() { }, json() { }, readBody() { }, getSettings: () => ({ ...st }), PORT: 7890 };
   require('../lib/csmcontext')(ctx);
