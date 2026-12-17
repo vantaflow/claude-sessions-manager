@@ -25,12 +25,17 @@ Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpo
 
 ## 3. Écrire `etat-des-lieux.md`
 
+**En-tête** : commit analysé et **empreinte (sha256)** des fichiers de configuration (lockfiles, manifestes, csproj…) ; les étapes suivantes lisent ce fichier au lieu de réexplorer (skill `methode`).
+
+**Environnement** (projet existant ou création) : OS, architecture, cœurs, RAM libre, runtimes et versions, gestionnaires de paquets, outils build / test / lint / Sonar / mutation / E2E, navigateurs, bases locales ; Docker seulement s'il est présent. Obtenu par **commandes de détection** (`command -v`, `--version`…), citées : présence et version seulement, **aucune valeur de variable, de secret ni de chaîne de connexion** (jamais `env`, `set`, `printenv`) ; **aucune installation**. Un outil manquant s'écrit « absent » (limitation).
+
 **Projet existant** :
 1. **Barrière de départ** : trouver et lancer les commandes du projet (compilation, lint, tests, analyse statique, Sonar si disponible) ; coller les commandes et leurs sorties. Ce qui échoue **déjà** est noté comme dette de départ : il ne sera ni imputé au chantier ni bloquant pour lui, sauf s'il est dans le périmètre.
 2. **Cartographie** des zones touchées : fichiers, modules, appelants, contrats (API, schéma de base, formats de fichiers), avec `fichier:ligne`.
 3. **Zones à risque** : code sans tests, données de production, migrations, sécurité, montants (le chantier sera alors **sensible**).
 4. **Tests de caractérisation** à écrire si une zone touchée n'a pas de tests (comportement actuel figé avant de le changer) : deviennent les premières tâches de la story concernée.
 5. **Outil de mutation** disponible pour le langage (Stryker, mutmut, PIT) ou « aucun ».
+6. **Capacités supplémentaires** (skill `methode`) : applicables, prérequis manquants, ou « aucune ».
 
 **Mode création** (pas de dépôt, ou dépôt vide) :
 1. Contraintes connues (plateforme, hébergement, préférences de l'utilisateur dans sa mémoire).
@@ -41,8 +46,9 @@ Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpo
 
 - **Aucune question** à l'utilisateur : deux lectures possibles → en choisir une, la signaler dans « À valider en priorité », continuer.
 - Partir de ce qui existe ; suivre les préférences connues de l'utilisateur (mémoire).
+- Chantier repris sans section Environnement (ancien `etat-des-lieux.md`) : la calculer avant de continuer.
 - Un changement de périmètre en cours de chantier revient ici : `brief.md` mis à jour (nouvelle `H-n`), « repris » au journal.
 
 ## Fin
 
-Ligne au journal (`cadrer | fait | … | brief.md, etat-des-lieux.md (sortie de la barrière de départ)`), puis enchaîner sur `/chantier:concevoir`.
+Ligne au journal (`cadrer | fait | … | brief.md, etat-des-lieux.md (sortie de la barrière de départ) · durée : <n> min · contexte : <f> fichiers / <l> lignes`), puis enchaîner sur `/chantier:concevoir`.
