@@ -16,7 +16,7 @@ Obligatoire avant la livraison, même si des audits de story ont déjà eu lieu.
 ## 2. Lancer les audits — indépendants, par vagues
 
 L'ordre de la méthode (relecture adversariale, mutation, sécurité, simplification, architecture) est celui de la lecture du registre ; comme aucun audit ne modifie le code ni ne lit le rapport d'un autre, ils peuvent tourner en même temps, **par vagues** (orchestration sobre, skill `methode`) :
-- au plus `min(cœurs / 2, 4)` agents par vague (au moins 1), cœurs relus au lancement ;
+- au plus `min(cœurs / 2, 4)` agents par vague (arrondi inférieur, au moins 1), cœurs relus au lancement ;
 - `mutation` dans sa propre vague, jamais en même temps qu'un autre travail lourd (E2E, suite complète, build) ;
 - agent dont le déclencheur ne s'applique pas (ex. `transactions` sans montant) : non lancé, noté au journal ;
 - délai par agent ; dépassement ou annulation → arrêt propre, relance depuis le journal ; nettoyage (worktree jetable de la mutation, serveurs, ports) vérifié et noté au journal.

@@ -5,7 +5,7 @@ description: "Règles communes de la méthode Chantier de CSM (documents, journa
 
 # Méthode Chantier — règles communes
 
-Chantier réunit les **rôles et documents de BMAD** (epics, stories, critères d'acceptation), la **discipline de Superpowers** et les **outils de CSM**. Aucune estimation (ni points, ni durée) : c'est l'IA qui réalise.
+Chantier réunit les **rôles et documents de BMAD** (epics, stories, critères d'acceptation), la **discipline de Superpowers** et les **outils de CSM**. Aucune estimation (ni points, ni durée estimée ; la durée réelle se mesure au journal) : c'est l'IA qui réalise.
 
 `/chantier:cadrer` → `/chantier:concevoir` → `/chantier:decouper` → `/chantier:realiser` (**une story à la fois** : plan → développement → barrière → audits de story sensible) → `/chantier:auditer` → `/chantier:corriger` → `/chantier:verifier` → `/chantier:livrer`. `/chantier` démarre ou reprend.
 
@@ -60,7 +60,7 @@ Commence par `format: 2`, puis : `| date | étape | état | fait / décidé | pr
 - état ∈ en cours, fait, suspendu, repris, annulé ;
 - **preuve** : une commande et sa sortie, un commit, un fichier de `preuves/` — jamais « ça marche » ;
 - **un seul auteur** : la session principale, en ajout seulement ;
-- **mesure du coût** (pas une estimation) : la preuve de la ligne de fin d'étape se termine par `durée : <n> min · contexte : <f> fichiers / <l> lignes`, ou `contexte : —` sans agent ; contexte = somme, sur les agents lancés pendant l'étape (relances comprises), des fichiers transmis et de leurs lignes (`wc -l`) ; la session principale ne compte pas. La ligne « en cours » donne l'heure de début. Le format reste 2.
+- **mesure du coût** (pas une estimation) : la preuve de la ligne de fin d'étape se termine par `durée : <n> min · contexte : <f> fichiers / <l> lignes`, ou `contexte : —` sans agent ; contexte = somme, sur les agents lancés pendant l'étape (relances comprises), des fichiers transmis et de leurs lignes (`wc -l`) ; la session principale ne compte pas. Durée = temps de travail effectif depuis la ligne « en cours » (suspension, veille et pause exclues) ; lignes comptées avec la commande disponible (ex. `wc -l`, sinon l'outil de lecture), noté. Le format reste 2 ; un journal `format: 1` garde ses colonnes : la mesure va dans sa colonne preuve, format inchangé.
 
 ## Portes automatiques — l'utilisateur n'est pas sollicité
 
@@ -77,7 +77,7 @@ Publication sans attendre l'utilisateur seulement pour un chantier qu'il a lanc�
 
 ## Indépendance des relectures
 
-Chaque agent de revue est lancé **à neuf**, avec seulement : les chemins des documents (stories, conception), la plage git du diff et le dossier du dépôt. Jamais la conversation, jamais le rapport d'un autre agent, jamais une conclusion attendue (« vérifie que X est bon »).
+Chaque agent de revue est lancé **à neuf**, avec seulement les chemins utiles (Orchestration sobre) : le dossier du dépôt, la plage git du diff, les fichiers touchés, `brief.md`, `conception.md` et les stories concernées. Jamais la conversation, jamais le rapport d'un autre agent, jamais une conclusion attendue (« vérifie que X est bon »).
 
 ## Capacités supplémentaires
 
@@ -89,11 +89,11 @@ Aucun outil n'est supposé : chaque étape choisit ses commandes dans la section
 
 ## Analyse réutilisée
 
-Étapes et agents **lisent** `etat-des-lieux.md` (cartographie, zones à risque, Environnement) au lieu de réexplorer le dépôt. Recalcul seulement si l'empreinte a changé (commit et sha256 des fichiers de configuration de l'en-tête), et seulement la section touchée.
+Étapes et agents **lisent** `etat-des-lieux.md` (cartographie, zones à risque, Environnement) au lieu de réexplorer le dépôt. Environnement : recalculé seulement si l'empreinte a changé (sha256 des fichiers de configuration de l'en-tête). Cartographie et zones à risque : complétées à chaque story pour les fichiers qu'elle touche (plan du planificateur), jamais réexplorées en entier.
 
 ## Orchestration sobre
 
-- Parallélisme : au plus `min(cœurs / 2, 4)` agents à la fois, au moins 1 (cœurs relus au lancement). Le travail lourd = mutation, E2E, suite de tests complète, build complet ; mutation et E2E jamais en même temps qu'un autre travail lourd.
+- Parallélisme : au plus `min(cœurs / 2, 4)` agents à la fois, arrondi à l'entier inférieur, au moins 1 (cœurs relus au lancement) ; la borne vaut pour ce chantier : d'autres sessions actives sur la machine ne sont pas coordonnées en P0 (limitation). Le travail lourd = mutation, E2E, suite de tests complète, build complet ; mutation et E2E jamais en même temps qu'un autre travail lourd.
 - Un agent n'est lancé que si son déclencheur s'applique (ex. `transactions` sans montant) ; sinon « non lancé », noté au journal. Il reçoit seulement les **chemins utiles** : plage du diff, fichiers touchés, stories concernées.
 - Un délai par agent et par commande ; dépassement ou annulation → arrêt propre (processus ciblé, jamais par nom), l'étape reprend depuis le journal. Nettoyage garanti (worktrees jetables, serveurs, ports), noté au journal. Détail : `realiser`, `auditer`.
 

@@ -10,7 +10,7 @@ Discipline : verification-before-completion de Superpowers. On ne fait **pas con
 ## 1. Vérification indépendante
 
 Lancer l'agent `verificateur` en mode **vérification finale**, à neuf, avec seulement : le dossier du dépôt, la plage du diff du chantier et le dossier du chantier. Il :
-1. **Relance** la barrière build et qualité et la **suite de tests complète** (pas seulement les tests touchés), commandes choisies dans la section Environnement de `etat-des-lieux.md` (outil absent → limitation), et compare aux preuves enregistrées ;
+1. **Relance** la barrière build et qualité et la **suite de tests complète** (pas seulement les tests touchés) : les commandes de la section « Barrière » de `conception.md`, outils vérifiés présents dans la section Environnement de `etat-des-lieux.md` (absent → limitation), et compare aux preuves enregistrées ;
 2. vérifie que chaque story est faite et que **chaque critère d'acceptation** est prouvé par un test ou une commande qu'il cite ;
 3. vérifie que les fichiers de `preuves/` et `rapports/` **existent** et correspondent à ce que le journal annonce ;
 4. pour chaque constat de `constats.md` : statut clos et justifié ; un « corrigé » est réellement corrigé dans le code au commit cité ;
@@ -33,4 +33,4 @@ Les constats `VER` entrent au registre et passent par `/chantier:corriger`, puis
 
 ## Fin
 
-Ligne au journal (`verifier | fait | CONFORME | rapport-final.md, preuves/final/`). Sans « CONFORME », l'étape n'est pas « fait ». Puis `/chantier:livrer`.
+Ligne au journal (`verifier | fait | CONFORME | rapport-final.md, preuves/final/ · durée : <n> min · contexte : <f> fichiers / <l> lignes`). Sans « CONFORME », l'étape n'est pas « fait ». Puis `/chantier:livrer`.

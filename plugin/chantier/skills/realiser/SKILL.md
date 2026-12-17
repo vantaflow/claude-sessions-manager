@@ -40,6 +40,7 @@ C'est **toujours la session principale** qui lance la barrière et enregistre se
 Si la story est marquée **sensible**, ou si son diff touche authentification, droits, entrées externes, secrets, montants, paiements ou soldes :
 - lancer à neuf, sur le diff de la story (`<commit de départ>..HEAD`), `securite` **toujours**, et `transactions` dès que la story ou son diff touche des montants (l'agent transactions n'a rien à vérifier sans eux) ;
 - enregistrer leur sortie brute dans `rapports/securite-S-nn.md` / `rapports/transactions-S-nn.md` ;
+- capacités supplémentaires (skill `methode`) de phase `story` dont le déclencheur s'applique au diff : lancées aussi, rapport `rapports/<id>-S-nn.md` ;
 - tout constat **haute** se vérifie dans le code et se corrige avant la story suivante (puis barrière relancée) ; les autres attendent l'étape corriger. Tous rejoindront le registre à l'agrégation.
 
 ## Fin de la story

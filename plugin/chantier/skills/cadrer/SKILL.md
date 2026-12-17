@@ -51,4 +51,4 @@ Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpo
 
 ## Fin
 
-Ligne au journal (`cadrer | fait | … | brief.md, etat-des-lieux.md (sortie de la barrière de départ)`), puis enchaîner sur `/chantier:concevoir`.
+Ligne au journal (`cadrer | fait | … | brief.md, etat-des-lieux.md (sortie de la barrière de départ) · durée : <n> min · contexte : <f> fichiers / <l> lignes`), puis enchaîner sur `/chantier:concevoir`.

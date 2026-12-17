@@ -4302,7 +4302,7 @@ test('Chantier : plugin chargé dans chaque session (réglage actif), absent ré
 // MCP, plugin csm), réglages, contexte (coffre, mémoire, outils), worktrees ; seule Chantier disparaît.
 test('Chantier coupé : matrice de non-régression (extensions, lancement, MCP, modèle, réglages, contexte, worktree)', async () => {
   const CH = path.join(ROOT, 'plugin', 'chantier'), CSM = path.join(ROOT, 'plugin', 'csm');
-  const INCITE = /propose-la|plus de quelques lignes|propose(-la)? à l'utilisateur/;
+  const INCITE = /propose-la|plus de quelques lignes|propose à l'utilisateur/;
   const argsAt = async id => {
     const a = await idle(id), cwd = a.worktree?.path || a.cwd;
     const f = [fs.realpathSync(cwd), cwd].map(w => path.join(HOME, '.claude', 'projects', w.replace(/[^a-zA-Z0-9]/g, '-'), `${a.claudeSessionId}.args.json`)).find(x => fs.existsSync(x));
