@@ -2364,6 +2364,32 @@ test('synchro : dossier partagé « CSM Partage » — fichier créé sur une ma
   }
 });
 
+test('synchro : dossier partagé — un fichier introuvable sur le serveur (404) n’empêche pas de recevoir les autres', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'q'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer();
+  const dirA = path.join(HOME, 'CSM Partage'), dirB = path.join(TMP, 'home-b', 'CSM Partage');
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-404' });
+    fs.mkdirSync(dirA, { recursive: true });
+    fs.writeFileSync(path.join(dirA, 'a-perdu.txt'), 'perdu');
+    fs.writeFileSync(path.join(dirA, 'b-garde.txt'), 'gardé');
+    const T = fake.tx(KEY);
+    const fsUids = () => [...T.meta.keys()].filter(u => u.startsWith('fs-'));
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return fsUids().length >= 2; }, 20000, 'deux fichiers envoyés');
+    // le premier listé perd son morceau (remplacé ou retiré pendant la lecture) : le serveur répond 404
+    const lost = fsUids()[0];
+    for (const k of [...T.chunks.keys()]) if (k.startsWith(lost + '/')) T.chunks.delete(k);
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-404' });
+    await waitFor(async () => { await B.call('POST', '/api/sync/now'); return fs.existsSync(path.join(dirB, 'a-perdu.txt')) || fs.existsSync(path.join(dirB, 'b-garde.txt')); }, 20000, 'l’autre fichier reçu malgré le 404');
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' });
+    await B.stop(); fake.srv.close();
+    fs.rmSync(dirA, { recursive: true, force: true });
+  }
+});
+
 test('synchro : la copie d’une session ouverte, toujours active et partagée ailleurs le montre (ouverte sur, jamais en veille, partagée)', async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 's'.repeat(32);
