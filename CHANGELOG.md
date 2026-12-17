@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.122.2] — 2026-12-17
+### Corrigé
+- Synchro : l'état est mis à jour dans les Réglages et la barre latérale à chaque étape d'un tour (il ne changeait qu'à la fin d'un long tour de rattrapage, ou en rouvrant les Réglages).
+- Synchro : une conversation remplacée par l'autre machine pendant sa lecture (404, fréquent quand deux machines renvoient les mêmes sessions) est relue au tour suivant, sans message d'erreur ni attente.
+
 ## [3.122.1] — 2026-12-17
 ### Corrigé
 - Publication : la 3.121.1 et la 3.122.0 n'ont pas été publiées (un test de la recherche Ctrl+F prenait sous Windows le signal « focus perdu » du terminal pour une saisie). Cette version les contient : synchro fluide et fichiers introuvables sans blocage.
