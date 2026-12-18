@@ -1709,7 +1709,7 @@ function restartSession(s) {
       try { await Promise.race([ctx.prepareResume(s), new Promise(r => { const t = setTimeout(r, PREPARE_MAX_MS); t.unref?.(); })]); }
       catch (e) { console.error('relance : préparation', e); }
     }
-    delete s.applyOnIdle;
+    delete s.applyOnIdle; delete s.argsChanged;
     killSession(s);
     s.buf += '\x1b[2J\x1b[H';
     broadcast({ t: 'clear', id: s.id });
@@ -1817,11 +1817,12 @@ on('removed', s => { nameSeen.delete(s.id); restarting.delete(s.id); if (s.claud
 }
 // relance différée de 800 ms : un message arrivé entre-temps a déjà relancé un tour, que la relance couperait (message
 // perdu) ; la session est alors relancée à la fin de ce tour-là
+const pendingRelaunch = s => (s.applyOnIdle && s.settingsFile !== settingsFor(s)) || s.argsChanged;
 on('idle', s => {
-  if (!s.applyOnIdle || s.settingsFile === settingsFor(s)) { delete s.applyOnIdle; return; }
+  if (!pendingRelaunch(s)) { delete s.applyOnIdle; return; }
   const idleAt = Date.now();
   setTimeout(() => {
-    if (!s.applyOnIdle || !s.pty || s.settingsFile === settingsFor(s)) return;
+    if (!s.pty || !pendingRelaunch(s)) return;
     // un tour vient de commencer, ou un message a été tapé ou envoyé depuis (Claude ne l'a pas encore signalé) : repris au prochain « idle »
     if (s.status === 'working' || s.status === 'attention' || s.status === 'starting' || Math.max(s.inputAt || 0, s.promptAt || 0) >= idleAt) return; // promptAt : file d'attente, envoi groupé (lib/queue.js)
     restartSession(s).catch(() => { });
@@ -1836,6 +1837,13 @@ const ctx = {
 // dans sa conversation à la fin de son prochain tour
 ctx.appendNote = (s, text) => appendOut(s, `\r\n\x1b[90m${text}\x1b[0m\r\n`);
 ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle = true; };
+// modèle, mode ou effort changé sur une autre machine (lib/sync.js) : Claude Code ne les lit qu'au lancement. Session
+// ouverte ici : relancée dans sa conversation, tout de suite au repos, sinon à la fin de son tour
+ctx.relaunchForArgs = s => {
+  if (!s.pty || s.lock) return;
+  if (s.status === 'working' || s.status === 'attention' || s.status === 'starting') { s.argsChanged = true; return; }
+  restartSession(s).catch(e => console.error('relance (modèle changé ailleurs)', s.name, e.message));
+};
 // session lancée avec d'autres réglages que ceux qu'elle doit avoir maintenant (ex. garde-fous de collaboration, lib/salons.js)
 ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)

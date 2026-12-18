@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.123.0] — 2026-12-18
+### Ajouté
+- Une session qui a besoin d'une autre la relance même arrêtée (outil `reveiller`) : elle reprend sa conversation et reçoit le message. La pause et le verrou restent réservés à l'utilisateur ; une copie ouverte sur une autre machine n'est jamais relancée ici.
+- Modèle, mode ou effort changé sur une autre machine : la session ouverte ici est relancée dans sa conversation avec le nouveau réglage (tout de suite au repos, sinon à la fin de son tour), au lieu de le garder jusqu'à la prochaine reprise.
+
 ## [3.122.2] — 2026-12-17
 ### Corrigé
 - Synchro : l'état est mis à jour dans les Réglages et la barre latérale à chaque étape d'un tour (il ne changeait qu'à la fin d'un long tour de rattrapage, ou en rouvrant les Réglages).
