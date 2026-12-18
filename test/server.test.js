@@ -1504,6 +1504,36 @@ test('synchro : connexion temps réel au serveur, synchro dès qu’une autre ma
   }
 });
 
+test('synchro : modèle changé sur l’autre machine → la session ouverte ici est relancée avec le nouveau modèle', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm'.repeat(32), UID = 'modele-sync-1';
+  const fake = await fakeSyncServer([KEY]);
+  const pids = id => { let n = []; try { n = fs.readdirSync(path.join(HOME, '.fake-pids')); } catch { } return n.filter(f => f.startsWith(id + '-')).map(f => Number(f.split('-')[1])).filter(p => { try { process.kill(p, 0); return true; } catch { return false; } }); };
+  let S;
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-modele' });
+    const t1 = Date.now();
+    fake.put(KEY, { uid: UID, updatedAt: t1, origin: 'pc', data: sealed(KEY, UID, t1, { name: 'modele-ailleurs', cwd: '{home}', args: '--model sonnet' }) });
+    S = await waitFor(async () => { await api('POST', '/api/sync/now'); return (await api('GET', '/api/sessions')).find(s => s.name === 'modele-ailleurs'); }, 15000, 'session reçue');
+    await api('POST', `/api/sessions/${S.id}/restart`);
+    await idle(S.id);
+    const before = pids(S.id);
+    assert.equal(before.length, 1, 'ouverte ici');
+    // l'autre machine passe la session sur un autre modèle
+    const t2 = Date.now() + 1000;
+    fake.put(KEY, { uid: UID, updatedAt: t2, origin: 'pc', data: sealed(KEY, UID, t2, { name: 'modele-ailleurs', cwd: '{home}', args: '--model opus' }) });
+    await api('POST', '/api/sync/now');
+    assert.equal((await session(S.id)).args, '--model opus');
+    const after = await waitFor(() => { const p = pids(S.id); return p.length === 1 && p[0] !== before[0] ? p : null; }, 20000, 'relancée avec le nouveau modèle');
+    assert.notEqual(after[0], before[0]);
+    await idle(S.id);
+  } finally {
+    if (S) await api('DELETE', `/api/sessions/${S.id}`);
+    await api('PUT', '/api/settings', { syncCode: '' });
+    fake.srv.close();
+  }
+});
+
 test('synchro : désactivée par défaut, isolée par code', async () => {
   const st = await api('GET', '/api/sync');
   assert.equal(st.enabled, false, 'aucune synchro sans code');
@@ -5186,6 +5216,40 @@ test('sessions entre elles : une session voit les autres et réveille une sessio
     assert.equal((await req('GET', '/api/sessions', undefined, { headers: { 'X-CSM-Token': hook } })).status, 401);
   } finally {
     try { mcp?.kill(); } catch { }
+    c.ws.close();
+    for (const x of [A, B]) await api('DELETE', `/api/sessions/${x.id}`);
+  }
+});
+
+test('sessions entre elles : une session arrêtée est relancée par une autre qui en a besoin ; pause et verrou restent à l’utilisateur', async () => {
+  const c = await wsClient();
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'appelante' });
+  const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'revue-arretee' });
+  try {
+    c.ws.send(JSON.stringify({ t: 'shown', ids: [A.id] }));
+    await idle(A.id); await idle(B.id);
+    c.input(B.id, 'premier-tour\r'); // conversation non vide : reprise possible
+    await waitFor(() => (c.out[B.id] || '').includes('echo: premier-tour'), 15000, 'conversation commencée');
+    await idle(B.id);
+    await api('POST', `/api/sessions/${B.id}/kill`);
+    await waitFor(async () => !(await session(B.id)).alive, 15000, 'session arrêtée');
+    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    const wake = (body) => req('POST', '/api/peers/wake', body, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': A.id } });
+    const r = await wake({ session: 'revue-arretee', message: 'revois-la-pr-773' });
+    assert.equal(r.status, 200, r.text);
+    assert.match(r.body.text, /était arrêtée : elle reprend sa conversation/);
+    await waitFor(() => (c.out[B.id] || '').includes('revois-la-pr-773'), 20000, 'message reçu après la relance');
+    assert.ok((await session(B.id)).alive, 'relancée');
+    assert.match(c.out[B.id], /Message de la session « appelante » \(via CSM\)/);
+    // en pause : seul l'utilisateur la reprend
+    await idle(B.id);
+    await api('POST', `/api/sessions/${B.id}/pause`);
+    await waitFor(async () => !(await session(B.id)).alive, 15000, 'mise en pause');
+    const p = await wake({ session: 'revue-arretee', message: 'refuse' });
+    assert.equal(p.status, 409);
+    assert.match(p.body.error, /en pause : seul l'utilisateur peut la reprendre/);
+    assert.ok(!(await session(B.id)).alive, 'pas relancée');
+  } finally {
     c.ws.close();
     for (const x of [A, B]) await api('DELETE', `/api/sessions/${x.id}`);
   }
