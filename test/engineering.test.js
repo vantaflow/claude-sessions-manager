@@ -523,6 +523,8 @@ test('S-02 mcp : mcpNames (.claude.json racine et projet, .mcp.json du dossier, 
       projects: { [root]: { mcpServers: { 'du-depot': {} } }, [other]: { mcpServers: { ailleurs: {} } } },
     }));
     fs.writeFileSync(path.join(sub, '.mcp.json'), JSON.stringify({ mcpServers: { 'du-dossier': {} } }));
+    fs.mkdirSync(path.join(sub, '.claude'));
+    fs.writeFileSync(path.join(sub, '.claude', 'settings.local.json'), JSON.stringify({ enabledMcpjsonServers: ['du-dossier'] }));
     installPlugin(conf, 'exemple-metier', { mcp: { mcpServers: { 'serveur-plugin': {} } }, manifestMcp: { 'serveur-manifeste': {} } });
     installPlugin(conf, 'direct', { mcp: { 'forme-directe': { command: 'y' } } });
     installPlugin(conf, 'eteint', { mcp: { mcpServers: { 'serveur-eteint': {} } } });
@@ -668,4 +670,123 @@ test('S-02 capacités : 30 capacités × 20 motifs pathologiques × 200 fichiers
   assert.equal(r.capabilities.length, 30);
   assert.ok(r.capabilities.every(c => !c.applicable));
   assert.ok(ms < 2000, `${ms} ms`);
+}));
+
+// ================================================================ S-02 : corrections de la revue de sécurité
+const IS_WIN = process.platform === 'win32';
+const { execFileSync } = require('node:child_process');
+const mkfifo = f => execFileSync('mkfifo', [f]);
+
+test('SEC-1 lecteur borné : fichier ordinaire seulement, taille bornée, liens refusés sur demande, jamais bloquant', { skip: IS_WIN }, () => {
+  const { readSmall, readBounded } = require('../lib/safefile');
+  const d = tmp('csm-safe-');
+  try {
+    fs.writeFileSync(path.join(d, 'ok.json'), '{"a":1}');
+    fs.symlinkSync(path.join(d, 'ok.json'), path.join(d, 'lien.json'));
+    fs.symlinkSync('/dev/zero', path.join(d, 'zero.json'));
+    mkfifo(path.join(d, 'fifo.json'));
+    fs.writeFileSync(path.join(d, 'gros.json'), 'x'.repeat(300 * 1024));
+    const t0 = Date.now();
+    assert.equal(readSmall(path.join(d, 'ok.json')), '{"a":1}');
+    assert.equal(readSmall(path.join(d, 'lien.json')), '{"a":1}', 'par défaut : lien vers un fichier ordinaire suivi (comportement de detect)');
+    assert.equal(readSmall(path.join(d, 'lien.json'), 1e6, { follow: false }), '', 'liens refusés sur demande');
+    for (const f of ['zero.json', 'fifo.json']) for (const follow of [true, false]) assert.equal(readSmall(path.join(d, f), 256 * 1024, { follow }), '', f);
+    assert.equal(readSmall(path.join(d, 'gros.json'), 256 * 1024), '');
+    assert.equal(readSmall(path.join(d, 'absent.json')), '');
+    assert.ok(Date.now() - t0 < 1000);
+    assert.deepEqual(readBounded(path.join(d, 'absent.json'), 10), { absent: true });
+    assert.deepEqual(readBounded(path.join(d, 'gros.json'), 10), { refused: true });
+    assert.deepEqual(readBounded(path.join(d, 'lien.json'), 100, { follow: false }), { refused: true });
+    assert.deepEqual(readBounded(path.join(d, 'ok.json'), 100, { follow: false }), { text: '{"a":1}' });
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('SEC-1 : .mcp.json, réglages et agents du dossier piégés (/dev/zero, FIFO, 300 Kio) ignorés en moins d’1 s, limitation sans chemin', { skip: IS_WIN }, isolated(async ({ conf, data }) => {
+  const { mcpNames, capabilities } = require('../lib/engineering');
+  const { listAgents, plugins } = require('../lib/skills');
+  for (const kind of ['zero', 'fifo', 'gros']) {
+    const dir = tmp('csm-sec1-');
+    try {
+      const trap = f => {
+        if (kind === 'zero') fs.symlinkSync('/dev/zero', f);
+        else if (kind === 'fifo') mkfifo(f);
+        else fs.writeFileSync(f, ' '.repeat(300 * 1024));
+      };
+      fs.mkdirSync(path.join(dir, '.claude', 'agents'), { recursive: true });
+      trap(path.join(dir, '.mcp.json'));
+      trap(path.join(dir, '.claude', 'settings.json'));
+      trap(path.join(dir, '.claude', 'settings.local.json'));
+      trap(path.join(dir, '.claude', 'agents', 'piege.md'));
+      const t0 = Date.now();
+      const r = mcpNames(dir, {});
+      assert.equal(r.names.size, 0, kind);
+      assert.ok(r.limitations.length >= 1, kind);
+      assert.ok(!JSON.stringify(r.limitations).includes(dir), 'limitation sans chemin');
+      plugins(dir);
+      listAgents(dir, {});
+      extCtx(data);
+      fs.writeFileSync(path.join(data, 'extensions', 'x.csm.json'), JSON.stringify({ csm: 1, id: 'xx', engineering: { capabilities: [cap({ agent: 'piege', requires: { mcp: ['m'] } })] } }));
+      const c = await capabilities(extCtx(data), { cwd: dir, phase: 'story' });
+      assert.deepEqual(c.capabilities[0].manquants, [{ type: 'mcp', nom: 'm' }, { type: 'agent', nom: 'piege' }]);
+      assert.ok(!JSON.stringify(c).includes(dir));
+      assert.ok(Date.now() - t0 < 1000, `${kind} : ${Date.now() - t0} ms`);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+  void conf;
+}));
+
+test('statut : un serveur du .mcp.json du dossier ne compte que s’il est approuvé', isolated(({ conf }) => {
+  const { mcpNames } = require('../lib/engineering');
+  const dir = tmp('csm-approb-');
+  try {
+    fs.writeFileSync(path.join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { un: {}, deux: {}, trois: {} } }));
+    const cfg = o => fs.writeFileSync(path.join(conf, '.claude.json'), JSON.stringify(o));
+    const names = () => [...mcpNames(dir, {}).names].sort();
+    assert.deepEqual(names(), [], 'non approuvé : ignoré');
+    cfg({ projects: { [dir]: { enabledMcpjsonServers: ['deux'] } } });
+    assert.deepEqual(names(), ['deux'], 'approuvé dans .claude.json (projet)');
+    cfg({ projects: { [dir]: { enableAllProjectMcpServers: true } } });
+    assert.deepEqual(names(), ['deux', 'trois', 'un'], 'tous approuvés');
+    cfg({ projects: { [dir]: { enableAllProjectMcpServers: 'oui' } } });
+    assert.deepEqual(names(), [], 'booléen vrai seulement');
+    cfg({ projects: { '/ailleurs': { enableAllProjectMcpServers: true } } });
+    assert.deepEqual(names(), [], 'approbation d’un autre projet');
+    fs.mkdirSync(path.join(dir, '.claude'));
+    fs.writeFileSync(path.join(dir, '.claude', 'settings.json'), JSON.stringify({ enabledMcpjsonServers: ['un'] }));
+    assert.deepEqual(names(), ['un'], 'approuvé dans les réglages du dossier');
+    fs.writeFileSync(path.join(dir, '.claude', 'settings.local.json'), JSON.stringify({ enableAllProjectMcpServers: true }));
+    assert.deepEqual(names(), ['deux', 'trois', 'un']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}));
+
+test('SEC-2 : globs compilés une fois, budget de 100 000 comparaisons fichier × motif par appel, limitation au-delà', isolated(async ({ data }) => {
+  const { capabilities, globCacheSize } = require('../lib/engineering');
+  const glob = require('../lib/glob');
+  extCtx(data);
+  const globs = Array.from({ length: 20 }, (_, i) => `x${i}/**`);
+  const caps = [cap({ id: 'tot', agent: 'securite', when: { files: ['src/0.js'] } }),
+    ...Array.from({ length: 28 }, (_, i) => cap({ id: 'c-' + i, agent: 'securite', when: { files: globs } })),
+    cap({ id: 'tard', agent: 'securite', when: { files: ['src/199.js'] } })];
+  fs.writeFileSync(path.join(data, 'extensions', 'lourde.csm.json'), JSON.stringify({ csm: 1, id: 'lourde', engineering: { capabilities: caps } }));
+  const ctx = extCtx(data);
+  const files = Array.from({ length: 200 }, (_, i) => `src/${i}.js`);
+  const orig = glob.compileGlob;
+  let compiled = 0;
+  glob.compileGlob = p => { compiled++; return orig(p); };
+  try {
+    const r = await capabilities(ctx, { phase: 'story', files });
+    const by = id => r.capabilities.find(c => c.id === id);
+    assert.equal(by('tot').applicable, true, 'avant le budget');
+    assert.equal(by('tard').applicable, false, 'budget dépassé : non applicable par fichiers');
+    assert.ok(r.limitations.some(l => /budget de comparaison des fichiers dépassé/.test(l.reason)));
+    assert.equal(r.limitations.filter(l => /budget/.test(l.reason)).length, 1);
+    const first = compiled;
+    await capabilities(ctx, { phase: 'story', files });
+    assert.equal(compiled, first, 'second appel : aucun motif recompilé');
+    assert.ok(globCacheSize() <= 2000);
+    // sous le budget : aucune limitation
+    const s = await capabilities(ctx, { phase: 'story', files: files.slice(0, 10) });
+    assert.ok(!s.limitations.some(l => /budget/.test(l.reason)));
+    assert.equal(s.capabilities.find(c => c.id === 'tot').applicable, true);
+  } finally { glob.compileGlob = orig; }
 }));
