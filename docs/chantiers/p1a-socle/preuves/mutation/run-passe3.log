@@ -1,0 +1,2987 @@
+[32m20:11:10 (55804) INFO ProjectReader[39m Found 3 of 339 file(s) to be mutated.
+[32m20:11:10 (55804) INFO Instrumenter[39m Instrumented 3 source file(s) with 1832 mutant(s)
+[32m20:11:11 (55804) INFO ConcurrencyTokenProvider[39m Creating 7 test runner process(es).
+[32m20:11:11 (55804) INFO DryRunExecutor[39m Starting initial test run (command test runner with "perTest" coverage analysis). This may take a while.
+[32m20:11:15 (55804) INFO DryRunExecutor[39m Initial test run succeeded. Ran 1 tests in 4 seconds (net 4532 ms, overhead 0 ms).
+Mutation testing 0% (elapsed: <1m, remaining: ~5h 5m) 1/1832 tested (1 survived, 0 timed out)
+Mutation testing 0% (elapsed: <1m, remaining: ~1h 16m) 8/1832 tested (5 survived, 0 timed out)
+Mutation testing 0% (elapsed: <1m, remaining: ~53m) 17/1832 tested (7 survived, 0 timed out)
+Mutation testing 1% (elapsed: <1m, remaining: ~48m) 25/1832 tested (7 survived, 0 timed out)
+Mutation testing 1% (elapsed: <1m, remaining: ~46m) 32/1832 tested (8 survived, 0 timed out)
+Mutation testing 2% (elapsed: ~1m, remaining: ~45m) 39/1832 tested (8 survived, 0 timed out)
+Mutation testing 2% (elapsed: ~1m, remaining: ~45m) 46/1832 tested (10 survived, 0 timed out)
+Mutation testing 2% (elapsed: ~1m, remaining: ~45m) 52/1832 tested (13 survived, 0 timed out)
+Mutation testing 3% (elapsed: ~1m, remaining: ~45m) 59/1832 tested (16 survived, 0 timed out)
+Mutation testing 3% (elapsed: ~1m, remaining: ~45m) 65/1832 tested (17 survived, 0 timed out)
+Mutation testing 3% (elapsed: ~1m, remaining: ~45m) 71/1832 tested (19 survived, 0 timed out)
+Mutation testing 4% (elapsed: ~2m, remaining: ~45m) 77/1832 tested (19 survived, 0 timed out)
+Mutation testing 4% (elapsed: ~2m, remaining: ~45m) 83/1832 tested (19 survived, 0 timed out)
+Mutation testing 4% (elapsed: ~2m, remaining: ~45m) 90/1832 tested (22 survived, 0 timed out)
+Mutation testing 5% (elapsed: ~2m, remaining: ~45m) 95/1832 tested (23 survived, 0 timed out)
+Mutation testing 5% (elapsed: ~2m, remaining: ~45m) 102/1832 tested (29 survived, 0 timed out)
+Mutation testing 5% (elapsed: ~2m, remaining: ~45m) 107/1832 tested (32 survived, 0 timed out)
+Mutation testing 6% (elapsed: ~3m, remaining: ~45m) 114/1832 tested (33 survived, 0 timed out)
+Mutation testing 6% (elapsed: ~3m, remaining: ~45m) 120/1832 tested (34 survived, 0 timed out)
+Mutation testing 6% (elapsed: ~3m, remaining: ~44m) 127/1832 tested (36 survived, 0 timed out)
+Mutation testing 7% (elapsed: ~3m, remaining: ~45m) 132/1832 tested (36 survived, 0 timed out)
+Mutation testing 7% (elapsed: ~3m, remaining: ~44m) 139/1832 tested (36 survived, 0 timed out)
+Mutation testing 7% (elapsed: ~3m, remaining: ~44m) 145/1832 tested (37 survived, 0 timed out)
+Mutation testing 8% (elapsed: ~4m, remaining: ~44m) 152/1832 tested (38 survived, 0 timed out)
+Mutation testing 8% (elapsed: ~4m, remaining: ~44m) 157/1832 tested (38 survived, 0 timed out)
+Mutation testing 9% (elapsed: ~4m, remaining: ~43m) 165/1832 tested (38 survived, 0 timed out)
+Mutation testing 9% (elapsed: ~4m, remaining: ~43m) 170/1832 tested (38 survived, 0 timed out)
+Mutation testing 9% (elapsed: ~4m, remaining: ~43m) 176/1832 tested (40 survived, 0 timed out)
+Mutation testing 9% (elapsed: ~4m, remaining: ~43m) 182/1832 tested (46 survived, 0 timed out)
+Mutation testing 10% (elapsed: ~5m, remaining: ~43m) 188/1832 tested (52 survived, 0 timed out)
+Mutation testing 10% (elapsed: ~5m, remaining: ~43m) 196/1832 tested (56 survived, 0 timed out)
+Mutation testing 11% (elapsed: ~5m, remaining: ~42m) 206/1832 tested (57 survived, 0 timed out)
+Mutation testing 11% (elapsed: ~5m, remaining: ~41m) 213/1832 tested (58 survived, 0 timed out)
+Mutation testing 12% (elapsed: ~5m, remaining: ~41m) 221/1832 tested (60 survived, 0 timed out)
+Mutation testing 12% (elapsed: ~5m, remaining: ~41m) 228/1832 tested (62 survived, 0 timed out)
+Mutation testing 12% (elapsed: ~6m, remaining: ~40m) 236/1832 tested (62 survived, 0 timed out)
+Mutation testing 13% (elapsed: ~6m, remaining: ~40m) 242/1832 tested (64 survived, 0 timed out)
+Mutation testing 13% (elapsed: ~6m, remaining: ~40m) 250/1832 tested (67 survived, 0 timed out)
+Mutation testing 13% (elapsed: ~6m, remaining: ~40m) 256/1832 tested (67 survived, 0 timed out)
+Mutation testing 14% (elapsed: ~6m, remaining: ~39m) 263/1832 tested (68 survived, 0 timed out)
+Mutation testing 14% (elapsed: ~6m, remaining: ~39m) 270/1832 tested (72 survived, 0 timed out)
+Mutation testing 15% (elapsed: ~7m, remaining: ~39m) 276/1832 tested (74 survived, 0 timed out)
+Mutation testing 15% (elapsed: ~7m, remaining: ~39m) 284/1832 tested (77 survived, 0 timed out)
+Mutation testing 15% (elapsed: ~7m, remaining: ~38m) 292/1832 tested (78 survived, 0 timed out)
+Mutation testing 16% (elapsed: ~7m, remaining: ~38m) 301/1832 tested (82 survived, 0 timed out)
+Mutation testing 16% (elapsed: ~7m, remaining: ~38m) 307/1832 tested (82 survived, 0 timed out)
+Mutation testing 17% (elapsed: ~7m, remaining: ~37m) 314/1832 tested (82 survived, 0 timed out)
+Mutation testing 17% (elapsed: ~8m, remaining: ~37m) 320/1832 tested (83 survived, 0 timed out)
+Mutation testing 17% (elapsed: ~8m, remaining: ~37m) 326/1832 tested (85 survived, 0 timed out)
+Mutation testing 18% (elapsed: ~8m, remaining: ~37m) 333/1832 tested (88 survived, 0 timed out)
+Mutation testing 18% (elapsed: ~8m, remaining: ~37m) 339/1832 tested (92 survived, 0 timed out)
+Mutation testing 18% (elapsed: ~8m, remaining: ~37m) 347/1832 tested (95 survived, 0 timed out)
+Mutation testing 19% (elapsed: ~8m, remaining: ~36m) 355/1832 tested (98 survived, 0 timed out)
+Mutation testing 19% (elapsed: ~9m, remaining: ~36m) 360/1832 tested (100 survived, 0 timed out)
+Mutation testing 20% (elapsed: ~9m, remaining: ~35m) 372/1832 tested (103 survived, 0 timed out)
+Mutation testing 20% (elapsed: ~9m, remaining: ~36m) 377/1832 tested (106 survived, 0 timed out)
+Mutation testing 20% (elapsed: ~9m, remaining: ~35m) 383/1832 tested (109 survived, 0 timed out)
+Mutation testing 21% (elapsed: ~9m, remaining: ~35m) 390/1832 tested (115 survived, 0 timed out)
+Mutation testing 21% (elapsed: ~9m, remaining: ~35m) 396/1832 tested (119 survived, 0 timed out)
+Mutation testing 21% (elapsed: ~10m, remaining: ~35m) 401/1832 tested (124 survived, 0 timed out)
+Mutation testing 22% (elapsed: ~10m, remaining: ~35m) 407/1832 tested (127 survived, 0 timed out)
+Mutation testing 22% (elapsed: ~10m, remaining: ~35m) 412/1832 tested (131 survived, 0 timed out)
+Mutation testing 22% (elapsed: ~10m, remaining: ~35m) 418/1832 tested (132 survived, 0 timed out)
+Mutation testing 23% (elapsed: ~10m, remaining: ~35m) 424/1832 tested (132 survived, 0 timed out)
+Mutation testing 23% (elapsed: ~10m, remaining: ~35m) 430/1832 tested (134 survived, 0 timed out)
+Mutation testing 23% (elapsed: ~11m, remaining: ~35m) 438/1832 tested (135 survived, 0 timed out)
+Mutation testing 24% (elapsed: ~11m, remaining: ~34m) 446/1832 tested (135 survived, 0 timed out)
+Mutation testing 24% (elapsed: ~11m, remaining: ~34m) 452/1832 tested (137 survived, 0 timed out)
+Mutation testing 25% (elapsed: ~11m, remaining: ~34m) 460/1832 tested (141 survived, 0 timed out)
+Mutation testing 25% (elapsed: ~11m, remaining: ~33m) 472/1832 tested (143 survived, 0 timed out)
+Mutation testing 26% (elapsed: ~11m, remaining: ~33m) 477/1832 tested (144 survived, 0 timed out)
+Mutation testing 26% (elapsed: ~12m, remaining: ~33m) 483/1832 tested (146 survived, 0 timed out)
+Mutation testing 27% (elapsed: ~12m, remaining: ~32m) 496/1832 tested (148 survived, 0 timed out)
+Mutation testing 27% (elapsed: ~12m, remaining: ~32m) 501/1832 tested (149 survived, 0 timed out)
+Mutation testing 27% (elapsed: ~12m, remaining: ~32m) 508/1832 tested (151 survived, 0 timed out)
+Mutation testing 28% (elapsed: ~12m, remaining: ~32m) 514/1832 tested (153 survived, 0 timed out)
+Mutation testing 28% (elapsed: ~12m, remaining: ~32m) 520/1832 tested (155 survived, 0 timed out)
+Mutation testing 28% (elapsed: ~13m, remaining: ~32m) 526/1832 tested (157 survived, 0 timed out)
+Mutation testing 28% (elapsed: ~13m, remaining: ~32m) 531/1832 tested (158 survived, 0 timed out)
+Mutation testing 29% (elapsed: ~13m, remaining: ~32m) 538/1832 tested (160 survived, 0 timed out)
+Mutation testing 29% (elapsed: ~13m, remaining: ~31m) 544/1832 tested (161 survived, 0 timed out)
+Mutation testing 29% (elapsed: ~13m, remaining: ~31m) 549/1832 tested (164 survived, 0 timed out)
+Mutation testing 30% (elapsed: ~13m, remaining: ~31m) 558/1832 tested (168 survived, 0 timed out)
+Mutation testing 30% (elapsed: ~14m, remaining: ~31m) 562/1832 tested (172 survived, 0 timed out)
+Mutation testing 30% (elapsed: ~14m, remaining: ~31m) 565/1832 tested (174 survived, 0 timed out)
+Mutation testing 31% (elapsed: ~14m, remaining: ~31m) 573/1832 tested (175 survived, 4 timed out)
+Mutation testing 31% (elapsed: ~14m, remaining: ~31m) 578/1832 tested (175 survived, 5 timed out)
+Mutation testing 31% (elapsed: ~14m, remaining: ~31m) 584/1832 tested (178 survived, 5 timed out)
+Mutation testing 32% (elapsed: ~14m, remaining: ~31m) 590/1832 tested (181 survived, 6 timed out)
+Mutation testing 32% (elapsed: ~15m, remaining: ~30m) 600/1832 tested (183 survived, 6 timed out)
+Mutation testing 33% (elapsed: ~15m, remaining: ~30m) 605/1832 tested (184 survived, 7 timed out)
+Mutation testing 33% (elapsed: ~15m, remaining: ~30m) 612/1832 tested (190 survived, 7 timed out)
+Mutation testing 33% (elapsed: ~15m, remaining: ~30m) 617/1832 tested (191 survived, 7 timed out)
+Mutation testing 34% (elapsed: ~15m, remaining: ~30m) 623/1832 tested (195 survived, 7 timed out)
+Mutation testing 34% (elapsed: ~15m, remaining: ~30m) 630/1832 tested (202 survived, 7 timed out)
+Mutation testing 34% (elapsed: ~16m, remaining: ~30m) 634/1832 tested (204 survived, 7 timed out)
+Mutation testing 35% (elapsed: ~16m, remaining: ~29m) 642/1832 tested (207 survived, 7 timed out)
+Mutation testing 35% (elapsed: ~16m, remaining: ~29m) 646/1832 tested (208 survived, 7 timed out)
+Mutation testing 35% (elapsed: ~16m, remaining: ~30m) 649/1832 tested (208 survived, 9 timed out)
+Mutation testing 35% (elapsed: ~16m, remaining: ~30m) 654/1832 tested (210 survived, 12 timed out)
+Mutation testing 36% (elapsed: ~16m, remaining: ~29m) 660/1832 tested (213 survived, 14 timed out)
+Mutation testing 36% (elapsed: ~17m, remaining: ~29m) 667/1832 tested (213 survived, 16 timed out)
+Mutation testing 36% (elapsed: ~17m, remaining: ~29m) 673/1832 tested (213 survived, 16 timed out)
+Mutation testing 36% (elapsed: ~17m, remaining: ~29m) 677/1832 tested (217 survived, 16 timed out)
+Mutation testing 37% (elapsed: ~17m, remaining: ~29m) 684/1832 tested (222 survived, 16 timed out)
+Mutation testing 37% (elapsed: ~17m, remaining: ~29m) 690/1832 tested (227 survived, 16 timed out)
+Mutation testing 37% (elapsed: ~17m, remaining: ~29m) 695/1832 tested (230 survived, 16 timed out)
+Mutation testing 38% (elapsed: ~18m, remaining: ~28m) 702/1832 tested (236 survived, 16 timed out)
+Mutation testing 38% (elapsed: ~18m, remaining: ~28m) 708/1832 tested (240 survived, 16 timed out)
+Mutation testing 39% (elapsed: ~18m, remaining: ~28m) 715/1832 tested (242 survived, 16 timed out)
+Mutation testing 39% (elapsed: ~18m, remaining: ~28m) 721/1832 tested (246 survived, 16 timed out)
+Mutation testing 39% (elapsed: ~18m, remaining: ~28m) 728/1832 tested (249 survived, 16 timed out)
+Mutation testing 40% (elapsed: ~18m, remaining: ~28m) 734/1832 tested (253 survived, 16 timed out)
+Mutation testing 40% (elapsed: ~19m, remaining: ~27m) 741/1832 tested (256 survived, 16 timed out)
+Mutation testing 40% (elapsed: ~19m, remaining: ~27m) 746/1832 tested (256 survived, 16 timed out)
+Mutation testing 41% (elapsed: ~19m, remaining: ~27m) 753/1832 tested (259 survived, 16 timed out)
+Mutation testing 41% (elapsed: ~19m, remaining: ~27m) 758/1832 tested (261 survived, 16 timed out)
+Mutation testing 41% (elapsed: ~19m, remaining: ~27m) 763/1832 tested (264 survived, 16 timed out)
+Mutation testing 41% (elapsed: ~19m, remaining: ~27m) 769/1832 tested (267 survived, 16 timed out)
+Mutation testing 42% (elapsed: ~20m, remaining: ~27m) 776/1832 tested (268 survived, 16 timed out)
+Mutation testing 42% (elapsed: ~20m, remaining: ~27m) 781/1832 tested (269 survived, 16 timed out)
+Mutation testing 42% (elapsed: ~20m, remaining: ~26m) 787/1832 tested (270 survived, 16 timed out)
+Mutation testing 43% (elapsed: ~20m, remaining: ~26m) 793/1832 tested (272 survived, 16 timed out)
+Mutation testing 43% (elapsed: ~20m, remaining: ~26m) 799/1832 tested (273 survived, 16 timed out)
+Mutation testing 43% (elapsed: ~20m, remaining: ~26m) 805/1832 tested (276 survived, 16 timed out)
+Mutation testing 44% (elapsed: ~21m, remaining: ~26m) 811/1832 tested (282 survived, 16 timed out)
+Mutation testing 44% (elapsed: ~21m, remaining: ~26m) 817/1832 tested (288 survived, 16 timed out)
+Mutation testing 44% (elapsed: ~21m, remaining: ~26m) 822/1832 tested (290 survived, 16 timed out)
+Mutation testing 45% (elapsed: ~21m, remaining: ~26m) 829/1832 tested (297 survived, 16 timed out)
+Mutation testing 45% (elapsed: ~21m, remaining: ~25m) 835/1832 tested (302 survived, 16 timed out)
+Mutation testing 45% (elapsed: ~21m, remaining: ~25m) 841/1832 tested (302 survived, 16 timed out)
+Mutation testing 46% (elapsed: ~22m, remaining: ~25m) 847/1832 tested (304 survived, 16 timed out)
+Mutation testing 46% (elapsed: ~22m, remaining: ~25m) 853/1832 tested (305 survived, 16 timed out)
+Mutation testing 46% (elapsed: ~22m, remaining: ~25m) 859/1832 tested (305 survived, 16 timed out)
+Mutation testing 47% (elapsed: ~22m, remaining: ~25m) 863/1832 tested (305 survived, 16 timed out)
+Mutation testing 47% (elapsed: ~22m, remaining: ~25m) 870/1832 tested (307 survived, 16 timed out)
+Mutation testing 47% (elapsed: ~22m, remaining: ~24m) 876/1832 tested (307 survived, 16 timed out)
+Mutation testing 48% (elapsed: ~23m, remaining: ~24m) 881/1832 tested (309 survived, 16 timed out)
+Mutation testing 48% (elapsed: ~23m, remaining: ~24m) 888/1832 tested (310 survived, 16 timed out)
+Mutation testing 48% (elapsed: ~23m, remaining: ~24m) 894/1832 tested (312 survived, 16 timed out)
+Mutation testing 49% (elapsed: ~23m, remaining: ~24m) 900/1832 tested (312 survived, 16 timed out)
+Mutation testing 49% (elapsed: ~23m, remaining: ~24m) 906/1832 tested (314 survived, 16 timed out)
+Mutation testing 49% (elapsed: ~23m, remaining: ~24m) 912/1832 tested (316 survived, 16 timed out)
+Mutation testing 50% (elapsed: ~24m, remaining: ~23m) 918/1832 tested (317 survived, 16 timed out)
+Mutation testing 50% (elapsed: ~24m, remaining: ~23m) 923/1832 tested (319 survived, 16 timed out)
+Mutation testing 50% (elapsed: ~24m, remaining: ~23m) 928/1832 tested (320 survived, 16 timed out)
+Mutation testing 50% (elapsed: ~24m, remaining: ~23m) 932/1832 tested (322 survived, 16 timed out)
+Mutation testing 51% (elapsed: ~24m, remaining: ~23m) 938/1832 tested (325 survived, 16 timed out)
+Mutation testing 51% (elapsed: ~24m, remaining: ~23m) 944/1832 tested (325 survived, 16 timed out)
+Mutation testing 51% (elapsed: ~25m, remaining: ~23m) 950/1832 tested (327 survived, 16 timed out)
+Mutation testing 52% (elapsed: ~25m, remaining: ~23m) 956/1832 tested (329 survived, 16 timed out)
+Mutation testing 52% (elapsed: ~25m, remaining: ~22m) 962/1832 tested (331 survived, 16 timed out)
+Mutation testing 52% (elapsed: ~25m, remaining: ~23m) 963/1832 tested (331 survived, 16 timed out)
+Mutation testing 52% (elapsed: ~25m, remaining: ~22m) 970/1832 tested (332 survived, 16 timed out)
+Mutation testing 53% (elapsed: ~25m, remaining: ~22m) 976/1832 tested (334 survived, 16 timed out)
+Mutation testing 53% (elapsed: ~26m, remaining: ~22m) 982/1832 tested (336 survived, 16 timed out)
+Mutation testing 53% (elapsed: ~26m, remaining: ~22m) 988/1832 tested (339 survived, 16 timed out)
+Mutation testing 54% (elapsed: ~26m, remaining: ~22m) 990/1832 tested (340 survived, 16 timed out)
+Mutation testing 54% (elapsed: ~26m, remaining: ~22m) 996/1832 tested (341 survived, 16 timed out)
+Mutation testing 54% (elapsed: ~26m, remaining: ~22m) 1003/1832 tested (343 survived, 16 timed out)
+Mutation testing 55% (elapsed: ~26m, remaining: ~21m) 1008/1832 tested (345 survived, 16 timed out)
+Mutation testing 55% (elapsed: ~27m, remaining: ~21m) 1011/1832 tested (345 survived, 16 timed out)
+Mutation testing 55% (elapsed: ~27m, remaining: ~21m) 1017/1832 tested (346 survived, 16 timed out)
+Mutation testing 55% (elapsed: ~27m, remaining: ~21m) 1022/1832 tested (347 survived, 16 timed out)
+Mutation testing 56% (elapsed: ~27m, remaining: ~21m) 1028/1832 tested (347 survived, 16 timed out)
+Mutation testing 56% (elapsed: ~27m, remaining: ~21m) 1034/1832 tested (347 survived, 16 timed out)
+Mutation testing 56% (elapsed: ~27m, remaining: ~21m) 1041/1832 tested (347 survived, 16 timed out)
+Mutation testing 56% (elapsed: ~28m, remaining: ~21m) 1042/1832 tested (347 survived, 16 timed out)
+Mutation testing 57% (elapsed: ~28m, remaining: ~21m) 1048/1832 tested (347 survived, 16 timed out)
+Mutation testing 57% (elapsed: ~28m, remaining: ~20m) 1054/1832 tested (347 survived, 16 timed out)
+Mutation testing 57% (elapsed: ~28m, remaining: ~20m) 1060/1832 tested (349 survived, 16 timed out)
+Mutation testing 57% (elapsed: ~28m, remaining: ~20m) 1062/1832 tested (349 survived, 16 timed out)
+Mutation testing 58% (elapsed: ~28m, remaining: ~20m) 1067/1832 tested (350 survived, 16 timed out)
+Mutation testing 58% (elapsed: ~29m, remaining: ~20m) 1073/1832 tested (350 survived, 16 timed out)
+Mutation testing 58% (elapsed: ~29m, remaining: ~20m) 1080/1832 tested (350 survived, 16 timed out)
+Mutation testing 59% (elapsed: ~29m, remaining: ~20m) 1083/1832 tested (350 survived, 16 timed out)
+Mutation testing 59% (elapsed: ~29m, remaining: ~20m) 1087/1832 tested (352 survived, 16 timed out)
+Mutation testing 59% (elapsed: ~29m, remaining: ~20m) 1094/1832 tested (353 survived, 16 timed out)
+Mutation testing 60% (elapsed: ~29m, remaining: ~19m) 1100/1832 tested (354 survived, 16 timed out)
+Mutation testing 60% (elapsed: ~30m, remaining: ~19m) 1101/1832 tested (354 survived, 16 timed out)
+Mutation testing 60% (elapsed: ~30m, remaining: ~19m) 1108/1832 tested (355 survived, 16 timed out)
+Mutation testing 60% (elapsed: ~30m, remaining: ~19m) 1114/1832 tested (356 survived, 16 timed out)
+Mutation testing 60% (elapsed: ~30m, remaining: ~19m) 1115/1832 tested (356 survived, 16 timed out)
+Mutation testing 61% (elapsed: ~30m, remaining: ~19m) 1122/1832 tested (358 survived, 16 timed out)
+Mutation testing 61% (elapsed: ~30m, remaining: ~19m) 1128/1832 tested (360 survived, 16 timed out)
+Mutation testing 61% (elapsed: ~31m, remaining: ~19m) 1135/1832 tested (360 survived, 16 timed out)
+Mutation testing 61% (elapsed: ~31m, remaining: ~19m) 1135/1832 tested (360 survived, 16 timed out)
+Mutation testing 62% (elapsed: ~31m, remaining: ~18m) 1142/1832 tested (362 survived, 16 timed out)
+Mutation testing 62% (elapsed: ~31m, remaining: ~18m) 1148/1832 tested (364 survived, 16 timed out)
+Mutation testing 63% (elapsed: ~31m, remaining: ~18m) 1155/1832 tested (364 survived, 16 timed out)
+Mutation testing 63% (elapsed: ~31m, remaining: ~18m) 1155/1832 tested (364 survived, 16 timed out)
+Mutation testing 63% (elapsed: ~32m, remaining: ~18m) 1162/1832 tested (364 survived, 16 timed out)
+Mutation testing 63% (elapsed: ~32m, remaining: ~18m) 1169/1832 tested (366 survived, 16 timed out)
+Mutation testing 64% (elapsed: ~32m, remaining: ~18m) 1175/1832 tested (366 survived, 16 timed out)
+Mutation testing 64% (elapsed: ~32m, remaining: ~18m) 1176/1832 tested (366 survived, 16 timed out)
+Mutation testing 64% (elapsed: ~32m, remaining: ~17m) 1183/1832 tested (366 survived, 16 timed out)
+Mutation testing 64% (elapsed: ~32m, remaining: ~17m) 1189/1832 tested (368 survived, 16 timed out)
+Mutation testing 65% (elapsed: ~33m, remaining: ~17m) 1193/1832 tested (368 survived, 16 timed out)
+Mutation testing 65% (elapsed: ~33m, remaining: ~17m) 1196/1832 tested (368 survived, 16 timed out)
+Mutation testing 65% (elapsed: ~33m, remaining: ~17m) 1203/1832 tested (369 survived, 16 timed out)
+Mutation testing 65% (elapsed: ~33m, remaining: ~17m) 1209/1832 tested (371 survived, 16 timed out)
+Mutation testing 66% (elapsed: ~33m, remaining: ~17m) 1217/1832 tested (372 survived, 16 timed out)
+Mutation testing 66% (elapsed: ~33m, remaining: ~17m) 1219/1832 tested (372 survived, 16 timed out)
+Mutation testing 66% (elapsed: ~34m, remaining: ~16m) 1227/1832 tested (375 survived, 16 timed out)
+Mutation testing 67% (elapsed: ~34m, remaining: ~16m) 1234/1832 tested (381 survived, 16 timed out)
+Mutation testing 67% (elapsed: ~34m, remaining: ~16m) 1241/1832 tested (382 survived, 16 timed out)
+Mutation testing 67% (elapsed: ~34m, remaining: ~16m) 1244/1832 tested (382 survived, 16 timed out)
+Mutation testing 68% (elapsed: ~34m, remaining: ~16m) 1249/1832 tested (382 survived, 16 timed out)
+Mutation testing 68% (elapsed: ~34m, remaining: ~16m) 1255/1832 tested (383 survived, 17 timed out)
+Mutation testing 68% (elapsed: ~35m, remaining: ~15m) 1260/1832 tested (385 survived, 17 timed out)
+Mutation testing 68% (elapsed: ~35m, remaining: ~15m) 1264/1832 tested (385 survived, 17 timed out)
+Mutation testing 69% (elapsed: ~35m, remaining: ~15m) 1270/1832 tested (387 survived, 17 timed out)
+Mutation testing 69% (elapsed: ~35m, remaining: ~15m) 1276/1832 tested (390 survived, 17 timed out)
+Mutation testing 69% (elapsed: ~35m, remaining: ~15m) 1280/1832 tested (392 survived, 17 timed out)
+Mutation testing 70% (elapsed: ~35m, remaining: ~15m) 1284/1832 tested (394 survived, 17 timed out)
+Mutation testing 70% (elapsed: ~36m, remaining: ~15m) 1290/1832 tested (396 survived, 17 timed out)
+Mutation testing 70% (elapsed: ~36m, remaining: ~14m) 1296/1832 tested (399 survived, 17 timed out)
+Mutation testing 71% (elapsed: ~36m, remaining: ~14m) 1305/1832 tested (400 survived, 17 timed out)
+Mutation testing 71% (elapsed: ~36m, remaining: ~14m) 1312/1832 tested (403 survived, 17 timed out)
+Mutation testing 71% (elapsed: ~36m, remaining: ~14m) 1317/1832 tested (405 survived, 17 timed out)
+Mutation testing 72% (elapsed: ~36m, remaining: ~14m) 1323/1832 tested (406 survived, 17 timed out)
+Mutation testing 72% (elapsed: ~37m, remaining: ~14m) 1326/1832 tested (406 survived, 17 timed out)
+Mutation testing 72% (elapsed: ~37m, remaining: ~13m) 1332/1832 tested (408 survived, 17 timed out)
+Mutation testing 73% (elapsed: ~37m, remaining: ~13m) 1338/1832 tested (409 survived, 17 timed out)
+Mutation testing 73% (elapsed: ~37m, remaining: ~13m) 1345/1832 tested (410 survived, 17 timed out)
+Mutation testing 73% (elapsed: ~37m, remaining: ~13m) 1352/1832 tested (411 survived, 17 timed out)
+Mutation testing 73% (elapsed: ~37m, remaining: ~13m) 1355/1832 tested (412 survived, 17 timed out)
+Mutation testing 74% (elapsed: ~38m, remaining: ~13m) 1361/1832 tested (417 survived, 17 timed out)
+Mutation testing 74% (elapsed: ~38m, remaining: ~12m) 1368/1832 tested (418 survived, 17 timed out)
+Mutation testing 75% (elapsed: ~38m, remaining: ~12m) 1374/1832 tested (422 survived, 17 timed out)
+Mutation testing 75% (elapsed: ~38m, remaining: ~12m) 1380/1832 tested (426 survived, 17 timed out)
+Mutation testing 75% (elapsed: ~38m, remaining: ~12m) 1382/1832 tested (427 survived, 17 timed out)
+Mutation testing 75% (elapsed: ~38m, remaining: ~12m) 1389/1832 tested (430 survived, 17 timed out)
+Mutation testing 76% (elapsed: ~39m, remaining: ~12m) 1395/1832 tested (430 survived, 17 timed out)
+Mutation testing 76% (elapsed: ~39m, remaining: ~12m) 1401/1832 tested (430 survived, 17 timed out)
+Mutation testing 76% (elapsed: ~39m, remaining: ~11m) 1407/1832 tested (430 survived, 17 timed out)
+Mutation testing 77% (elapsed: ~39m, remaining: ~11m) 1411/1832 tested (430 survived, 17 timed out)
+Mutation testing 77% (elapsed: ~39m, remaining: ~11m) 1415/1832 tested (431 survived, 17 timed out)
+Mutation testing 77% (elapsed: ~39m, remaining: ~11m) 1422/1832 tested (432 survived, 17 timed out)
+Mutation testing 77% (elapsed: ~40m, remaining: ~11m) 1427/1832 tested (435 survived, 17 timed out)
+Mutation testing 78% (elapsed: ~40m, remaining: ~11m) 1434/1832 tested (436 survived, 17 timed out)
+Mutation testing 78% (elapsed: ~40m, remaining: ~10m) 1440/1832 tested (437 survived, 17 timed out)
+Mutation testing 78% (elapsed: ~40m, remaining: ~10m) 1446/1832 tested (438 survived, 17 timed out)
+Mutation testing 79% (elapsed: ~40m, remaining: ~10m) 1448/1832 tested (439 survived, 17 timed out)
+Mutation testing 79% (elapsed: ~40m, remaining: ~10m) 1454/1832 tested (441 survived, 17 timed out)
+Mutation testing 79% (elapsed: ~41m, remaining: ~10m) 1461/1832 tested (446 survived, 17 timed out)
+Mutation testing 79% (elapsed: ~41m, remaining: ~10m) 1465/1832 tested (448 survived, 17 timed out)
+Mutation testing 80% (elapsed: ~41m, remaining: ~10m) 1473/1832 tested (453 survived, 18 timed out)
+Mutation testing 80% (elapsed: ~41m, remaining: ~9m) 1477/1832 tested (453 survived, 18 timed out)
+Mutation testing 81% (elapsed: ~41m, remaining: ~9m) 1490/1832 tested (458 survived, 18 timed out)
+Mutation testing 81% (elapsed: ~41m, remaining: ~9m) 1495/1832 tested (459 survived, 18 timed out)
+Mutation testing 81% (elapsed: ~42m, remaining: ~9m) 1498/1832 tested (460 survived, 18 timed out)
+Mutation testing 82% (elapsed: ~42m, remaining: ~9m) 1504/1832 tested (462 survived, 18 timed out)
+Mutation testing 82% (elapsed: ~42m, remaining: ~9m) 1510/1832 tested (464 survived, 18 timed out)
+Mutation testing 82% (elapsed: ~42m, remaining: ~8m) 1518/1832 tested (468 survived, 18 timed out)
+Mutation testing 83% (elapsed: ~42m, remaining: ~8m) 1524/1832 tested (471 survived, 18 timed out)
+Mutation testing 83% (elapsed: ~42m, remaining: ~8m) 1536/1832 tested (473 survived, 18 timed out)
+Mutation testing 84% (elapsed: ~43m, remaining: ~8m) 1540/1832 tested (473 survived, 18 timed out)
+Mutation testing 84% (elapsed: ~43m, remaining: ~8m) 1545/1832 tested (474 survived, 18 timed out)
+Mutation testing 84% (elapsed: ~43m, remaining: ~7m) 1551/1832 tested (475 survived, 18 timed out)
+Mutation testing 85% (elapsed: ~43m, remaining: ~7m) 1561/1832 tested (475 survived, 18 timed out)
+Mutation testing 85% (elapsed: ~43m, remaining: ~7m) 1565/1832 tested (475 survived, 18 timed out)
+Mutation testing 85% (elapsed: ~43m, remaining: ~7m) 1571/1832 tested (479 survived, 18 timed out)
+Mutation testing 86% (elapsed: ~44m, remaining: ~7m) 1578/1832 tested (479 survived, 18 timed out)
+Mutation testing 86% (elapsed: ~44m, remaining: ~6m) 1585/1832 tested (479 survived, 18 timed out)
+Mutation testing 86% (elapsed: ~44m, remaining: ~6m) 1590/1832 tested (480 survived, 18 timed out)
+Mutation testing 87% (elapsed: ~44m, remaining: ~6m) 1595/1832 tested (480 survived, 18 timed out)
+Mutation testing 87% (elapsed: ~44m, remaining: ~6m) 1603/1832 tested (480 survived, 21 timed out)
+Mutation testing 87% (elapsed: ~44m, remaining: ~6m) 1605/1832 tested (481 survived, 21 timed out)
+Mutation testing 87% (elapsed: ~45m, remaining: ~6m) 1612/1832 tested (483 survived, 21 timed out)
+Mutation testing 88% (elapsed: ~45m, remaining: ~5m) 1618/1832 tested (485 survived, 21 timed out)
+Mutation testing 88% (elapsed: ~45m, remaining: ~5m) 1625/1832 tested (485 survived, 21 timed out)
+Mutation testing 88% (elapsed: ~45m, remaining: ~5m) 1630/1832 tested (487 survived, 21 timed out)
+Mutation testing 89% (elapsed: ~45m, remaining: ~5m) 1632/1832 tested (488 survived, 21 timed out)
+Mutation testing 89% (elapsed: ~45m, remaining: ~5m) 1639/1832 tested (488 survived, 21 timed out)
+Mutation testing 89% (elapsed: ~46m, remaining: ~5m) 1645/1832 tested (489 survived, 21 timed out)
+Mutation testing 90% (elapsed: ~46m, remaining: ~5m) 1651/1832 tested (489 survived, 21 timed out)
+Mutation testing 90% (elapsed: ~46m, remaining: ~4m) 1657/1832 tested (489 survived, 21 timed out)
+Mutation testing 90% (elapsed: ~46m, remaining: ~4m) 1663/1832 tested (493 survived, 21 timed out)
+Mutation testing 91% (elapsed: ~46m, remaining: ~4m) 1669/1832 tested (496 survived, 21 timed out)
+Mutation testing 91% (elapsed: ~46m, remaining: ~4m) 1674/1832 tested (496 survived, 21 timed out)
+Mutation testing 91% (elapsed: ~47m, remaining: ~4m) 1679/1832 tested (498 survived, 21 timed out)
+Mutation testing 91% (elapsed: ~47m, remaining: ~4m) 1685/1832 tested (501 survived, 21 timed out)
+Mutation testing 92% (elapsed: ~47m, remaining: ~3m) 1691/1832 tested (501 survived, 21 timed out)
+Mutation testing 92% (elapsed: ~47m, remaining: ~3m) 1695/1832 tested (501 survived, 21 timed out)
+Mutation testing 92% (elapsed: ~47m, remaining: ~3m) 1702/1832 tested (503 survived, 21 timed out)
+Mutation testing 93% (elapsed: ~47m, remaining: ~3m) 1708/1832 tested (503 survived, 21 timed out)
+Mutation testing 93% (elapsed: ~48m, remaining: ~3m) 1712/1832 tested (504 survived, 21 timed out)
+Mutation testing 93% (elapsed: ~48m, remaining: ~3m) 1718/1832 tested (506 survived, 21 timed out)
+Mutation testing 94% (elapsed: ~48m, remaining: ~2m) 1726/1832 tested (507 survived, 21 timed out)
+Mutation testing 94% (elapsed: ~48m, remaining: ~2m) 1731/1832 tested (507 survived, 21 timed out)
+Mutation testing 94% (elapsed: ~48m, remaining: ~2m) 1735/1832 tested (509 survived, 21 timed out)
+Mutation testing 95% (elapsed: ~48m, remaining: ~2m) 1741/1832 tested (512 survived, 21 timed out)
+Mutation testing 95% (elapsed: ~49m, remaining: ~2m) 1749/1832 tested (515 survived, 21 timed out)
+Mutation testing 95% (elapsed: ~49m, remaining: ~2m) 1755/1832 tested (516 survived, 21 timed out)
+Mutation testing 96% (elapsed: ~49m, remaining: ~1m) 1761/1832 tested (517 survived, 21 timed out)
+Mutation testing 96% (elapsed: ~49m, remaining: ~1m) 1766/1832 tested (519 survived, 21 timed out)
+Mutation testing 96% (elapsed: ~49m, remaining: ~1m) 1772/1832 tested (520 survived, 21 timed out)
+Mutation testing 96% (elapsed: ~49m, remaining: ~1m) 1777/1832 tested (520 survived, 21 timed out)
+Mutation testing 97% (elapsed: ~50m, remaining: ~1m) 1783/1832 tested (521 survived, 21 timed out)
+Mutation testing 97% (elapsed: ~50m, remaining: ~1m) 1789/1832 tested (521 survived, 21 timed out)
+Mutation testing 98% (elapsed: ~50m, remaining: <1m) 1797/1832 tested (521 survived, 21 timed out)
+Mutation testing 98% (elapsed: ~50m, remaining: <1m) 1803/1832 tested (522 survived, 21 timed out)
+Mutation testing 98% (elapsed: ~50m, remaining: <1m) 1808/1832 tested (523 survived, 21 timed out)
+Mutation testing 98% (elapsed: ~50m, remaining: <1m) 1812/1832 tested (523 survived, 21 timed out)
+Mutation testing 99% (elapsed: ~51m, remaining: <1m) 1816/1832 tested (523 survived, 21 timed out)
+Mutation testing 99% (elapsed: ~51m, remaining: <1m) 1822/1832 tested (523 survived, 22 timed out)
+Mutation testing 99% (elapsed: ~51m, remaining: <1m) 1826/1832 tested (525 survived, 23 timed out)
+
+All tests
+  ✓ All tests (killed 1278)
+
+[Survived] StringLiteral
+lib/engineering.js:12:45
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (platform === "" ? p.toLowerCase() : p);
+
+[Survived] MethodExpression
+lib/engineering.js:12:55
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (platform === 'win32' ? p.toUpperCase() : p);
+
+[Survived] ConditionalExpression
+lib/engineering.js:12:32
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (true ? p.toLowerCase() : p);
+
+[Survived] EqualityOperator
+lib/engineering.js:12:32
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (platform !== 'win32' ? p.toLowerCase() : p);
+
+[Survived] ConditionalExpression
+lib/engineering.js:12:32
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (false ? p.toLowerCase() : p);
+
+[Survived] BlockStatement
+lib/engineering.js:14:78
+-   async function real(p) { try { return await fs.promises.realpath(p); } catch { return null; } }
++   async function real(p) { try { return await fs.promises.realpath(p); } catch {} }
+
+[Survived] ArrayDeclaration
+lib/engineering.js:19:65
+-   async function allowedDir(input, { home = os.homedir(), roots = [], platform = process.platform } = {}) {
++   async function allowedDir(input, { home = os.homedir(), roots = ["Stryker was here"], platform = process.platform } = {}) {
+
+[Survived] EqualityOperator
+lib/engineering.js:20:53
+-     if (typeof input !== 'string' || !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
++     if (typeof input !== 'string' || !input.length || input.length >= 4096 || /[\0\r\n]/.test(input)) return null;
+
+[Survived] ConditionalExpression
+lib/engineering.js:24:7
+-     if (!r) return null;
++     if (false) return null;
+
+[Survived] BlockStatement
+lib/engineering.js:25:78
+-     try { if (!(await fs.promises.stat(r)).isDirectory()) return null; } catch { return null; }
++     try { if (!(await fs.promises.stat(r)).isDirectory()) return null; } catch {}
+
+[Survived] ConditionalExpression
+lib/engineering.js:27:9
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (false) continue;
+
+[Survived] LogicalOperator
+lib/engineering.js:27:9
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if ((!z || typeof z !== 'string') && /^[\\/]{2}/.test(z)) continue;
+
+[Survived] ConditionalExpression
+lib/engineering.js:27:9
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (false || /^[\\/]{2}/.test(z)) continue;
+
+[Survived] LogicalOperator
+lib/engineering.js:27:9
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (!z && typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
+
+[Survived] ConditionalExpression
+lib/engineering.js:27:15
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (!z || false || /^[\\/]{2}/.test(z)) continue;
+
+[Survived] Regex
+lib/engineering.js:27:40
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (!z || typeof z !== 'string' || /[\\/]{2}/.test(z)) continue;
+
+[Survived] Regex
+lib/engineering.js:27:40
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (!z || typeof z !== 'string' || /^[^\\/]{2}/.test(z)) continue;
+
+[Survived] ConditionalExpression
+lib/engineering.js:31:9
+-       if (rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
++       if (false || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
+
+[Survived] StringLiteral
+lib/engineering.js:31:17
+-       if (rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
++       if (rel === "Stryker was here!" || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
+
+[Survived] OptionalChaining
+lib/engineering.js:38:19
+-     for (const s of sessions?.values?.() || []) {
++     for (const s of sessions?.values() || []) {
+
+[Survived] OptionalChaining
+lib/engineering.js:38:19
+-     for (const s of sessions?.values?.() || []) {
++     for (const s of sessions.values?.() || []) {
+
+[Survived] ArrayDeclaration
+lib/engineering.js:38:43
+-     for (const s of sessions?.values?.() || []) {
++     for (const s of sessions?.values?.() || ["Stryker was here"]) {
+
+[Survived] OptionalChaining
+lib/engineering.js:39:10
+-       if (!s?.cwd) continue;
++       if (!s.cwd) continue;
+
+[Survived] ObjectLiteral
+lib/engineering.js:49:35
+-     const envintel = createEnvIntel({ DATA, toolsDir: () => ctx.devToolsDir?.() || null });
++     const envintel = createEnvIntel({});
+
+[Survived] ArrowFunction
+lib/engineering.js:49:53
+-     const envintel = createEnvIntel({ DATA, toolsDir: () => ctx.devToolsDir?.() || null });
++     const envintel = createEnvIntel({ DATA, toolsDir: () => undefined });
+
+[Survived] ConditionalExpression
+lib/engineering.js:49:59
+-     const envintel = createEnvIntel({ DATA, toolsDir: () => ctx.devToolsDir?.() || null });
++     const envintel = createEnvIntel({ DATA, toolsDir: () => true });
+
+[Survived] ConditionalExpression
+lib/engineering.js:49:59
+-     const envintel = createEnvIntel({ DATA, toolsDir: () => ctx.devToolsDir?.() || null });
++     const envintel = createEnvIntel({ DATA, toolsDir: () => false });
+
+[Survived] LogicalOperator
+lib/engineering.js:49:59
+-     const envintel = createEnvIntel({ DATA, toolsDir: () => ctx.devToolsDir?.() || null });
++     const envintel = createEnvIntel({ DATA, toolsDir: () => ctx.devToolsDir?.() && null });
+
+[Survived] OptionalChaining
+lib/engineering.js:49:59
+-     const envintel = createEnvIntel({ DATA, toolsDir: () => ctx.devToolsDir?.() || null });
++     const envintel = createEnvIntel({ DATA, toolsDir: () => ctx.devToolsDir() || null });
+
+[Survived] StringLiteral
+lib/engineering.js:52:9
+-     route('GET', /^\/api\/engineering\/environment$/, async ({ req, res, url }) => {
++     route("", /^\/api\/engineering\/environment$/, async ({ req, res, url }) => {
+
+[Survived] Regex
+lib/engineering.js:52:16
+-     route('GET', /^\/api\/engineering\/environment$/, async ({ req, res, url }) => {
++     route('GET', /\/api\/engineering\/environment$/, async ({ req, res, url }) => {
+
+[Survived] Regex
+lib/engineering.js:52:16
+-     route('GET', /^\/api\/engineering\/environment$/, async ({ req, res, url }) => {
++     route('GET', /^\/api\/engineering\/environment/, async ({ req, res, url }) => {
+
+[Survived] StringLiteral
+lib/engineering.js:55:46
+-       if (String(req.headers['x-csm-token'] || '') === HOOK_TOKEN) {
++       if (String(req.headers['x-csm-token'] || "Stryker was here!") === HOOK_TOKEN) {
+
+[Survived] StringLiteral
+lib/engineering.js:56:63
+-         from = sessions.get(String(req.headers['x-csm-from'] || ''));
++         from = sessions.get(String(req.headers['x-csm-from'] || "Stryker was here!"));
+
+[Survived] OptionalChaining
+lib/engineering.js:57:20
+-         if (!from || ctx.salonsOf?.(from.id)?.length) return json(res, 403, { error: 'refusé' });
++         if (!from || ctx.salonsOf?.(from.id).length) return json(res, 403, { error: 'refusé' });
+
+[Survived] OptionalChaining
+lib/engineering.js:57:20
+-         if (!from || ctx.salonsOf?.(from.id)?.length) return json(res, 403, { error: 'refusé' });
++         if (!from || ctx.salonsOf(from.id)?.length) return json(res, 403, { error: 'refusé' });
+
+[Survived] BlockStatement
+lib/engineering.js:60:73
+-       if (!dir && from?.cwd) { try { dir = projectRoot(from.cwd); } catch { dir = from.cwd; } }
++       if (!dir && from?.cwd) { try { dir = projectRoot(from.cwd); } catch {} }
+
+[Survived] MethodExpression
+lib/engineering.js:66:22
+-       const sections = String(url.searchParams.get('sections') || '').slice(0, 200).split(',').map(s => s.trim()).filter(Boolean); // noms filtrés par report()
++       const sections = String(url.searchParams.get('sections') || '').split(',').map(s => s.trim()).filter(Boolean); // noms filtrés par report()
+
+[Survived] StringLiteral
+lib/envintel.js:24:28
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(["", 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
+
+[Survived] StringLiteral
+lib/envintel.js:24:36
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(['PATH', "", 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
+
+[Survived] StringLiteral
+lib/envintel.js:24:44
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(['PATH', 'HOME', "", 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
+
+[Survived] StringLiteral
+lib/envintel.js:24:59
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', "", 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
+
+[Survived] StringLiteral
+lib/envintel.js:24:73
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', "", 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
+
+[Survived] StringLiteral
+lib/envintel.js:24:83
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', "", 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
+
+[Survived] StringLiteral
+lib/envintel.js:24:94
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', "", 'TEMP', 'TMP', 'TMPDIR',
+
+[Survived] StringLiteral
+lib/envintel.js:24:105
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', "", 'TMP', 'TMPDIR',
+
+[Survived] StringLiteral
+lib/envintel.js:24:113
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', "", 'TMPDIR',
+
+[Survived] StringLiteral
+lib/envintel.js:24:120
+-   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR',
++   const PROBE_ENV = new Set(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', "",
+
+[Survived] StringLiteral
+lib/envintel.js:25:11
+-     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
++     'LANG', "", 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
+
+[Survived] StringLiteral
+lib/envintel.js:25:3
+-     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
++     "", 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
+
+[Survived] StringLiteral
+lib/envintel.js:25:21
+-     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
++     'LANG', 'LC_ALL', "", 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
+
+[Survived] StringLiteral
+lib/envintel.js:25:33
+-     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
++     'LANG', 'LC_ALL', 'LC_CTYPE', "", 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
+
+[Survived] StringLiteral
+lib/envintel.js:25:61
+-     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
++     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', "", 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
+
+[Survived] StringLiteral
+lib/envintel.js:25:77
+-     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
++     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', "", 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
+
+[Survived] StringLiteral
+lib/envintel.js:25:113
+-     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
++     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', "", 'APPDATA']);
+
+[Survived] StringLiteral
+lib/envintel.js:25:98
+-     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
++     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', "", 'LOCALAPPDATA', 'APPDATA']);
+
+[Survived] StringLiteral
+lib/envintel.js:25:129
+-     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', 'APPDATA']);
++     'LANG', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'JAVA_HOME', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA', 'LOCALAPPDATA', ""]);
+
+[Survived] ArrayDeclaration
+lib/envintel.js:31:48
+-   const tool = (id, section, bins, versionArgs = ['--version'], timeoutMs = T) =>
++   const tool = (id, section, bins, versionArgs = [], timeoutMs = T) =>
+
+[Survived] StringLiteral
+lib/envintel.js:36:8
+-     tool('python', 'runtimes', ['python3', 'python']),
++     tool("", 'runtimes', ['python3', 'python']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:36:30
+-     tool('python', 'runtimes', ['python3', 'python']),
++     tool('python', 'runtimes', []),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:37:30
+-     tool('dotnet', 'runtimes', ['dotnet'], ['--version'], SLOW),
++     tool('dotnet', 'runtimes', [], ['--version'], SLOW),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:37:42
+-     tool('dotnet', 'runtimes', ['dotnet'], ['--version'], SLOW),
++     tool('dotnet', 'runtimes', ['dotnet'], [], SLOW),
+
+[Survived] StringLiteral
+lib/envintel.js:40:8
+-     tool('rust', 'runtimes', ['rustc']),
++     tool("", 'runtimes', ['rustc']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:40:28
+-     tool('rust', 'runtimes', ['rustc']),
++     tool('rust', 'runtimes', []),
+
+[Survived] StringLiteral
+lib/envintel.js:41:8
+-     tool('ruby', 'runtimes', ['ruby']),
++     tool("", 'runtimes', ['ruby']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:41:28
+-     tool('ruby', 'runtimes', ['ruby']),
++     tool('ruby', 'runtimes', []),
+
+[Survived] StringLiteral
+lib/envintel.js:42:8
+-     tool('php', 'runtimes', ['php'], ['-v']),
++     tool("", 'runtimes', ['php'], ['-v']),
+
+[Survived] StringLiteral
+lib/envintel.js:45:8
+-     tool('yarn', 'packages', ['yarn']),
++     tool("", 'packages', ['yarn']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:45:28
+-     tool('yarn', 'packages', ['yarn']),
++     tool('yarn', 'packages', []),
+
+[Survived] StringLiteral
+lib/envintel.js:46:8
+-     tool('bun', 'packages', ['bun']),
++     tool("", 'packages', ['bun']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:46:27
+-     tool('bun', 'packages', ['bun']),
++     tool('bun', 'packages', []),
+
+[Survived] StringLiteral
+lib/envintel.js:47:8
+-     tool('pip', 'packages', ['pip3', 'pip']),
++     tool("", 'packages', ['pip3', 'pip']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:47:27
+-     tool('pip', 'packages', ['pip3', 'pip']),
++     tool('pip', 'packages', []),
+
+[Survived] StringLiteral
+lib/envintel.js:48:8
+-     tool('uv', 'packages', ['uv']),
++     tool("", 'packages', ['uv']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:48:26
+-     tool('uv', 'packages', ['uv']),
++     tool('uv', 'packages', []),
+
+[Survived] StringLiteral
+lib/envintel.js:49:8
+-     tool('poetry', 'packages', ['poetry']),
++     tool("", 'packages', ['poetry']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:49:30
+-     tool('poetry', 'packages', ['poetry']),
++     tool('poetry', 'packages', []),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:51:30
+-     tool('gradle', 'packages', ['gradle'], ['--version'], SLOW),
++     tool('gradle', 'packages', [], ['--version'], SLOW),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:51:42
+-     tool('gradle', 'packages', ['gradle'], ['--version'], SLOW),
++     tool('gradle', 'packages', ['gradle'], [], SLOW),
+
+[Survived] StringLiteral
+lib/envintel.js:52:8
+-     tool('cargo', 'packages', ['cargo']),
++     tool("", 'packages', ['cargo']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:52:29
+-     tool('cargo', 'packages', ['cargo']),
++     tool('cargo', 'packages', []),
+
+[Survived] StringLiteral
+lib/envintel.js:53:8
+-     tool('nuget', 'packages', ['nuget'], ['help']),
++     tool("", 'packages', ['nuget'], ['help']),
+
+[Survived] StringLiteral
+lib/envintel.js:57:8
+-     tool('eslint', 'quality', ['eslint']),
++     tool("", 'quality', ['eslint']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:57:29
+-     tool('eslint', 'quality', ['eslint']),
++     tool('eslint', 'quality', []),
+
+[Survived] StringLiteral
+lib/envintel.js:59:8
+-     tool('ruff', 'quality', ['ruff']),
++     tool("", 'quality', ['ruff']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:59:27
+-     tool('ruff', 'quality', ['ruff']),
++     tool('ruff', 'quality', []),
+
+[Survived] StringLiteral
+lib/envintel.js:60:8
+-     tool('shellcheck', 'quality', ['shellcheck']),
++     tool("", 'quality', ['shellcheck']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:60:33
+-     tool('shellcheck', 'quality', ['shellcheck']),
++     tool('shellcheck', 'quality', []),
+
+[Survived] StringLiteral
+lib/envintel.js:61:8
+-     tool('actionlint', 'quality', ['actionlint']),
++     tool("", 'quality', ['actionlint']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:61:33
+-     tool('actionlint', 'quality', ['actionlint']),
++     tool('actionlint', 'quality', []),
+
+[Survived] StringLiteral
+lib/envintel.js:62:8
+-     tool('mutmut', 'mutation', ['mutmut']),
++     tool("", 'mutation', ['mutmut']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:62:30
+-     tool('mutmut', 'mutation', ['mutmut']),
++     tool('mutmut', 'mutation', []),
+
+[Survived] StringLiteral
+lib/envintel.js:63:8
+-     tool('sqlite', 'databases', ['sqlite3']),
++     tool("", 'databases', ['sqlite3']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:63:31
+-     tool('sqlite', 'databases', ['sqlite3']),
++     tool('sqlite', 'databases', []),
+
+[Survived] StringLiteral
+lib/envintel.js:64:8
+-     tool('postgres', 'databases', ['psql']),
++     tool("", 'databases', ['psql']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:64:33
+-     tool('postgres', 'databases', ['psql']),
++     tool('postgres', 'databases', []),
+
+[Survived] StringLiteral
+lib/envintel.js:65:8
+-     tool('sqlserver', 'databases', ['sqlcmd'], ['-?']),
++     tool("", 'databases', ['sqlcmd'], ['-?']),
+
+[Survived] StringLiteral
+lib/envintel.js:66:8
+-     tool('mysql', 'databases', ['mysql']),
++     tool("", 'databases', ['mysql']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:66:30
+-     tool('mysql', 'databases', ['mysql']),
++     tool('mysql', 'databases', []),
+
+[Survived] StringLiteral
+lib/envintel.js:67:8
+-     tool('mongodb', 'databases', ['mongod']),
++     tool("", 'databases', ['mongod']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:67:32
+-     tool('mongodb', 'databases', ['mongod']),
++     tool('mongodb', 'databases', []),
+
+[Survived] StringLiteral
+lib/envintel.js:68:8
+-     tool('redis', 'databases', ['redis-server']),
++     tool("", 'databases', ['redis-server']),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:68:30
+-     tool('redis', 'databases', ['redis-server']),
++     tool('redis', 'databases', []),
+
+[Survived] ConditionalExpression
+lib/envintel.js:71:61
+-   for (const t of CATALOG) for (const a of t.versionArgs) if (!/^[\w.?-]+$/.test(a)) throw new Error(`envintel : argument non constant (${t.id})`);
++   for (const t of CATALOG) for (const a of t.versionArgs) if (false) throw new Error(`envintel : argument non constant (${t.id})`);
+
+[Survived] Regex
+lib/envintel.js:71:62
+-   for (const t of CATALOG) for (const a of t.versionArgs) if (!/^[\w.?-]+$/.test(a)) throw new Error(`envintel : argument non constant (${t.id})`);
++   for (const t of CATALOG) for (const a of t.versionArgs) if (!/[\w.?-]+$/.test(a)) throw new Error(`envintel : argument non constant (${t.id})`);
+
+[Survived] Regex
+lib/envintel.js:71:62
+-   for (const t of CATALOG) for (const a of t.versionArgs) if (!/^[\w.?-]+$/.test(a)) throw new Error(`envintel : argument non constant (${t.id})`);
++   for (const t of CATALOG) for (const a of t.versionArgs) if (!/^[\w.?-]+/.test(a)) throw new Error(`envintel : argument non constant (${t.id})`);
+
+[Survived] StringLiteral
+lib/envintel.js:71:100
+-   for (const t of CATALOG) for (const a of t.versionArgs) if (!/^[\w.?-]+$/.test(a)) throw new Error(`envintel : argument non constant (${t.id})`);
++   for (const t of CATALOG) for (const a of t.versionArgs) if (!/^[\w.?-]+$/.test(a)) throw new Error(``);
+
+[Survived] ArrayDeclaration
+lib/envintel.js:75:44
+-     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] },
++     chrome: { mac: 'Google Chrome.app', win: [], linux: ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] },
+
+[Survived] StringLiteral
+lib/envintel.js:75:55
+-     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] },
++     chrome: { mac: 'Google Chrome.app', win: [String.raw``], linux: ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] },
+
+[Survived] ArrayDeclaration
+lib/envintel.js:75:103
+-     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] },
++     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: [] },
+
+[Survived] StringLiteral
+lib/envintel.js:75:104
+-     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] },
++     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ["", 'google-chrome-stable', 'chromium', 'chromium-browser'] },
+
+[Survived] StringLiteral
+lib/envintel.js:75:121
+-     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] },
++     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', "", 'chromium', 'chromium-browser'] },
+
+[Survived] StringLiteral
+lib/envintel.js:75:157
+-     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] },
++     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', 'google-chrome-stable', 'chromium', ""] },
+
+[Survived] StringLiteral
+lib/envintel.js:75:145
+-     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] },
++     chrome: { mac: 'Google Chrome.app', win: [String.raw`Google\Chrome\Application\chrome.exe`], linux: ['google-chrome', 'google-chrome-stable', "", 'chromium-browser'] },
+
+[Survived] StringLiteral
+lib/envintel.js:76:16
+-     edge: { mac: 'Microsoft Edge.app', win: [String.raw`Microsoft\Edge\Application\msedge.exe`], linux: ['microsoft-edge', 'microsoft-edge-stable'] },
++     edge: { mac: "", win: [String.raw`Microsoft\Edge\Application\msedge.exe`], linux: ['microsoft-edge', 'microsoft-edge-stable'] },
+
+[Survived] ArrayDeclaration
+lib/envintel.js:76:103
+-     edge: { mac: 'Microsoft Edge.app', win: [String.raw`Microsoft\Edge\Application\msedge.exe`], linux: ['microsoft-edge', 'microsoft-edge-stable'] },
++     edge: { mac: 'Microsoft Edge.app', win: [String.raw`Microsoft\Edge\Application\msedge.exe`], linux: [] },
+
+[Survived] StringLiteral
+lib/envintel.js:76:104
+-     edge: { mac: 'Microsoft Edge.app', win: [String.raw`Microsoft\Edge\Application\msedge.exe`], linux: ['microsoft-edge', 'microsoft-edge-stable'] },
++     edge: { mac: 'Microsoft Edge.app', win: [String.raw`Microsoft\Edge\Application\msedge.exe`], linux: ["", 'microsoft-edge-stable'] },
+
+[Survived] StringLiteral
+lib/envintel.js:76:122
+-     edge: { mac: 'Microsoft Edge.app', win: [String.raw`Microsoft\Edge\Application\msedge.exe`], linux: ['microsoft-edge', 'microsoft-edge-stable'] },
++     edge: { mac: 'Microsoft Edge.app', win: [String.raw`Microsoft\Edge\Application\msedge.exe`], linux: ['microsoft-edge', ""] },
+
+[Survived] ObjectLiteral
+lib/envintel.js:77:12
+-     firefox: { mac: 'Firefox.app', win: [String.raw`Mozilla Firefox\firefox.exe`], linux: ['firefox'] },
++     firefox: {},
+
+[Survived] StringLiteral
+lib/envintel.js:77:19
+-     firefox: { mac: 'Firefox.app', win: [String.raw`Mozilla Firefox\firefox.exe`], linux: ['firefox'] },
++     firefox: { mac: "", win: [String.raw`Mozilla Firefox\firefox.exe`], linux: ['firefox'] },
+
+[Survived] ArrayDeclaration
+lib/envintel.js:77:39
+-     firefox: { mac: 'Firefox.app', win: [String.raw`Mozilla Firefox\firefox.exe`], linux: ['firefox'] },
++     firefox: { mac: 'Firefox.app', win: [], linux: ['firefox'] },
+
+[Survived] StringLiteral
+lib/envintel.js:77:50
+-     firefox: { mac: 'Firefox.app', win: [String.raw`Mozilla Firefox\firefox.exe`], linux: ['firefox'] },
++     firefox: { mac: 'Firefox.app', win: [String.raw``], linux: ['firefox'] },
+
+[Survived] ArrayDeclaration
+lib/envintel.js:77:89
+-     firefox: { mac: 'Firefox.app', win: [String.raw`Mozilla Firefox\firefox.exe`], linux: ['firefox'] },
++     firefox: { mac: 'Firefox.app', win: [String.raw`Mozilla Firefox\firefox.exe`], linux: [] },
+
+[Survived] StringLiteral
+lib/envintel.js:77:90
+-     firefox: { mac: 'Firefox.app', win: [String.raw`Mozilla Firefox\firefox.exe`], linux: ['firefox'] },
++     firefox: { mac: 'Firefox.app', win: [String.raw`Mozilla Firefox\firefox.exe`], linux: [""] },
+
+[Survived] StringLiteral
+lib/envintel.js:80:37
+-   const XCODE_STUBS = new Set(['git', 'make', 'python3', 'pip3']);
++   const XCODE_STUBS = new Set(['git', "", 'python3', 'pip3']);
+
+[Survived] StringLiteral
+lib/envintel.js:80:45
+-   const XCODE_STUBS = new Set(['git', 'make', 'python3', 'pip3']);
++   const XCODE_STUBS = new Set(['git', 'make', "", 'pip3']);
+
+[Survived] StringLiteral
+lib/envintel.js:80:56
+-   const XCODE_STUBS = new Set(['git', 'make', 'python3', 'pip3']);
++   const XCODE_STUBS = new Set(['git', 'make', 'python3', ""]);
+
+[Survived] StringLiteral
+lib/envintel.js:82:37
+-   const JAVA_STUBS = new Set(['java', 'javac']);
++   const JAVA_STUBS = new Set(['java', ""]);
+
+[Survived] StringLiteral
+lib/envintel.js:83:17
+-   const JDK_DIR = '/Library/Java/JavaVirtualMachines';
++   const JDK_DIR = "";
+
+[Survived] ArrayDeclaration
+lib/envintel.js:84:20
+-   const XCODE_DIRS = ['/Library/Developer/CommandLineTools', '/Applications/Xcode.app'];
++   const XCODE_DIRS = [];
+
+[Survived] StringLiteral
+lib/envintel.js:84:21
+-   const XCODE_DIRS = ['/Library/Developer/CommandLineTools', '/Applications/Xcode.app'];
++   const XCODE_DIRS = ["", '/Applications/Xcode.app'];
+
+[Survived] StringLiteral
+lib/envintel.js:84:60
+-   const XCODE_DIRS = ['/Library/Developer/CommandLineTools', '/Applications/Xcode.app'];
++   const XCODE_DIRS = ['/Library/Developer/CommandLineTools', ""];
+
+[Survived] StringLiteral
+lib/envintel.js:88:67
+-     const m = /(?<![\d.])v?(\d+(?:\.\d+){1,3})/.exec(String(text || ''));
++     const m = /(?<![\d.])v?(\d+(?:\.\d+){1,3})/.exec(String(text || "Stryker was here!"));
+
+[Survived] MethodExpression
+lib/envintel.js:89:14
+-     return m ? m[1].slice(0, 32) : null;
++     return m ? m[1] : null;
+
+[Survived] ArrayDeclaration
+lib/envintel.js:95:121
+-   function probePath({ env = process.env, platform = process.platform, home = os.homedir(), toolsDir = null, systemDirs = [] }) {
++   function probePath({ env = process.env, platform = process.platform, home = os.homedir(), toolsDir = null, systemDirs = ["Stryker was here"] }) {
+
+[Survived] MethodExpression
+lib/envintel.js:97:16
+-     const base = String((win ? env.Path ?? env.PATH : env.PATH) || '').split(sep).filter(Boolean);
++     const base = String((win ? env.Path ?? env.PATH : env.PATH) || '').split(sep);
+
+[Survived] StringLiteral
+lib/envintel.js:97:66
+-     const base = String((win ? env.Path ?? env.PATH : env.PATH) || '').split(sep).filter(Boolean);
++     const base = String((win ? env.Path ?? env.PATH : env.PATH) || "Stryker was here!").split(sep).filter(Boolean);
+
+[Survived] StringLiteral
+lib/envintel.js:98:77
+-     const usual = [...systemDirs, P.join(home, '.local', 'bin'), P.join(home, '.dotnet', 'tools'), P.join(home, '.cargo', 'bin')]
++     const usual = [...systemDirs, P.join(home, '.local', 'bin'), P.join(home, "", 'tools'), P.join(home, '.cargo', 'bin')]
+
+[Survived] StringLiteral
+lib/envintel.js:98:88
+-     const usual = [...systemDirs, P.join(home, '.local', 'bin'), P.join(home, '.dotnet', 'tools'), P.join(home, '.cargo', 'bin')]
++     const usual = [...systemDirs, P.join(home, '.local', 'bin'), P.join(home, '.dotnet', ""), P.join(home, '.cargo', 'bin')]
+
+[Survived] StringLiteral
+lib/envintel.js:98:111
+-     const usual = [...systemDirs, P.join(home, '.local', 'bin'), P.join(home, '.dotnet', 'tools'), P.join(home, '.cargo', 'bin')]
++     const usual = [...systemDirs, P.join(home, '.local', 'bin'), P.join(home, '.dotnet', 'tools'), P.join(home, "", 'bin')]
+
+[Survived] StringLiteral
+lib/envintel.js:98:121
+-     const usual = [...systemDirs, P.join(home, '.local', 'bin'), P.join(home, '.dotnet', 'tools'), P.join(home, '.cargo', 'bin')]
++     const usual = [...systemDirs, P.join(home, '.local', 'bin'), P.join(home, '.dotnet', 'tools'), P.join(home, '.cargo', "")]
+
+[Survived] BlockStatement
+lib/envintel.js:99:71
+-       .filter(d => { try { return fs.statSync(d).isDirectory(); } catch { return false; } });
++       .filter(d => { try { return fs.statSync(d).isDirectory(); } catch {} });
+
+[Survived] ArrayDeclaration
+lib/envintel.js:101:67
+-     for (const d of [...base, ...usual, ...(toolsDir ? [toolsDir] : [])]) {
++     for (const d of [...base, ...usual, ...(toolsDir ? [toolsDir] : ["Stryker was here"])]) {
+
+[Survived] MethodExpression
+lib/envintel.js:103:21
+-       const k = win ? P.resolve(d).toLowerCase() : P.resolve(d);
++       const k = win ? P.resolve(d).toUpperCase() : P.resolve(d);
+
+[Survived] MethodExpression
+lib/envintel.js:112:22
+-     const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map(e => e.toLowerCase()).filter(e => ['.exe', '.cmd', '.bat'].includes(e)) : [''];
++     const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map(e => e.toLowerCase()) : [''];
+
+[Survived] LogicalOperator
+lib/envintel.js:112:29
+-     const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map(e => e.toLowerCase()).filter(e => ['.exe', '.cmd', '.bat'].includes(e)) : [''];
++     const exts = win ? String(env.PATHEXT && '.COM;.EXE;.BAT;.CMD').split(';').map(e => e.toLowerCase()).filter(e => ['.exe', '.cmd', '.bat'].includes(e)) : [''];
+
+[Survived] StringLiteral
+lib/envintel.js:112:44
+-     const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map(e => e.toLowerCase()).filter(e => ['.exe', '.cmd', '.bat'].includes(e)) : [''];
++     const exts = win ? String(env.PATHEXT || "").split(';').map(e => e.toLowerCase()).filter(e => ['.exe', '.cmd', '.bat'].includes(e)) : [''];
+
+[Survived] StringLiteral
+lib/envintel.js:112:117
+-     const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map(e => e.toLowerCase()).filter(e => ['.exe', '.cmd', '.bat'].includes(e)) : [''];
++     const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map(e => e.toLowerCase()).filter(e => ["", '.cmd', '.bat'].includes(e)) : [''];
+
+[Survived] StringLiteral
+lib/envintel.js:112:133
+-     const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map(e => e.toLowerCase()).filter(e => ['.exe', '.cmd', '.bat'].includes(e)) : [''];
++     const exts = win ? String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').map(e => e.toLowerCase()).filter(e => ['.exe', '.cmd', ""].includes(e)) : [''];
+
+[Survived] ConditionalExpression
+lib/envintel.js:118:13
+-           if (!st.isFile()) continue;
++           if (false) continue;
+
+[Survived] ConditionalExpression
+lib/envintel.js:119:39
+-           if (win) return { file, kind: ext === '.exe' ? 'exe' : 'cmd' };
++           if (win) return { file, kind: false ? 'exe' : 'cmd' };
+
+[Survived] StringLiteral
+lib/envintel.js:119:47
+-           if (win) return { file, kind: ext === '.exe' ? 'exe' : 'cmd' };
++           if (win) return { file, kind: ext === "" ? 'exe' : 'cmd' };
+
+[Survived] StringLiteral
+lib/envintel.js:119:56
+-           if (win) return { file, kind: ext === '.exe' ? 'exe' : 'cmd' };
++           if (win) return { file, kind: ext === '.exe' ? "" : 'cmd' };
+
+[Survived] ConditionalExpression
+lib/envintel.js:137:9
+-       if (!s.isDirectory() || s.isSymbolicLink()) return false;
++       if (false) return false;
+
+[Survived] LogicalOperator
+lib/envintel.js:137:9
+-       if (!s.isDirectory() || s.isSymbolicLink()) return false;
++       if (!s.isDirectory() && s.isSymbolicLink()) return false;
+
+[Survived] ConditionalExpression
+lib/envintel.js:138:9
+-       if (process.platform !== 'win32' && (s.uid !== process.getuid() || (s.mode & 0o077))) return false;
++       if (true && (s.uid !== process.getuid() || (s.mode & 0o077))) return false;
+
+[Survived] StringLiteral
+lib/envintel.js:138:30
+-       if (process.platform !== 'win32' && (s.uid !== process.getuid() || (s.mode & 0o077))) return false;
++       if (process.platform !== "" && (s.uid !== process.getuid() || (s.mode & 0o077))) return false;
+
+[Survived] ConditionalExpression
+lib/envintel.js:138:42
+-       if (process.platform !== 'win32' && (s.uid !== process.getuid() || (s.mode & 0o077))) return false;
++       if (process.platform !== 'win32' && (false || (s.mode & 0o077))) return false;
+
+[Survived] BlockStatement
+lib/envintel.js:140:11
+-     } catch { return false; }
++     } catch {}
+
+[Survived] BooleanLiteral
+lib/envintel.js:140:20
+-     } catch { return false; }
++     } catch { return true; }
+
+[Survived] BooleanLiteral
+lib/envintel.js:145:40
+-       try { fs.mkdirSync(d, { recursive: true, mode: 0o700 }); } catch { /* vérifié juste après */ }
++       try { fs.mkdirSync(d, { recursive: false, mode: 0o700 }); } catch { /* vérifié juste après */ }
+
+[Survived] ConditionalExpression
+lib/envintel.js:148:7
+-     if (!neutral || !ownedDir(neutral)) neutral = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-envintel-'));
++     if (true) neutral = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-envintel-'));
+
+[Survived] LogicalOperator
+lib/envintel.js:148:7
+-     if (!neutral || !ownedDir(neutral)) neutral = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-envintel-'));
++     if (!neutral && !ownedDir(neutral)) neutral = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-envintel-'));
+
+[Survived] BooleanLiteral
+lib/envintel.js:148:7
+-     if (!neutral || !ownedDir(neutral)) neutral = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-envintel-'));
++     if (neutral || !ownedDir(neutral)) neutral = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-envintel-'));
+
+[Survived] BooleanLiteral
+lib/envintel.js:148:19
+-     if (!neutral || !ownedDir(neutral)) neutral = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-envintel-'));
++     if (!neutral || ownedDir(neutral)) neutral = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-envintel-'));
+
+[Survived] StringLiteral
+lib/envintel.js:152:122
+-   const NO_DOWNLOAD = Object.freeze({ GOTOOLCHAIN: 'local', COREPACK_ENABLE_NETWORK: '0', COREPACK_ENABLE_DOWNLOAD_PROMPT: '0', RUSTUP_AUTO_INSTALL: '0', YARN_IGNORE_PATH: '1' });
++   const NO_DOWNLOAD = Object.freeze({ GOTOOLCHAIN: 'local', COREPACK_ENABLE_NETWORK: '0', COREPACK_ENABLE_DOWNLOAD_PROMPT: "", RUSTUP_AUTO_INSTALL: '0', YARN_IGNORE_PATH: '1' });
+
+[Survived] StringLiteral
+lib/envintel.js:152:148
+-   const NO_DOWNLOAD = Object.freeze({ GOTOOLCHAIN: 'local', COREPACK_ENABLE_NETWORK: '0', COREPACK_ENABLE_DOWNLOAD_PROMPT: '0', RUSTUP_AUTO_INSTALL: '0', YARN_IGNORE_PATH: '1' });
++   const NO_DOWNLOAD = Object.freeze({ GOTOOLCHAIN: 'local', COREPACK_ENABLE_NETWORK: '0', COREPACK_ENABLE_DOWNLOAD_PROMPT: '0', RUSTUP_AUTO_INSTALL: "", YARN_IGNORE_PATH: '1' });
+
+[Survived] StringLiteral
+lib/envintel.js:152:171
+-   const NO_DOWNLOAD = Object.freeze({ GOTOOLCHAIN: 'local', COREPACK_ENABLE_NETWORK: '0', COREPACK_ENABLE_DOWNLOAD_PROMPT: '0', RUSTUP_AUTO_INSTALL: '0', YARN_IGNORE_PATH: '1' });
++   const NO_DOWNLOAD = Object.freeze({ GOTOOLCHAIN: 'local', COREPACK_ENABLE_NETWORK: '0', COREPACK_ENABLE_DOWNLOAD_PROMPT: '0', RUSTUP_AUTO_INSTALL: '0', YARN_IGNORE_PATH: "" });
+
+[Survived] BooleanLiteral
+lib/envintel.js:155:104
+-   function defaultRun(file, args, { timeoutMs = T, env = process.env, signal, windowsVerbatimArguments = false, cwd = neutralDir() } = {}) {
++   function defaultRun(file, args, { timeoutMs = T, env = process.env, signal, windowsVerbatimArguments = true, cwd = neutralDir() } = {}) {
+
+[Survived] ConditionalExpression
+lib/envintel.js:158:31
+-       const finish = r => { if (done) return; done = true; clearTimeout(timer); signal?.removeEventListener?.('abort', onAbort); resolve(r); };
++       const finish = r => { if (false) return; done = true; clearTimeout(timer); signal?.removeEventListener?.('abort', onAbort); resolve(r); };
+
+[Survived] BooleanLiteral
+lib/envintel.js:158:52
+-       const finish = r => { if (done) return; done = true; clearTimeout(timer); signal?.removeEventListener?.('abort', onAbort); resolve(r); };
++       const finish = r => { if (done) return; done = false; clearTimeout(timer); signal?.removeEventListener?.('abort', onAbort); resolve(r); };
+
+[Survived] OptionalChaining
+lib/envintel.js:158:79
+-       const finish = r => { if (done) return; done = true; clearTimeout(timer); signal?.removeEventListener?.('abort', onAbort); resolve(r); };
++       const finish = r => { if (done) return; done = true; clearTimeout(timer); signal?.removeEventListener('abort', onAbort); resolve(r); };
+
+[Survived] StringLiteral
+lib/envintel.js:158:109
+-       const finish = r => { if (done) return; done = true; clearTimeout(timer); signal?.removeEventListener?.('abort', onAbort); resolve(r); };
++       const finish = r => { if (done) return; done = true; clearTimeout(timer); signal?.removeEventListener?.("", onAbort); resolve(r); };
+
+[Survived] ConditionalExpression
+lib/envintel.js:159:33
+-       const onAbort = () => { if (child) killTree(child); finish({ timedOut: true }); };
++       const onAbort = () => { if (true) killTree(child); finish({ timedOut: true }); };
+
+[Survived] ConditionalExpression
+lib/envintel.js:159:33
+-       const onAbort = () => { if (child) killTree(child); finish({ timedOut: true }); };
++       const onAbort = () => { if (false) killTree(child); finish({ timedOut: true }); };
+
+[Survived] BooleanLiteral
+lib/envintel.js:162:65
+-         child = execFile(file, args, { shell: false, windowsHide: true, encoding: 'utf8', maxBuffer: 256 * 1024, env, cwd,
++         child = execFile(file, args, { shell: false, windowsHide: false, encoding: 'utf8', maxBuffer: 256 * 1024, env, cwd,
+
+[Survived] StringLiteral
+lib/envintel.js:162:81
+-         child = execFile(file, args, { shell: false, windowsHide: true, encoding: 'utf8', maxBuffer: 256 * 1024, env, cwd,
++         child = execFile(file, args, { shell: false, windowsHide: true, encoding: "", maxBuffer: 256 * 1024, env, cwd,
+
+[Survived] ConditionalExpression
+lib/envintel.js:163:19
+-           detached: process.platform !== 'win32', windowsVerbatimArguments },
++           detached: true, windowsVerbatimArguments },
+
+[Survived] ConditionalExpression
+lib/envintel.js:163:19
+-           detached: process.platform !== 'win32', windowsVerbatimArguments },
++           detached: false, windowsVerbatimArguments },
+
+[Survived] EqualityOperator
+lib/envintel.js:163:19
+-           detached: process.platform !== 'win32', windowsVerbatimArguments },
++           detached: process.platform === 'win32', windowsVerbatimArguments },
+
+[Survived] StringLiteral
+lib/envintel.js:163:40
+-           detached: process.platform !== 'win32', windowsVerbatimArguments },
++           detached: process.platform !== "", windowsVerbatimArguments },
+
+[Survived] ConditionalExpression
+lib/envintel.js:165:13
+-           if (err && err.code === 'ENOENT') return finish({ spawnError: 'ENOENT' });
++           if (false) return finish({ spawnError: 'ENOENT' });
+
+[Survived] StringLiteral
+lib/envintel.js:165:33
+-           if (err && err.code === 'ENOENT') return finish({ spawnError: 'ENOENT' });
++           if (err && err.code === "") return finish({ spawnError: 'ENOENT' });
+
+[Survived] ConditionalExpression
+lib/envintel.js:166:13
+-           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(err.code || 'error') });
++           if (false) return finish({ spawnError: String(err.code || 'error') });
+
+[Survived] BooleanLiteral
+lib/envintel.js:166:52
+-           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(err.code || 'error') });
++           if (err && typeof err.code !== 'number' && err.killed) return finish({ spawnError: String(err.code || 'error') });
+
+[Survived] ObjectLiteral
+lib/envintel.js:166:79
+-           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(err.code || 'error') });
++           if (err && typeof err.code !== 'number' && !err.killed) return finish({});
+
+[Survived] ConditionalExpression
+lib/envintel.js:166:100
+-           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(err.code || 'error') });
++           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(true) });
+
+[Survived] ConditionalExpression
+lib/envintel.js:166:100
+-           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(err.code || 'error') });
++           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(false) });
+
+[Survived] LogicalOperator
+lib/envintel.js:166:100
+-           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(err.code || 'error') });
++           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(err.code && 'error') });
+
+[Survived] StringLiteral
+lib/envintel.js:166:112
+-           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(err.code || 'error') });
++           if (err && typeof err.code !== 'number' && !err.killed) return finish({ spawnError: String(err.code || "") });
+
+[Survived] ConditionalExpression
+lib/envintel.js:167:31
+-           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
++           finish({ code: err ? (true ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
+
+[Survived] StringLiteral
+lib/envintel.js:167:106
+-           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
++           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || "Stryker was here!"), stderr: String(stderr || '') });
+
+[Survived] ConditionalExpression
+lib/envintel.js:167:126
+-           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
++           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(true) });
+
+[Survived] ConditionalExpression
+lib/envintel.js:167:126
+-           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
++           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(false) });
+
+[Survived] LogicalOperator
+lib/envintel.js:167:126
+-           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
++           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr && '') });
+
+[Survived] StringLiteral
+lib/envintel.js:167:136
+-           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
++           finish({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || "Stryker was here!") });
+
+[Survived] OptionalChaining
+lib/envintel.js:169:7
+-         child.stdin?.end();
++         child.stdin.end();
+
+[Survived] BlockStatement
+lib/envintel.js:170:17
+-       } catch (e) { return finish({ spawnError: String(e.code || 'error') }); }
++       } catch (e) {}
+
+[Survived] ConditionalExpression
+lib/envintel.js:170:54
+-       } catch (e) { return finish({ spawnError: String(e.code || 'error') }); }
++       } catch (e) { return finish({ spawnError: String(true) }); }
+
+[Survived] ObjectLiteral
+lib/envintel.js:170:33
+-       } catch (e) { return finish({ spawnError: String(e.code || 'error') }); }
++       } catch (e) { return finish({}); }
+
+[Survived] ConditionalExpression
+lib/envintel.js:170:54
+-       } catch (e) { return finish({ spawnError: String(e.code || 'error') }); }
++       } catch (e) { return finish({ spawnError: String(false) }); }
+
+[Survived] LogicalOperator
+lib/envintel.js:170:54
+-       } catch (e) { return finish({ spawnError: String(e.code || 'error') }); }
++       } catch (e) { return finish({ spawnError: String(e.code && 'error') }); }
+
+[Survived] StringLiteral
+lib/envintel.js:170:64
+-       } catch (e) { return finish({ spawnError: String(e.code || 'error') }); }
++       } catch (e) { return finish({ spawnError: String(e.code || "") }); }
+
+[Survived] OptionalChaining
+lib/envintel.js:172:5
+-       timer.unref?.();
++       timer.unref();
+
+[Survived] OptionalChaining
+lib/envintel.js:173:5
+-       signal?.addEventListener?.('abort', onAbort, { once: true });
++       signal?.addEventListener('abort', onAbort, {
++     once: true
++   });
+
+[Survived] ObjectLiteral
+lib/envintel.js:173:50
+-       signal?.addEventListener?.('abort', onAbort, { once: true });
++       signal?.addEventListener?.('abort', onAbort, {});
+
+[Survived] BooleanLiteral
+lib/envintel.js:173:58
+-       signal?.addEventListener?.('abort', onAbort, { once: true });
++       signal?.addEventListener?.('abort', onAbort, { once: false });
+
+[Survived] ArrayDeclaration
+lib/envintel.js:180:17
+-     const queue = [];
++     const queue = ["Stryker was here"];
+
+[Survived] BlockStatement
+lib/envintel.js:185:34
+-   const defaultExists = async p => { try { await fs.promises.access(p); return true; } catch { return false; } };
++   const defaultExists = async p => {};
+
+[Survived] BlockStatement
+lib/envintel.js:185:40
+-   const defaultExists = async p => { try { await fs.promises.access(p); return true; } catch { return false; } };
++   const defaultExists = async p => { try {} catch { return false; } };
+
+[Survived] BooleanLiteral
+lib/envintel.js:185:78
+-   const defaultExists = async p => { try { await fs.promises.access(p); return true; } catch { return false; } };
++   const defaultExists = async p => { try { await fs.promises.access(p); return false; } catch { return false; } };
+
+[Survived] BlockStatement
+lib/envintel.js:185:92
+-   const defaultExists = async p => { try { await fs.promises.access(p); return true; } catch { return false; } };
++   const defaultExists = async p => { try { await fs.promises.access(p); return true; } catch {} };
+
+[Survived] BooleanLiteral
+lib/envintel.js:185:101
+-   const defaultExists = async p => { try { await fs.promises.access(p); return true; } catch { return false; } };
++   const defaultExists = async p => { try { await fs.promises.access(p); return true; } catch { return true; } };
+
+[Survived] StringLiteral
+lib/envintel.js:196:75
+-   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock',
++   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', "", 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock',
+
+[Survived] StringLiteral
+lib/envintel.js:196:98
+-   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock',
++   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', "", 'yarn.lock', 'bun.lockb', 'bun.lock',
+
+[Survived] StringLiteral
+lib/envintel.js:196:116
+-   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock',
++   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', "", 'bun.lockb', 'bun.lock',
+
+[Survived] StringLiteral
+lib/envintel.js:196:129
+-   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock',
++   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', "", 'bun.lock',
+
+[Survived] StringLiteral
+lib/envintel.js:196:142
+-   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock',
++   const PROJECT_FILES = Object.freeze(['package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', "",
+
+[Survived] StringLiteral
+lib/envintel.js:197:21
+-     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
++     'pyproject.toml', "", 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
+
+[Survived] StringLiteral
+lib/envintel.js:197:36
+-     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
++     'pyproject.toml', 'poetry.lock', "", 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
+
+[Survived] StringLiteral
+lib/envintel.js:197:58
+-     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
++     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', "", 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
+
+[Survived] StringLiteral
+lib/envintel.js:197:74
+-     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
++     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', "", 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
+
+[Survived] StringLiteral
+lib/envintel.js:197:94
+-     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
++     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', "", 'Cargo.lock', 'go.mod', 'go.sum']);
+
+[Survived] StringLiteral
+lib/envintel.js:197:108
+-     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
++     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', "", 'go.mod', 'go.sum']);
+
+[Survived] StringLiteral
+lib/envintel.js:197:122
+-     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
++     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', "", 'go.sum']);
+
+[Survived] StringLiteral
+lib/envintel.js:197:132
+-     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', 'go.sum']);
++     'pyproject.toml', 'poetry.lock', 'uv.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Cargo.toml', 'Cargo.lock', 'go.mod', ""]);
+
+[Survived] Regex
+lib/envintel.js:198:41
+-   const PROJECT_PATTERNS = Object.freeze([/\.(sln|slnx|csproj|fsproj)$/i, /^playwright\.config\./, /^stryker\.(conf|config)\./, /^docker-compose\./, /^compose\.ya?ml$/]);
++   const PROJECT_PATTERNS = Object.freeze([/\.(sln|slnx|csproj|fsproj)/i, /^playwright\.config\./, /^stryker\.(conf|config)\./, /^docker-compose\./, /^compose\.ya?ml$/]);
+
+[Survived] Regex
+lib/envintel.js:198:73
+-   const PROJECT_PATTERNS = Object.freeze([/\.(sln|slnx|csproj|fsproj)$/i, /^playwright\.config\./, /^stryker\.(conf|config)\./, /^docker-compose\./, /^compose\.ya?ml$/]);
++   const PROJECT_PATTERNS = Object.freeze([/\.(sln|slnx|csproj|fsproj)$/i, /playwright\.config\./, /^stryker\.(conf|config)\./, /^docker-compose\./, /^compose\.ya?ml$/]);
+
+[Survived] Regex
+lib/envintel.js:198:98
+-   const PROJECT_PATTERNS = Object.freeze([/\.(sln|slnx|csproj|fsproj)$/i, /^playwright\.config\./, /^stryker\.(conf|config)\./, /^docker-compose\./, /^compose\.ya?ml$/]);
++   const PROJECT_PATTERNS = Object.freeze([/\.(sln|slnx|csproj|fsproj)$/i, /^playwright\.config\./, /stryker\.(conf|config)\./, /^docker-compose\./, /^compose\.ya?ml$/]);
+
+[Survived] Regex
+lib/envintel.js:198:127
+-   const PROJECT_PATTERNS = Object.freeze([/\.(sln|slnx|csproj|fsproj)$/i, /^playwright\.config\./, /^stryker\.(conf|config)\./, /^docker-compose\./, /^compose\.ya?ml$/]);
++   const PROJECT_PATTERNS = Object.freeze([/\.(sln|slnx|csproj|fsproj)$/i, /^playwright\.config\./, /^stryker\.(conf|config)\./, /docker-compose\./, /^compose\.ya?ml$/]);
+
+[Survived] ArrayDeclaration
+lib/envintel.js:200:36
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze([]);
+
+[Survived] StringLiteral
+lib/envintel.js:200:37
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze(["", 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
+
+[Survived] StringLiteral
+lib/envintel.js:200:49
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze(['justfile', "", 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
+
+[Survived] StringLiteral
+lib/envintel.js:200:61
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', "", 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
+
+[Survived] StringLiteral
+lib/envintel.js:200:75
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', "", 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
+
+[Survived] StringLiteral
+lib/envintel.js:200:88
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', "", 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
+
+[Survived] StringLiteral
+lib/envintel.js:200:99
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', "", 'gradlew.bat', 'pubspec.yaml', 'tests']);
+
+[Survived] StringLiteral
+lib/envintel.js:200:110
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', "", 'pubspec.yaml', 'tests']);
+
+[Survived] StringLiteral
+lib/envintel.js:200:125
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', "", 'tests']);
+
+[Survived] StringLiteral
+lib/envintel.js:200:141
+-   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', 'tests']);
++   const DETECT_FILES = Object.freeze(['justfile', 'Makefile', 'pytest.ini', 'setup.cfg', 'tox.ini', 'gradlew', 'gradlew.bat', 'pubspec.yaml', ""]);
+
+[Survived] ArrayDeclaration
+lib/envintel.js:204:15
+-     playwright: ['node_modules/@playwright/test/package.json'],
++     playwright: [],
+
+[Survived] StringLiteral
+lib/envintel.js:204:16
+-     playwright: ['node_modules/@playwright/test/package.json'],
++     playwright: [""],
+
+[Survived] StringLiteral
+lib/envintel.js:205:12
+-     mutmut: ['.venv/bin/mutmut', 'venv/bin/mutmut', '.venv/Scripts/mutmut.exe', 'venv/Scripts/mutmut.exe'],
++     mutmut: ["", 'venv/bin/mutmut', '.venv/Scripts/mutmut.exe', 'venv/Scripts/mutmut.exe'],
+
+[Survived] StringLiteral
+lib/envintel.js:205:32
+-     mutmut: ['.venv/bin/mutmut', 'venv/bin/mutmut', '.venv/Scripts/mutmut.exe', 'venv/Scripts/mutmut.exe'],
++     mutmut: ['.venv/bin/mutmut', "", '.venv/Scripts/mutmut.exe', 'venv/Scripts/mutmut.exe'],
+
+[Survived] StringLiteral
+lib/envintel.js:205:51
+-     mutmut: ['.venv/bin/mutmut', 'venv/bin/mutmut', '.venv/Scripts/mutmut.exe', 'venv/Scripts/mutmut.exe'],
++     mutmut: ['.venv/bin/mutmut', 'venv/bin/mutmut', "", 'venv/Scripts/mutmut.exe'],
+
+[Survived] StringLiteral
+lib/envintel.js:205:79
+-     mutmut: ['.venv/bin/mutmut', 'venv/bin/mutmut', '.venv/Scripts/mutmut.exe', 'venv/Scripts/mutmut.exe'],
++     mutmut: ['.venv/bin/mutmut', 'venv/bin/mutmut', '.venv/Scripts/mutmut.exe', ""],
+
+[Survived] ConditionalExpression
+lib/envintel.js:213:61
+-       fh = await fs.promises.open(f, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
++       fh = await fs.promises.open(f, fs.constants.O_RDONLY | (false) | (fs.constants.O_NONBLOCK || 0));
+
+[Survived] LogicalOperator
+lib/envintel.js:213:61
+-       fh = await fs.promises.open(f, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
++       fh = await fs.promises.open(f, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW && 0) | (fs.constants.O_NONBLOCK || 0));
+
+[Survived] ConditionalExpression
+lib/envintel.js:213:94
+-       fh = await fs.promises.open(f, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
++       fh = await fs.promises.open(f, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (false));
+
+[Survived] LogicalOperator
+lib/envintel.js:213:94
+-       fh = await fs.promises.open(f, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
++       fh = await fs.promises.open(f, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK && 0));
+
+[Survived] ConditionalExpression
+lib/envintel.js:215:9
+-       if (!s.isFile() || s.size > max) return null;
++       if (false) return null;
+
+[Survived] LogicalOperator
+lib/envintel.js:215:9
+-       if (!s.isFile() || s.size > max) return null;
++       if (!s.isFile() && s.size > max) return null;
+
+[Survived] ConditionalExpression
+lib/envintel.js:215:24
+-       if (!s.isFile() || s.size > max) return null;
++       if (!s.isFile() || false) return null;
+
+[Survived] BlockStatement
+lib/envintel.js:217:11
+-     } catch { return null; } finally { await fh?.close().catch(() => { }); }
++     } catch {} finally { await fh?.close().catch(() => { }); }
+
+[Survived] BlockStatement
+lib/envintel.js:217:36
+-     } catch { return null; } finally { await fh?.close().catch(() => { }); }
++     } catch { return null; } finally {}
+
+[Survived] OptionalChaining
+lib/envintel.js:217:44
+-     } catch { return null; } finally { await fh?.close().catch(() => { }); }
++     } catch { return null; } finally { await fh.close().catch(() => { }); }
+
+[Survived] BlockStatement
+lib/envintel.js:228:11
+-     } catch { try { fs.rmSync(tmpf, { force: true }); } catch { /* rien à nettoyer */ } }
++     } catch {}
+
+[Survived] BlockStatement
+lib/envintel.js:228:17
+-     } catch { try { fs.rmSync(tmpf, { force: true }); } catch { /* rien à nettoyer */ } }
++     } catch { try {} catch { /* rien à nettoyer */ } }
+
+[Survived] ObjectLiteral
+lib/envintel.js:228:35
+-     } catch { try { fs.rmSync(tmpf, { force: true }); } catch { /* rien à nettoyer */ } }
++     } catch { try { fs.rmSync(tmpf, {}); } catch { /* rien à nettoyer */ } }
+
+[Survived] BooleanLiteral
+lib/envintel.js:228:44
+-     } catch { try { fs.rmSync(tmpf, { force: true }); } catch { /* rien à nettoyer */ } }
++     } catch { try { fs.rmSync(tmpf, { force: false }); } catch { /* rien à nettoyer */ } }
+
+[Survived] StringLiteral
+lib/envintel.js:231:52
+-     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
++     try { const j = JSON.parse(fs.readFileSync(file, "")); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:231:69
+-     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
++     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return true && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
+
+[Survived] LogicalOperator
+lib/envintel.js:231:69
+-     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
++     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 || typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:231:69
+-     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
++     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return true && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
+
+[Survived] LogicalOperator
+lib/envintel.js:231:69
+-     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
++     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j || j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:231:74
+-     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
++     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && true && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:231:87
+-     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
++     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && true && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:231:141
+-     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
++     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || false) ? j : null; } catch { return null; }
+
+[Survived] BlockStatement
+lib/envintel.js:231:186
+-     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch { return null; }
++     try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && typeof j.at === 'number' && (j.stats === undefined || j.dv === DETECT_VERSION) ? j : null; } catch {}
+
+[Survived] OptionalChaining
+lib/envintel.js:236:30
+-   const isOn = (m, s, id) => !!m?.[s]?.tools?.[id]?.present;
++   const isOn = (m, s, id) => !!m?.[s]?.tools[id]?.present;
+
+[Survived] OptionalChaining
+lib/envintel.js:236:30
+-   const isOn = (m, s, id) => !!m?.[s]?.tools?.[id]?.present;
++   const isOn = (m, s, id) => !!m[s]?.tools?.[id]?.present;
+
+[Survived] MethodExpression
+lib/envintel.js:239:17
+-     const local = Object.entries(m?.databases?.tools || {}).filter(([, t]) => t.present).map(([id]) => id);
++     const local = Object.entries(m?.databases?.tools || {}).map(([id]) => id);
+
+[Survived] OptionalChaining
+lib/envintel.js:239:32
+-     const local = Object.entries(m?.databases?.tools || {}).filter(([, t]) => t.present).map(([id]) => id);
++     const local = Object.entries(m.databases?.tools || {}).filter(([, t]) => t.present).map(([id]) => id);
+
+[Survived] ArrayDeclaration
+lib/envintel.js:244:40
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: [], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
+
+[Survived] StringLiteral
+lib/envintel.js:244:41
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ["", 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
+
+[Survived] ArrayDeclaration
+lib/envintel.js:244:67
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: [], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
+
+[Survived] StringLiteral
+lib/envintel.js:244:68
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ["", 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
+
+[Survived] StringLiteral
+lib/envintel.js:244:80
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', ""], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
+
+[Survived] ArrayDeclaration
+lib/envintel.js:244:95
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: [], bun: ['packages', 'bun'],
+
+[Survived] StringLiteral
+lib/envintel.js:244:96
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ["", 'yarn'], bun: ['packages', 'bun'],
+
+[Survived] StringLiteral
+lib/envintel.js:244:108
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', ""], bun: ['packages', 'bun'],
+
+[Survived] ArrayDeclaration
+lib/envintel.js:244:122
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: [],
+
+[Survived] StringLiteral
+lib/envintel.js:244:123
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ["", 'bun'],
+
+[Survived] StringLiteral
+lib/envintel.js:244:135
+-   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', 'bun'],
++   const TEST_TOOL = Object.freeze({ npm: ['packages', 'npm'], pnpm: ['packages', 'pnpm'], yarn: ['packages', 'yarn'], bun: ['packages', ""],
+
+[Survived] ArrayDeclaration
+lib/envintel.js:245:9
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: [], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
+
+[Survived] StringLiteral
+lib/envintel.js:245:10
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ["", 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
+
+[Survived] StringLiteral
+lib/envintel.js:245:19
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', ""], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
+
+[Survived] ArrayDeclaration
+lib/envintel.js:245:34
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', 'just'], make: [], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
+
+[Survived] StringLiteral
+lib/envintel.js:245:35
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', 'just'], make: ["", 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
+
+[Survived] StringLiteral
+lib/envintel.js:245:44
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', 'just'], make: ['build', ""], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
+
+[Survived] ArrayDeclaration
+lib/envintel.js:245:87
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: [], dotnet: ['runtimes', 'dotnet'],
+
+[Survived] StringLiteral
+lib/envintel.js:245:88
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ["", 'go'], dotnet: ['runtimes', 'dotnet'],
+
+[Survived] StringLiteral
+lib/envintel.js:245:100
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', ""], dotnet: ['runtimes', 'dotnet'],
+
+[Survived] ArrayDeclaration
+lib/envintel.js:245:115
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: [],
+
+[Survived] StringLiteral
+lib/envintel.js:245:116
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ["", 'dotnet'],
+
+[Survived] StringLiteral
+lib/envintel.js:245:128
+-     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', 'dotnet'],
++     just: ['build', 'just'], make: ['build', 'make'], cargo: ['packages', 'cargo'], go: ['runtimes', 'go'], dotnet: ['runtimes', ""],
+
+[Survived] ArrayDeclaration
+lib/envintel.js:246:8
+-     mvn: ['packages', 'maven'], pytest: ['runtimes', 'python'] });
++     mvn: [], pytest: ['runtimes', 'python'] });
+
+[Survived] StringLiteral
+lib/envintel.js:246:9
+-     mvn: ['packages', 'maven'], pytest: ['runtimes', 'python'] });
++     mvn: ["", 'maven'], pytest: ['runtimes', 'python'] });
+
+[Survived] StringLiteral
+lib/envintel.js:246:21
+-     mvn: ['packages', 'maven'], pytest: ['runtimes', 'python'] });
++     mvn: ['packages', ""], pytest: ['runtimes', 'python'] });
+
+[Survived] ArrayDeclaration
+lib/envintel.js:246:39
+-     mvn: ['packages', 'maven'], pytest: ['runtimes', 'python'] });
++     mvn: ['packages', 'maven'], pytest: [] });
+
+[Survived] StringLiteral
+lib/envintel.js:246:40
+-     mvn: ['packages', 'maven'], pytest: ['runtimes', 'python'] });
++     mvn: ['packages', 'maven'], pytest: ["", 'python'] });
+
+[Survived] StringLiteral
+lib/envintel.js:246:52
+-     mvn: ['packages', 'maven'], pytest: ['runtimes', 'python'] });
++     mvn: ['packages', 'maven'], pytest: ['runtimes', ""] });
+
+[Survived] StringLiteral
+lib/envintel.js:249:58
+-     if (!p?.test) return { kind: 'limitation', reason: p ? 'aucune commande de test reconnue' : 'aucun projet' };
++     if (!p?.test) return { kind: 'limitation', reason: p ? "" : 'aucun projet' };
+
+[Survived] StringLiteral
+lib/envintel.js:249:95
+-     if (!p?.test) return { kind: 'limitation', reason: p ? 'aucune commande de test reconnue' : 'aucun projet' };
++     if (!p?.test) return { kind: 'limitation', reason: p ? 'aucune commande de test reconnue' : "" };
+
+[Survived] OptionalChaining
+lib/envintel.js:251:15
+-     if (need && m?.[need[0]] && !isOn(m, need[0], need[1])) return { kind: 'limitation', reason: `outil absent : ${need[1]} (commande ${p.test.command})` };
++     if (need && m[need[0]] && !isOn(m, need[0], need[1])) return { kind: 'limitation', reason: `outil absent : ${need[1]} (commande ${p.test.command})` };
+
+[Survived] OptionalChaining
+lib/envintel.js:257:7
+-     if (p?.test?.why === 'Gradle') return p.test.command.replace(/ test$/, ' pitest');
++     if (p.test?.why === 'Gradle') return p.test.command.replace(/ test$/, ' pitest');
+
+[Survived] Regex
+lib/envintel.js:257:64
+-     if (p?.test?.why === 'Gradle') return p.test.command.replace(/ test$/, ' pitest');
++     if (p?.test?.why === 'Gradle') return p.test.command.replace(/ test/, ' pitest');
+
+[Survived] StringLiteral
+lib/envintel.js:260:45
+-   const E2E_ORDER = Object.freeze([['chrome', 'chrome'], ['edge', 'msedge'], ['firefox', null], ['webkit', null]]);
++   const E2E_ORDER = Object.freeze([['chrome', ""], ['edge', 'msedge'], ['firefox', null], ['webkit', null]]);
+
+[Survived] StringLiteral
+lib/envintel.js:260:65
+-   const E2E_ORDER = Object.freeze([['chrome', 'chrome'], ['edge', 'msedge'], ['firefox', null], ['webkit', null]]);
++   const E2E_ORDER = Object.freeze([['chrome', 'chrome'], ['edge', ""], ['firefox', null], ['webkit', null]]);
+
+[Survived] OptionalChaining
+lib/envintel.js:262:43
+-   function recommendFrom(m, p, { platform = m?.system?.os } = {}) {
++   function recommendFrom(m, p, { platform = m.system?.os } = {}) {
+
+[Survived] MethodExpression
+lib/envintel.js:263:24
+-     const has = (f) => !!p?.files?.some(x => x.name === f);
++     const has = (f) => !!p?.files?.every(x => x.name === f);
+
+[Survived] OptionalChaining
+lib/envintel.js:263:24
+-     const has = (f) => !!p?.files?.some(x => x.name === f);
++     const has = (f) => !!p?.files.some(x => x.name === f);
+
+[Survived] OptionalChaining
+lib/envintel.js:267:15
+-     const pit = p?.tools?.pit?.present && pitCommand(m, p, has);
++     const pit = p?.tools?.pit.present && pitCommand(m, p, has);
+
+[Survived] OptionalChaining
+lib/envintel.js:267:15
+-     const pit = p?.tools?.pit?.present && pitCommand(m, p, has);
++     const pit = p?.tools.pit?.present && pitCommand(m, p, has);
+
+[Survived] OptionalChaining
+lib/envintel.js:268:7
+-     if (p?.tools?.stryker?.present) out.mutation = { kind: 'installed', tool: 'stryker', command: 'npx stryker run' };
++     if (p?.tools?.stryker.present) out.mutation = { kind: 'installed', tool: 'stryker', command: 'npx stryker run' };
+
+[Survived] OptionalChaining
+lib/envintel.js:268:7
+-     if (p?.tools?.stryker?.present) out.mutation = { kind: 'installed', tool: 'stryker', command: 'npx stryker run' };
++     if (p?.tools.stryker?.present) out.mutation = { kind: 'installed', tool: 'stryker', command: 'npx stryker run' };
+
+[Survived] StringLiteral
+lib/envintel.js:268:77
+-     if (p?.tools?.stryker?.present) out.mutation = { kind: 'installed', tool: 'stryker', command: 'npx stryker run' };
++     if (p?.tools?.stryker?.present) out.mutation = { kind: 'installed', tool: "", command: 'npx stryker run' };
+
+[Survived] ConditionalExpression
+lib/envintel.js:269:19
+-     else if (py && (p.tools.mutmut?.present || isOn(m, 'mutation', 'mutmut'))) out.mutation = { kind: 'installed', tool: 'mutmut', command: 'mutmut run' };
++     else if (py && (true)) out.mutation = { kind: 'installed', tool: 'mutmut', command: 'mutmut run' };
+
+[Survived] OptionalChaining
+lib/envintel.js:269:19
+-     else if (py && (p.tools.mutmut?.present || isOn(m, 'mutation', 'mutmut'))) out.mutation = { kind: 'installed', tool: 'mutmut', command: 'mutmut run' };
++     else if (py && (p.tools.mutmut.present || isOn(m, 'mutation', 'mutmut'))) out.mutation = { kind: 'installed', tool: 'mutmut', command: 'mutmut run' };
+
+[Survived] StringLiteral
+lib/envintel.js:269:120
+-     else if (py && (p.tools.mutmut?.present || isOn(m, 'mutation', 'mutmut'))) out.mutation = { kind: 'installed', tool: 'mutmut', command: 'mutmut run' };
++     else if (py && (p.tools.mutmut?.present || isOn(m, 'mutation', 'mutmut'))) out.mutation = { kind: 'installed', tool: "", command: 'mutmut run' };
+
+[Survived] StringLiteral
+lib/envintel.js:270:40
+-     else if (pit) out.mutation = { kind: 'installed', tool: 'pit', command: pit };
++     else if (pit) out.mutation = { kind: "", tool: 'pit', command: pit };
+
+[Survived] StringLiteral
+lib/envintel.js:270:59
+-     else if (pit) out.mutation = { kind: 'installed', tool: 'pit', command: pit };
++     else if (pit) out.mutation = { kind: 'installed', tool: "", command: pit };
+
+[Survived] LogicalOperator
+lib/envintel.js:271:12
+-     else if (js && isOn(m, 'runtimes', 'node') && isOn(m, 'packages', 'npm')) {
++     else if (js && isOn(m, 'runtimes', 'node') || isOn(m, 'packages', 'npm')) {
+
+[Survived] ConditionalExpression
+lib/envintel.js:271:12
+-     else if (js && isOn(m, 'runtimes', 'node') && isOn(m, 'packages', 'npm')) {
++     else if (true && isOn(m, 'packages', 'npm')) {
+
+[Survived] LogicalOperator
+lib/envintel.js:271:12
+-     else if (js && isOn(m, 'runtimes', 'node') && isOn(m, 'packages', 'npm')) {
++     else if (js || isOn(m, 'runtimes', 'node') && isOn(m, 'packages', 'npm')) {
+
+[Survived] StringLiteral
+lib/envintel.js:272:45
+-       out.mutation = { kind: 'propose', tool: 'stryker', command: 'npx -p @stryker-mutator/core stryker run', downloadMb: STRYKER_MB, consent: true,
++       out.mutation = { kind: 'propose', tool: "", command: 'npx -p @stryker-mutator/core stryker run', downloadMb: STRYKER_MB, consent: true,
+
+[Survived] StringLiteral
+lib/envintel.js:273:13
+-         note: 'téléchargement soumis à ton accord ; un plugin de lanceur de tests peut être nécessaire' };
++         note: "" };
+
+[Survived] StringLiteral
+lib/envintel.js:274:59
+-     } else out.mutation = { kind: 'limitation', reason: p ? 'aucun outil de mutation installé ni proposable pour ce projet' : 'aucun projet' };
++     } else out.mutation = { kind: 'limitation', reason: p ? "" : 'aucun projet' };
+
+[Survived] StringLiteral
+lib/envintel.js:274:125
+-     } else out.mutation = { kind: 'limitation', reason: p ? 'aucun outil de mutation installé ni proposable pour ce projet' : 'aucun projet' };
++     } else out.mutation = { kind: 'limitation', reason: p ? 'aucun outil de mutation installé ni proposable pour ce projet' : "" };
+
+[Survived] OptionalChaining
+lib/envintel.js:276:7
+-     if (p?.tools?.playwright?.present && browser?.[0] === 'firefox') {
++     if (p?.tools?.playwright.present && browser?.[0] === 'firefox') {
+
+[Survived] OptionalChaining
+lib/envintel.js:276:7
+-     if (p?.tools?.playwright?.present && browser?.[0] === 'firefox') {
++     if (p?.tools.playwright?.present && browser?.[0] === 'firefox') {
+
+[Survived] StringLiteral
+lib/envintel.js:278:40
+-       out.e2e = { kind: 'propose', tool: 'playwright', browser: 'firefox', channel: null, command: 'npx playwright install firefox', downloadMb: FIREFOX_MB, consent: true };
++       out.e2e = { kind: 'propose', tool: "", browser: 'firefox', channel: null, command: 'npx playwright install firefox', downloadMb: FIREFOX_MB, consent: true };
+
+[Survived] OptionalChaining
+lib/envintel.js:279:14
+-     } else if (p?.tools?.playwright?.present && browser) {
++     } else if (p?.tools?.playwright.present && browser) {
+
+[Survived] OptionalChaining
+lib/envintel.js:279:14
+-     } else if (p?.tools?.playwright?.present && browser) {
++     } else if (p?.tools.playwright?.present && browser) {
+
+[Survived] StringLiteral
+lib/envintel.js:280:42
+-       out.e2e = { kind: 'installed', tool: 'playwright', browser: browser[0], channel: browser[1] };
++       out.e2e = { kind: 'installed', tool: "", browser: browser[0], channel: browser[1] };
+
+[Survived] StringLiteral
+lib/envintel.js:280:23
+-       out.e2e = { kind: 'installed', tool: 'playwright', browser: browser[0], channel: browser[1] };
++       out.e2e = { kind: "", tool: 'playwright', browser: browser[0], channel: browser[1] };
+
+[Survived] ConditionalExpression
+lib/envintel.js:281:14
+-     } else if (p?.tools?.playwright?.present) out.e2e = { kind: 'limitation', reason: 'aucun navigateur utilisable par Playwright' };
++     } else if (false) out.e2e = { kind: 'limitation', reason: 'aucun navigateur utilisable par Playwright' };
+
+[Survived] OptionalChaining
+lib/envintel.js:281:14
+-     } else if (p?.tools?.playwright?.present) out.e2e = { kind: 'limitation', reason: 'aucun navigateur utilisable par Playwright' };
++     } else if (p?.tools?.playwright.present) out.e2e = { kind: 'limitation', reason: 'aucun navigateur utilisable par Playwright' };
+
+[Survived] OptionalChaining
+lib/envintel.js:281:14
+-     } else if (p?.tools?.playwright?.present) out.e2e = { kind: 'limitation', reason: 'aucun navigateur utilisable par Playwright' };
++     } else if (p?.tools.playwright?.present) out.e2e = { kind: 'limitation', reason: 'aucun navigateur utilisable par Playwright' };
+
+[Survived] StringLiteral
+lib/envintel.js:281:85
+-     } else if (p?.tools?.playwright?.present) out.e2e = { kind: 'limitation', reason: 'aucun navigateur utilisable par Playwright' };
++     } else if (p?.tools?.playwright?.present) out.e2e = { kind: 'limitation', reason: "" };
+
+[Survived] StringLiteral
+lib/envintel.js:282:29
+-     else if (js && ['chrome', 'edge'].includes(browser?.[0])) {
++     else if (js && ['chrome', ""].includes(browser?.[0])) {
+
+[Survived] StringLiteral
+lib/envintel.js:283:63
+-       out.e2e = { kind: 'propose', tool: 'playwright', command: 'npm i -D @playwright/test', downloadMb: PLAYWRIGHT_MB, consent: true, browser: browser[0] };
++       out.e2e = { kind: 'propose', tool: 'playwright', command: "", downloadMb: PLAYWRIGHT_MB, consent: true, browser: browser[0] };
+
+[Survived] StringLiteral
+lib/envintel.js:283:40
+-       out.e2e = { kind: 'propose', tool: 'playwright', command: 'npm i -D @playwright/test', downloadMb: PLAYWRIGHT_MB, consent: true, browser: browser[0] };
++       out.e2e = { kind: 'propose', tool: "", command: 'npm i -D @playwright/test', downloadMb: PLAYWRIGHT_MB, consent: true, browser: browser[0] };
+
+[Survived] StringLiteral
+lib/envintel.js:284:101
+-     } else out.e2e = { kind: 'limitation', reason: p ? 'aucun lanceur E2E ni navigateur utilisable' : 'aucun projet' };
++     } else out.e2e = { kind: 'limitation', reason: p ? 'aucun lanceur E2E ni navigateur utilisable' : "" };
+
+[Survived] StringLiteral
+lib/envintel.js:284:54
+-     } else out.e2e = { kind: 'limitation', reason: p ? 'aucun lanceur E2E ni navigateur utilisable' : 'aucun projet' };
++     } else out.e2e = { kind: 'limitation', reason: p ? "" : 'aucun projet' };
+
+[Survived] OptionalChaining
+lib/envintel.js:287:39
+-     out.parallelAgents = parallelAgents(m?.system);
++     out.parallelAgents = parallelAgents(m.system);
+
+[Survived] OptionalChaining
+lib/envintel.js:288:14
+-     if (typeof m?.system?.ramFreeGb === 'number') out.ramFreeGb = m.system.ramFreeGb;
++     if (typeof m.system?.ramFreeGb === 'number') out.ramFreeGb = m.system.ramFreeGb;
+
+[Survived] StringLiteral
+lib/envintel.js:298:77
+-     if (p?.status === 'error') out.push({ area: 'project', reason: p.error || 'analyse impossible' });
++     if (p?.status === 'error') out.push({ area: 'project', reason: p.error || "" });
+
+[Survived] StringLiteral
+lib/envintel.js:299:28
+-     for (const k of ['test', 'mutation', 'e2e']) if (rec?.[k]?.kind === 'limitation') out.push({ area: k, reason: rec[k].reason || 'indisponible' });
++     for (const k of ['test', "", 'e2e']) if (rec?.[k]?.kind === 'limitation') out.push({ area: k, reason: rec[k].reason || 'indisponible' });
+
+[Survived] OptionalChaining
+lib/envintel.js:299:52
+-     for (const k of ['test', 'mutation', 'e2e']) if (rec?.[k]?.kind === 'limitation') out.push({ area: k, reason: rec[k].reason || 'indisponible' });
++     for (const k of ['test', 'mutation', 'e2e']) if (rec[k]?.kind === 'limitation') out.push({ area: k, reason: rec[k].reason || 'indisponible' });
+
+[Survived] OptionalChaining
+lib/envintel.js:309:15
+-     const sys = r?.machine?.system || {};
++     const sys = r?.machine.system || {};
+
+[Survived] OptionalChaining
+lib/envintel.js:309:15
+-     const sys = r?.machine?.system || {};
++     const sys = r.machine?.system || {};
+
+[Survived] OptionalChaining
+lib/envintel.js:313:17
+-       const sec = r?.machine?.[s];
++       const sec = r?.machine[s];
+
+[Survived] OptionalChaining
+lib/envintel.js:313:17
+-       const sec = r?.machine?.[s];
++       const sec = r.machine?.[s];
+
+[Survived] StringLiteral
+lib/envintel.js:316:80
+-       const on = tools.filter(([, x]) => x.present).map(toolLabel).join(', ') || 'rien';
++       const on = tools.filter(([, x]) => x.present).map(toolLabel).join(', ') || "";
+
+[Survived] ConditionalExpression
+lib/envintel.js:318:18
+-       const head = sec.status === 'incomplete' ? s + ' (incomplet)' : s;
++       const head = true ? s + ' (incomplet)' : s;
+
+[Survived] StringLiteral
+lib/envintel.js:319:74
+-       out.push(`${head} : ${on}` + (off.length ? ' — absent : ' + off.join(', ') : ''));
++       out.push(`${head} : ${on}` + (off.length ? ' — absent : ' + off.join("") : ''));
+
+[Survived] StringLiteral
+lib/envintel.js:319:82
+-       out.push(`${head} : ${on}` + (off.length ? ' — absent : ' + off.join(', ') : ''));
++       out.push(`${head} : ${on}` + (off.length ? ' — absent : ' + off.join(', ') : "Stryker was here!"));
+
+[Survived] StringLiteral
+lib/envintel.js:325:42
+-     const test = p.test ? p.test.command + ' (' + p.test.why + ')' : 'aucune reconnue';
++     const test = p.test ? p.test.command + "" + p.test.why + ')' : 'aucune reconnue';
+
+[Survived] StringLiteral
+lib/envintel.js:325:62
+-     const test = p.test ? p.test.command + ' (' + p.test.why + ')' : 'aucune reconnue';
++     const test = p.test ? p.test.command + ' (' + p.test.why + "" : 'aucune reconnue';
+
+[Survived] StringLiteral
+lib/envintel.js:326:58
+-     const out = [`Projet : ${p.files.map(f => f.name).join(', ') || 'aucun fichier de configuration connu'}`, `Commande de test : ${test}`];
++     const out = [`Projet : ${p.files.map(f => f.name).join("") || 'aucun fichier de configuration connu'}`, `Commande de test : ${test}`];
+
+[Survived] StringLiteral
+lib/envintel.js:326:67
+-     const out = [`Projet : ${p.files.map(f => f.name).join(', ') || 'aucun fichier de configuration connu'}`, `Commande de test : ${test}`];
++     const out = [`Projet : ${p.files.map(f => f.name).join(', ') || ""}`, `Commande de test : ${test}`];
+
+[Survived] ConditionalExpression
+lib/envintel.js:328:7
+-     if (tools.length) out.push(`Outils du projet : ${tools.join(', ')}`);
++     if (true) out.push(`Outils du projet : ${tools.join(', ')}`);
+
+[Survived] StringLiteral
+lib/envintel.js:328:63
+-     if (tools.length) out.push(`Outils du projet : ${tools.join(', ')}`);
++     if (tools.length) out.push(`Outils du projet : ${tools.join("")}`);
+
+[Survived] StringLiteral
+lib/envintel.js:333:90
+-     if (x.kind === 'installed') return [`${label} : ${x.command || x.tool}` + (x.browser ? ' (navigateur ' + x.browser + ')' : '')];
++     if (x.kind === 'installed') return [`${label} : ${x.command || x.tool}` + (x.browser ? "" + x.browser + ')' : '')];
+
+[Survived] StringLiteral
+lib/envintel.js:333:120
+-     if (x.kind === 'installed') return [`${label} : ${x.command || x.tool}` + (x.browser ? ' (navigateur ' + x.browser + ')' : '')];
++     if (x.kind === 'installed') return [`${label} : ${x.command || x.tool}` + (x.browser ? ' (navigateur ' + x.browser + "" : '')];
+
+[Survived] StringLiteral
+lib/envintel.js:341:93
+-       const local = rec.testDb.local.length ? 'installées : ' + rec.testDb.local.join(', ') : 'aucune base locale';
++       const local = rec.testDb.local.length ? 'installées : ' + rec.testDb.local.join(', ') : "";
+
+[Survived] StringLiteral
+lib/envintel.js:341:85
+-       const local = rec.testDb.local.length ? 'installées : ' + rec.testDb.local.join(', ') : 'aucune base locale';
++       const local = rec.testDb.local.length ? 'installées : ' + rec.testDb.local.join("") : 'aucune base locale';
+
+[Survived] OptionalChaining
+lib/envintel.js:349:15
+-     const api = r?.api?.engineering;
++     const api = r.api?.engineering;
+
+[Survived] OptionalChaining
+lib/envintel.js:352:41
+-       ...machineLines(r), ...projectLines(r?.project), ...recommendationLines(r?.recommendations),
++       ...machineLines(r), ...projectLines(r.project), ...recommendationLines(r?.recommendations),
+
+[Survived] OptionalChaining
+lib/envintel.js:352:77
+-       ...machineLines(r), ...projectLines(r?.project), ...recommendationLines(r?.recommendations),
++       ...machineLines(r), ...projectLines(r?.project), ...recommendationLines(r.recommendations),
+
+[Survived] OptionalChaining
+lib/envintel.js:353:9
+-       ...(r?.limitations || []).map(l => `Limitation (${l.area}) : ${l.reason}`),
++       ...(r.limitations || []).map(l => `Limitation (${l.area}) : ${l.reason}`),
+
+[Survived] ArrayDeclaration
+lib/envintel.js:360:40
+-     const sysDirs = systemDirs ?? (win ? [] : ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin']);
++     const sysDirs = systemDirs ?? (win ? ["Stryker was here"] : ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin']);
+
+[Survived] ArrayDeclaration
+lib/envintel.js:360:45
+-     const sysDirs = systemDirs ?? (win ? [] : ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin']);
++     const sysDirs = systemDirs ?? (win ? [] : []);
+
+[Survived] StringLiteral
+lib/envintel.js:360:46
+-     const sysDirs = systemDirs ?? (win ? [] : ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin']);
++     const sysDirs = systemDirs ?? (win ? [] : ["", '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin']);
+
+[Survived] StringLiteral
+lib/envintel.js:360:67
+-     const sysDirs = systemDirs ?? (win ? [] : ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin']);
++     const sysDirs = systemDirs ?? (win ? [] : ['/opt/homebrew/bin', "", '/home/linuxbrew/.linuxbrew/bin']);
+
+[Survived] StringLiteral
+lib/envintel.js:360:85
+-     const sysDirs = systemDirs ?? (win ? [] : ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin']);
++     const sysDirs = systemDirs ?? (win ? [] : ['/opt/homebrew/bin', '/usr/local/bin', ""]);
+
+[Survived] StringLiteral
+lib/envintel.js:361:80
+-     const cmdExe = path.win32.join(env.SystemRoot || env.SYSTEMROOT || String.raw`C:\Windows`, 'System32', 'cmd.exe');
++     const cmdExe = path.win32.join(env.SystemRoot || env.SYSTEMROOT || String.raw``, 'System32', 'cmd.exe');
+
+[Survived] LogicalOperator
+lib/envintel.js:361:34
+-     const cmdExe = path.win32.join(env.SystemRoot || env.SYSTEMROOT || String.raw`C:\Windows`, 'System32', 'cmd.exe');
++     const cmdExe = path.win32.join(env.SystemRoot && env.SYSTEMROOT || String.raw`C:\Windows`, 'System32', 'cmd.exe');
+
+[Survived] StringLiteral
+lib/envintel.js:361:94
+-     const cmdExe = path.win32.join(env.SystemRoot || env.SYSTEMROOT || String.raw`C:\Windows`, 'System32', 'cmd.exe');
++     const cmdExe = path.win32.join(env.SystemRoot || env.SYSTEMROOT || String.raw`C:\Windows`, "", 'cmd.exe');
+
+[Survived] ConditionalExpression
+lib/envintel.js:361:34
+-     const cmdExe = path.win32.join(env.SystemRoot || env.SYSTEMROOT || String.raw`C:\Windows`, 'System32', 'cmd.exe');
++     const cmdExe = path.win32.join(false || String.raw`C:\Windows`, 'System32', 'cmd.exe');
+
+[Survived] StringLiteral
+lib/envintel.js:361:106
+-     const cmdExe = path.win32.join(env.SystemRoot || env.SYSTEMROOT || String.raw`C:\Windows`, 'System32', 'cmd.exe');
++     const cmdExe = path.win32.join(env.SystemRoot || env.SYSTEMROOT || String.raw`C:\Windows`, 'System32', "");
+
+[Survived] ConditionalExpression
+lib/envintel.js:371:9
+-       if (last != null && t >= last && t - last < REFRESH_MIN) return false;
++       if (true && t - last < REFRESH_MIN) return false;
+
+[Survived] LogicalOperator
+lib/envintel.js:371:9
+-       if (last != null && t >= last && t - last < REFRESH_MIN) return false;
++       if (last != null || t >= last && t - last < REFRESH_MIN) return false;
+
+[Survived] ConditionalExpression
+lib/envintel.js:371:9
+-       if (last != null && t >= last && t - last < REFRESH_MIN) return false;
++       if (true && t >= last && t - last < REFRESH_MIN) return false;
+
+[Survived] ConditionalExpression
+lib/envintel.js:373:9
+-       if (lastRefresh.size > MAX_KEYS) lastRefresh.delete([...lastRefresh.keys()].find(k => k !== 'machine')); // la clé machine n'est jamais évincée
++       if (false) lastRefresh.delete([...lastRefresh.keys()].find(k => k !== 'machine')); // la clé machine n'est jamais évincée
+
+[Survived] EqualityOperator
+lib/envintel.js:373:9
+-       if (lastRefresh.size > MAX_KEYS) lastRefresh.delete([...lastRefresh.keys()].find(k => k !== 'machine')); // la clé machine n'est jamais évincée
++       if (lastRefresh.size >= MAX_KEYS) lastRefresh.delete([...lastRefresh.keys()].find(k => k !== 'machine')); // la clé machine n'est jamais évincée
+
+[Survived] ArrayDeclaration
+lib/envintel.js:373:57
+-       if (lastRefresh.size > MAX_KEYS) lastRefresh.delete([...lastRefresh.keys()].find(k => k !== 'machine')); // la clé machine n'est jamais évincée
++       if (lastRefresh.size > MAX_KEYS) lastRefresh.delete([].find(k => k !== 'machine')); // la clé machine n'est jamais évincée
+
+[Survived] ArrowFunction
+lib/envintel.js:373:86
+-       if (lastRefresh.size > MAX_KEYS) lastRefresh.delete([...lastRefresh.keys()].find(k => k !== 'machine')); // la clé machine n'est jamais évincée
++       if (lastRefresh.size > MAX_KEYS) lastRefresh.delete([...lastRefresh.keys()].find(() => undefined)); // la clé machine n'est jamais évincée
+
+[Survived] ConditionalExpression
+lib/envintel.js:373:91
+-       if (lastRefresh.size > MAX_KEYS) lastRefresh.delete([...lastRefresh.keys()].find(k => k !== 'machine')); // la clé machine n'est jamais évincée
++       if (lastRefresh.size > MAX_KEYS) lastRefresh.delete([...lastRefresh.keys()].find(k => false)); // la clé machine n'est jamais évincée
+
+[Survived] ConditionalExpression
+lib/envintel.js:379:17
+-       const dir = platform === 'darwin' ? path.join(home, 'Library', 'Caches', 'ms-playwright')
++       const dir = true ? path.join(home, 'Library', 'Caches', 'ms-playwright')
+
+[Survived] ConditionalExpression
+lib/envintel.js:379:17
+-       const dir = platform === 'darwin' ? path.join(home, 'Library', 'Caches', 'ms-playwright')
++       const dir = false ? path.join(home, 'Library', 'Caches', 'ms-playwright')
+
+[Survived] EqualityOperator
+lib/envintel.js:379:17
+-       const dir = platform === 'darwin' ? path.join(home, 'Library', 'Caches', 'ms-playwright')
++       const dir = platform !== 'darwin' ? path.join(home, 'Library', 'Caches', 'ms-playwright')
+
+[Survived] StringLiteral
+lib/envintel.js:379:30
+-       const dir = platform === 'darwin' ? path.join(home, 'Library', 'Caches', 'ms-playwright')
++       const dir = platform === "" ? path.join(home, 'Library', 'Caches', 'ms-playwright')
+
+[Survived] StringLiteral
+lib/envintel.js:380:63
+-         : win ? (env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'ms-playwright') : null) : path.join(home, '.cache', 'ms-playwright');
++         : win ? (env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, "") : null) : path.join(home, '.cache', 'ms-playwright');
+
+[Survived] ConditionalExpression
+lib/envintel.js:381:18
+-       try { return dir && (await fs.promises.readdir(dir)).some(n => n.startsWith('webkit-')) ? { present: true, status: 'ok' } : { ...ABSENT }; } catch { return { ...ABSENT }; }
++       try { return true ? { present: true, status: 'ok' } : { ...ABSENT }; } catch { return { ...ABSENT }; }
+
+[Survived] LogicalOperator
+lib/envintel.js:381:18
+-       try { return dir && (await fs.promises.readdir(dir)).some(n => n.startsWith('webkit-')) ? { present: true, status: 'ok' } : { ...ABSENT }; } catch { return { ...ABSENT }; }
++       try { return dir || (await fs.promises.readdir(dir)).some(n => n.startsWith('webkit-')) ? { present: true, status: 'ok' } : { ...ABSENT }; } catch { return { ...ABSENT }; }
+
+[Survived] MethodExpression
+lib/envintel.js:381:25
+-       try { return dir && (await fs.promises.readdir(dir)).some(n => n.startsWith('webkit-')) ? { present: true, status: 'ok' } : { ...ABSENT }; } catch { return { ...ABSENT }; }
++       try { return dir && (await fs.promises.readdir(dir)).every(n => n.startsWith('webkit-')) ? { present: true, status: 'ok' } : { ...ABSENT }; } catch { return { ...ABSENT }; }
+
+[Survived] StringLiteral
+lib/envintel.js:381:81
+-       try { return dir && (await fs.promises.readdir(dir)).some(n => n.startsWith('webkit-')) ? { present: true, status: 'ok' } : { ...ABSENT }; } catch { return { ...ABSENT }; }
++       try { return dir && (await fs.promises.readdir(dir)).some(n => n.startsWith("")) ? { present: true, status: 'ok' } : { ...ABSENT }; } catch { return { ...ABSENT }; }
+
+[Survived] ObjectLiteral
+lib/envintel.js:381:129
+-       try { return dir && (await fs.promises.readdir(dir)).some(n => n.startsWith('webkit-')) ? { present: true, status: 'ok' } : { ...ABSENT }; } catch { return { ...ABSENT }; }
++       try { return dir && (await fs.promises.readdir(dir)).some(n => n.startsWith('webkit-')) ? { present: true, status: 'ok' } : {}; } catch { return { ...ABSENT }; }
+
+[Survived] ObjectLiteral
+lib/envintel.js:385:62
+-       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: 'timeout' }; } // budget dépassé : rien de plus
++       if (ctx.signal.aborted) { ctx.hit.add(t.section); return {}; } // budget dépassé : rien de plus
+
+[Survived] BooleanLiteral
+lib/envintel.js:385:73
+-       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: 'timeout' }; } // budget dépassé : rien de plus
++       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: false, status: 'timeout' }; } // budget dépassé : rien de plus
+
+[Survived] StringLiteral
+lib/envintel.js:385:87
+-       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: 'timeout' }; } // budget dépassé : rien de plus
++       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: "" }; } // budget dépassé : rien de plus
+
+[Survived] ConditionalExpression
+lib/envintel.js:387:66
+-       for (const b of t.bins) { found = await findBin(b, ctx); if (found) break; }
++       for (const b of t.bins) { found = await findBin(b, ctx); if (true) break; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:387:66
+-       for (const b of t.bins) { found = await findBin(b, ctx); if (found) break; }
++       for (const b of t.bins) { found = await findBin(b, ctx); if (false) break; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:390:9
+-       if (platform === 'darwin' && path.posix.dirname(found.file) === '/usr/bin' && XCODE_STUBS.has(base)) {
++       if (true && path.posix.dirname(found.file) === '/usr/bin' && XCODE_STUBS.has(base)) {
+
+[Survived] ArrowFunction
+lib/envintel.js:391:52
+-         const clt = await Promise.all(XCODE_DIRS.map(d => exists(d)));
++         const clt = await Promise.all(XCODE_DIRS.map(() => undefined));
+
+[Survived] ConditionalExpression
+lib/envintel.js:392:11
+-         if (!clt.some(Boolean)) return { ...ABSENT };
++         if (true) return { ...ABSENT };
+
+[Survived] MethodExpression
+lib/envintel.js:392:12
+-         if (!clt.some(Boolean)) return { ...ABSENT };
++         if (!clt.every(Boolean)) return { ...ABSENT };
+
+[Survived] ConditionalExpression
+lib/envintel.js:394:9
+-       if (platform === 'darwin' && path.posix.dirname(found.file) === '/usr/bin' && JAVA_STUBS.has(base) && !(await exists(JDK_DIR))) return { ...ABSENT };
++       if (true && path.posix.dirname(found.file) === '/usr/bin' && JAVA_STUBS.has(base) && !(await exists(JDK_DIR))) return { ...ABSENT };
+
+[Survived] ConditionalExpression
+lib/envintel.js:395:9
+-       if (win && /\\Microsoft\\WindowsApps\\python/i.test(found.file)) return { ...ABSENT }; // alias du Microsoft Store
++       if (false) return { ...ABSENT }; // alias du Microsoft Store
+
+[Survived] ObjectLiteral
+lib/envintel.js:395:77
+-       if (win && /\\Microsoft\\WindowsApps\\python/i.test(found.file)) return { ...ABSENT }; // alias du Microsoft Store
++       if (win && /\\Microsoft\\WindowsApps\\python/i.test(found.file)) return {}; // alias du Microsoft Store
+
+[Survived] ConditionalExpression
+lib/envintel.js:396:9
+-       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: 'timeout' }; }
++       if (false) { ctx.hit.add(t.section); return { present: true, status: 'timeout' }; }
+
+[Survived] BlockStatement
+lib/envintel.js:396:29
+-       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: 'timeout' }; }
++       if (ctx.signal.aborted) {}
+
+[Survived] ObjectLiteral
+lib/envintel.js:396:62
+-       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: 'timeout' }; }
++       if (ctx.signal.aborted) { ctx.hit.add(t.section); return {}; }
+
+[Survived] BooleanLiteral
+lib/envintel.js:396:73
+-       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: 'timeout' }; }
++       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: false, status: 'timeout' }; }
+
+[Survived] StringLiteral
+lib/envintel.js:396:87
+-       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: 'timeout' }; }
++       if (ctx.signal.aborted) { ctx.hit.add(t.section); return { present: true, status: "" }; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:399:11
+-         if (!safeCmdPath(found.file)) return { present: true, status: 'ok' }; // jamais exécuté (D-15)
++         if (true) return { present: true, status: 'ok' }; // jamais exécuté (D-15)
+
+[Survived] ArrayDeclaration
+lib/envintel.js:400:14
+-         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
++         call = [];
+
+[Survived] ArrayDeclaration
+lib/envintel.js:400:23
+-         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
++         call = [cmdExe, [], true];
+
+[Survived] StringLiteral
+lib/envintel.js:400:24
+-         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
++         call = [cmdExe, ["", '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
+
+[Survived] StringLiteral
+lib/envintel.js:400:30
+-         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
++         call = [cmdExe, ['/d', "", '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
+
+[Survived] StringLiteral
+lib/envintel.js:400:36
+-         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
++         call = [cmdExe, ['/d', '/s', "", `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
+
+[Survived] StringLiteral
+lib/envintel.js:400:42
+-         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
++         call = [cmdExe, ['/d', '/s', '/c', ``], true];
+
+[Survived] StringLiteral
+lib/envintel.js:400:81
+-         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
++         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join("")}"`], true];
+
+[Survived] BooleanLiteral
+lib/envintel.js:400:91
+-         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], true];
++         call = [cmdExe, ['/d', '/s', '/c', `""${found.file}" ${t.versionArgs.join(' ')}"`], false];
+
+[Survived] BooleanLiteral
+lib/envintel.js:401:52
+-       } else call = [found.file, [...t.versionArgs], false];
++       } else call = [found.file, [...t.versionArgs], true];
+
+[Survived] BlockStatement
+lib/envintel.js:403:163
+-       try { r = await run(call[0], call[1], { timeoutMs: t.timeoutMs, env: ctx.env, signal: ctx.signal, windowsVerbatimArguments: call[2], cwd: ctx.cwd }); } catch { r = { spawnError: 'error' }; }
++       try { r = await run(call[0], call[1], { timeoutMs: t.timeoutMs, env: ctx.env, signal: ctx.signal, windowsVerbatimArguments: call[2], cwd: ctx.cwd }); } catch {}
+
+[Survived] ObjectLiteral
+lib/envintel.js:403:169
+-       try { r = await run(call[0], call[1], { timeoutMs: t.timeoutMs, env: ctx.env, signal: ctx.signal, windowsVerbatimArguments: call[2], cwd: ctx.cwd }); } catch { r = { spawnError: 'error' }; }
++       try { r = await run(call[0], call[1], { timeoutMs: t.timeoutMs, env: ctx.env, signal: ctx.signal, windowsVerbatimArguments: call[2], cwd: ctx.cwd }); } catch { r = {}; }
+
+[Survived] StringLiteral
+lib/envintel.js:403:183
+-       try { r = await run(call[0], call[1], { timeoutMs: t.timeoutMs, env: ctx.env, signal: ctx.signal, windowsVerbatimArguments: call[2], cwd: ctx.cwd }); } catch { r = { spawnError: 'error' }; }
++       try { r = await run(call[0], call[1], { timeoutMs: t.timeoutMs, env: ctx.env, signal: ctx.signal, windowsVerbatimArguments: call[2], cwd: ctx.cwd }); } catch { r = { spawnError: "" }; }
+
+[Survived] StringLiteral
+lib/envintel.js:408:49
+-       const version = parseVersion(`${r.stdout || ''}\n${r.stderr || ''}`);
++       const version = parseVersion(`${r.stdout || "Stryker was here!"}\n${r.stderr || ''}`);
+
+[Survived] StringLiteral
+lib/envintel.js:408:68
+-       const version = parseVersion(`${r.stdout || ''}\n${r.stderr || ''}`);
++       const version = parseVersion(`${r.stdout || ''}\n${r.stderr || "Stryker was here!"}`);
+
+[Survived] StringLiteral
+lib/envintel.js:409:90
+-       return version ? { present: true, version, status: 'ok' } : { present: true, status: 'ok' };
++       return version ? { present: true, version, status: 'ok' } : { present: true, status: "" };
+
+[Survived] ObjectLiteral
+lib/envintel.js:409:65
+-       return version ? { present: true, version, status: 'ok' } : { present: true, status: 'ok' };
++       return version ? { present: true, version, status: 'ok' } : {};
+
+[Survived] BooleanLiteral
+lib/envintel.js:409:76
+-       return version ? { present: true, version, status: 'ok' } : { present: true, status: 'ok' };
++       return version ? { present: true, version, status: 'ok' } : { present: false, status: 'ok' };
+
+[Survived] ConditionalExpression
+lib/envintel.js:414:19
+-         const hit = await exists(`/Applications/${spec.mac}`) || await exists(path.posix.join(home, 'Applications', spec.mac));
++         const hit = true;
+
+[Survived] StringLiteral
+lib/envintel.js:414:99
+-         const hit = await exists(`/Applications/${spec.mac}`) || await exists(path.posix.join(home, 'Applications', spec.mac));
++         const hit = await exists(`/Applications/${spec.mac}`) || await exists(path.posix.join(home, "", spec.mac));
+
+[Survived] ConditionalExpression
+lib/envintel.js:417:9
+-       if (win) {
++       if (true) {
+
+[Survived] ConditionalExpression
+lib/envintel.js:419:62
+-         for (const r of roots) for (const rel of spec.win) if (await exists(path.win32.join(r, rel))) return { present: true, status: 'ok' };
++         for (const r of roots) for (const rel of spec.win) if (true) return { present: true, status: 'ok' };
+
+[Survived] ObjectLiteral
+lib/envintel.js:420:14
+-         return { ...ABSENT };
++         return {};
+
+[Survived] ConditionalExpression
+lib/envintel.js:422:37
+-       for (const b of spec.linux) if (await findBin(b, ctx)) return { present: true, status: 'ok' };
++       for (const b of spec.linux) if (true) return { present: true, status: 'ok' };
+
+[Survived] ConditionalExpression
+lib/envintel.js:422:37
+-       for (const b of spec.linux) if (await findBin(b, ctx)) return { present: true, status: 'ok' };
++       for (const b of spec.linux) if (false) return { present: true, status: 'ok' };
+
+[Survived] ObjectLiteral
+lib/envintel.js:422:67
+-       for (const b of spec.linux) if (await findBin(b, ctx)) return { present: true, status: 'ok' };
++       for (const b of spec.linux) if (await findBin(b, ctx)) return {};
+
+[Survived] StringLiteral
+lib/envintel.js:422:92
+-       for (const b of spec.linux) if (await findBin(b, ctx)) return { present: true, status: 'ok' };
++       for (const b of spec.linux) if (await findBin(b, ctx)) return { present: true, status: "" };
+
+[Survived] BooleanLiteral
+lib/envintel.js:422:78
+-       for (const b of spec.linux) if (await findBin(b, ctx)) return { present: true, status: 'ok' };
++       for (const b of spec.linux) if (await findBin(b, ctx)) return { present: false, status: 'ok' };
+
+[Survived] ObjectLiteral
+lib/envintel.js:423:12
+-       return { ...ABSENT };
++       return {};
+
+[Survived] OptionalChaining
+lib/envintel.js:430:5
+-       budget.unref?.();
++       budget.unref();
+
+[Survived] MethodExpression
+lib/envintel.js:431:25
+-       const ctx = { dirs: pathStr.split(sep).filter(Boolean), platform, env: { ...pickEnv(env, PROBE_ENV), ...NO_DOWNLOAD, PATH: pathStr }, signal: ac.signal, hit: new Set(), cwd: neutralDir(CACHE) };
++       const ctx = { dirs: pathStr.split(sep), platform, env: { ...pickEnv(env, PROBE_ENV), ...NO_DOWNLOAD, PATH: pathStr }, signal: ac.signal, hit: new Set(), cwd: neutralDir(CACHE) };
+
+[Survived] ConditionalExpression
+lib/envintel.js:432:9
+-       if (win) ctx.env.PATHEXT = env.PATHEXT || '.COM;.EXE;.BAT;.CMD';
++       if (true) ctx.env.PATHEXT = env.PATHEXT || '.COM;.EXE;.BAT;.CMD';
+
+[Survived] ConditionalExpression
+lib/envintel.js:432:9
+-       if (win) ctx.env.PATHEXT = env.PATHEXT || '.COM;.EXE;.BAT;.CMD';
++       if (false) ctx.env.PATHEXT = env.PATHEXT || '.COM;.EXE;.BAT;.CMD';
+
+[Survived] ConditionalExpression
+lib/envintel.js:432:32
+-       if (win) ctx.env.PATHEXT = env.PATHEXT || '.COM;.EXE;.BAT;.CMD';
++       if (win) ctx.env.PATHEXT = false;
+
+[Survived] LogicalOperator
+lib/envintel.js:432:32
+-       if (win) ctx.env.PATHEXT = env.PATHEXT || '.COM;.EXE;.BAT;.CMD';
++       if (win) ctx.env.PATHEXT = env.PATHEXT && '.COM;.EXE;.BAT;.CMD';
+
+[Survived] StringLiteral
+lib/envintel.js:432:47
+-       if (win) ctx.env.PATHEXT = env.PATHEXT || '.COM;.EXE;.BAT;.CMD';
++       if (win) ctx.env.PATHEXT = env.PATHEXT || "";
+
+[Survived] LogicalOperator
+lib/envintel.js:434:76
+-       const out = { system: { status: 'complete', os: platform, arch, cores: os.availableParallelism?.() || os.cpus().length,
++       const out = { system: { status: 'complete', os: platform, arch, cores: os.availableParallelism?.() && os.cpus().length,
+
+[Survived] OptionalChaining
+lib/envintel.js:434:76
+-       const out = { system: { status: 'complete', os: platform, arch, cores: os.availableParallelism?.() || os.cpus().length,
++       const out = { system: { status: 'complete', os: platform, arch, cores: os.availableParallelism() || os.cpus().length,
+
+[Survived] ArithmeticOperator
+lib/envintel.js:435:21
+-         ramTotalGb: +(os.totalmem() / 1e9).toFixed(1), ramFreeGb: +(os.freemem() / 1e9).toFixed(1) } };
++         ramTotalGb: +(os.totalmem() * 1e9).toFixed(1), ramFreeGb: +(os.freemem() / 1e9).toFixed(1) } };
+
+[Survived] UnaryOperator
+lib/envintel.js:435:65
+-         ramTotalGb: +(os.totalmem() / 1e9).toFixed(1), ramFreeGb: +(os.freemem() / 1e9).toFixed(1) } };
++         ramTotalGb: +(os.totalmem() / 1e9).toFixed(1), ramFreeGb: -(os.freemem() / 1e9).toFixed(1) } };
+
+[Survived] ArithmeticOperator
+lib/envintel.js:435:67
+-         ramTotalGb: +(os.totalmem() / 1e9).toFixed(1), ramFreeGb: +(os.freemem() / 1e9).toFixed(1) } };
++         ramTotalGb: +(os.totalmem() / 1e9).toFixed(1), ramFreeGb: +(os.freemem() * 1e9).toFixed(1) } };
+
+[Survived] BlockStatement
+lib/envintel.js:440:125
+-           ...Object.entries(BROWSERS).map(([id, spec]) => browser(spec, ctx).then(r => { out.browsers.tools[id] = r; }, () => { out.browsers.tools[id] = { ...ABSENT }; })),
++           ...Object.entries(BROWSERS).map(([id, spec]) => browser(spec, ctx).then(r => { out.browsers.tools[id] = r; }, () => {})),
+
+[Survived] ObjectLiteral
+lib/envintel.js:440:152
+-           ...Object.entries(BROWSERS).map(([id, spec]) => browser(spec, ctx).then(r => { out.browsers.tools[id] = r; }, () => { out.browsers.tools[id] = { ...ABSENT }; })),
++           ...Object.entries(BROWSERS).map(([id, spec]) => browser(spec, ctx).then(r => { out.browsers.tools[id] = r; }, () => { out.browsers.tools[id] = {}; })),
+
+[Survived] ConditionalExpression
+lib/envintel.js:442:15
+-             if (platform !== 'darwin') { out.browsers.tools.safari = { ...ABSENT }; out.browsers.tools.safaridriver = { ...ABSENT }; return; }
++             if (true) { out.browsers.tools.safari = { ...ABSENT }; out.browsers.tools.safaridriver = { ...ABSENT }; return; }
+
+[Survived] StringLiteral
+lib/envintel.js:442:28
+-             if (platform !== 'darwin') { out.browsers.tools.safari = { ...ABSENT }; out.browsers.tools.safaridriver = { ...ABSENT }; return; }
++             if (platform !== "") { out.browsers.tools.safari = { ...ABSENT }; out.browsers.tools.safaridriver = { ...ABSENT }; return; }
+
+[Survived] StringLiteral
+lib/envintel.js:443:53
+-             out.browsers.tools.safari = (await exists('/Applications/Safari.app')) ? { present: true, status: 'ok' } : { ...ABSENT };
++             out.browsers.tools.safari = (await exists("")) ? { present: true, status: 'ok' } : { ...ABSENT };
+
+[Survived] BooleanLiteral
+lib/envintel.js:443:95
+-             out.browsers.tools.safari = (await exists('/Applications/Safari.app')) ? { present: true, status: 'ok' } : { ...ABSENT };
++             out.browsers.tools.safari = (await exists('/Applications/Safari.app')) ? { present: false, status: 'ok' } : { ...ABSENT };
+
+[Survived] StringLiteral
+lib/envintel.js:444:74
+-             out.browsers.tools.safaridriver = await limit(() => probe(tool('safaridriver', 'browsers', ['safaridriver']), { ...ctx, dirs: ['/usr/bin'] }));
++             out.browsers.tools.safaridriver = await limit(() => probe(tool("", 'browsers', ['safaridriver']), { ...ctx, dirs: ['/usr/bin'] }));
+
+[Survived] ArrayDeclaration
+lib/envintel.js:444:102
+-             out.browsers.tools.safaridriver = await limit(() => probe(tool('safaridriver', 'browsers', ['safaridriver']), { ...ctx, dirs: ['/usr/bin'] }));
++             out.browsers.tools.safaridriver = await limit(() => probe(tool('safaridriver', 'browsers', []), { ...ctx, dirs: ['/usr/bin'] }));
+
+[Survived] StringLiteral
+lib/envintel.js:444:103
+-             out.browsers.tools.safaridriver = await limit(() => probe(tool('safaridriver', 'browsers', ['safaridriver']), { ...ctx, dirs: ['/usr/bin'] }));
++             out.browsers.tools.safaridriver = await limit(() => probe(tool('safaridriver', 'browsers', [""]), { ...ctx, dirs: ['/usr/bin'] }));
+
+[Survived] ArrayDeclaration
+lib/envintel.js:444:137
+-             out.browsers.tools.safaridriver = await limit(() => probe(tool('safaridriver', 'browsers', ['safaridriver']), { ...ctx, dirs: ['/usr/bin'] }));
++             out.browsers.tools.safaridriver = await limit(() => probe(tool('safaridriver', 'browsers', ['safaridriver']), { ...ctx, dirs: [] }));
+
+[Survived] StringLiteral
+lib/envintel.js:444:138
+-             out.browsers.tools.safaridriver = await limit(() => probe(tool('safaridriver', 'browsers', ['safaridriver']), { ...ctx, dirs: ['/usr/bin'] }));
++             out.browsers.tools.safaridriver = await limit(() => probe(tool('safaridriver', 'browsers', ['safaridriver']), { ...ctx, dirs: [""] }));
+
+[Survived] BlockStatement
+lib/envintel.js:448:15
+-       } finally { clearTimeout(budget); }
++       } finally {}
+
+[Survived] BlockStatement
+lib/envintel.js:458:53
+-       try { return await machineCached(opts); } catch { return { status: 'error', error: 'détection impossible' }; }
++       try { return await machineCached(opts); } catch {}
+
+[Survived] StringLiteral
+lib/envintel.js:458:88
+-       try { return await machineCached(opts); } catch { return { status: 'error', error: 'détection impossible' }; }
++       try { return await machineCached(opts); } catch { return { status: 'error', error: "" }; }
+
+[Survived] StringLiteral
+lib/envintel.js:462:53
+-       const key = sha1([platform, arch, pathStr].join('\0'));
++       const key = sha1([platform, arch, pathStr].join(""));
+
+[Survived] ConditionalExpression
+lib/envintel.js:463:67
+-       const fresh = c => c && c.key === key && now() - c.at >= 0 && now() - c.at < MACHINE_TTL;
++       const fresh = c => c && c.key === key && now() - c.at >= 0 && true;
+
+[Survived] EqualityOperator
+lib/envintel.js:463:67
+-       const fresh = c => c && c.key === key && now() - c.at >= 0 && now() - c.at < MACHINE_TTL;
++       const fresh = c => c && c.key === key && now() - c.at >= 0 && now() - c.at <= MACHINE_TTL;
+
+[Survived] BlockStatement
+lib/envintel.js:472:57
+-         try { data = await probeMachine(pathStr); } catch { return { status: 'error', error: 'détection impossible' }; }
++         try { data = await probeMachine(pathStr); } catch {}
+
+[Survived] ObjectLiteral
+lib/envintel.js:472:66
+-         try { data = await probeMachine(pathStr); } catch { return { status: 'error', error: 'détection impossible' }; }
++         try { data = await probeMachine(pathStr); } catch { return {}; }
+
+[Survived] StringLiteral
+lib/envintel.js:472:76
+-         try { data = await probeMachine(pathStr); } catch { return { status: 'error', error: 'détection impossible' }; }
++         try { data = await probeMachine(pathStr); } catch { return { status: "", error: 'détection impossible' }; }
+
+[Survived] StringLiteral
+lib/envintel.js:472:92
+-         try { data = await probeMachine(pathStr); } catch { return { status: 'error', error: 'détection impossible' }; }
++         try { data = await probeMachine(pathStr); } catch { return { status: 'error', error: "" }; }
+
+[Survived] StringLiteral
+lib/envintel.js:489:66
+-       if (pending >= MAX_PENDING) return Promise.resolve({ status: 'error', error: 'occupé : trop d\'analyses en attente' }); // refus court, pas de délai
++       if (pending >= MAX_PENDING) return Promise.resolve({ status: "", error: 'occupé : trop d\'analyses en attente' }); // refus court, pas de délai
+
+[Survived] StringLiteral
+lib/envintel.js:495:106
+-       try { real = await fs.promises.realpath(String(dir)); if (expect && real !== expect) throw new Error('dossier changé'); if (!(await fs.promises.stat(real)).isDirectory()) throw new Error('pas un dossier'); } catch { return { status: 'error', error: 'dossier illisible' }; }
++       try { real = await fs.promises.realpath(String(dir)); if (expect && real !== expect) throw new Error(""); if (!(await fs.promises.stat(real)).isDirectory()) throw new Error('pas un dossier'); } catch { return { status: 'error', error: 'dossier illisible' }; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:495:129
+-       try { real = await fs.promises.realpath(String(dir)); if (expect && real !== expect) throw new Error('dossier changé'); if (!(await fs.promises.stat(real)).isDirectory()) throw new Error('pas un dossier'); } catch { return { status: 'error', error: 'dossier illisible' }; }
++       try { real = await fs.promises.realpath(String(dir)); if (expect && real !== expect) throw new Error('dossier changé'); if (false) throw new Error('pas un dossier'); } catch { return { status: 'error', error: 'dossier illisible' }; }
+
+[Survived] StringLiteral
+lib/envintel.js:495:192
+-       try { real = await fs.promises.realpath(String(dir)); if (expect && real !== expect) throw new Error('dossier changé'); if (!(await fs.promises.stat(real)).isDirectory()) throw new Error('pas un dossier'); } catch { return { status: 'error', error: 'dossier illisible' }; }
++       try { real = await fs.promises.realpath(String(dir)); if (expect && real !== expect) throw new Error('dossier changé'); if (!(await fs.promises.stat(real)).isDirectory()) throw new Error(""); } catch { return { status: 'error', error: 'dossier illisible' }; }
+
+[Survived] MethodExpression
+lib/envintel.js:497:29
+-         const id = sha1(win ? real.toLowerCase() : real);
++         const id = sha1(win ? real.toUpperCase() : real);
+
+[Survived] MethodExpression
+lib/envintel.js:502:24
+-         const matching = names.filter(n => PROJECT_FILES.includes(n) || PROJECT_PATTERNS.some(r => r.test(n))).sort();
++         const matching = names.filter(n => PROJECT_FILES.includes(n) || PROJECT_PATTERNS.some(r => r.test(n)));
+
+[Survived] MethodExpression
+lib/envintel.js:505:52
+-         const watched = [...new Set([...matching, ...names.filter(n => DETECT_FILES.includes(n)), ...Object.values(PROJECT_TOOLS).flat()])];
++         const watched = [...new Set([...matching, ...names, ...Object.values(PROJECT_TOOLS).flat()])];
+
+[Survived] ArrowFunction
+lib/envintel.js:505:65
+-         const watched = [...new Set([...matching, ...names.filter(n => DETECT_FILES.includes(n)), ...Object.values(PROJECT_TOOLS).flat()])];
++         const watched = [...new Set([...matching, ...names.filter(() => undefined), ...Object.values(PROJECT_TOOLS).flat()])];
+
+[Survived] StringLiteral
+lib/envintel.js:508:19
+-         try { stats['.'] = [(await fs.promises.stat(real)).mtimeMs, names.length]; } catch { /* lu juste avant */ }
++         try { stats[""] = [(await fs.promises.stat(real)).mtimeMs, names.length]; } catch { /* lu juste avant */ }
+
+[Survived] ConditionalExpression
+lib/envintel.js:513:40
+-         const prev = projMem.get(id) || (file && readCache(file));
++         const prev = projMem.get(id) || (false);
+
+[Survived] ConditionalExpression
+lib/envintel.js:519:13
+-           if (!s) continue;
++           if (false) continue;
+
+[Survived] ConditionalExpression
+lib/envintel.js:521:13
+-           if (!s[2] && s[3] && s[1] <= HASH_MAX) {
++           if (true) {
+
+[Survived] LogicalOperator
+lib/envintel.js:521:13
+-           if (!s[2] && s[3] && s[1] <= HASH_MAX) {
++           if (!s[2] && s[3] || s[1] <= HASH_MAX) {
+
+[Survived] ConditionalExpression
+lib/envintel.js:521:13
+-           if (!s[2] && s[3] && s[1] <= HASH_MAX) {
++           if (true && s[1] <= HASH_MAX) {
+
+[Survived] LogicalOperator
+lib/envintel.js:521:13
+-           if (!s[2] && s[3] && s[1] <= HASH_MAX) {
++           if (!s[2] || s[3] && s[1] <= HASH_MAX) {
+
+[Survived] ConditionalExpression
+lib/envintel.js:521:30
+-           if (!s[2] && s[3] && s[1] <= HASH_MAX) {
++           if (!s[2] && s[3] && true) {
+
+[Survived] EqualityOperator
+lib/envintel.js:521:30
+-           if (!s[2] && s[3] && s[1] <= HASH_MAX) {
++           if (!s[2] && s[3] && s[1] < HASH_MAX) {
+
+[Survived] OptionalChaining
+lib/envintel.js:522:78
+-             h = prev && JSON.stringify(prev.stats[n]) === JSON.stringify(s) && prev.hashes?.[n] ? prev.hashes[n] : (hashLeft -= s[1]) >= 0 ? await sha256File(path.join(real, n), HASH_MAX) : null;
++             h = prev && JSON.stringify(prev.stats[n]) === JSON.stringify(s) && prev.hashes[n] ? prev.hashes[n] : (hashLeft -= s[1]) >= 0 ? await sha256File(path.join(real, n), HASH_MAX) : null;
+
+[Survived] ConditionalExpression
+lib/envintel.js:522:114
+-             h = prev && JSON.stringify(prev.stats[n]) === JSON.stringify(s) && prev.hashes?.[n] ? prev.hashes[n] : (hashLeft -= s[1]) >= 0 ? await sha256File(path.join(real, n), HASH_MAX) : null;
++             h = prev && JSON.stringify(prev.stats[n]) === JSON.stringify(s) && prev.hashes?.[n] ? prev.hashes[n] : true ? await sha256File(path.join(real, n), HASH_MAX) : null;
+
+[Survived] EqualityOperator
+lib/envintel.js:522:114
+-             h = prev && JSON.stringify(prev.stats[n]) === JSON.stringify(s) && prev.hashes?.[n] ? prev.hashes[n] : (hashLeft -= s[1]) >= 0 ? await sha256File(path.join(real, n), HASH_MAX) : null;
++             h = prev && JSON.stringify(prev.stats[n]) === JSON.stringify(s) && prev.hashes?.[n] ? prev.hashes[n] : (hashLeft -= s[1]) > 0 ? await sha256File(path.join(real, n), HASH_MAX) : null;
+
+[Survived] AssignmentOperator
+lib/envintel.js:522:115
+-             h = prev && JSON.stringify(prev.stats[n]) === JSON.stringify(s) && prev.hashes?.[n] ? prev.hashes[n] : (hashLeft -= s[1]) >= 0 ? await sha256File(path.join(real, n), HASH_MAX) : null;
++             h = prev && JSON.stringify(prev.stats[n]) === JSON.stringify(s) && prev.hashes?.[n] ? prev.hashes[n] : (hashLeft += s[1]) >= 0 ? await sha256File(path.join(real, n), HASH_MAX) : null;
+
+[Survived] ConditionalExpression
+lib/envintel.js:524:13
+-           if (h) hashes[n] = h;
++           if (true) hashes[n] = h;
+
+[Survived] StringLiteral
+lib/envintel.js:529:35
+-         for (const n of ['pom.xml', 'build.gradle', 'build.gradle.kts']) {
++         for (const n of ['pom.xml', "", 'build.gradle.kts']) {
+
+[Survived] StringLiteral
+lib/envintel.js:529:51
+-         for (const n of ['pom.xml', 'build.gradle', 'build.gradle.kts']) {
++         for (const n of ['pom.xml', 'build.gradle', ""]) {
+
+[Survived] ConditionalExpression
+lib/envintel.js:531:35
+-           if (s && !s[2] && s[3] && s[1] <= PIT_MAX && String(await readRegular(path.join(real, n), PIT_MAX) || '').includes('pitest')) { pit = true; break; }
++           if (s && !s[2] && s[3] && true && String(await readRegular(path.join(real, n), PIT_MAX) || '').includes('pitest')) { pit = true; break; }
+
+[Survived] StringLiteral
+lib/envintel.js:531:111
+-           if (s && !s[2] && s[3] && s[1] <= PIT_MAX && String(await readRegular(path.join(real, n), PIT_MAX) || '').includes('pitest')) { pit = true; break; }
++           if (s && !s[2] && s[3] && s[1] <= PIT_MAX && String(await readRegular(path.join(real, n), PIT_MAX) || "Stryker was here!").includes('pitest')) { pit = true; break; }
+
+[Survived] StringLiteral
+lib/envintel.js:531:124
+-           if (s && !s[2] && s[3] && s[1] <= PIT_MAX && String(await readRegular(path.join(real, n), PIT_MAX) || '').includes('pitest')) { pit = true; break; }
++           if (s && !s[2] && s[3] && s[1] <= PIT_MAX && String(await readRegular(path.join(real, n), PIT_MAX) || '').includes("")) { pit = true; break; }
+
+[Survived] BlockStatement
+lib/envintel.js:534:55
+-         try { test = detectTests(real) || null; } catch { test = null; }
++         try { test = detectTests(real) || null; } catch {}
+
+[Survived] ConditionalExpression
+lib/envintel.js:539:11
+-         if (projMem.size > MAX_KEYS) projMem.delete(projMem.keys().next().value); // mémoire bornée
++         if (false) projMem.delete(projMem.keys().next().value); // mémoire bornée
+
+[Survived] EqualityOperator
+lib/envintel.js:539:11
+-         if (projMem.size > MAX_KEYS) projMem.delete(projMem.keys().next().value); // mémoire bornée
++         if (projMem.size >= MAX_KEYS) projMem.delete(projMem.keys().next().value); // mémoire bornée
+
+[Survived] ConditionalExpression
+lib/envintel.js:540:11
+-         if (file) writeAtomic(file, entry);
++         if (true) writeAtomic(file, entry);
+
+[Survived] BlockStatement
+lib/envintel.js:542:13
+-       } catch { return { status: 'error', error: 'analyse impossible' }; }
++       } catch {}
+
+[Survived] ObjectLiteral
+lib/envintel.js:542:22
+-       } catch { return { status: 'error', error: 'analyse impossible' }; }
++       } catch { return {}; }
+
+[Survived] StringLiteral
+lib/envintel.js:542:48
+-       } catch { return { status: 'error', error: 'analyse impossible' }; }
++       } catch { return { status: 'error', error: "" }; }
+
+[Survived] ConditionalExpression
+lib/envintel.js:548:29
+-       return recommendFrom(m, p?.status === 'complete' ? p : null, { platform });
++       return recommendFrom(m, true ? p : null, { platform });
+
+[Survived] OptionalChaining
+lib/envintel.js:548:29
+-       return recommendFrom(m, p?.status === 'complete' ? p : null, { platform });
++       return recommendFrom(m, p.status === 'complete' ? p : null, { platform });
+
+[Survived] ObjectLiteral
+lib/envintel.js:548:66
+-       return recommendFrom(m, p?.status === 'complete' ? p : null, { platform });
++       return recommendFrom(m, p?.status === 'complete' ? p : null, {});
+
+[Survived] ArrayDeclaration
+lib/envintel.js:555:39
+-       const want = new Set((sections || []).filter(s => SECTION_NAMES.includes(s)));
++       const want = new Set((sections || ["Stryker was here"]).filter(s => SECTION_NAMES.includes(s)));
+
+[Survived] ConditionalExpression
+lib/envintel.js:558:15
+-       const p = dir && keep('project') ? await project(dir, { refresh, expect }) : null;
++       const p = true ? await project(dir, { refresh, expect }) : null;
+
+[Survived] LogicalOperator
+lib/envintel.js:558:15
+-       const p = dir && keep('project') ? await project(dir, { refresh, expect }) : null;
++       const p = dir || keep('project') ? await project(dir, { refresh, expect }) : null;
+
+[Survived] ObjectLiteral
+lib/envintel.js:558:59
+-       const p = dir && keep('project') ? await project(dir, { refresh, expect }) : null;
++       const p = dir && keep('project') ? await project(dir, {}) : null;
+
+[Survived] ObjectLiteral
+lib/envintel.js:561:49
+-       const rec = recommendFrom(ok ? m : {}, pOk, { platform });
++       const rec = recommendFrom(ok ? m : {}, pOk, {});
+
+[Survived] BlockStatement
+lib/tests.js:51:82
+-     const has = f => { try { fs.statSync(path.join(root, f)); return true; } catch { return false; } };
++     const has = f => { try { fs.statSync(path.join(root, f)); return true; } catch {} };
+
+[Survived] ArrayDeclaration
+lib/tests.js:53:17
+-     let entries = []; try { entries = fs.readdirSync(root); } catch { /* dossier illisible */ }
++     let entries = ["Stryker was here"]; try { entries = fs.readdirSync(root); } catch { /* dossier illisible */ }
+
+[Survived] StringLiteral
+lib/tests.js:62:45
+-       if (!s.isFile() || s.size > max) return '';
++       if (!s.isFile() || s.size > max) return "Stryker was here!";
+
+[Survived] BlockStatement
+lib/tests.js:66:11
+-     } catch { return ''; } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
++     } catch {} finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
+
+[Survived] StringLiteral
+lib/tests.js:66:20
+-     } catch { return ''; } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
++     } catch { return "Stryker was here!"; } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
+
+[Survived] BlockStatement
+lib/tests.js:66:34
+-     } catch { return ''; } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
++     } catch { return ''; } finally {}
+
+[Survived] ConditionalExpression
+lib/tests.js:66:40
+-     } catch { return ''; } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
++     } catch { return ''; } finally { if (true) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
+
+[Survived] ConditionalExpression
+lib/tests.js:66:40
+-     } catch { return ''; } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
++     } catch { return ''; } finally { if (false) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
+
+[Survived] EqualityOperator
+lib/tests.js:66:40
+-     } catch { return ''; } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
++     } catch { return ''; } finally { if (fd === null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
+
+[Survived] BlockStatement
+lib/tests.js:66:57
+-     } catch { return ''; } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* déjà fermé */ } }
++     } catch { return ''; } finally { if (fd !== null) try {} catch { /* déjà fermé */ } }
+
+Ran 0.99 tests per mutant on average.
+----------------|------------------|----------|-----------|------------|----------|----------|
+                | % Mutation score |          |           |            |          |          |
+File            |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+----------------|--------|---------|----------|-----------|------------|----------|----------|
+All files       |  71.02 |   71.02 |     1278 |        23 |        531 |        0 |        0 |
+ engineering.js |  78.03 |   78.03 |      135 |         0 |         38 |        0 |        0 |
+ envintel.js    |  70.26 |   70.26 |     1120 |        21 |        483 |        0 |        0 |
+ tests.js       |  71.43 |   71.43 |       23 |         2 |         10 |        0 |        0 |
+----------------|--------|---------|----------|-----------|------------|----------|----------|
+[32m21:02:40 (55804) INFO JsonReporter[39m Your report can be found at: file://<brouillon>/mut-report3/mutation.json
+[32m21:02:40 (55804) INFO HtmlReporter[39m Your report can be found at: file://<brouillon>/mut-report3/mutation.html
+[32m21:02:40 (55804) INFO MutationTestExecutor[39m Done in 51 minutes and 29 seconds.
