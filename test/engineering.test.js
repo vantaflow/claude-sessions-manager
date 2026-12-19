@@ -109,9 +109,9 @@ test('bloc engineering valide : capacités normalisées et bornées', () => {
         requires: { env: ['OUTIL_TOKEN'], mcp: ['exemple.serveur-1'], commands: ['sqlcmd', 'g++'] },
         output: 'rapport', description: 'Relit\u0007 les\u202e procédures\n\n  stockées.', confidential: false, inconnu: 'ignoré',
       }),
-      { id: 'expert', kind: 'knowledge', agent: 'expert-existant', phase: 'cadrer' },
+      { id: 'expert', kind: 'knowledge', agent: 'expert-existant', phase: 'cadrer', confidential: false },
     ],
-  });
+  }, { plugin: 'exemple-metier' });
   assert.deepEqual(b, {
     api: { engineering: 1 },
     capabilities: [
@@ -147,15 +147,89 @@ test('bloc engineering valide : capacités normalisées et bornées', () => {
 
 test('bloc engineering : confidential vrai par défaut pour un plugin, faux pour une importée, sauf déclaré', () => {
   const { cleanEngineering, cleanExtension } = require('../lib/extensions');
-  const one = (o, opts) => cleanEngineering({ capabilities: [cap(o)] }, opts).capabilities[0].confidential;
+  const one = (o, opts) => cleanEngineering({ capabilities: [cap({ agent: 'auditeur-sql', ...o })] }, opts).capabilities[0].confidential;
   assert.equal(one({}, { plugin: true }), true);
+  assert.equal(one({}, { plugin: 'exemple-metier' }), true);
   assert.equal(one({}, { plugin: false }), false);
+  assert.equal(one({}, { plugin: '' }), false);
   assert.equal(one({}), false);
-  assert.equal(one({ confidential: false }, { plugin: true }), false);
+  assert.equal(one({ confidential: false }, { plugin: 'exemple-metier' }), false);
   assert.equal(one({ confidential: true }), true);
-  const ext = { csm: 1, id: 'exemple-metier', engineering: { capabilities: [cap()] } };
+  const ext = { csm: 1, id: 'exemple-metier', engineering: { capabilities: [cap({ agent: 'auditeur-sql' })] } };
   assert.equal(cleanExtension(ext, { plugin: true }).engineering.capabilities[0].confidential, true);
   assert.equal(cleanExtension(ext).engineering.capabilities[0].confidential, false);
+});
+
+test('SEC-1 : agent d’un plugin → capacité confidentielle, sauf extension de ce même plugin qui déclare false', () => {
+  const { cleanEngineering } = require('../lib/extensions');
+  const one = (agent, confidential, opts) => cleanEngineering({ capabilities: [cap({ agent, confidential })] }, opts).capabilities[0].confidential;
+  assert.equal(one('autre-plugin:x', false), true, 'importée : agent d’un plugin forcé confidentiel');
+  assert.equal(one('autre-plugin:x', false, { plugin: '' }), true);
+  assert.equal(one('autre-plugin:x', undefined), true);
+  assert.equal(one('p:x', false, { plugin: 'p' }), false, 'plugin p, agent p:x, false déclaré');
+  assert.equal(one('p:x', undefined, { plugin: 'p' }), true, 'plugin p, agent p:x : vrai par défaut');
+  assert.equal(one('q:x', false, { plugin: 'p' }), true, 'plugin p, agent q:x : forcé');
+  assert.equal(one('p:x', false, { plugin: true }), true, 'plugin sans nom connu : forcé');
+  assert.equal(one('x', false, { plugin: 'p' }), false, 'agent sans préfixe : déclaration gardée');
+});
+
+test('SEC-2 : description et mots-clés sans caractères invisibles (format, privés, non attribués, sélecteurs)', () => {
+  const { cleanEngineering } = require('../lib/extensions');
+  const tags = Array.from('ignore', ch => String.fromCodePoint(0xE0000 + ch.codePointAt(0))).join('');
+  const c = cleanEngineering({ capabilities: [cap({
+    description: `a${tags}b\u200bc\u200dd\u2060e\u2064f\ufeffg\ue000h\u{F0000}i\ufe0fj\u{E0100}k\u0378l\u202em`,
+    when: { keywords: ['mot\u200bclé', '\ufeff\u200b'.repeat(2) + 'x'] },
+  })] }).capabilities[0];
+  assert.equal(c.description, 'a b c d e f g h i j k l m');
+  assert.deepEqual(c.when.keywords, ['mot clé', 'x']);
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ when: { keywords: ['\u200b\ufeff\u{E0041}'] } })] }), /mot-clé/);
+  // emoji et lettres accentuées gardés
+  assert.equal(cleanEngineering({ capabilities: [cap({ description: 'Sécurité 😀 é' })] }).capabilities[0].description, 'Sécurité 😀 é');
+});
+
+test('SEC-3 : id et variables de types stricts', () => {
+  const { cleanEngineering } = require('../lib/extensions');
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ id: 12 })] }), /capacité 1 : id invalide/);
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ id: ['ab'] })] }), /capacité 1 : id invalide/);
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ id: '12' }), cap({ id: '12' })] }), /capacité 2 \(12\) : id en double/);
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ requires: { env: [['OUTIL_TOKEN']] } })] }), /requires\.env/);
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ requires: { env: [{ toString: () => 'OUTIL_TOKEN' }] } })] }), /requires\.env/);
+});
+
+test('SEC-4 : message d’erreur du bloc nettoyé et borné', () => {
+  const { cleanExtension } = require('../lib/extensions');
+  const e = cleanExtension({ csm: 1, id: 'exemple-metier', engineering: { capabilities: [cap({ when: { files: ['../\u202e' + '😀'.repeat(80)] } })] } });
+  assert.match(e.engineeringError, /^bloc engineering ignoré : capacité 1 \(audit-sql\) : files : motif/);
+  assert.ok(!/[\u202e\p{Cf}\p{Cs}\p{Cc}]/u.test(e.engineeringError), 'ni bidi, ni demi-paire, ni contrôle');
+  assert.ok(Array.from(e.engineeringError).length <= 300);
+  const long = cleanExtension({ csm: 1, id: 'exemple-metier', engineering: { capabilities: [cap({ kind: 'k'.repeat(500) })] } });
+  assert.ok(Array.from(long.engineeringError).length <= 300);
+});
+
+test('export .csmx et synchro : listSyncExtensions / plain ne contiennent jamais engineering', () => {
+  const data = tmp('csm-eng-sync-'), conf = tmp('csm-eng-sync-conf-'); // aucun plugin installé
+  const prev = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = conf;
+  try {
+    const ctx = { route: () => { }, json: () => { }, readBody: async () => ({}), sessions: new Map(), broadcast: () => { }, DATA: data, on: () => { } };
+    require('../lib/extensions')(ctx);
+    const dir = path.join(data, 'extensions');
+    fs.writeFileSync(path.join(dir, 'avec-bloc.csm.json'), JSON.stringify({ csm: 1, id: 'avec-bloc', engineering: { capabilities: [cap({ agent: 'x' })] } }));
+    fs.writeFileSync(path.join(dir, 'bloc-bad.csm.json'), JSON.stringify({ csm: 1, id: 'bloc-bad', engineering: { api: { engineering: 9 }, capabilities: [] } }));
+    const loaded = ctx.enabledExtensions();
+    assert.ok(loaded.find(e => e.id === 'avec-bloc').engineering, 'bloc chargé localement');
+    assert.ok(loaded.find(e => e.id === 'bloc-bad').engineeringError);
+    const list = ctx.listSyncExtensions();
+    assert.equal(list.length, 2);
+    for (const e of list) {
+      // l'export .csmx (lib/transfer.js) écrit e.ext tel quel pour les importées : clés fixées
+      assert.deepEqual(Object.keys(e.ext), ['csm', 'id', 'name', 'version', 'description', 'author', 'templates', 'prompts', 'sessionTypes', 'secrets'], e.id);
+      assert.ok(!JSON.stringify(e).includes('engineering'), e.id);
+    }
+  } finally {
+    if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = prev;
+    for (const d of [data, conf]) fs.rmSync(d, { recursive: true, force: true });
+  }
 });
 
 test('bloc engineering invalide : seul le bloc est ignoré, message ciblé dans engineeringError', () => {
@@ -213,6 +287,7 @@ test('extensions : bloc chargé (plugin confidentiel, importée non), fichier é
     fs.writeFileSync(path.join(conf, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'exemple-metier@local': [{ installPath: inst }] } }));
     fs.mkdirSync(path.join(inst, 'csm'));
     fs.writeFileSync(path.join(inst, 'csm', 'plugin-ext.csm.json'), JSON.stringify({ csm: 1, id: 'plugin-ext', engineering: { capabilities: [cap()] } }));
+    fs.writeFileSync(path.join(inst, 'csm', 'plugin-own.csm.json'), JSON.stringify({ csm: 1, id: 'plugin-own', engineering: { capabilities: [cap({ confidential: false })] } }));
     fs.writeFileSync(path.join(inst, 'csm', 'plugin-bad.csm.json'), JSON.stringify({ csm: 1, id: 'plugin-bad', prompts: [{ id: 'pp', text: 'x' }], engineering: { capabilities: [cap({ kind: 'review' })] } }));
     const routes = [];
     let body = {};
@@ -227,7 +302,7 @@ test('extensions : bloc chargé (plugin confidentiel, importée non), fichier é
       return res;
     };
     // import d'une extension avec un bloc valide, et d'une autre avec un bloc invalide
-    let r = await call('POST', '/api/extensions', { content: JSON.stringify({ csm: 1, id: 'importee', engineering: { capabilities: [cap()] } }) });
+    let r = await call('POST', '/api/extensions', { content: JSON.stringify({ csm: 1, id: 'importee', engineering: { capabilities: [cap({ agent: 'auditeur-sql' }), cap({ id: 'privee', confidential: false })] } }) });
     assert.equal(r.code, 200);
     r = await call('POST', '/api/extensions', { content: JSON.stringify({ csm: 1, id: 'importee-bad', prompts: [{ id: 'pp', text: 'x' }], engineering: { api: { engineering: 2 }, capabilities: [] } }) });
     assert.equal(r.code, 200, 'le reste de l’extension est importé');
@@ -238,7 +313,9 @@ test('extensions : bloc chargé (plugin confidentiel, importée non), fichier é
     const list = ctx.enabledExtensions();
     const by = id => list.find(e => e.id === id);
     assert.equal(by('importee').engineering.capabilities[0].confidential, false, 'importée : non confidentielle par défaut');
+    assert.equal(by('importee').engineering.capabilities[1].confidential, true, 'importée : agent d’un plugin forcé confidentiel');
     assert.equal(by('plugin-ext').engineering.capabilities[0].confidential, true, 'plugin : confidentielle par défaut');
+    assert.equal(by('plugin-own').engineering.capabilities[0].confidential, false, 'plugin propriétaire de l’agent : false déclaré gardé');
     assert.match(by('plugin-bad').engineeringError, /capacité 1 \(audit-sql\) : kind inconnu « review »/);
     assert.deepEqual(by('plugin-bad').prompts.map(p => p.id), ['pp']);
     // liste publique : engineeringError seulement s'il existe
