@@ -34,7 +34,11 @@ Agrégation des rapports rapports/*.md (audits du chantier) et des audits de sto
 | C-28 | E2E « propose » recalcule chrome / edge | SIM | lib/envintel.js:231 | basse | corrigé | f0f79d4 : browser[0] réutilisé
 | C-29 | boucle PIT sans arrêt | SIM | lib/envintel.js:459 | basse | corrigé | f0f79d4 : break après pit = true
 | C-30 | objet budget inutile | SIM | lib/envintel.js:437 | basse | corrigé | f0f79d4 : let hashLeft
-| C-31 | ctx.envintel jamais lu | SIM | lib/engineering.js:49 | basse | rejeté | ctx.envintel est maintenant lu par la route (f931a6a, testable avec un faux service) et servira aux lots suivants (extensions Engineering)
+| C-31 | ctx.envintel jamais lu | SIM | lib/engineering.js:49 | basse | corrigé | f931a6a : ctx.envintel est lu par la route (engineering.js:67, testable avec un faux service) ; servira aux lots suivants
+
+| C-32 | mutant MUT3-1 (engineering.js:31, rel === '' → false) | MUT | lib/engineering.js:31 | haute | rejeté | mutant équivalent : rel === '' est aussi accepté par la seconde clause (pas '..', pas de préfixe '../', pas absolu) ; la mutation « '..' → autre » est, elle, tuée (vérifié à la main : le test « parent direct » échoue) | MUT3-1 |
+| C-33 | mutant MUT3-2 (engineering.js:60, catch { dir = from.cwd } vidé) | MUT | lib/engineering.js:60 | haute | rejeté | mutant équivalent : projectRoot ne lève jamais (lib/projectcard.js:10-19), le catch n'est jamais atteint | MUT3-2 |
+| C-34 | survivants de mutation restants MUT2-x / MUT3-3..10 (bornes exactes, branchements, textes, catalogue) | MUT | lib/envintel.js, lib/engineering.js, lib/tests.js | moyenne | accepté comme risque | seuil atteint (72,4 %, brut 71,0 %) ; ces survivants désignent des bornes et des textes peu risqués ; amélioration notée : tests d'instantané du catalogue et du résumé, bornes exactes refresh / TTL | rapports/mutation.md |
 
 ## Claude / Mistral
 - Trouvés par les deux : C-1 (liens de detect), C-2 (lecture par chemin, aussi SEC).
