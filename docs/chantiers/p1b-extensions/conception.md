@@ -46,6 +46,8 @@ Sécurité (contenu non fiable, confidentialité, injection) → D-3, D-7 ; chan
 - D-17 : kinds définis : plan (conseil au plan d'une story), gate (vérification bloquante ajoutée à la barrière), audit (revue → constats), e2e (scénarios de bout en bout, utilisé en P1c), verify (contrôle à la vérification finale), knowledge (expert de l'existant au cadrage) (Mistral L2).
 - D-18 : la liste des prérequis manquants (noms de variables, de serveurs MCP, de commandes) est rendue aux appelants autorisés : même exposition que P1a, acceptée (Mistral L5).
 
+- D-19 (S-02) : masquage par id conservé (une importée prime sur l'extension de plugin de même id, comportement existant), rendu visible : limitation dans la réponse ; `lib/envintel.js` (hasCommand) et `lib/skills.js` (listAgents) ajoutés aux composants touchés ; `manquants` = `[{ type: env | mcp | commande | agent, nom }]`.
+
 ## Débat
 - Mistral · H1 confidentialité des constats. Claude · acceptée → D-10.
 - Mistral · H2 injection. Claude · acceptée → D-11.
