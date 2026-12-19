@@ -49,9 +49,9 @@ function validate(root, data) {
     if (s.pattern && typeof v === 'string' && !new RegExp(s.pattern, 'u').test(v)) add(at, 'pattern', `ne suit pas ${s.pattern}`);
   };
   const checkObject = (s, v, at) => {
-    for (const r of s.required || []) if (!(r in v)) add(`${at}/${r}`, 'required', 'manquant');
+    for (const r of s.required || []) if (!Object.hasOwn(v, r)) add(`${at}/${r}`, 'required', 'manquant');
     for (const [k, x] of Object.entries(v)) {
-      if (s.properties && k in s.properties) walk(s.properties[k], x, `${at}/${k}`);
+      if (s.properties && Object.hasOwn(s.properties, k)) walk(s.properties[k], x, `${at}/${k}`);
       else if (s.additionalProperties === false) add(`${at}/${k}`, 'additionalProperties', 'propriété inconnue');
       else if (s.additionalProperties && typeof s.additionalProperties === 'object') walk(s.additionalProperties, x, `${at}/${k}`);
     }

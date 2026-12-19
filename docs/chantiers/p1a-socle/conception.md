@@ -54,6 +54,12 @@ Sécurité (exécution de programmes, fuite de valeurs) → D-2, D-5, D-8, tests
 - D-23 : cache illisible → ignoré et recalculé ; `refresh=1` au plus une fois par minute et par dossier (sinon cache) ; Safari/safaridriver sondés seulement sous macOS (Mistral basses).
 - D-24 : `cadrer` vérifie `api.engineering` (1 attendu ; plus récent → utiliser ce qui est compris et le noter) (Mistral basse).
 
+## Décisions ajoutées à la correction des audits
+- D-25 (amende brief § 4 « paresseuse par section ») : la machine est toujours détectée en entier, une fois par heure (cache), parce que les recommandations dépendent de toutes les sections ; `sections` filtre la sortie et **saute l'analyse du projet** si `project` n'est pas demandé (constat C-6).
+- D-26 (amende D-11) : `tests.detect` suit les liens vers un fichier ordinaire (comportement d'avant) et lit sur le descripteur ouvert, sans attendre sur un tube, 1 Mo au plus ; un lien vers un périphérique, un tube ou un fichier trop gros ne fait rien lire (C-1, C-2).
+- D-27 : environnement des sondes = liste propre à envintel (`PROBE_ENV`, avec JAVA_HOME et ProgramFiles), `killTree` dans `lib/proc.js` partagé avec le mode party (C-8) ; dossier courant des sondes dans `DATA/envintel/cwd` (0700, vérifié avant réutilisation), `YARN_IGNORE_PATH=1` (C-14) ; outils de CSM pris dans `ctx.devToolsDir()` à chaque calcul (C-9).
+- D-28 : commande de test, PIT et E2E recommandés « installés » seulement si leur outil l'est ; Firefox système → build Playwright proposée avec accord (C-3, C-18).
+
 ## Débat
 - Mistral · 1 testDb lit la config. Claude · acceptée → D-14.
 - Mistral · 2 cmd.exe pour .cmd. Claude · acceptée en partie → D-15.
