@@ -1470,12 +1470,13 @@ test('Chantier 2.1 : niveau du chantier et cadrage PRD / UX', () => {
     'skills/chantier/SKILL.md': [/niveau : <0-3>/, /`\/chantier niveau <0-3> <besoin>`/],
     'skills/cadrer/SKILL.md': [/\*\*Niveau\*\*/, /`FR-1`/, /`NFR-n`/, /MoSCoW/, /vide, chargement, erreur, droit refusé/, /Mermaid/, /sans question/],
     'skills/concevoir/SKILL.md': [/niveau 0 → une seule approche/, /\*\*Architecture\*\* \(niveau 3\)/, /non lancé — niveau 0/, /`prd\.md`, `ux\.md`/],
-    'skills/decouper/SKILL.md': [/FR-n, NFR-n/, /Niveau 0 : \*\*une\*\* story/, /le niveau monte/],
+    'skills/decouper/SKILL.md': [/FR-n, NFR-n/, /Niveau 0 : \*\*une\*\* story/, /le niveau monte/, /relance ciblée/, /verificateur-decoupage-<n>\.md/, /même écart/],
     'skills/auditer/SKILL.md': [/\*\*Selon le niveau\*\*/, /à tout niveau/],
-    'agents/verificateur.md': [/\*\*Niveau\*\*/, /`prd\.md` présent/],
+    'agents/verificateur.md': [/\*\*Niveau\*\*/, /`prd\.md` présent/, /\*\*Relance ciblée\*\*/],
+    'agents/mistral.md': [/au niveau 3 `prd\.md` et `ux\.md`/],
   };
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
-  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.1.0');
+  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.1.1');
 });
 
 // Lot P0 : point d'extension (capacités supplémentaires, liste vide), détection, analyse réutilisée, orchestration sobre

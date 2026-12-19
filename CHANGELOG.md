@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.124.1] — 2026-12-20
+### Corrigé
+- Méthode Chantier : au niveau 3, le second avis de Mistral sur la conception reçoit aussi `prd.md` et `ux.md` (il signalait à tort des exigences introuvables).
+- Méthode Chantier : la porte du découpage relance le vérificateur de façon ciblée (son rapport précédent et les sections modifiées) au lieu de tout recontrôler ; seul un même écart qui persiste compte comme un échec répété. Au niveau 3, chaque passage trouvait de nouveaux détails et la porte ne se fermait pas.
+
 ## [3.124.0] — 2026-12-19
 ### Ajouté
 - Méthode Chantier 2.1 : la profondeur suit la taille du chantier. Cadrer choisit un niveau de 0 (correctif) à 3 (produit) d'après des faits (fichiers et contrats touchés, epics, écrans), noté au brief et au journal ; `/chantier niveau <n> <besoin>` l'impose. Un correctif garde une conception réduite, une story et les relectures adversariales Claude et Mistral ; sécurité, transactions et vérification finale restent obligatoires à tout niveau ; le niveau monte si une découverte l'exige, jamais l'inverse.

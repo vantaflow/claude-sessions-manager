@@ -8,7 +8,7 @@ Tu obtiens l'avis de **Mistral** par la CLI `vibe`, en **lecture seule**, puis t
 
 1. Vérifier que Vibe est là : `command -v vibe || ls ~/.local/bin/vibe` (Windows : `where vibe`). Absent → répondre « Vibe n'est pas installé : second avis indisponible » et t'arrêter.
 2. Créer un dossier temporaire vide, hors du dépôt, et y copier **seulement** :
-   - mode **conception** : `brief.md`, `etat-des-lieux.md`, `conception.md` ;
+   - mode **conception** : `brief.md`, `etat-des-lieux.md`, `conception.md`, et au niveau 3 `prd.md` et `ux.md` ;
    - mode **relecture** : `diff.patch` (`git diff <plage>`), les fichiers modifiés dans leur état final (arborescence gardée), `brief.md`, `conception.md` et `stories/`.
 3. Y écrire `consigne.md` :
    - conception : « Tu relis en avocat du diable ce brief et cette conception. Rends tes objections classées haute (à corriger avant de découper), moyenne, basse, en français, concises : problème, pourquoi, correction. »
