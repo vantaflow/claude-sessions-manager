@@ -12,3 +12,4 @@ niveau : 2
 | 2026-12-19 23:06 | decouper | en cours | 5 stories (epics 0-4), 4 sensibles ; porte du vérificateur lancée | stories/ |
 | 2026-12-19 23:07 | decouper | fait | porte PASSÉE au 1er passage ; écarts de forme F-1..F-6 appliqués | stories/ |
 | 2026-12-19 23:15 | realiser S-01 | en cours | réalisée par l'agent developpeur (be03453) : lib/glob.js, cleanEngineering, branchements ; barrière verte (70 / 69 / 0 / 1 ; extensions 18 / 18) ; revue sécurité lancée | preuves/S-01/barriere.md |
+| 2026-12-19 23:19 | realiser S-01 | fait | be03453 + 6c5b3ae : revue sécurité 1 moyenne (expert de plugin déclaré non confidentiel par un tiers → confidentialité d'après le propriétaire de l'agent) + 3 basses (invisibles, types, message) corrigées ; barrière 75 / 74 / 0 / 1, extensions 18 / 18 ; masquage par id → S-02 | preuves/S-01/barriere.md, rapports/securite-S-01.md |
