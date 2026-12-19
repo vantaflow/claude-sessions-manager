@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vantaflow.github.io/claude-sessions-manager/schemas/environment.schema.json",
+  "title": "EnvironmentReport",
+  "description": "Rapport d'environnement de Claude Sessions Manager (Environment Intelligence) : présence et version des outils de la machine et d'un projet, recommandations. Jamais de chemin, de valeur d'environnement ni de contenu de fichier.",
+  "$comment": "Version du contrat : api.engineering. Un ajout compatible (champ facultatif, nouvel outil dans une section) garde 1 ; une rupture passe à 2 et l'ancien schéma est gardé en environment.v1.schema.json. Un lecteur qui reçoit une version plus récente utilise ce qu'il comprend et le signale.",
+  "type": "object",
+  "required": [
+    "api",
+    "generatedAt",
+    "machine",
+    "recommendations",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "api": {
+      "$ref": "#/$defs/EnvApi"
+    },
+    "generatedAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "machine": {
+      "$ref": "#/$defs/EnvMachine"
+    },
+    "project": {
+      "$ref": "#/$defs/EnvProject"
+    },
+    "recommendations": {
+      "$ref": "#/$defs/EnvRecommendations"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/EnvLimitation"
+      }
+    }
+  },
+  "$defs": {
+    "EnvApi": {
+      "title": "EnvApi",
+      "type": "object",
+      "required": [
+        "engineering"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "engineering": {
+          "const": 1
+        }
+      }
+    },
+    "EnvMachine": {
+      "title": "EnvMachine",
+      "type": "object",
+      "required": [
+        "system"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "$ref": "#/$defs/EnvSystem"
+        },
+        "runtimes": {
+          "$ref": "#/$defs/EnvSection"
+        },
+        "packages": {
+          "$ref": "#/$defs/EnvSection"
+        },
+        "build": {
+          "$ref": "#/$defs/EnvSection"
+        },
+        "quality": {
+          "$ref": "#/$defs/EnvSection"
+        },
+        "mutation": {
+          "$ref": "#/$defs/EnvSection"
+        },
+        "browsers": {
+          "$ref": "#/$defs/EnvSection"
+        },
+        "databases": {
+          "$ref": "#/$defs/EnvSection"
+        },
+        "containers": {
+          "$ref": "#/$defs/EnvSection"
+        }
+      }
+    },
+    "EnvSystem": {
+      "title": "EnvSystem",
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "complete",
+            "error"
+          ]
+        },
+        "os": {
+          "type": "string"
+        },
+        "arch": {
+          "type": "string"
+        },
+        "cores": {
+          "type": "integer"
+        },
+        "ramTotalGb": {
+          "type": "number"
+        },
+        "ramFreeGb": {
+          "type": "number"
+        }
+      }
+    },
+    "EnvSection": {
+      "title": "EnvSection",
+      "type": "object",
+      "required": [
+        "status",
+        "tools"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "complete",
+            "incomplete"
+          ]
+        },
+        "tools": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/EnvTool"
+          }
+        }
+      }
+    },
+    "EnvTool": {
+      "title": "EnvTool",
+      "type": "object",
+      "required": [
+        "present",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+){1,3}$"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "absent",
+            "timeout",
+            "error"
+          ]
+        }
+      }
+    },
+    "EnvProject": {
+      "title": "EnvProject",
+      "type": "object",
+      "required": [
+        "status",
+        "files",
+        "tools",
+        "test"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "complete"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EnvProjectFile"
+          }
+        },
+        "tools": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/EnvProjectTool"
+          }
+        },
+        "test": {
+          "title": "EnvTestCommand",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "command",
+            "why"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "type": "string",
+              "pattern": "^(?![/\\\\~]|[A-Za-z]:)"
+            },
+            "why": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "EnvProjectFile": {
+      "title": "EnvProjectFile",
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[^/\\\\:]+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        }
+      }
+    },
+    "EnvProjectTool": {
+      "title": "EnvProjectTool",
+      "type": "object",
+      "required": [
+        "present"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "present": {
+          "type": "boolean"
+        }
+      }
+    },
+    "EnvTestCommand": {
+      "title": "EnvTestCommand",
+      "type": "object",
+      "required": [
+        "command",
+        "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string",
+          "pattern": "^(?![/\\\\~]|[A-Za-z]:)"
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    },
+    "EnvRecommendations": {
+      "title": "EnvRecommendations",
+      "type": "object",
+      "required": [
+        "test",
+        "mutation",
+        "e2e",
+        "testDb",
+        "parallelAgents",
+        "docker"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "test": {
+          "$ref": "#/$defs/EnvRecommendation"
+        },
+        "mutation": {
+          "$ref": "#/$defs/EnvRecommendation"
+        },
+        "e2e": {
+          "$ref": "#/$defs/EnvRecommendation"
+        },
+        "safari": {
+          "type": "string"
+        },
+        "testDb": {
+          "$ref": "#/$defs/EnvTestDb"
+        },
+        "parallelAgents": {
+          "type": "integer"
+        },
+        "ramFreeGb": {
+          "type": "number"
+        },
+        "docker": {
+          "enum": [
+            "présent, jamais par défaut",
+            "absent"
+          ]
+        }
+      }
+    },
+    "EnvRecommendation": {
+      "title": "EnvRecommendation",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "installed",
+            "propose",
+            "limitation"
+          ]
+        },
+        "tool": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string",
+          "pattern": "^(?![/\\\\~]|[A-Za-z]:)"
+        },
+        "why": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "downloadMb": {
+          "type": "number"
+        },
+        "consent": {
+          "type": "boolean"
+        },
+        "browser": {
+          "enum": [
+            "chrome",
+            "edge",
+            "firefox",
+            "webkit"
+          ]
+        },
+        "channel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "EnvTestDb": {
+      "title": "EnvTestDb",
+      "type": "object",
+      "required": [
+        "local",
+        "fallback",
+        "note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "local": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fallback": {
+          "const": "sqlite"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "EnvLimitation": {
+      "title": "EnvLimitation",
+      "type": "object",
+      "required": [
+        "area",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
