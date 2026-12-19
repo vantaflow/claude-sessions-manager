@@ -500,3 +500,89 @@ test('envintel : environment.d.ts déclare chaque propriété obligatoire du sch
   const union = /export type EnvToolStatus = ([^;]+);/.exec(DTS)[1].split('|').map(x => x.trim().replaceAll("'", ''));
   assert.deepEqual(union, SCHEMA.$defs.EnvTool.properties.status.enum);
 });
+
+// ---------------------------------------------------------------- S-04 : migration, route, outil MCP
+test('tests du projet : caractérisation de detect (package.json, justfile, Cargo, go.mod, .NET, Python, Gradle, Maven, Dart)', () => {
+  const { detect } = require('../lib/tests');
+  const d = files => detect(projectDir(files));
+  const pkg = JSON.stringify({ scripts: { test: 'x' } });
+  assert.deepEqual(d({ 'package.json': pkg }), { command: 'npm test', why: 'package.json (scripts.test)' });
+  assert.deepEqual(d({ 'package.json': pkg, 'pnpm-lock.yaml': '' }), { command: 'pnpm test', why: 'package.json (scripts.test)' });
+  assert.deepEqual(d({ 'package.json': pkg, 'yarn.lock': '' }), { command: 'yarn test', why: 'package.json (scripts.test)' });
+  assert.deepEqual(d({ 'package.json': pkg, 'bun.lockb': '' }), { command: 'bun test', why: 'package.json (scripts.test)' });
+  assert.deepEqual(d({ 'package.json': pkg, 'bun.lock': '' }), { command: 'bun test', why: 'package.json (scripts.test)' });
+  assert.deepEqual(d({ 'package.json': JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } }), justfile: 'test arg:\n\techo' }), { command: 'just test', why: 'justfile' });
+  assert.deepEqual(d({ 'package.json': '{oops', 'Cargo.toml': '' }), { command: 'cargo test', why: 'Cargo.toml' });
+  assert.deepEqual(d({ 'package.json': pkg, 'Cargo.toml': '' }), { command: 'npm test', why: 'package.json (scripts.test)' });
+  assert.equal(d({ justfile: 'build:\n\techo' }), null);
+  assert.deepEqual(d({ Makefile: 'test:\n\techo' }), { command: 'make test', why: 'Makefile' });
+  assert.equal(d({ Makefile: 'tests:\n\techo' }), null);
+  assert.deepEqual(d({ justfile: 'test:\n\techo', Makefile: 'test:\n\techo' }), { command: 'just test', why: 'justfile' });
+  assert.deepEqual(d({ 'go.mod': '' }), { command: 'go test ./...', why: 'go.mod' });
+  for (const f of ['a.csproj', 'a.fsproj', 'a.slnx', 'APP.SLN']) assert.deepEqual(d({ [f]: '' }), { command: 'dotnet test', why: '.NET' }, f);
+  for (const f of ['pytest.ini', 'setup.cfg', 'tox.ini', 'pyproject.toml']) assert.deepEqual(d({ [f]: '' }), { command: 'pytest', why: 'Python' }, f);
+  assert.deepEqual(d({ 'tests/x.txt': '', 'a.py': '' }), { command: 'pytest', why: 'Python' });
+  assert.equal(d({ 'tests/x.txt': '' }), null);
+  assert.deepEqual(d({ 'pytest.ini': '', gradlew: '' }), { command: 'pytest', why: 'Python' });
+  assert.deepEqual(d({ gradlew: '' }), { command: IS_WIN ? 'gradlew.bat test' : './gradlew test', why: 'Gradle' });
+  assert.deepEqual(d({ 'gradlew.bat': '' }), { command: IS_WIN ? 'gradlew.bat test' : './gradlew test', why: 'Gradle' });
+  assert.deepEqual(d({ 'pom.xml': '' }), { command: 'mvn -q test', why: 'Maven' });
+  assert.deepEqual(d({ 'pubspec.yaml': 'flutter:\n  sdk: flutter' }), { command: 'flutter test', why: 'Dart/Flutter' });
+  assert.deepEqual(d({ 'pubspec.yaml': 'name: x' }), { command: 'dart test', why: 'Dart/Flutter' });
+  assert.equal(d({}), null);
+  assert.equal(detect(path.join(tmp('envintel-x-'), 'nexiste-pas')), null);
+});
+
+test('tests du projet : lib/tests.js ne charge jamais envintel (sens unique, D-11)', () => {
+  assert.ok(!/require\([^)]*envintel/.test(fs.readFileSync(path.join(__dirname, '..', 'lib', 'tests.js'), 'utf8')));
+});
+
+test('Environnement : allowedDir — sous le dossier personnel, dossier de session, refus identiques (D-8, D-17)', async t => {
+  const { allowedDir } = require('../lib/engineering');
+  const home = tmp('envintel-ahome-'), sess = tmp('envintel-asess-'), out = tmp('envintel-aout-');
+  fs.mkdirSync(path.join(home, 'p', 'q'), { recursive: true }); fs.mkdirSync(path.join(home, '..x')); fs.mkdirSync(path.join(sess, 'sub'));
+  fs.writeFileSync(path.join(home, 'f'), '');
+  const o = { home, roots: [sess] };
+  for (const d of [home, path.join(home, 'p', 'q'), path.join(home, '..x'), sess, path.join(sess, 'sub')]) assert.equal(await allowedDir(d, o), fs.realpathSync(d), d);
+  const rp = t.mock.method(fs.promises, 'realpath');
+  for (const d of ['//hote/partage', String.raw`\\?\C:\x`, String.raw`\\hote\p`, 'relatif', '~/x', `${home}\0x`, '']) {
+    assert.equal(await allowedDir(d, o), null, d);
+  }
+  assert.equal(rp.mock.callCount(), 0); // refusés avant tout accès disque
+  rp.mock.restore();
+  for (const d of [out, path.join(home, 'nexiste'), path.join(home, 'f')]) assert.equal(await allowedDir(d, o), null, d);
+  if (!IS_WIN) { fs.symlinkSync(out, path.join(home, 'lien')); assert.equal(await allowedDir(path.join(home, 'lien'), o), null); }
+  assert.equal(await allowedDir(out, { home: path.parse(out).root, roots: [] }), null); // racine du disque exclue
+  assert.equal(await allowedDir(out, { home, roots: [path.parse(out).root] }), null);
+});
+
+test('Environnement : sections filtrées, rapport toujours conforme', async () => {
+  const dir = projectDir({ 'package.json': PKG }); touchExe(dir, 'node');
+  const ei = E.createEnvIntel(baseOpts(dir, { run: async () => ({ code: 0, stdout: 'v22.0.0' }) }));
+  const a = await ei.report(dir, { sections: ['runtimes'] });
+  assert.deepEqual(Object.keys(a.machine).sort(), ['runtimes', 'system']); assert.equal(a.project, undefined);
+  assert.deepEqual(SV.validate(SCHEMA, a), []);
+  const b = await ei.report(dir, { sections: ['project'] });
+  assert.deepEqual(Object.keys(b.machine), ['system']); assert.ok(b.project);
+  assert.deepEqual(SV.validate(SCHEMA, b), []);
+  const c = await ei.report(dir, { sections: ['inconnu'] });
+  assert.ok(c.machine.runtimes && c.project);
+  assert.deepEqual(Object.keys((await ei.report(dir, { sections: [] })).machine).length, E.SECTIONS.length + 1);
+});
+
+test('Environnement : résumé lisible sans chemin', async () => {
+  const dir = projectDir({ 'package.json': PKG }); for (const b of ['node', 'npm', 'docker']) touchExe(dir, b);
+  const r = await E.createEnvIntel(baseOpts(dir, { run: async () => ({ code: 0, stdout: 'v22.1.0' }) })).report(dir);
+  const s = E.summarize(r);
+  assert.match(s, /^Machine : /); assert.match(s, /node 22\.1\.0/); assert.match(s, /absent : /); assert.match(s, /npm test/);
+  assert.match(s, /accord/); assert.match(s, /jamais par défaut/);
+  assert.ok(!s.includes(dir) && !s.includes(os.homedir()));
+  assert.match(E.summarize({ ...r, api: { engineering: 2 } }), /Contrat plus récent \(api\.engineering 2\)/);
+});
+
+test('Environnement : cache DATA/envintel jamais synchronisé ni exporté', () => {
+  for (const f of ['sync.js', 'transfer.js', 'pluginsync.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8');
+    assert.ok(!src.includes('envintel'), f); assert.ok(!/readdirSync\(\s*DATA\b/.test(src), f);
+  }
+});

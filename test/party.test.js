@@ -1479,6 +1479,17 @@ test('Chantier 2.1 : niveau du chantier et cadrage PRD / UX', () => {
   assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.1.1');
 });
 
+// Chantier P1a : environnement lu par l'outil de CSM d'abord, repli sur les commandes de détection
+test('Chantier (P1a) : environnement par l\'outil de CSM d\'abord, repli sur les commandes', () => {
+  const P = path.join(__dirname, '..', 'plugin', 'chantier');
+  const read = f => fs.readFileSync(path.join(P, f), 'utf8');
+  const c = read('skills/cadrer/SKILL.md'), m = read('skills/methode/SKILL.md');
+  for (const r of [/mcp__csm-memoire__environnement/, /api\.engineering/, /1 attendu/, /plus récent/, /en citant l'outil/, /[Rr]epli/]) assert.match(c, r);
+  assert.ok(c.indexOf('mcp__csm-memoire__environnement') < c.indexOf('commandes de détection'));
+  for (const r of [/outil `environnement`/, /api\.engineering/, /[Rr]epli/, /mcp__csm-memoire__environnement/]) assert.match(m, r);
+  for (const t of [c, m]) assert.ok(t.split('\n').length < 140);
+});
+
 // Lot P0 : point d'extension (capacités supplémentaires, liste vide), détection, analyse réutilisée, orchestration sobre
 test('Chantier (P0) : capacités supplémentaires, environnement détecté, orchestration sobre et mesurée', () => {
   const P = path.join(__dirname, '..', 'plugin', 'chantier');
