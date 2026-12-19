@@ -819,3 +819,119 @@ test('Environnement : route — session partagée refusée, machine seule sans d
     assert.deepEqual(await call('?cwd=' + encodeURIComponent(proj)), { code: 500, body: { error: 'environnement indisponible' } });
   } finally { fs.rmSync(proj, { recursive: true, force: true }); }
 });
+
+// ---------------------------------------------------------------- survivants du 2e passage de mutation
+test('Environnement : route — dossier refusé sans rapport, zones des sessions ouvertes (MUT2-1, MUT2-2, MUT2-14, MUT2-15)', async () => {
+  const engineering = require('../lib/engineering');
+  const out = tmp('envintel-zone-'), git = tmp('envintel-git-');
+  fs.mkdirSync(path.join(git, '.git')); fs.mkdirSync(path.join(git, 'sub'));
+  const routes = [];
+  const sessions = new Map([['S1', { id: 'S1', cwd: path.join(git, 'sub') }], ['S3', { id: 'S3' }]]);
+  const ctx = { route: (m, re, fn) => routes.push(fn), json: (res, code, body) => { res.code = code; res.body = body; }, sessions, DATA: tmp('envintel-data-'), HOOK_TOKEN: 'hook' };
+  engineering(ctx);
+  const calls = [];
+  ctx.envintel = { report: async (dir, o) => { calls.push({ dir, o }); return {}; } };
+  const call = async q => { const res = {}; await routes[0]({ req: { headers: {} }, res, url: new URL('http://x/a' + q) }); return res; };
+  assert.deepEqual(await call('?cwd=' + encodeURIComponent(out)), { code: 400, body: { error: 'dossier refusé' } });
+  assert.equal(calls.length, 0);
+  assert.equal((await call('?cwd=' + encodeURIComponent(git))).code, 200); // racine git d'une session ouverte (hors dossier personnel)
+  assert.deepEqual(calls.at(-1).o.sections, []);
+  await call('?cwd=' + encodeURIComponent(git) + '&sections=' + encodeURIComponent('runtimes, packages'));
+  assert.deepEqual(calls.at(-1).o.sections, ['runtimes', 'packages']);
+  const z = engineering.zonesOf(sessions);
+  assert.ok(z.includes(path.join(git, 'sub')) && z.includes(git) && z.length === 2);
+  sessions.delete('S1');
+  assert.equal((await call('?cwd=' + encodeURIComponent(git))).code, 400);
+  const { allowedDir } = engineering;
+  const home = tmp('envintel-case-'); fs.mkdirSync(path.join(home, 'Proj'));
+  assert.equal(await allowedDir(path.join(home, 'Proj'), { home: home.toUpperCase(), roots: [], platform: 'win32' }) !== null, fs.existsSync(home.toUpperCase()));
+  assert.equal(await allowedDir(path.join(home, 'Proj') + '//', { home, roots: [] }), fs.realpathSync(path.join(home, 'Proj')));
+});
+
+test('Environnement : expect vérifié sur le vrai envintel, fichier refusé (MUT2-3)', async () => {
+  const dir = projectDir({ 'package.json': PKG });
+  const ei = E.createEnvIntel(baseOpts(dir));
+  assert.equal((await ei.project(dir, { expect: fs.realpathSync(dir) })).status, 'complete');
+  assert.equal((await ei.project(dir, { expect: '/autre' })).status, 'error');
+  assert.equal((await ei.project(path.join(dir, 'package.json'))).status, 'error');
+  const r = await ei.report(dir, { expect: fs.realpathSync(dir) });
+  assert.equal(r.project.status, 'complete');
+});
+
+test('Environnement : file d\'analyses — le compteur redescend, borne exacte (MUT2-4)', async () => {
+  const root = tmp('envintel-q-');
+  const ei = E.createEnvIntel(baseOpts(root));
+  for (let i = 0; i < 10; i++) { const d = path.join(root, 'a' + i); fs.mkdirSync(d); assert.equal((await ei.project(d)).status, 'complete', String(i)); }
+  let release; const gate = new Promise(r => { release = r; });
+  const slow = E.createEnvIntel(baseOpts(root, { detectTests: () => null }));
+  const first = path.join(root, 'b0'); fs.mkdirSync(first);
+  const held = [];
+  // 8 analyses en attente (la 1re occupe le passage) : la 9e est refusée
+  const origReaddir = fs.promises.readdir;
+  let blocked = 0;
+  fs.promises.readdir = async (...a) => { if (blocked++ === 0) await gate; return origReaddir(...a); };
+  try {
+    for (let i = 0; i < 8; i++) { const d = path.join(root, 'c' + i); fs.mkdirSync(d); held.push(slow.project(d)); }
+    const ninth = path.join(root, 'c9'); fs.mkdirSync(ninth);
+    assert.match((await slow.project(ninth)).error, /occupé/);
+    release();
+    for (const h of await Promise.all(held)) assert.equal(h.status, 'complete');
+    assert.equal((await slow.project(ninth)).status, 'complete');
+  } finally { fs.promises.readdir = origReaddir; release(); }
+});
+
+test('Environnement : ENOENT au lancement = absent, délai = timeout ; limitations des recommandations (MUT2-6, MUT2-7)', async () => {
+  const dir = tmp('envintel-en-'); touchExe(dir, 'node'); touchExe(dir, 'go');
+  const m = await E.createEnvIntel(baseOpts(dir, { platform: 'linux', run: async f => (path.basename(f) === 'node' ? { spawnError: 'ENOENT' } : { timedOut: true }) })).machine();
+  assert.deepEqual(m.runtimes.tools.node, { present: false, status: 'absent' });
+  assert.deepEqual(m.runtimes.tools.go, { present: true, status: 'timeout' });
+  assert.equal(m.runtimes.status, 'complete'); // délai propre à l'outil, pas le budget
+  const rec = { test: { kind: 'limitation', reason: 'x' }, mutation: { kind: 'installed' }, e2e: { kind: 'limitation' } };
+  assert.deepEqual(E.limitationsOf(sim({}), null, rec), [{ area: 'test', reason: 'x' }, { area: 'e2e', reason: 'indisponible' }]);
+  assert.deepEqual(E.limitationsOf(sim({}), null, { test: { kind: 'installed' } }), []);
+  const inc = sim({}); inc.quality.status = 'incomplete';
+  assert.deepEqual(E.limitationsOf(inc, null, {}), [{ area: 'quality', reason: 'délai dépassé : section incomplète' }]);
+});
+
+test('Environnement : report — refresh transmis, pas d\'analyse de projet hors sections, machine en erreur (MUT2-8)', async () => {
+  const dir = projectDir({ 'package.json': PKG }); touchExe(dir, 'node');
+  let runs = 0, clock = 1e12, detects = 0;
+  const ei = E.createEnvIntel(baseOpts(dir, { platform: 'linux', now: () => clock, detectTests: () => { detects++; return null; }, run: async () => { runs++; return { code: 0, stdout: 'v1' }; } }));
+  await ei.report(dir); const r1 = runs;
+  await ei.report(dir); assert.equal(runs, r1);
+  await ei.report(dir, { refresh: true }); assert.ok(runs > r1);
+  const d0 = detects;
+  const part = await ei.report(dir, { sections: ['runtimes'] });
+  assert.equal(detects, d0); assert.equal(part.project, undefined);
+  await ei.report(null); assert.equal(detects, d0);
+  const broken = E.createEnvIntel(baseOpts(dir, { platform: 'linux', exists: () => { throw new Error('x'); }, env: { get PATH() { throw new Error('PATH illisible'); } } }));
+  const r = await broken.report(null);
+  assert.deepEqual(r.machine, { system: { status: 'error' } });
+  assert.ok(r.limitations.some(l => l.area === 'machine'));
+});
+
+test('Environnement : PATH sans entrée vide, dossier neutre refusé s\'il est peu sûr (MUT2-9, MUT2-10)', { skip: IS_WIN }, () => {
+  const a = tmp('envintel-pa-'), b = tmp('envintel-pb-');
+  assert.equal(E.probePath({ env: { PATH: `${a}::${b}` }, platform: 'linux', home: '/nexiste/pas', systemDirs: [] }), `${a}:${b}`);
+  assert.equal(E.probePath({ env: { PATH: a }, platform: 'linux', home: '/nexiste/pas', systemDirs: [], toolsDir: null }), a);
+  for (const spoil of [d => fs.chmodSync(d, 0o755), d => fs.writeFileSync(path.join(d, 'x'), ''), d => { fs.rmdirSync(d); fs.symlinkSync(tmp('envintel-cible-'), d); }]) {
+    const base = tmp('envintel-nb-');
+    const d = E.neutralDir(base);
+    spoil(d);
+    const n = E.neutralDir(base);
+    assert.notEqual(n, d); assert.match(path.basename(n), /^csm-envintel-/);
+  }
+});
+
+test('Environnement : defaultRun — code de sortie, interruption, signal déjà interrompu (MUT2-11)', async () => {
+  assert.equal((await E.defaultRun(process.execPath, ['-e', 'process.exit(3)'], { timeoutMs: 5000, env: process.env })).code, 3);
+  const ac = new AbortController();
+  const t0 = Date.now();
+  const p = E.defaultRun(process.execPath, ['-e', 'setTimeout(()=>{},1e5)'], { timeoutMs: 60000, env: process.env, signal: ac.signal });
+  setTimeout(() => ac.abort(), 100);
+  assert.equal((await p).timedOut, true); assert.ok(Date.now() - t0 < 3000);
+  const done = new AbortController(); done.abort();
+  assert.equal((await E.defaultRun(path.join(os.tmpdir(), 'nexiste'), [], { signal: done.signal })).timedOut, true);
+  const out = await E.defaultRun(process.execPath, ['-e', 'console.log(process.cwd())'], { env: process.env, cwd: tmp('envintel-cwdx-') });
+  assert.match(out.stdout, /envintel-cwdx-/);
+});
