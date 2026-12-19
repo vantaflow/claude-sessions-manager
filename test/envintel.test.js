@@ -399,3 +399,104 @@ test('envintel : dépôt piégé — lien vers /dev/zero, nombreux fichiers (SEC
   const many = projectDir(Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`p${String(i).padStart(2, '0')}.csproj`, 'x'])));
   assert.equal((await E.createEnvIntel(baseOpts(many)).project(many)).files.length, 50);
 });
+
+// ---------------------------------------------------------------- S-03 : contrat JSON Schema
+const SV = require('./jsonschema');
+const SCHEMA = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'schemas', 'environment.schema.json'), 'utf8'));
+const DTS = fs.readFileSync(path.join(__dirname, '..', 'docs', 'schemas', 'environment.d.ts'), 'utf8');
+
+test('envintel : validateur minimal — refuse ce qu\'il doit, strict sur les mots-clés (D-20)', () => {
+  const s = { type: 'object', required: ['a'], additionalProperties: false, properties: { a: { type: 'integer' }, b: { enum: ['x'] }, c: { const: 1 }, d: { type: 'string', pattern: '^z' }, e: { type: 'array', items: { type: 'string' } }, f: { type: ['string', 'null'] } } };
+  assert.deepEqual(SV.validate(s, { a: 1, b: 'x', c: 1, d: 'zz', e: ['q'], f: null }), []);
+  const kw = d => SV.validate(s, d).map(e => e.keyword);
+  assert.deepEqual(kw({}), ['required']);
+  assert.deepEqual(kw({ a: 1.5 }), ['type']);
+  assert.deepEqual(kw({ a: 1, b: 'y' }), ['enum']);
+  assert.deepEqual(kw({ a: 1, c: 2 }), ['const']);
+  assert.deepEqual(kw({ a: 1, d: 'a' }), ['pattern']);
+  assert.deepEqual(kw({ a: 1, e: [3] }), ['type']);
+  assert.deepEqual(kw({ a: 1, z: 0 }), ['additionalProperties']);
+  assert.deepEqual(kw({ a: 1, f: 3 }), ['type']);
+  assert.throws(() => SV.validate({ type: 'object', minProperties: 1 }, {}), /non pris en charge/);
+  assert.throws(() => SV.checkSchema({ properties: { x: { $ref: 'https://ailleurs/s.json' } } }), /\$ref/);
+  assert.throws(() => SV.checkSchema({ $defs: { A: { oneOf: [] } } }), /non pris en charge/);
+});
+
+test('envintel : schéma lisible, 2020-12, entièrement pris en charge, api.engineering = 1 (critère 1)', () => {
+  assert.equal(SCHEMA.$schema, 'https://json-schema.org/draft/2020-12/schema');
+  SV.checkSchema(SCHEMA);
+  assert.equal(SCHEMA.$defs.EnvApi.properties.engineering.const, 1);
+  assert.equal(E.ENGINEERING_API, SCHEMA.$defs.EnvApi.properties.engineering.const);
+  assert.deepEqual(Object.keys(SCHEMA.$defs.EnvMachine.properties).filter(k => k !== 'system').sort(), [...E.SECTIONS].sort());
+});
+
+test('envintel : rapport conforme aussi dans les cas dégradés, copie isolée du cache (critère 1)', async () => {
+  const dir = tmp('envintel-rep-'); touchExe(dir, 'node');
+  const hang = (f, a, o) => new Promise(res => o.signal.addEventListener('abort', () => res({ timedOut: true })));
+  const ei = E.createEnvIntel(baseOpts(dir, { run: hang, budgetMs: 30, now: () => Date.UTC(2026, 11, 20, 8, 0, 0) }));
+  const r = await ei.report(path.join(dir, 'nexiste-pas'));
+  assert.deepEqual(SV.validate(SCHEMA, r), []);
+  assert.equal(r.generatedAt, '2026-12-20T08:00:00.000Z');
+  assert.equal(r.project, undefined);
+  assert.ok(r.limitations.some(l => l.area === 'runtimes') && r.limitations.some(l => l.area === 'project'));
+  const run = async () => ({ code: 0, stdout: 'v1.0.0' });
+  const ei2 = E.createEnvIntel(baseOpts(dir, { run }));
+  const a = await ei2.report();
+  assert.deepEqual(SV.validate(SCHEMA, a), []);
+  a.machine.system.cores = -1; a.limitations.push({ area: 'x', reason: 'y' });
+  const b = await ei2.report();
+  assert.notEqual(b.machine.system.cores, -1); assert.ok(!b.limitations.some(l => l.area === 'x'));
+});
+
+test('envintel : rapport réel de cette machine et de ce dépôt, conforme au contrat (critère 1)', async () => {
+  const root = path.join(__dirname, '..');
+  const r = await E.createEnvIntel({ DATA: tmp('envintel-data-'), toolsDir: null }).report(root);
+  assert.deepEqual(SV.validate(SCHEMA, r), []);
+  assert.equal(r.api.engineering, 1);
+  assert.equal(r.project.status, 'complete');
+  const text = JSON.stringify(r);
+  assert.ok(!text.includes(fs.realpathSync(root)) && !text.includes(os.homedir()));
+  assert.deepEqual(SV.validate(SCHEMA, await E.createEnvIntel({ toolsDir: null }).report()), []);
+});
+
+test('envintel : rapports invalides refusés — champ manquant, statut inconnu, propriété inconnue, chemin absolu (critère 2)', async () => {
+  const dir = projectDir({ 'package.json': PKG, 'package-lock.json': '{}' }); touchExe(dir, 'node');
+  const base = await E.createEnvIntel(baseOpts(dir, { run: async () => ({ code: 0, stdout: 'v22.1.0' }) })).report(dir);
+  assert.deepEqual(SV.validate(SCHEMA, base), []);
+  const cases = [
+    [r => { delete r.generatedAt; }, 'required'],
+    [r => { delete r.machine.runtimes.tools.node.status; }, 'required'],
+    [r => { delete r.api.engineering; }, 'required'],
+    [r => { r.machine.runtimes.tools.node.status = 'inconnu'; }, 'enum'],
+    [r => { r.api.engineering = 2; }, 'const'],
+    [r => { r.secret = 'x'; }, 'additionalProperties'],
+    [r => { r.machine.runtimes.tools.node.path = '/usr/local/bin/node'; }, 'additionalProperties'],
+    [r => { r.machine.runtimes.tools.node.version = '/usr/bin/node'; }, 'pattern'],
+    [r => { r.project.files[0].name = '/Users/x/p/package.json'; }, 'pattern'],
+    [r => { r.project.files[0].name = String.raw`C:\p\package.json`; }, 'pattern'],
+    [r => { r.recommendations.test.command = '/usr/local/bin/npm test'; }, 'pattern'],
+    [r => { r.machine.runtimes.tools.node.present = 'oui'; }, 'type'],
+  ];
+  for (const [mut, kw] of cases) {
+    const r = structuredClone(base); mut(r);
+    const errs = SV.validate(SCHEMA, r);
+    assert.ok(errs.some(e => e.keyword === kw), `${mut} → ${JSON.stringify(errs)}`);
+  }
+});
+
+test('envintel : environment.d.ts déclare chaque propriété obligatoire du schéma (critère 3)', () => {
+  const blocks = {};
+  for (const m of DTS.matchAll(/export interface (\w+) \{([^}]*)\}/g)) blocks[m[1]] = m[2];
+  const objs = [];
+  const walk = s => { if (!s || typeof s !== 'object') return; if (s.required) objs.push(s); for (const v of Object.values(s.properties || {})) walk(v); for (const v of Object.values(s.$defs || {})) walk(v); if (s.items) walk(s.items); };
+  walk(SCHEMA);
+  assert.ok(objs.length >= 12);
+  for (const s of objs) {
+    assert.ok(s.title, 'objet obligatoire sans title : ' + JSON.stringify(s.required));
+    assert.ok(blocks[s.title], 'interface manquante : ' + s.title);
+    for (const r of s.required) assert.match(blocks[s.title], new RegExp(`^\\s*${r}\\s*:`, 'm'), `${s.title}.${r}`);
+  }
+  assert.match(blocks.EnvApi, /engineering: 1;/);
+  const union = /export type EnvToolStatus = ([^;]+);/.exec(DTS)[1].split('|').map(x => x.trim().replaceAll("'", ''));
+  assert.deepEqual(union, SCHEMA.$defs.EnvTool.properties.status.enum);
+});
