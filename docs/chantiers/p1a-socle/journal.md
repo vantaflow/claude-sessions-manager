@@ -10,3 +10,4 @@ niveau : 2
 | 2026-12-19 17:26 | cadrer | fait | brief (H-1..H-6, critères 1-8), état des lieux ; niveau 2 | brief.md, etat-des-lieux.md |
 | 2026-12-19 17:26 | concevoir | fait | approche A ; D-0..D-24 ; Mistral : 4 hautes acceptées, 6 moyennes (5 acceptées, 1 rejetée : CI existe), basses traitées | conception.md (Débat) |
 | 2026-12-19 17:28 | decouper | fait | 5 stories, epics 0-3, 3 sensibles (sécurité) ; porte PASSÉE au 1er passage ; forme F-1..F-3 et B-1..B-4 appliqués (D-5, D-7, D-11 précisés) | stories/, rapport du vérificateur |
+| 2026-12-19 17:37 | realiser S-01 | fait | lib/envintel.js (sondes sûres, catalogue, navigateurs, budget) ; plan du planificateur ; barrière verte ; revue sécurité : 0 haute, 0 moyenne, 1 basse (SEC-1 corrigée : cwd neutre, PATH relatif ignoré, aucun téléchargement) | aae07a5 + correctif, preuves/S-01/barriere.md, rapports/securite-S-01.md · contexte agents : 3 fichiers / ~900 lignes |

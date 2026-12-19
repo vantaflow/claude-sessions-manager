@@ -194,3 +194,16 @@ test('envintel : souche Xcode de /usr/bin non lancée sans outils de ligne de co
   assert.deepEqual(m.build.tools.git, { present: false, status: 'absent' });
   assert.ok(!calls.includes('/usr/bin/git'));
 });
+
+test('envintel : sondes dans un dossier neutre, PATH relatif ignoré, aucun téléchargement (SEC-1)', async () => {
+  const cwd = await E.defaultRun(process.execPath, ['-e', 'console.log(process.cwd())'], { timeoutMs: 5000, env: process.env });
+  assert.match(path.basename(cwd.stdout.trim()), /^csm-envintel-/);
+  assert.equal(fs.readdirSync(cwd.stdout.trim()).length, 0);
+  assert.equal(E.probePath({ env: { PATH: ['.', 'node_modules/.bin'].join(':') }, platform: 'darwin', home: '/nexiste/pas', systemDirs: [] }), '');
+  const dir = tmp('envintel-env-');
+  touchExe(dir, 'go');
+  let seen = null;
+  await E.createEnvIntel(baseOpts(dir, { run: async (f, a, o) => { if (path.basename(f) === 'go') seen = o.env; return { code: 0, stdout: 'go1.22.0' }; } })).machine();
+  assert.equal(seen.GOTOOLCHAIN, 'local');
+  assert.equal(seen.COREPACK_ENABLE_NETWORK, '0');
+});
