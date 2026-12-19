@@ -14,6 +14,8 @@ Lire `brief.md`, `conception.md`, `stories/*.md` et contrôler :
 3. Champ « Sensible » cohérent avec la story (sécurité, transactions) ; en mode création, `S-01` est le socle.
 4. Dépendances : pas de cycle, aucune manquante.
 5. Aucune contradiction entre une story et une décision ; aucune estimation.
+6. **Niveau** (`brief.md`) cohérent avec les faits (fichiers, epics, écrans, contrats) et avec le nombre de stories ; niveau trop bas = écart de fond.
+7. Niveau 3 : `prd.md` présent ; chaque `FR-n` « doit » et chaque `NFR-n` couverts par une story ; `ux.md` présent si interface, et ses états (vide, chargement, erreur, droit refusé) repris dans les critères.
 
 Séparer les écarts de **forme** (numérotation, mot manquant : à corriger, ne font pas échouer la porte) des écarts **de fond**. Terminer par **« PORTE : PASSÉE »** ou **« PORTE : ÉCHOUÉE »** suivi des seules corrections de fond nécessaires.
 

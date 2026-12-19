@@ -230,7 +230,7 @@ Réglages › **Qualité du code**, ou pour une seule session : clic droit › *
 
 | Étape | Commande | Ce qui est produit |
 |---|---|---|
-| Cadrer | `/cadrer` | `brief.md` (périmètre, hypothèses `H-n`, critères de réussite) et `etat-des-lieux.md` (build et tests de départ, zones à risque ; mode création pour un projet neuf) |
+| Cadrer | `/cadrer` | `brief.md` (périmètre, hypothèses `H-n`, critères de réussite, **niveau 0 à 3**) et `etat-des-lieux.md` (build et tests de départ, zones à risque ; mode création pour un projet neuf) ; au niveau 3, `prd.md` (exigences `FR-n` / `NFR-n`) et `ux.md` (écrans et leurs états) |
 | Concevoir | `/concevoir` | `conception.md` : 2 à 3 approches, décisions `D-n`, barrière build et qualité, migration et retour arrière, relus par Mistral |
 | Découper | `/decouper` | stories BMAD (`stories/S-nn.md`, critères Étant donné / quand / alors, stories sensibles marquées), sans estimation |
 | Réaliser | `/realiser` | une story à la fois : plan du planificateur, test d'abord, **barrière bloquante** (build, lint, tests, analyse statique, Sonar), revue sécurité / transactions immédiate si la story est sensible |
@@ -241,6 +241,7 @@ Réglages › **Qualité du code**, ou pour une seule session : clic droit › *
 
 - **Documents** dans `docs/chantiers/<nom>/` du dépôt (ou hors du dépôt pour un dépôt public ou sensible) : `journal.md` à preuves, `preuves/`, `rapports/` (un par agent, Claude et Mistral séparés pour comparer leurs angles morts), `constats.md` ; `/chantier` sans argument reprend là où on en était.
 - **11 agents** : planificateur, développeur, adversarial, Mistral, mutation, sécurité, transactions, simplificateur, architecture, concepteur, vérificateur ; les agents de revue sont en lecture seule et lancés sans le contexte de la conversation.
+- **Niveau** (2.1) : la profondeur suit la taille — 0 correctif (conception réduite, une story, relectures Claude et Mistral), 1 évolution, 2 fonctionnalité (méthode complète), 3 produit (PRD, UX, architecture, stories tracées vers chaque exigence) ; sécurité, transactions et vérification finale à tout niveau ; `/chantier niveau <n> <besoin>` pour l’imposer.
 - **Portes automatiques** (second avis, liste de contrôle, barrière, constats clos, vérification CONFORME) : seule une action destructive ou hors du projet te demande ton accord.
 - Fournie avec CSM (plugin chargé dans chaque session), rien d'écrit dans `~/.claude` ; réglage `chantier` pour la couper. Exemple : [`docs/chantiers/chantier/`](docs/chantiers/chantier/) (première version de la méthode, construite avec elle-même).
 

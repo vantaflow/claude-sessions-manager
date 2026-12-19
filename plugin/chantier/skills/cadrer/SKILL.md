@@ -1,6 +1,6 @@
 ---
 name: cadrer
-description: "Étape 1 de la méthode Chantier — transforme un besoin brut en brief.md (problème, périmètre, hypothèses H-n, critères de réussite, propositions) et dresse l'état des lieux (etat-des-lieux.md : build et tests de départ, cartographie, zones à risque, ou mode création pour un projet neuf). Sans poser de question."
+description: "Étape 1 de la méthode Chantier — transforme un besoin brut en brief.md (problème, périmètre, hypothèses H-n, critères de réussite, propositions), dresse l'état des lieux (etat-des-lieux.md : build et tests de départ, cartographie, zones à risque, ou mode création pour un projet neuf), choisit le niveau 0 à 3 et, au niveau 3, écrit prd.md (FR-n, NFR-n) et ux.md. Sans poser de question."
 ---
 
 # /chantier:cadrer — brief.md et etat-des-lieux.md
@@ -22,6 +22,7 @@ Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpo
 7. **Critères de réussite** numérotés, vérifiables.
 8. **Ce qui existe déjà et sera réutilisé.**
 9. **Propositions d'amélioration** : chacune avec son impact (faible / moyen / fort), gains rapides en premier.
+10. **Niveau** (0 à 3, skill `methode`) et ses raisons factuelles : rempli après l'état des lieux (étape 4).
 
 ## 3. Écrire `etat-des-lieux.md`
 
@@ -42,6 +43,14 @@ Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpo
 2. Candidats de stack à comparer en conception (langage, framework, base, test, CI).
 3. Ce que devra contenir le socle (story S-01) : squelette, lint, outil de test avec un premier test, CI, README, `.gitignore`.
 
+## 4. Choisir le niveau, puis `prd.md` et `ux.md` au niveau 3
+
+Niveau d'après la cartographie (fichiers et contrats touchés, écrans, utilisateurs, epics prévisibles), selon le tableau du skill `methode` ; niveau imposé par l'utilisateur → le garder et le signaler s'il paraît trop bas. Rôles : chef de produit puis expert UX (BMAD), toujours sans question.
+
+**`prd.md`** (niveau 3) : 1. **Vision** en deux phrases. 2. **Utilisateurs** (personas courts : besoin, contexte, niveau technique). 3. **Parcours** principaux, étape par étape. 4. **Exigences fonctionnelles** `FR-1`, `FR-2`… avec priorité MoSCoW (doit / devrait / pourrait / pas cette fois). 5. **Exigences non fonctionnelles** `NFR-n` chiffrées (performance, sécurité, données personnelles, accessibilité, compatibilité Mac / Windows, hors ligne, coût). 6. **Mesures de réussite**. 7. **Hors périmètre** et **risques produit**. Chaque critère de réussite du brief renvoie à des `FR-n` / `NFR-n`.
+
+**`ux.md`** (niveau 3 avec une interface) : écrans et navigation entre eux ; pour chaque écran, contenu, actions et **états** (vide, chargement, erreur, droit refusé, hors ligne) ; composants et styles existants réutilisés (cités) ; accessibilité (clavier, contraste, lecteur d'écran) ; textes visibles dans la langue de l'interface ; maquettes en texte ou en schéma Mermaid, sans outil externe.
+
 ## Règles
 
 - **Aucune question** à l'utilisateur : deux lectures possibles → en choisir une, la signaler dans « À valider en priorité », continuer.
@@ -51,4 +60,4 @@ Rôle : analyste + chef de produit (BMAD). Discipline : brainstorming de Superpo
 
 ## Fin
 
-Ligne au journal (`cadrer | fait | … | brief.md, etat-des-lieux.md (sortie de la barrière de départ) · durée : <n> min · contexte : <f> fichiers / <l> lignes`), puis enchaîner sur `/chantier:concevoir`.
+Ligne au journal (`cadrer | fait | … | brief.md, etat-des-lieux.md (sortie de la barrière de départ), niveau <n>, prd.md / ux.md au niveau 3 · durée : <n> min · contexte : <f> fichiers / <l> lignes`), puis enchaîner sur `/chantier:concevoir`.

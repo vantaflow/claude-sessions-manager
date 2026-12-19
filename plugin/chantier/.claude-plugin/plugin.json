@@ -1,7 +1,7 @@
 {
   "name": "chantier",
   "description": "Méthode Chantier de Claude Sessions Manager : cadrer, concevoir, découper, réaliser (barrière par story), auditer (agents indépendants), corriger, vérifier, livrer — stories BMAD, discipline de Superpowers, outils de CSM.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "author": { "name": "Claude Sessions Manager" },
   "license": "MIT"
 }

@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.124.0] — 2026-12-19
+### Ajouté
+- Méthode Chantier 2.1 : la profondeur suit la taille du chantier. Cadrer choisit un niveau de 0 (correctif) à 3 (produit) d'après des faits (fichiers et contrats touchés, epics, écrans), noté au brief et au journal ; `/chantier niveau <n> <besoin>` l'impose. Un correctif garde une conception réduite, une story et les relectures adversariales Claude et Mistral ; sécurité, transactions et vérification finale restent obligatoires à tout niveau ; le niveau monte si une découverte l'exige, jamais l'inverse.
+- Méthode Chantier, niveau 3 : cadrage façon BMAD avec `prd.md` (utilisateurs, parcours, exigences `FR-n` priorisées et `NFR-n` chiffrées, mesures de réussite) et `ux.md` (écrans, états vide / chargement / erreur / droit refusé, accessibilité, maquettes en texte ou Mermaid), section Architecture dans la conception, stories tracées vers chaque exigence et contrôlées par le vérificateur.
+
 ## [3.123.0] — 2026-12-18
 ### Ajouté
 - Une session qui a besoin d'une autre la relance même arrêtée (outil `reveiller`) : elle reprend sa conversation et reçoit le message. La pause et le verrou restent réservés à l'utilisateur ; une copie ouverte sur une autre machine n'est jamais relancée ici.
