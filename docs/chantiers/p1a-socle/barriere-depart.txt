@@ -1,0 +1,7 @@
+  0 errors and 3 warnings potentially fixable with the `--fix` option.
+
+✖ 3 problems (0 errors, 3 warnings)
+ℹ tests 345
+ℹ pass 344
+ℹ fail 0
+ℹ skipped 1
