@@ -269,7 +269,7 @@ test('envintel : cache projet — rien recalculé sans changement, seul le fichi
   const ei = E.createEnvIntel(opts);
   const a = await ei.project(dir);
   assert.equal(detects, 1);
-  const reads = t.mock.method(fs.promises, 'readFile');
+  const reads = t.mock.method(fs.promises, 'open');
   assert.deepEqual(await ei.project(dir), a);
   assert.equal(detects, 1); assert.equal(reads.mock.callCount(), 0);
   const lock = path.join(dir, 'package-lock.json'), later = new Date(Date.now() + 5000);
@@ -385,4 +385,17 @@ test('envintel : E2E Chrome > Edge > Firefox > WebKit, Safari jamais ; autres ch
   assert.deepEqual(r.testDb, E.testDbOf(sim({ 'browsers.chrome': true, 'databases.sqlite': true })));
   const noPw = E.recommendFrom(sim({ 'browsers.chrome': true }), { ...p, tools: { ...p.tools, playwright: { present: false } } }).e2e;
   assert.equal(noPw.kind, 'propose'); assert.equal(noPw.consent, true);
+});
+
+test('envintel : dépôt piégé — lien vers /dev/zero, nombreux fichiers (SEC-1, SEC-2 de S-02)', { skip: IS_WIN }, async () => {
+  const dir = projectDir({});
+  fs.symlinkSync('/dev/zero', path.join(dir, 'package.json'));
+  fs.symlinkSync('/dev/zero', path.join(dir, 'Makefile'));
+  const t0 = Date.now();
+  assert.equal(require('../lib/tests').detect(dir), null);
+  const p = await E.createEnvIntel(baseOpts(dir)).project(dir);
+  assert.equal(p.status, 'complete'); assert.equal(p.test, null);
+  assert.ok(Date.now() - t0 < 3000);
+  const many = projectDir(Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`p${String(i).padStart(2, '0')}.csproj`, 'x'])));
+  assert.equal((await E.createEnvIntel(baseOpts(many)).project(many)).files.length, 50);
 });
