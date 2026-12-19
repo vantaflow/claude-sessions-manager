@@ -1411,6 +1411,7 @@ const server = http.createServer(async (req, res) => {
     || (req.method === 'POST' && p === '/api/vault/from-session') // outil `coffre` : ajout d'un secret donné dans la session, jamais de lecture (lib/vault)
     || (req.method === 'POST' && p === '/api/vault/load-session') // outil `coffre_charger` : coffre de la session chargé sans la relancer (lib/vault/live.js)
     || (req.method === 'GET' && p === '/api/engineering/environment') // outil `environnement` : lecture seule, session d'origine vérifiée (lib/engineering.js)
+    || (req.method === 'GET' && p === '/api/engineering/capabilities') // outil `capacites` : lecture seule, session d'origine vérifiée et non partagée (lib/engineering.js)
   if (!(tk === TOKEN || (hookOk && tk === HOOK_TOKEN))) return json(res, 401, { error: 'token' });
   // mot de passe maître (lib/master.js) : fenêtre de cette machine non déverrouillée
   if (tk === TOKEN && ctx.masterBlocked?.(req, p)) {
