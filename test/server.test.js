@@ -225,7 +225,7 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.equal((await answer(1)).result.serverInfo.name, 'csm-memoire');
   rpc(2, 'tools/list', {});
-  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'coffre', 'coffre_charger', 'amis']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
+  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'coffre', 'coffre_charger', 'amis', 'environnement']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
   rpc(3, 'tools/call', { name: 'chercher', arguments: { q: 'choix' } });
   const found = (await answer(3)).result.content[0].text;
   const id = (found.match(/· id ([\w-]+:\d+)$/m) || [])[1];
@@ -6181,4 +6181,83 @@ test('file d’attente : un message d’une autre session attend que le texte ta
     c.ws.close();
     await api('DELETE', `/api/sessions/${s.id}`);
   }
+});
+
+// ---------------------------------------------------------------- Environment Intelligence (chantier p1a-socle, S-04)
+test('Environnement : route — jeton, dossier refusé, rapport conforme', { timeout: 90000 }, async () => {
+  const SV = require('./jsonschema');
+  const SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'schemas', 'environment.schema.json'), 'utf8'));
+  const proj = path.join(HOME, 'proj-env'); fs.mkdirSync(proj, { recursive: true });
+  fs.writeFileSync(path.join(proj, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
+  const out = path.join(TMP, 'dehors'); fs.mkdirSync(out, { recursive: true });
+  const sess = path.join(TMP, 'sess-env'); fs.mkdirSync(path.join(sess, '.git'), { recursive: true });
+  const q = p => `/api/engineering/environment?cwd=${encodeURIComponent(p)}`;
+  assert.equal((await req('GET', q(proj), undefined, { headers: { 'X-CSM-Token': 'mauvais' } })).status, 401);
+  const ok = await req('GET', q(proj));
+  assert.equal(ok.status, 200, ok.text);
+  assert.deepEqual(SV.validate(SCHEMA, ok.body), []);
+  assert.equal(ok.body.project.test.command, 'npm test');
+  assert.ok(!ok.text.includes(HOME) && !ok.text.includes(TMP) && !ok.text.includes(fs.realpathSync(TMP)));
+  fs.writeFileSync(path.join(HOME, 'un-fichier'), '');
+  const refused = [out, path.join(HOME, 'nexiste-pas'), 'relatif/proj', path.join(HOME, 'un-fichier')];
+  if (process.platform !== 'win32') { fs.symlinkSync(out, path.join(HOME, 'lien-dehors')); refused.push(path.join(HOME, 'lien-dehors')); }
+  for (const d of refused) {
+    const r = await req('GET', q(d));
+    assert.equal(r.status, 400, d); assert.deepEqual(r.body, { error: 'dossier refusé' });
+  }
+  assert.equal((await req('GET', q(sess))).status, 400);
+  const S = await api('POST', '/api/sessions', { cwd: sess, name: 'env' });
+  try {
+    assert.equal((await req('GET', q(sess))).status, 200);
+    const part = await api('GET', q(proj) + '&sections=runtimes,inconnu');
+    assert.deepEqual(Object.keys(part.machine).sort(), ['runtimes', 'system']);
+    assert.equal(part.project, undefined);
+    assert.deepEqual(SV.validate(SCHEMA, part), []);
+    // jeton des hooks : session d'origine exigée, dossier de la session par défaut, rien d'autre d'ouvert
+    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    assert.equal((await req('GET', '/api/engineering/environment', undefined, { headers: { 'X-CSM-Token': hook } })).status, 403);
+    const viaHook = await req('GET', '/api/engineering/environment', undefined, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': S.id } });
+    assert.equal(viaHook.status, 200, viaHook.text); assert.ok(viaHook.body.project);
+    assert.equal((await req('GET', '/api/sessions', undefined, { headers: { 'X-CSM-Token': hook } })).status, 401);
+  } finally { await api('DELETE', `/api/sessions/${S.id}`); }
+  assert.equal((await req('GET', q(sess))).status, 400);
+});
+
+test('Environnement : outil MCP par la même route, même règle de dossier', { timeout: 90000 }, async (t) => {
+  const SV = require('./jsonschema');
+  const SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'schemas', 'environment.schema.json'), 'utf8'));
+  const sess = path.join(TMP, 'sess-env-mcp'); fs.mkdirSync(path.join(sess, '.git'), { recursive: true });
+  fs.writeFileSync(path.join(sess, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
+  const out = path.join(TMP, 'dehors-mcp'); fs.mkdirSync(out, { recursive: true });
+  const S = await api('POST', '/api/sessions', { cwd: sess, name: 'env-mcp' });
+  t.after(() => api('DELETE', `/api/sessions/${S.id}`).catch(() => { }));
+  const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+  const launch = extra => {
+    const p = spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: S.id, ...extra } });
+    t.after(() => { try { p.kill(); } catch { } });
+    let buf = ''; p.stdout.on('data', d => { buf += d; });
+    let rid = 0;
+    return async (method, params) => {
+      const id = ++rid; p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+      return waitFor(() => buf.split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).find(m => m && m.id === id), 60000, method);
+    };
+  };
+  const rpc = launch({});
+  await rpc('initialize', {});
+  assert.ok((await rpc('tools/list', {})).result.tools.some(x => x.name === 'environnement'));
+  const r = (await rpc('tools/call', { name: 'environnement', arguments: {} })).result;
+  assert.ok(!r.isError, JSON.stringify(r));
+  const text = r.content[0].text;
+  assert.match(text, /^Machine : /);
+  const rep = JSON.parse(text.split('Rapport JSON :\n')[1]);
+  assert.deepEqual(SV.validate(SCHEMA, rep), []);
+  assert.equal(rep.project.test.command, 'npm test');
+  const bad = (await rpc('tools/call', { name: 'environnement', arguments: { dossier: out } })).result;
+  assert.ok(bad.isError && /dossier refusé/.test(bad.content[0].text), JSON.stringify(bad));
+  const part = (await rpc('tools/call', { name: 'environnement', arguments: { sections: ['runtimes'] } })).result.content[0].text;
+  assert.deepEqual(Object.keys(JSON.parse(part.split('Rapport JSON :\n')[1]).machine).sort(), ['runtimes', 'system']);
+  const collab = launch({ CSM_MCP_COLLAB: '1' });
+  await collab('initialize', {});
+  assert.ok(!(await collab('tools/list', {})).result.tools.some(x => x.name === 'environnement'));
+  assert.ok((await collab('tools/call', { name: 'environnement', arguments: {} })).result.isError);
 });

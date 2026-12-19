@@ -98,7 +98,7 @@ En plus des agents de la méthode, la barrière et les audits lisent une liste d
 
 ## Détecter avant d'utiliser
 
-Aucun outil n'est supposé : chaque étape choisit ses commandes dans la section **Environnement** de `etat-des-lieux.md` (écrite par cadrer) ; un outil manquant est noté « absent » comme limitation, l'étape continue sans échouer. Environnement est un **cache** : cœurs et RAM libre sont relus (commande triviale) au moment de lancer des agents ; section absente → la calculer d'abord.
+Aucun outil n'est supposé : chaque étape choisit ses commandes dans la section **Environnement** de `etat-des-lieux.md` (écrite par cadrer ; source : l'outil `environnement` de CSM d'abord, avec contrôle de `api.engineering`, repli sur les commandes de détection) ; un outil manquant est noté « absent » comme limitation, l'étape continue sans échouer. Environnement est un **cache** : cœurs et RAM libre sont relus (commande triviale) au moment de lancer des agents ; section absente → la calculer d'abord.
 
 ## Analyse réutilisée
 
@@ -116,7 +116,7 @@ Une découverte qui change le périmètre → retour à `/chantier:cadrer` (nouv
 
 ## Outils de CSM à utiliser
 
-Mémoire (`mcp__csm-memoire__chercher`) avant de décider ; débat Claude + Mistral ; « Revenir avant cette demande » si une tentative part mal ; Sonar en fin de tour et outils de dev (oxlint, shellcheck, actionlint…) ; secrets seulement par le **coffre** de CSM ; panneau Modifications (PR, CI).
+Mémoire (`mcp__csm-memoire__chercher`) avant de décider ; environnement de la machine et du projet (`mcp__csm-memoire__environnement`) avant de choisir une commande ; débat Claude + Mistral ; « Revenir avant cette demande » si une tentative part mal ; Sonar en fin de tour et outils de dev (oxlint, shellcheck, actionlint…) ; secrets seulement par le **coffre** de CSM ; panneau Modifications (PR, CI).
 
 ## Règles permanentes
 
