@@ -207,3 +207,182 @@ test('envintel : sondes dans un dossier neutre, PATH relatif ignoré, aucun tél
   assert.equal(seen.GOTOOLCHAIN, 'local');
   assert.equal(seen.COREPACK_ENABLE_NETWORK, '0');
 });
+
+// ---------------------------------------------------------------- S-02 : projet, cache, recommandations
+const sim = (over = {}) => {
+  const t = present => ({ present, status: present ? 'ok' : 'absent' });
+  const m = { system: { status: 'complete', os: 'darwin', arch: 'arm64', cores: 8, ramTotalGb: 16, ramFreeGb: 3 } };
+  for (const s of E.SECTIONS) m[s] = { status: 'complete', tools: {} };
+  for (const [k, v] of Object.entries(over)) { const [s, id] = k.split('.'); m[s].tools[id] = t(v); }
+  return m;
+};
+function projectDir(files = {}) {
+  const dir = tmp('envintel-proj-');
+  for (const [f, c] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), c); }
+  return dir;
+}
+const PKG = JSON.stringify({ name: 'x', scripts: { test: 'node --test' } });
+
+test('envintel : parallelAgents d\'après cœurs et RAM totale (D-22, critère 4)', () => {
+  assert.equal(E.parallelAgents({ cores: 8, ramTotalGb: 16 }), 4);
+  assert.equal(E.parallelAgents({ cores: 2, ramTotalGb: 16 }), 1);
+  assert.equal(E.parallelAgents({ cores: 1, ramTotalGb: 2 }), 1);
+  assert.equal(E.parallelAgents({ cores: 32, ramTotalGb: 64 }), 4);
+  assert.equal(E.parallelAgents({ cores: 16, ramTotalGb: 8 }), 2);
+});
+
+test('envintel : base de test sans aucune lecture de fichier (D-14)', t => {
+  const spies = ['readFileSync', 'openSync', 'readdirSync', 'createReadStream'].map(n => t.mock.method(fs, n))
+    .concat(['readFile', 'open', 'readdir'].map(n => t.mock.method(fs.promises, n)));
+  const r = E.testDbOf(sim({ 'databases.postgres': true, 'databases.sqlite': true, 'containers.docker': true }));
+  assert.ok(spies.every(s => s.mock.callCount() === 0));
+  assert.ok(r.local.includes('postgres') && r.fallback === 'sqlite' && /même moteur que la production/.test(r.note));
+  assert.ok(!JSON.stringify(r).includes('docker'));
+});
+
+test('envintel : section projet — fichiers présents, empreinte, jamais le contenu (D-4, critère 1)', async () => {
+  const dir = projectDir({ 'package.json': PKG, 'package-lock.json': '{"lockfileVersion":3}', '.env': 'SECRET=piege-env-91' });
+  const outside = path.join(tmp('envintel-out-'), 'package.json'); fs.writeFileSync(outside, PKG);
+  const ei = E.createEnvIntel(baseOpts(dir));
+  const p = await ei.project(dir);
+  assert.equal(p.status, 'complete');
+  const names = p.files.map(f => f.name);
+  assert.deepEqual(names.sort(), ['package-lock.json', 'package.json']);
+  const sha = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(dir, 'package.json'))).digest('hex').slice(0, 16);
+  assert.equal(p.files.find(f => f.name === 'package.json').sha256, sha);
+  assert.deepEqual(p.test, require('../lib/tests').detect(dir));
+  const text = JSON.stringify(p);
+  assert.ok(!text.includes(dir) && !text.includes('piege') && !text.includes('node --test') && !text.includes('lockfileVersion'));
+  // lien symbolique : présent, ni suivi ni haché
+  const dir2 = projectDir({});
+  try { fs.symlinkSync(outside, path.join(dir2, 'package.json')); } catch { return; } // Windows sans droit de lien : sauté
+  const p2 = await E.createEnvIntel(baseOpts(dir2)).project(dir2);
+  assert.deepEqual(p2.files, [{ name: 'package.json' }]);
+  assert.deepEqual(await ei.project(path.join(dir, 'nexiste-pas')), { status: 'error', error: 'dossier illisible' });
+});
+
+test('envintel : cache projet — rien recalculé sans changement, seul le fichier changé est re-haché (D-6, D-18, critère 2)', async t => {
+  const DATA = tmp('envintel-data-');
+  const dir = projectDir({ 'package.json': PKG, 'package-lock.json': '{"a":1}' });
+  let detects = 0;
+  const opts = baseOpts(dir, { DATA, detectTests: d => { detects++; return require('../lib/tests').detect(d); } });
+  const ei = E.createEnvIntel(opts);
+  const a = await ei.project(dir);
+  assert.equal(detects, 1);
+  const reads = t.mock.method(fs.promises, 'readFile');
+  assert.deepEqual(await ei.project(dir), a);
+  assert.equal(detects, 1); assert.equal(reads.mock.callCount(), 0);
+  const lock = path.join(dir, 'package-lock.json'), later = new Date(Date.now() + 5000);
+  fs.utimesSync(lock, later, later);
+  await ei.project(dir);
+  assert.equal(detects, 2);
+  assert.deepEqual(reads.mock.calls.map(c => path.basename(String(c.arguments[0]))), ['package-lock.json']);
+  fs.writeFileSync(lock, '{"a":12345}');
+  const c = await ei.project(dir);
+  assert.notEqual(c.files.find(f => f.name === 'package-lock.json').sha256, a.files.find(f => f.name === 'package-lock.json').sha256);
+  const cacheDir = path.join(DATA, 'envintel', 'projects');
+  const files = fs.readdirSync(cacheDir);
+  assert.equal(files.length, 1); assert.match(files[0], /^[0-9a-f]{40}\.json$/);
+  if (!IS_WIN) assert.equal(fs.statSync(path.join(cacheDir, files[0])).mode & 0o777, 0o600);
+  assert.ok(!fs.readFileSync(path.join(cacheDir, files[0]), 'utf8').includes(dir));
+});
+
+test('envintel : cache illisible ignoré et réécrit (critère 2)', async () => {
+  const DATA = tmp('envintel-data-');
+  const dir = projectDir({ 'package.json': PKG });
+  await E.createEnvIntel(baseOpts(dir, { DATA })).project(dir);
+  await E.createEnvIntel(baseOpts(dir, { DATA })).machine();
+  const pdir = path.join(DATA, 'envintel', 'projects'), pf = path.join(pdir, fs.readdirSync(pdir)[0]), mf = path.join(DATA, 'envintel', 'machine.json');
+  fs.writeFileSync(pf, '{oops'); fs.writeFileSync(mf, '{oops');
+  const ei = E.createEnvIntel(baseOpts(dir, { DATA }));
+  assert.equal((await ei.project(dir)).status, 'complete');
+  assert.ok((await ei.machine()).system);
+  JSON.parse(fs.readFileSync(pf, 'utf8')); JSON.parse(fs.readFileSync(mf, 'utf8'));
+});
+
+test('envintel : cache machine — PATH changé, 1 h, disque, date future, résultat incomplet (D-6, H-5)', async () => {
+  const DATA = tmp('envintel-data-'), dir = tmp('envintel-mpath-'), dir2 = tmp('envintel-mpath2-');
+  touchExe(dir, 'node');
+  let probes = 0, clock = 1e12;
+  const run = async () => { probes++; return { code: 0, stdout: 'v1.0.0' }; };
+  const env = { PATH: dir };
+  const mk = () => E.createEnvIntel(baseOpts(dir, { DATA, env, run, platform: 'linux', now: () => clock }));
+  const ei = mk();
+  await ei.machine(); const n1 = probes; assert.ok(n1 > 0);
+  await ei.machine(); assert.equal(probes, n1);
+  await mk().machine(); assert.equal(probes, n1); // relu du disque
+  env.PATH = dir2; touchExe(dir2, 'node'); await ei.machine(); assert.ok(probes > n1); // PATH changé : recalcul
+  env.PATH = dir; clock += 3600e3 + 1; await ei.machine(); assert.ok(probes > n1);
+  const n2 = probes;
+  const mf = path.join(DATA, 'envintel', 'machine.json'), j = JSON.parse(fs.readFileSync(mf, 'utf8'));
+  j.at = clock + 3600e3; fs.writeFileSync(mf, JSON.stringify(j));
+  await mk().machine(); assert.ok(probes > n2);
+  // résultat incomplet : jamais écrit
+  const DATA2 = tmp('envintel-data-');
+  const hang = (f, a, o) => new Promise(res => o.signal.addEventListener('abort', () => res({ timedOut: true })));
+  await E.createEnvIntel(baseOpts(dir, { DATA: DATA2, run: hang, budgetMs: 30 })).machine();
+  assert.ok(!fs.existsSync(path.join(DATA2, 'envintel', 'machine.json')));
+});
+
+test('envintel : refresh au plus une fois par minute (D-23, critère 5)', async () => {
+  const dir = projectDir({ 'package.json': PKG });
+  touchExe(dir, 'node');
+  let detects = 0, probes = 0, clock = 1e12;
+  const ei = E.createEnvIntel(baseOpts(dir, { now: () => clock, detectTests: () => { detects++; return null; }, run: async () => { probes++; return { code: 0, stdout: 'v1' }; } }));
+  await ei.project(dir); await ei.project(dir, { refresh: true }); assert.equal(detects, 2);
+  clock += 30e3; await ei.project(dir, { refresh: true }); assert.equal(detects, 2);
+  clock += 31e3; await ei.project(dir, { refresh: true }); assert.equal(detects, 3);
+  await ei.machine(); await ei.machine({ refresh: true }); const p1 = probes;
+  clock += 30e3; await ei.machine({ refresh: true }); assert.equal(probes, p1);
+  clock += 31e3; await ei.machine({ refresh: true }); assert.ok(probes > p1);
+});
+
+test('envintel : WebKit de Playwright repéré sans lancement', async () => {
+  const home = tmp('envintel-home-'), calls = [];
+  fs.mkdirSync(path.join(home, 'Library', 'Caches', 'ms-playwright', 'webkit-2140'), { recursive: true });
+  fs.mkdirSync(path.join(home, '.cache', 'ms-playwright', 'webkit-1'), { recursive: true });
+  const run = async f => { calls.push(f); return { code: 0, stdout: 'v1' }; };
+  for (const platform of ['darwin', 'linux']) {
+    const m = await E.createEnvIntel({ env: { PATH: '' }, home, systemDirs: [], platform, run, exists: async () => false }).machine();
+    assert.deepEqual(m.browsers.tools.webkit, { present: true, status: 'ok' }, platform);
+  }
+  assert.ok(!calls.some(f => /webkit/i.test(f)));
+});
+
+test('envintel : mutation installée → proposée → limitation, Docker jamais par défaut (D-7, critère 3)', async () => {
+  const withStryker = projectDir({ 'package.json': PKG, 'node_modules/@stryker-mutator/core/package.json': '{}' });
+  const plain = projectDir({ 'package.json': PKG });
+  const bin = tmp('envintel-bin-'); for (const b of ['node', 'npm', 'docker']) touchExe(bin, b);
+  let runs = 0;
+  const ei = E.createEnvIntel(baseOpts(bin, { run: async () => { runs++; return { code: 0, stdout: 'v1.0.0' }; } }));
+  await ei.machine(); const before = runs;
+  const a = await ei.recommend(withStryker);
+  assert.equal(a.mutation.kind, 'installed'); assert.match(a.mutation.command, /stryker run/);
+  const b = await ei.recommend(plain);
+  assert.equal(b.mutation.kind, 'propose'); assert.equal(b.mutation.downloadMb, 60); assert.equal(b.mutation.consent, true);
+  assert.match(b.mutation.command, /@stryker-mutator\/core/);
+  assert.equal(runs, before); // recommander ne lance rien
+  assert.equal(b.docker, 'présent, jamais par défaut');
+  const { docker: _d, ...rest } = b;
+  assert.ok(!JSON.stringify(rest).includes('docker'));
+  const none = await E.createEnvIntel(baseOpts(tmp('envintel-empty-'))).recommend(plain);
+  assert.equal(none.mutation.kind, 'limitation'); assert.equal(none.docker, 'absent');
+  const py = projectDir({ 'pyproject.toml': '[project]\nname="x"\n', [IS_WIN ? '.venv/Scripts/mutmut.exe' : '.venv/bin/mutmut']: '' });
+  assert.equal((await ei.recommend(py)).mutation.kind, 'installed');
+});
+
+test('envintel : E2E Chrome > Edge > Firefox > WebKit, Safari jamais ; autres champs (D-7, critères 1, 3, 4)', () => {
+  const p = { status: 'complete', files: [{ name: 'package.json' }], tools: { stryker: { present: false }, playwright: { present: true }, mutmut: { present: false }, pit: { present: false } }, test: { command: 'npm test', why: 'package.json (scripts.test)' } };
+  const pick = over => E.recommendFrom(sim(over), p).e2e;
+  assert.equal(pick({ 'browsers.chrome': true, 'browsers.edge': true }).browser, 'chrome');
+  assert.equal(pick({ 'browsers.edge': true, 'browsers.firefox': true }).browser, 'edge');
+  assert.equal(pick({ 'browsers.firefox': true }).browser, 'firefox');
+  assert.equal(pick({ 'browsers.webkit': true, 'browsers.safari': true }).browser, 'webkit');
+  assert.equal(pick({ 'browsers.safari': true, 'browsers.safaridriver': true }).kind, 'limitation');
+  const r = E.recommendFrom(sim({ 'browsers.chrome': true, 'databases.sqlite': true }), p);
+  assert.deepEqual(r.test, { kind: 'installed', command: 'npm test', why: 'package.json (scripts.test)' });
+  assert.equal(r.parallelAgents, 4); assert.equal(r.ramFreeGb, 3);
+  assert.deepEqual(r.testDb, E.testDbOf(sim({ 'browsers.chrome': true, 'databases.sqlite': true })));
+  const noPw = E.recommendFrom(sim({ 'browsers.chrome': true }), { ...p, tools: { ...p.tools, playwright: { present: false } } }).e2e;
+  assert.equal(noPw.kind, 'propose'); assert.equal(noPw.consent, true);
+});
