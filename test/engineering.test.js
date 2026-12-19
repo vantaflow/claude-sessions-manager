@@ -334,3 +334,338 @@ test('extensions : bloc chargé (plugin confidentiel, importée non), fichier é
     for (const d of [data, conf, inst]) fs.rmSync(d, { recursive: true, force: true });
   }
 });
+
+// ================================================================ S-02 : découverte des capacités et prérequis
+// Environnement isolé : CLAUDE_CONFIG_DIR, DATA et coffre temporaires, restaurés après chaque test.
+function isolated(fn) {
+  return async () => {
+    const conf = tmp('csm-cap-conf-'), data = tmp('csm-cap-data-');
+    const prev = { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR, CSM_SECRETS_FILE_ONLY: process.env.CSM_SECRETS_FILE_ONLY };
+    process.env.CLAUDE_CONFIG_DIR = conf; process.env.CSM_SECRETS_FILE_ONLY = '1';
+    try { await fn({ conf, data }); } finally {
+      for (const [k, v] of Object.entries(prev)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      for (const d of [conf, data]) fs.rmSync(d, { recursive: true, force: true });
+    }
+  };
+}
+const extCtx = data => {
+  const ctx = { route: () => { }, json: () => { }, readBody: async () => ({}), sessions: new Map(), broadcast: () => { }, DATA: data, on: () => { }, getSettings: () => ({}) };
+  require('../lib/extensions')(ctx);
+  return ctx;
+};
+// plugin installé (et activé par défaut) : installPath, nom, extensions csm/, agents/, .mcp.json
+function installPlugin(conf, name, { exts = [], agents = [], mcp = null, manifestMcp = null } = {}) {
+  const root = tmp('csm-cap-plugin-');
+  fs.mkdirSync(path.join(root, '.claude-plugin'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.claude-plugin', 'plugin.json'), JSON.stringify(manifestMcp ? { name, mcpServers: manifestMcp } : { name }));
+  if (exts.length) fs.mkdirSync(path.join(root, 'csm'));
+  for (const e of exts) fs.writeFileSync(path.join(root, 'csm', e.id + '.csm.json'), JSON.stringify(e));
+  if (agents.length) fs.mkdirSync(path.join(root, 'agents'));
+  for (const a of agents) fs.writeFileSync(path.join(root, 'agents', a + '.md'), `---\nname: ${a}\ndescription: d\n---\n`);
+  if (mcp) fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify(mcp));
+  const f = path.join(conf, 'plugins', 'installed_plugins.json');
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  let inst = { plugins: {} }; try { inst = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { }
+  inst.plugins[name + '@local'] = [{ installPath: root }];
+  fs.writeFileSync(f, JSON.stringify(inst));
+  return root;
+}
+const disablePlugin = (conf, name) => {
+  const f = path.join(conf, 'settings.json');
+  let s = {}; try { s = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { }
+  s.enabledPlugins = { ...s.enabledPlugins, [name + '@local']: false };
+  fs.writeFileSync(f, JSON.stringify(s));
+};
+
+// ---------------------------------------------------------------- tâche 0 : caractérisation du masquage par id
+test('S-02 caractérisation : une importée prime sur l’extension de plugin de même id (comportement existant)', isolated(({ conf, data }) => {
+  installPlugin(conf, 'exemple-metier', { exts: [{ csm: 1, id: 'meme-id', name: 'du plugin' }, { csm: 1, id: 'seule', name: 'seule' }] });
+  const ctx = extCtx(data);
+  fs.writeFileSync(path.join(data, 'extensions', 'meme-id.csm.json'), JSON.stringify({ csm: 1, id: 'meme-id', name: 'importée' }));
+  const list = ctx.enabledExtensions();
+  assert.deepEqual(list.map(e => [e.id, e.kind, e.name]), [['meme-id', 'imported', 'importée'], ['seule', 'plugin', 'seule']]);
+}));
+
+// ---------------------------------------------------------------- tâche 1 : masquage rendu visible
+test('S-02 masquage : shadows sur l’importée qui masque, maskedPluginExtensions() même importée désactivée', isolated(({ conf, data }) => {
+  installPlugin(conf, 'exemple-metier', { exts: [{ csm: 1, id: 'meme-id' }, { csm: 1, id: 'seule' }] });
+  const ctx = extCtx(data);
+  fs.writeFileSync(path.join(data, 'extensions', 'meme-id.csm.json'), JSON.stringify({ csm: 1, id: 'meme-id' }));
+  assert.deepEqual(ctx.enabledExtensions().find(e => e.id === 'meme-id').shadows, ['exemple-metier']);
+  assert.equal(ctx.enabledExtensions().find(e => e.id === 'seule').shadows, undefined);
+  assert.deepEqual(ctx.maskedPluginExtensions(), [{ id: 'meme-id', by: 'importée', plugin: 'exemple-metier' }]);
+  // importée désactivée : le masquage reste (comportement existant), toujours signalé
+  const st = path.join(data, 'extensions-state.json');
+  fs.writeFileSync(st, JSON.stringify({ disabled: { 'meme-id': true } }));
+  const ctx2 = extCtx(data);
+  assert.ok(!ctx2.enabledExtensions().some(e => e.id === 'meme-id'));
+  assert.deepEqual(ctx2.maskedPluginExtensions(), [{ id: 'meme-id', by: 'importée', plugin: 'exemple-metier' }]);
+  // la synchro et la liste publique ne changent pas
+  for (const e of ctx2.listSyncExtensions()) assert.ok(!('shadows' in e.ext));
+}));
+
+// ---------------------------------------------------------------- tâche 2 : déclencheurs
+test('S-02 déclencheurs : normWords sans casse ni accents, mots entiers', () => {
+  const { normWords } = require('../lib/engineering');
+  assert.deepEqual(normWords('Procédure  STOCKÉE, (sql)!'), ['procedure', 'stockee', 'sql']);
+  assert.deepEqual(normWords('v2.1 café-crème'), ['v2', '1', 'cafe', 'creme']);
+  assert.deepEqual(normWords('—— !!'), []);
+  assert.deepEqual(normWords(42), ['42']);
+});
+
+test('S-02 déclencheurs : table (phase, fichiers, sensibilité, mots-clés, q tronqué)', () => {
+  const { triggerOf, normRequest } = require('../lib/engineering');
+  const { cleanEngineering } = require('../lib/extensions');
+  const mk = when => cleanEngineering({ capabilities: [cap({ phase: ['story', 'chantier'], when })] }).capabilities[0];
+  const none = mk(undefined);
+  const files = mk({ files: ['db/**/*.sql'] });
+  const sens = mk({ sensitive: ['securite'] });
+  const kw = mk({ keywords: ['procédure stockée', 'SQL'] });
+  const all3 = mk({ files: ['db/**/*.sql'], sensitive: ['transactions'], keywords: ['paiement'] });
+  const rows = [
+    // [capacité, requête, applicable, cas]
+    [none, { phase: 'story' }, true, 'aucun déclencheur : phase seule'],
+    [none, { phase: 'cadrer' }, false, 'phase non couverte'],
+    [none, { phase: 'livrer' }, false, 'phase inconnue'],
+    [none, {}, false, 'sans phase'],
+    [files, { phase: 'story', files: ['db\\procs\\x.sql'] }, true, 'glob, chemin Windows'],
+    [files, { phase: 'story', files: ['src/a.js'] }, false, 'glob sans correspondance'],
+    [files, { phase: 'story' }, false, 'glob sans fichiers'],
+    [files, { phase: 'story', files: ['../db/x.sql', '/db/x.sql'] }, false, 'chemins refusés'],
+    [files, { phase: 'story', files: 'db/x.sql' }, true, 'fichier seul en texte'],
+    [sens, { phase: 'story', sensitive: ['Sécurité'] }, true, 'sensibilité normalisée'],
+    [sens, { phase: 'story', sensitive: 'securite,transactions' }, true, 'sensibilité en liste texte'],
+    [sens, { phase: 'story', sensitive: ['transactions', 'inconnue'] }, false, 'autre sensibilité'],
+    [kw, { phase: 'story', q: 'Revoir la PROCÉDURE stockée du lot' }, true, 'mot-clé multi-mots sans casse ni accents'],
+    [kw, { phase: 'story', q: 'procédure ; stockée' }, true, 'ponctuation entre les mots'],
+    [kw, { phase: 'story', q: 'procédures stockées' }, false, 'mot entier seulement'],
+    [kw, { phase: 'story', q: 'mysql' }, false, 'pas en sous-chaîne'],
+    [kw, { phase: 'story', q: 'du sql ici' }, true, 'mot seul'],
+    [kw, { phase: 'story' }, false, 'mots-clés seuls sans q : non applicable'],
+    [kw, { phase: 'story', q: 'a '.repeat(260) + 'sql' }, false, 'q tronqué à 500 caractères'],
+    [kw, { phase: 'cadrer', q: 'sql' }, false, 'phase prime'],
+    [all3, { phase: 'chantier', sensitive: ['transactions'] }, true, 'un seul déclencheur suffit'],
+    [all3, { phase: 'chantier', q: 'paiement' }, true, 'mot-clé seul parmi plusieurs'],
+    [all3, { phase: 'chantier', q: 'rien' }, false, 'aucun ne s’applique'],
+  ];
+  for (const [c, r, want, why] of rows) assert.equal(triggerOf(c, normRequest(r)), want, why);
+  const n = normRequest({ phase: 'story', files: Array.from({ length: 300 }, (_, i) => `f${i}.js`), q: '😀'.repeat(600), sensitive: ['securite', 'x'] });
+  assert.equal(n.files.length, 200);
+  assert.equal(Array.from(n.q).length, 500);
+  assert.deepEqual(n.sensitive, ['securite']);
+  assert.equal(normRequest({ phase: 'x' }).phase, null);
+  // mot-clé sans lettre ni chiffre : jamais applicable
+  const odd = { ...kw, when: { ...kw.when, keywords: ['—'] } };
+  assert.equal(triggerOf(odd, normRequest({ phase: 'story', q: '— —' })), false);
+});
+
+// ---------------------------------------------------------------- tâche 3 : variables du coffre (hasEnv)
+test('S-02 coffre : hasEnv vrai pour une variable appliquée ou le PAT du dossier, jamais de valeur', isolated(async ({ data }) => {
+  const b = require('../lib/vault/backend').open(data, { fileOnly: true });
+  await b.put('aaaaaaaaaaaa', 'valeur-a');
+  await b.put('bbbbbbbbbbbb', 'valeur-b');
+  await b.put('cccccccccccc', 'valeur-c');
+  fs.writeFileSync(path.join(data, 'vault.json'), JSON.stringify({ items: [
+    { id: 'aaaaaaaaaaaa', name: 'A', kind: 'secret', targets: { env: 'OUTIL_TOKEN' }, applied: true, orgs: {} },
+    { id: 'bbbbbbbbbbbb', name: 'PAT', kind: 'azure-pat', targets: {}, applied: false, orgs: {} },
+    { id: 'cccccccccccc', name: 'C', kind: 'secret', targets: { env: 'NON_APPLIQUEE' }, applied: false, orgs: {} },
+    { id: 'dddddddddddd', name: 'sans valeur', kind: 'secret', targets: { env: 'SANS_VALEUR' }, applied: true, orgs: {} },
+  ], map: { orgs: {}, folders: {}, def: 'bbbbbbbbbbbb', updated: 1 } }));
+  const ctx = { route() { }, json() { }, readBody() { }, DATA: data, IS_MAC: false, IS_WIN: false, getSettings: () => ({}) };
+  require('../lib/vault')(ctx);
+  await ctx.vault.ready;
+  const dir = tmp('csm-cap-dir-');
+  try {
+    assert.equal(ctx.vault.hasEnv('OUTIL_TOKEN'), true);
+    assert.equal(ctx.vault.hasEnv('OUTIL_TOKEN', dir), true);
+    assert.equal(ctx.vault.hasEnv('NON_APPLIQUEE', dir), false, 'cible non appliquée');
+    assert.equal(ctx.vault.hasEnv('SANS_VALEUR', dir), false, 'valeur absente');
+    assert.equal(ctx.vault.hasEnv('AZURE_DEVOPS_PAT', dir), true, 'PAT par défaut donné au dossier');
+    assert.equal(ctx.vault.hasEnv('AZURE_DEVOPS_EXT_PAT', dir), true);
+    assert.equal(ctx.vault.hasEnv('AZURE_DEVOPS_PAT'), false, 'PAT : dossier requis');
+    assert.equal(ctx.vault.hasEnv('INCONNUE', dir), false);
+    for (const bad of [undefined, null, 42, '', { toString: () => 'OUTIL_TOKEN' }]) assert.equal(ctx.vault.hasEnv(bad, dir), false);
+    for (const n of ['OUTIL_TOKEN', 'AZURE_DEVOPS_PAT']) assert.equal(typeof ctx.vault.hasEnv(n, dir), 'boolean');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}));
+
+// ---------------------------------------------------------------- tâche 5 : agents (listAgents)
+test('S-02 agents : listAgents (dossier, personnel, plugin activé, livrés selon réglages)', isolated(({ conf }) => {
+  const { listAgents } = require('../lib/skills');
+  const dir = tmp('csm-cap-dir-');
+  try {
+    fs.mkdirSync(path.join(dir, '.claude', 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.claude', 'agents', 'du-dossier.md'), '# x');
+    fs.mkdirSync(path.join(conf, 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(conf, 'agents', 'perso.md'), '---\nname: perso\n---\n');
+    installPlugin(conf, 'exemple-metier', { agents: ['auditeur-sql'] });
+    installPlugin(conf, 'eteint', { agents: ['cache'] });
+    disablePlugin(conf, 'eteint');
+    const a = new Set(listAgents(dir, {}));
+    for (const x of ['@du-dossier', '@perso', '@exemple-metier:auditeur-sql', '@chantier:securite', '@csm:relecteur']) assert.ok(a.has(x), x);
+    assert.ok(!a.has('@eteint:cache'), 'plugin désactivé');
+    const off = new Set(listAgents(dir, { chantier: false, csmTools: false }));
+    assert.ok(!off.has('@chantier:securite') && !off.has('@csm:relecteur'), 'livrés coupés par les réglages');
+    assert.ok(!new Set(listAgents('', {})).has('@du-dossier'), 'sans dossier : agents du dossier absents');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}));
+
+// ---------------------------------------------------------------- tâche 6 : serveurs MCP (mcpNames)
+test('S-02 mcp : mcpNames (.claude.json racine et projet, .mcp.json du dossier, plugins activés), illisible → limitation', isolated(({ conf }) => {
+  const { mcpNames } = require('../lib/engineering');
+  const root = tmp('csm-cap-repo-');
+  try {
+    fs.mkdirSync(path.join(root, '.git'));
+    const sub = path.join(root, 'src'); fs.mkdirSync(sub);
+    const other = tmp('csm-cap-other-');
+    fs.writeFileSync(path.join(conf, '.claude.json'), JSON.stringify({
+      mcpServers: { global: { command: 'x' } },
+      projects: { [root]: { mcpServers: { 'du-depot': {} } }, [other]: { mcpServers: { ailleurs: {} } } },
+    }));
+    fs.writeFileSync(path.join(sub, '.mcp.json'), JSON.stringify({ mcpServers: { 'du-dossier': {} } }));
+    installPlugin(conf, 'exemple-metier', { mcp: { mcpServers: { 'serveur-plugin': {} } }, manifestMcp: { 'serveur-manifeste': {} } });
+    installPlugin(conf, 'direct', { mcp: { 'forme-directe': { command: 'y' } } });
+    installPlugin(conf, 'eteint', { mcp: { mcpServers: { 'serveur-eteint': {} } } });
+    disablePlugin(conf, 'eteint');
+    const r = mcpNames(sub, {});
+    assert.deepEqual([...r.names].sort(), ['du-depot', 'du-dossier', 'forme-directe', 'global', 'serveur-manifeste', 'serveur-plugin'], 'ni autre projet ni plugin désactivé');
+    assert.deepEqual(r.limitations, []);
+    // clé du projet = dossier lui-même
+    fs.writeFileSync(path.join(conf, '.claude.json'), JSON.stringify({ projects: { [sub]: { mcpServers: { 'du-sous-dossier': {} } } } }));
+    assert.ok(mcpNames(sub, {}).names.has('du-sous-dossier'));
+    // Windows : clés comparées sans casse
+    const k = 'C:/Users/X/Depot';
+    fs.writeFileSync(path.join(conf, '.claude.json'), JSON.stringify({ projects: { [k]: { mcpServers: { win: {} } } } }));
+    assert.ok(mcpNames('c:\\users\\x\\depot', { platform: 'win32' }).names.has('win'));
+    assert.ok(!mcpNames('c:\\users\\x\\depot', { platform: 'linux' }).names.has('win'));
+    // illisible : vide + limitation, sans chemin ni contenu
+    fs.writeFileSync(path.join(conf, '.claude.json'), '{illisible SECRET-NE-PAS-AFFICHER');
+    const bad = mcpNames(sub, {});
+    assert.ok(!bad.names.has('global'));
+    assert.equal(bad.limitations.length, 1);
+    assert.ok(!JSON.stringify(bad.limitations).includes(conf) && !JSON.stringify(bad.limitations).includes('SECRET'));
+    // absent : vide, sans limitation
+    fs.rmSync(path.join(conf, '.claude.json'));
+    assert.deepEqual(mcpNames(sub, {}).limitations, []);
+    fs.rmSync(other, { recursive: true, force: true });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+}));
+
+// ---------------------------------------------------------------- tâches 7 et 8 : agrégation
+const KNOWN = 'prérequis vérifiés pour les sessions de CSM de cette machine (connexion MCP et réseau non testés)';
+test('S-02 capacités : agrégation, statut, manquants typés, aucune fuite, limitation connue, extension désactivée', isolated(async ({ conf, data }) => {
+  const { capabilities } = require('../lib/engineering');
+  const dir = tmp('csm-cap-dir-');
+  const ENV_OK = 'OUTIL_TEST_CAP_PRESENTE_' + process.pid; // nom inventé, posé pour le test seulement (sans valeur sensible)
+  const prevEnv = process.env[ENV_OK];
+  process.env[ENV_OK] = 'x';
+  try {
+    fs.writeFileSync(path.join(conf, '.claude.json'), JSON.stringify({ mcpServers: { 'serveur-ok': {} } }));
+    const pluginRoot = installPlugin(conf, 'exemple-metier', {
+      agents: ['auditeur-sql'],
+      exts: [{ csm: 1, id: 'ext-plugin', engineering: { capabilities: [
+        cap({ id: 'audit-ok', agent: 'exemple-metier:auditeur-sql', phase: ['story'], when: { files: ['db/**'] },
+          requires: { env: ['OUTIL_COFFRE'], mcp: ['serveur-ok'], commands: ['outil-ok'] }, description: 'Relit les procédures.' }),
+        cap({ id: 'audit-ko', agent: 'exemple-metier:absent', phase: ['story'],
+          requires: { env: ['OUTIL_ABSENT'], mcp: ['serveur-absent'], commands: ['outil-absent'] } }),
+      ] } }, { csm: 1, id: 'ext-cachee', engineering: { capabilities: [cap({ id: 'cachee' })] } }],
+    });
+    extCtx(data); // crée le dossier des extensions
+    fs.writeFileSync(path.join(data, 'extensions', 'importee.csm.json'), JSON.stringify({ csm: 1, id: 'importee', engineering: { capabilities: [
+      cap({ id: 'perso', agent: 'securite', kind: 'gate', phase: ['story', 'final'], requires: { env: [ENV_OK] } }),
+    ] } }));
+    fs.writeFileSync(path.join(data, 'extensions', 'ext-cachee.csm.json'), JSON.stringify({ csm: 1, id: 'ext-cachee' }));
+    fs.writeFileSync(path.join(data, 'extensions', 'eteinte.csm.json'), JSON.stringify({ csm: 1, id: 'eteinte', engineering: { capabilities: [cap({ id: 'jamais' })] } }));
+    fs.writeFileSync(path.join(data, 'extensions', 'bloc-bad.csm.json'), JSON.stringify({ csm: 1, id: 'bloc-bad', engineering: { capabilities: [cap({ kind: 'review', description: 'MESSAGE-INTERNE' })] } }));
+    fs.writeFileSync(path.join(data, 'extensions-state.json'), JSON.stringify({ disabled: { eteinte: true } }));
+    const ctx2 = extCtx(data);
+    let vaultCalls = 0;
+    ctx2.vault = { ready: Promise.resolve(), hasEnv: (n, cwd) => { vaultCalls++; assert.equal(cwd, dir); return n === 'OUTIL_COFFRE'; } };
+    let cmdCalls = 0;
+    ctx2.envintel = { hasCommand: async n => { cmdCalls++; return n === 'outil-ok'; } };
+    const r = await capabilities(ctx2, { cwd: dir, phase: 'story', files: ['db/x.sql'], q: 'texte' });
+    assert.deepEqual(r.api, { engineering: 1 });
+    assert.ok(!Number.isNaN(Date.parse(r.generatedAt)));
+    assert.equal(r.phase, 'story');
+    const by = id => r.capabilities.find(c => c.id === id);
+    assert.deepEqual(r.capabilities.map(c => c.id).sort(), ['audit-ko', 'audit-ok', 'perso'], 'désactivée et masquée absentes');
+    assert.deepEqual(by('audit-ok'), {
+      id: 'audit-ok', extension: 'ext-plugin', source: 'plugin', plugin: 'exemple-metier', kind: 'audit', agent: 'exemple-metier:auditeur-sql',
+      phase: ['story'], output: 'constats', description: 'Relit les procédures.', confidential: true, statut: 'disponible', manquants: [], applicable: true,
+    });
+    assert.equal(by('audit-ko').statut, 'indisponible');
+    assert.deepEqual(by('audit-ko').manquants, [
+      { type: 'env', nom: 'OUTIL_ABSENT' }, { type: 'mcp', nom: 'serveur-absent' }, { type: 'commande', nom: 'outil-absent' }, { type: 'agent', nom: 'exemple-metier:absent' },
+    ]);
+    assert.equal(by('audit-ko').applicable, true, 'applicable indépendant du statut');
+    assert.equal(by('perso').source, 'importée');
+    assert.ok(!('plugin' in by('perso')));
+    assert.equal(by('perso').statut, 'disponible', 'variable de l’environnement du serveur, agent livré @chantier:securite');
+    assert.equal(by('perso').confidential, false);
+    // limitations : connue, masquage, bloc invalide sans son message
+    assert.ok(r.limitations.some(l => l.reason === KNOWN));
+    assert.ok(r.limitations.some(l => /extension « ext-cachee » importée : masque celle du plugin « exemple-metier », ses capacités ne sont pas rendues/.test(l.reason)));
+    assert.ok(r.limitations.some(l => /bloc-bad/.test(l.reason)));
+    const text = JSON.stringify(r);
+    for (const leak of [pluginRoot, data, conf, dir, 'MESSAGE-INTERNE', 'kind inconnu', '.csm.json', 'installPath', '"file"']) assert.ok(!text.includes(leak), leak);
+    // vérifications calculées une fois par appel
+    const before = { vaultCalls, cmdCalls };
+    await capabilities(ctx2, { cwd: dir, phase: 'story' });
+    assert.equal(vaultCalls - before.vaultCalls, 2, 'une vérification par variable distincte');
+    assert.equal(cmdCalls - before.cmdCalls, 2, 'une vérification par commande distincte');
+    // sans phase : rien d'applicable ; champ phase nul
+    const n = await capabilities(ctx2, { cwd: dir });
+    assert.equal(n.phase, null);
+    assert.ok(n.capabilities.every(c => c.applicable === false));
+    // extension réactivée : ses capacités reviennent
+    fs.writeFileSync(path.join(data, 'extensions-state.json'), JSON.stringify({ disabled: {} }));
+    const ctx3 = extCtx(data);
+    ctx3.vault = ctx2.vault; ctx3.envintel = ctx2.envintel;
+    assert.ok((await capabilities(ctx3, { cwd: dir, phase: 'story' })).capabilities.some(c => c.id === 'jamais'));
+  } finally {
+    if (prevEnv === undefined) delete process.env[ENV_OK]; else process.env[ENV_OK] = prevEnv;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}));
+
+test('S-02 capacités : replis sans coffre ni envintel, coffre lent plafonné, variable vide refusée', isolated(async ({ data }) => {
+  const { capabilities } = require('../lib/engineering');
+  const ENV_EMPTY = 'OUTIL_TEST_CAP_VIDE_' + process.pid;
+  const prevEnv = process.env[ENV_EMPTY];
+  process.env[ENV_EMPTY] = '';
+  try {
+    extCtx(data); // crée le dossier des extensions
+    fs.writeFileSync(path.join(data, 'extensions', 'importee.csm.json'), JSON.stringify({ csm: 1, id: 'importee', engineering: { capabilities: [
+      cap({ id: 'repli', agent: 'securite', requires: { env: [ENV_EMPTY], commands: ['outil'] } }),
+    ] } }));
+    const ctx = extCtx(data);
+    const r = await capabilities(ctx, { phase: 'story' });
+    assert.deepEqual(r.capabilities[0].manquants, [{ type: 'env', nom: ENV_EMPTY }, { type: 'commande', nom: 'outil' }]);
+    assert.ok(r.limitations.some(l => /commandes non vérifiées/.test(l.reason)));
+    // coffre qui ne répond pas : plafonné (délai réduit pour le test), limitation, variables de l'environnement seules
+    ctx.vault = { ready: new Promise(() => { }), hasEnv: () => true };
+    const t0 = Date.now();
+    const s = await capabilities(ctx, { phase: 'story', vaultWaitMs: 50 });
+    assert.ok(Date.now() - t0 < 2000);
+    assert.ok(s.limitations.some(l => /coffre/.test(l.reason)));
+  } finally {
+    if (prevEnv === undefined) delete process.env[ENV_EMPTY]; else process.env[ENV_EMPTY] = prevEnv;
+  }
+}));
+
+// ---------------------------------------------------------------- tâche 9 : coût borné
+test('S-02 capacités : 30 capacités × 20 motifs pathologiques × 200 fichiers en moins de 2 s', isolated(async ({ data }) => {
+  const { capabilities } = require('../lib/engineering');
+  const globs = Array.from({ length: 20 }, (_, i) => ('*a'.repeat(95) + '*b' + i).slice(0, 200));
+  const caps = Array.from({ length: 30 }, (_, i) => cap({ id: 'c-' + i, agent: 'securite', when: { files: globs } }));
+  extCtx(data); // crée le dossier des extensions
+  fs.writeFileSync(path.join(data, 'extensions', 'lourde.csm.json'), JSON.stringify({ csm: 1, id: 'lourde', engineering: { capabilities: caps } }));
+  const ctx = extCtx(data);
+  const files = Array.from({ length: 200 }, (_, i) => 'src/'.repeat(10) + 'a'.repeat(150) + i);
+  const t0 = Date.now();
+  const r = await capabilities(ctx, { phase: 'story', files });
+  const ms = Date.now() - t0;
+  assert.equal(r.capabilities.length, 30);
+  assert.ok(r.capabilities.every(c => !c.applicable));
+  assert.ok(ms < 2000, `${ms} ms`);
+}));

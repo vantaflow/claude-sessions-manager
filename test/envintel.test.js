@@ -950,3 +950,22 @@ test('Environnement : defaultRun — code de sortie, interruption, signal déjà
   const out = await E.defaultRun(process.execPath, ['-e', 'console.log(process.cwd())'], { env: process.env, cwd: tmp('envintel-cwdx-') });
   assert.match(out.stdout, /envintel-cwdx-/);
 });
+
+// ---------------------------------------------------------------- S-02 (chantier p1b) : hasCommand
+test('envintel : hasCommand — catalogue via machine(), sinon présence sur le PATH des sessions sans rien lancer', async () => {
+  const dir = tmp('envintel-has-');
+  touchExe(dir, 'sqlcmd');
+  touchExe(dir, 'outil-maison');
+  const calls = [];
+  const ei = E.createEnvIntel(baseOpts(dir, { run: async f => { calls.push(binName(f)); return { code: 0, stdout: 'v1.0.0' }; } }));
+  assert.equal(await ei.hasCommand('sqlcmd'), true, 'outil du catalogue présent (machine)');
+  assert.equal(await ei.hasCommand('psql'), false, 'outil du catalogue absent');
+  assert.ok(calls.length > 0, 'catalogue : sondes de machine() (P1a)');
+  calls.length = 0;
+  assert.equal(await ei.hasCommand('outil-maison'), true, 'hors catalogue : trouvé sur le PATH');
+  assert.equal(await ei.hasCommand('outil-absent'), false);
+  assert.deepEqual(calls, [], 'hors catalogue : rien lancé');
+  for (const bad of ['.cache', '..', '.', '', 'a/b', 'a\\b', 'x'.repeat(41), 42, null, undefined]) assert.equal(await ei.hasCommand(bad), false, JSON.stringify(bad));
+  assert.deepEqual(calls, []);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
