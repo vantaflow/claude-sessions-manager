@@ -1,0 +1,370 @@
+[32m18:56:22 (91891) INFO ProjectReader[39m Found 1 of 338 file(s) to be mutated.
+[32m18:56:22 (91891) INFO Instrumenter[39m Instrumented 1 source file(s) with 170 mutant(s)
+[32m18:56:22 (91891) INFO ConcurrencyTokenProvider[39m Creating 4 test runner process(es).
+[32m18:56:22 (91891) INFO DryRunExecutor[39m Starting initial test run (command test runner with "perTest" coverage analysis). This may take a while.
+[32m18:56:31 (91891) INFO DryRunExecutor[39m Initial test run succeeded. Ran 1 tests in 9 seconds (net 9011 ms, overhead 0 ms).
+Mutation testing 0% (elapsed: <1m, remaining: ~28m) 1/170 tested (0 survived, 0 timed out)
+Mutation testing 4% (elapsed: <1m, remaining: ~7m) 7/170 tested (4 survived, 0 timed out)
+Mutation testing 6% (elapsed: <1m, remaining: ~7m) 11/170 tested (5 survived, 0 timed out)
+Mutation testing 10% (elapsed: <1m, remaining: ~6m) 17/170 tested (7 survived, 0 timed out)
+Mutation testing 10% (elapsed: <1m, remaining: ~7m) 18/170 tested (7 survived, 0 timed out)
+Mutation testing 12% (elapsed: ~1m, remaining: ~6m) 22/170 tested (11 survived, 0 timed out)
+Mutation testing 15% (elapsed: ~1m, remaining: ~6m) 26/170 tested (12 survived, 0 timed out)
+Mutation testing 18% (elapsed: ~1m, remaining: ~5m) 32/170 tested (14 survived, 0 timed out)
+Mutation testing 21% (elapsed: ~1m, remaining: ~5m) 37/170 tested (15 survived, 0 timed out)
+Mutation testing 25% (elapsed: ~1m, remaining: ~4m) 43/170 tested (16 survived, 0 timed out)
+Mutation testing 27% (elapsed: ~1m, remaining: ~4m) 47/170 tested (16 survived, 0 timed out)
+Mutation testing 30% (elapsed: ~2m, remaining: ~4m) 51/170 tested (19 survived, 0 timed out)
+Mutation testing 32% (elapsed: ~2m, remaining: ~4m) 56/170 tested (21 survived, 0 timed out)
+Mutation testing 35% (elapsed: ~2m, remaining: ~4m) 60/170 tested (23 survived, 0 timed out)
+Mutation testing 38% (elapsed: ~2m, remaining: ~4m) 65/170 tested (24 survived, 0 timed out)
+Mutation testing 41% (elapsed: ~2m, remaining: ~3m) 70/170 tested (25 survived, 0 timed out)
+Mutation testing 43% (elapsed: ~2m, remaining: ~3m) 74/170 tested (26 survived, 0 timed out)
+Mutation testing 46% (elapsed: ~3m, remaining: ~3m) 79/170 tested (28 survived, 0 timed out)
+Mutation testing 49% (elapsed: ~3m, remaining: ~3m) 84/170 tested (28 survived, 0 timed out)
+Mutation testing 50% (elapsed: ~3m, remaining: ~3m) 86/170 tested (29 survived, 0 timed out)
+Mutation testing 52% (elapsed: ~3m, remaining: ~3m) 89/170 tested (31 survived, 0 timed out)
+Mutation testing 54% (elapsed: ~3m, remaining: ~3m) 93/170 tested (33 survived, 0 timed out)
+Mutation testing 57% (elapsed: ~3m, remaining: ~2m) 97/170 tested (35 survived, 0 timed out)
+Mutation testing 58% (elapsed: ~4m, remaining: ~2m) 100/170 tested (37 survived, 0 timed out)
+Mutation testing 60% (elapsed: ~4m, remaining: ~2m) 103/170 tested (38 survived, 0 timed out)
+Mutation testing 62% (elapsed: ~4m, remaining: ~2m) 106/170 tested (38 survived, 0 timed out)
+Mutation testing 63% (elapsed: ~4m, remaining: ~2m) 108/170 tested (38 survived, 0 timed out)
+Mutation testing 65% (elapsed: ~4m, remaining: ~2m) 111/170 tested (39 survived, 1 timed out)
+Mutation testing 67% (elapsed: ~4m, remaining: ~2m) 115/170 tested (39 survived, 1 timed out)
+Mutation testing 70% (elapsed: ~5m, remaining: ~2m) 119/170 tested (40 survived, 1 timed out)
+Mutation testing 71% (elapsed: ~5m, remaining: ~2m) 121/170 tested (41 survived, 1 timed out)
+Mutation testing 74% (elapsed: ~5m, remaining: ~1m) 126/170 tested (44 survived, 1 timed out)
+Mutation testing 75% (elapsed: ~5m, remaining: ~1m) 128/170 tested (44 survived, 1 timed out)
+Mutation testing 77% (elapsed: ~5m, remaining: ~1m) 131/170 tested (44 survived, 1 timed out)
+Mutation testing 79% (elapsed: ~5m, remaining: ~1m) 135/170 tested (45 survived, 1 timed out)
+Mutation testing 81% (elapsed: ~6m, remaining: ~1m) 139/170 tested (47 survived, 1 timed out)
+Mutation testing 84% (elapsed: ~6m, remaining: ~1m) 143/170 tested (47 survived, 1 timed out)
+Mutation testing 85% (elapsed: ~6m, remaining: ~1m) 146/170 tested (47 survived, 1 timed out)
+Mutation testing 87% (elapsed: ~6m, remaining: <1m) 149/170 tested (49 survived, 1 timed out)
+Mutation testing 88% (elapsed: ~6m, remaining: <1m) 151/170 tested (49 survived, 1 timed out)
+Mutation testing 91% (elapsed: ~6m, remaining: <1m) 155/170 tested (50 survived, 1 timed out)
+Mutation testing 92% (elapsed: ~7m, remaining: <1m) 158/170 tested (51 survived, 1 timed out)
+Mutation testing 94% (elapsed: ~7m, remaining: <1m) 161/170 tested (54 survived, 1 timed out)
+Mutation testing 96% (elapsed: ~7m, remaining: <1m) 164/170 tested (56 survived, 1 timed out)
+Mutation testing 98% (elapsed: ~7m, remaining: <1m) 168/170 tested (59 survived, 2 timed out)
+
+All tests
+  ✓ All tests (killed 107)
+
+[Survived] ConditionalExpression
+lib/engineering.js:12:32
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (false ? p.toLowerCase() : p);
+
+[Survived] EqualityOperator
+lib/engineering.js:12:32
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (platform !== 'win32' ? p.toLowerCase() : p);
+
+[Survived] ConditionalExpression
+lib/engineering.js:12:32
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (true ? p.toLowerCase() : p);
+
+[Survived] StringLiteral
+lib/engineering.js:12:45
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (platform === "" ? p.toLowerCase() : p);
+
+[Survived] MethodExpression
+lib/engineering.js:12:55
+-   const norm = (p, platform) => (platform === 'win32' ? p.toLowerCase() : p);
++   const norm = (p, platform) => (platform === 'win32' ? p.toUpperCase() : p);
+
+[Survived] BlockStatement
+lib/engineering.js:14:78
+-   async function real(p) { try { return await fs.promises.realpath(p); } catch { return null; } }
++   async function real(p) { try { return await fs.promises.realpath(p); } catch {} }
+
+[Survived] ArrayDeclaration
+lib/engineering.js:19:65
+-   async function allowedDir(input, { home = os.homedir(), roots = [], platform = process.platform } = {}) {
++   async function allowedDir(input, { home = os.homedir(), roots = ["Stryker was here"], platform = process.platform } = {}) {
+
+[Survived] ConditionalExpression
+lib/engineering.js:20:7
+-     if (typeof input !== 'string' || !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
++     if (false || /[\0\r\n]/.test(input)) return null;
+
+[Survived] LogicalOperator
+lib/engineering.js:20:7
+-     if (typeof input !== 'string' || !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
++     if ((typeof input !== 'string' || !input.length) && input.length > 4096 || /[\0\r\n]/.test(input)) return null;
+
+[Survived] ConditionalExpression
+lib/engineering.js:20:7
+-     if (typeof input !== 'string' || !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
++     if (false || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
+
+[Survived] LogicalOperator
+lib/engineering.js:20:7
+-     if (typeof input !== 'string' || !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
++     if (typeof input !== 'string' && !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
+
+[Survived] ConditionalExpression
+lib/engineering.js:20:7
+-     if (typeof input !== 'string' || !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
++     if (false || !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
+
+[Survived] ConditionalExpression
+lib/engineering.js:20:53
+-     if (typeof input !== 'string' || !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
++     if (typeof input !== 'string' || !input.length || false || /[\0\r\n]/.test(input)) return null;
+
+[Survived] EqualityOperator
+lib/engineering.js:20:53
+-     if (typeof input !== 'string' || !input.length || input.length > 4096 || /[\0\r\n]/.test(input)) return null;
++     if (typeof input !== 'string' || !input.length || input.length >= 4096 || /[\0\r\n]/.test(input)) return null;
+
+[Survived] Regex
+lib/engineering.js:21:7
+-     if (/^[\\/]{2}/.test(input)) return null; // UNC, \\?\, //hôte : refusés avant tout accès disque (empreinte NTLM)
++     if (/[\\/]{2}/.test(input)) return null; // UNC, \\?\, //hôte : refusés avant tout accès disque (empreinte NTLM)
+
+[Survived] ConditionalExpression
+lib/engineering.js:24:7
+-     if (!r) return null;
++     if (false) return null;
+
+[Survived] BlockStatement
+lib/engineering.js:25:78
+-     try { if (!(await fs.promises.stat(r)).isDirectory()) return null; } catch { return null; }
++     try { if (!(await fs.promises.stat(r)).isDirectory()) return null; } catch {}
+
+[Survived] ConditionalExpression
+lib/engineering.js:27:9
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (false) continue;
+
+[Survived] LogicalOperator
+lib/engineering.js:27:9
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if ((!z || typeof z !== 'string') && /^[\\/]{2}/.test(z)) continue;
+
+[Survived] ConditionalExpression
+lib/engineering.js:27:9
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (false || /^[\\/]{2}/.test(z)) continue;
+
+[Survived] LogicalOperator
+lib/engineering.js:27:9
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (!z && typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
+
+[Survived] ConditionalExpression
+lib/engineering.js:27:15
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (!z || false || /^[\\/]{2}/.test(z)) continue;
+
+[Survived] Regex
+lib/engineering.js:27:40
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (!z || typeof z !== 'string' || /[\\/]{2}/.test(z)) continue;
+
+[Survived] Regex
+lib/engineering.js:27:40
+-       if (!z || typeof z !== 'string' || /^[\\/]{2}/.test(z)) continue;
++       if (!z || typeof z !== 'string' || /^[^\\/]{2}/.test(z)) continue;
+
+[Survived] ConditionalExpression
+lib/engineering.js:31:9
+-       if (rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
++       if (false || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
+
+[Survived] StringLiteral
+lib/engineering.js:31:17
+-       if (rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
++       if (rel === "Stryker was here!" || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
+
+[Survived] ConditionalExpression
+lib/engineering.js:31:24
+-       if (rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
++       if (rel === '' || (true && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
+
+[Survived] StringLiteral
+lib/engineering.js:31:32
+-       if (rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
++       if (rel === '' || (rel !== "" && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) return r;
+
+[Survived] OptionalChaining
+lib/engineering.js:38:19
+-     for (const s of sessions?.values?.() || []) {
++     for (const s of sessions?.values() || []) {
+
+[Survived] OptionalChaining
+lib/engineering.js:38:19
+-     for (const s of sessions?.values?.() || []) {
++     for (const s of sessions.values?.() || []) {
+
+[Survived] ArrayDeclaration
+lib/engineering.js:38:43
+-     for (const s of sessions?.values?.() || []) {
++     for (const s of sessions?.values?.() || ["Stryker was here"]) {
+
+[Survived] ConditionalExpression
+lib/engineering.js:39:9
+-       if (!s?.cwd) continue;
++       if (false) continue;
+
+[Survived] OptionalChaining
+lib/engineering.js:39:10
+-       if (!s?.cwd) continue;
++       if (!s.cwd) continue;
+
+[Survived] BlockStatement
+lib/engineering.js:41:9
+-       try { out.add(projectRoot(s.cwd)); } catch { /* dossier disparu */ }
++       try {} catch { /* dossier disparu */ }
+
+[Survived] ObjectLiteral
+lib/engineering.js:48:35
+-     const envintel = createEnvIntel({ DATA, toolsDir: path.join(DATA, 'tools') });
++     const envintel = createEnvIntel({});
+
+[Survived] StringLiteral
+lib/engineering.js:48:69
+-     const envintel = createEnvIntel({ DATA, toolsDir: path.join(DATA, 'tools') });
++     const envintel = createEnvIntel({ DATA, toolsDir: path.join(DATA, "") });
+
+[Survived] Regex
+lib/engineering.js:51:16
+-     route('GET', /^\/api\/engineering\/environment$/, async ({ req, res, url }) => {
++     route('GET', /\/api\/engineering\/environment$/, async ({ req, res, url }) => {
+
+[Survived] Regex
+lib/engineering.js:51:16
+-     route('GET', /^\/api\/engineering\/environment$/, async ({ req, res, url }) => {
++     route('GET', /^\/api\/engineering\/environment/, async ({ req, res, url }) => {
+
+[Survived] StringLiteral
+lib/engineering.js:54:46
+-       if (String(req.headers['x-csm-token'] || '') === HOOK_TOKEN) {
++       if (String(req.headers['x-csm-token'] || "Stryker was here!") === HOOK_TOKEN) {
+
+[Survived] StringLiteral
+lib/engineering.js:55:63
+-         from = sessions.get(String(req.headers['x-csm-from'] || ''));
++         from = sessions.get(String(req.headers['x-csm-from'] || "Stryker was here!"));
+
+[Survived] OptionalChaining
+lib/engineering.js:56:20
+-         if (!from || ctx.salonsOf?.(from.id)?.length) return json(res, 403, { error: 'refusé' });
++         if (!from || ctx.salonsOf?.(from.id).length) return json(res, 403, { error: 'refusé' });
+
+[Survived] OptionalChaining
+lib/engineering.js:56:20
+-         if (!from || ctx.salonsOf?.(from.id)?.length) return json(res, 403, { error: 'refusé' });
++         if (!from || ctx.salonsOf(from.id)?.length) return json(res, 403, { error: 'refusé' });
+
+[Survived] ObjectLiteral
+lib/engineering.js:56:75
+-         if (!from || ctx.salonsOf?.(from.id)?.length) return json(res, 403, { error: 'refusé' });
++         if (!from || ctx.salonsOf?.(from.id)?.length) return json(res, 403, {});
+
+[Survived] StringLiteral
+lib/engineering.js:56:84
+-         if (!from || ctx.salonsOf?.(from.id)?.length) return json(res, 403, { error: 'refusé' });
++         if (!from || ctx.salonsOf?.(from.id)?.length) return json(res, 403, { error: "" });
+
+[Survived] OptionalChaining
+lib/engineering.js:59:17
+-       if (!dir && from?.cwd) { try { dir = projectRoot(from.cwd); } catch { dir = from.cwd; } }
++       if (!dir && from.cwd) { try { dir = projectRoot(from.cwd); } catch { dir = from.cwd; } }
+
+[Survived] BlockStatement
+lib/engineering.js:59:73
+-       if (!dir && from?.cwd) { try { dir = projectRoot(from.cwd); } catch { dir = from.cwd; } }
++       if (!dir && from?.cwd) { try { dir = projectRoot(from.cwd); } catch {} }
+
+[Survived] ConditionalExpression
+lib/engineering.js:61:9
+-       if (dir) {
++       if (true) {
+
+[Survived] MethodExpression
+lib/engineering.js:65:22
+-       const sections = String(url.searchParams.get('sections') || '').slice(0, 200).split(',').map(s => s.trim()).filter(s => SECTION_NAMES.includes(s));
++       const sections = String(url.searchParams.get('sections') || '').slice(0, 200).split(',').map(s => s.trim());
+
+[Survived] MethodExpression
+lib/engineering.js:65:22
+-       const sections = String(url.searchParams.get('sections') || '').slice(0, 200).split(',').map(s => s.trim()).filter(s => SECTION_NAMES.includes(s));
++       const sections = String(url.searchParams.get('sections') || '').split(',').map(s => s.trim()).filter(s => SECTION_NAMES.includes(s));
+
+[Survived] StringLiteral
+lib/engineering.js:65:65
+-       const sections = String(url.searchParams.get('sections') || '').slice(0, 200).split(',').map(s => s.trim()).filter(s => SECTION_NAMES.includes(s));
++       const sections = String(url.searchParams.get('sections') || "Stryker was here!").slice(0, 200).split(',').map(s => s.trim()).filter(s => SECTION_NAMES.includes(s));
+
+[Survived] MethodExpression
+lib/engineering.js:65:103
+-       const sections = String(url.searchParams.get('sections') || '').slice(0, 200).split(',').map(s => s.trim()).filter(s => SECTION_NAMES.includes(s));
++       const sections = String(url.searchParams.get('sections') || '').slice(0, 200).split(',').map(s => s).filter(s => SECTION_NAMES.includes(s));
+
+[Survived] ConditionalExpression
+lib/engineering.js:67:64
+-         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === '1', sections, expect: realDir || undefined }));
++         json(res, 200, await envintel.report(realDir, { refresh: true, sections, expect: realDir || undefined }));
+
+[Survived] ConditionalExpression
+lib/engineering.js:67:64
+-         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === '1', sections, expect: realDir || undefined }));
++         json(res, 200, await envintel.report(realDir, { refresh: false, sections, expect: realDir || undefined }));
+
+[Survived] EqualityOperator
+lib/engineering.js:67:64
+-         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === '1', sections, expect: realDir || undefined }));
++         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') !== '1', sections, expect: realDir || undefined }));
+
+[Survived] StringLiteral
+lib/engineering.js:67:100
+-         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === '1', sections, expect: realDir || undefined }));
++         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === "", sections, expect: realDir || undefined }));
+
+[Survived] StringLiteral
+lib/engineering.js:67:85
+-         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === '1', sections, expect: realDir || undefined }));
++         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get("") === '1', sections, expect: realDir || undefined }));
+
+[Survived] ConditionalExpression
+lib/engineering.js:67:123
+-         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === '1', sections, expect: realDir || undefined }));
++         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === '1', sections, expect: false }));
+
+[Survived] LogicalOperator
+lib/engineering.js:67:123
+-         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === '1', sections, expect: realDir || undefined }));
++         json(res, 200, await envintel.report(realDir, { refresh: url.searchParams.get('refresh') === '1', sections, expect: realDir && undefined }));
+
+[Survived] BlockStatement
+lib/engineering.js:68:13
+-       } catch { json(res, 500, { error: 'environnement indisponible' }); }
++       } catch {}
+
+[Survived] ObjectLiteral
+lib/engineering.js:68:30
+-       } catch { json(res, 500, { error: 'environnement indisponible' }); }
++       } catch { json(res, 500, {}); }
+
+[Survived] StringLiteral
+lib/engineering.js:68:39
+-       } catch { json(res, 500, { error: 'environnement indisponible' }); }
++       } catch { json(res, 500, { error: "" }); }
+
+Ran 0.99 tests per mutant on average.
+----------------|------------------|----------|-----------|------------|----------|----------|
+                | % Mutation score |          |           |            |          |          |
+File            |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+----------------|--------|---------|----------|-----------|------------|----------|----------|
+All files       |  64.12 |   64.12 |      107 |         2 |         61 |        0 |        0 |
+ engineering.js |  64.12 |   64.12 |      107 |         2 |         61 |        0 |        0 |
+----------------|--------|---------|----------|-----------|------------|----------|----------|
+[32m19:04:07 (91891) INFO JsonReporter[39m Your report can be found at: file://<copie jetable>/mut-report/mutation-engineering.json
+[32m19:04:07 (91891) INFO HtmlReporter[39m Your report can be found at: file://<copie jetable>/mut-report/mutation-engineering.html
+[32m19:04:07 (91891) INFO MutationTestExecutor[39m Done in 7 minutes and 45 seconds.
