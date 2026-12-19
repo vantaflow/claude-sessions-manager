@@ -1461,6 +1461,23 @@ test('Chantier : skills et rôles présents, avec les règles exigées par les s
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
 });
 
+// Chantier 2.1 : niveau 0 à 3, cadrage PRD / UX au niveau 3
+test('Chantier 2.1 : niveau du chantier et cadrage PRD / UX', () => {
+  const P = path.join(__dirname, '..', 'plugin', 'chantier');
+  const read = f => fs.readFileSync(path.join(P, f), 'utf8');
+  const rules = {
+    'skills/methode/SKILL.md': [/## Niveau du chantier/, /0 — correctif/, /1 — évolution/, /2 — fonctionnalité/, /3 — produit/, /`securite` et `transactions`/, /ne descend jamais/, /non lancé — niveau <n>/, /`prd\.md` et `ux\.md`/],
+    'skills/chantier/SKILL.md': [/niveau : <0-3>/, /`\/chantier niveau <0-3> <besoin>`/],
+    'skills/cadrer/SKILL.md': [/\*\*Niveau\*\*/, /`FR-1`/, /`NFR-n`/, /MoSCoW/, /vide, chargement, erreur, droit refusé/, /Mermaid/, /sans question/],
+    'skills/concevoir/SKILL.md': [/niveau 0 → une seule approche/, /\*\*Architecture\*\* \(niveau 3\)/, /non lancé — niveau 0/, /`prd\.md`, `ux\.md`/],
+    'skills/decouper/SKILL.md': [/FR-n, NFR-n/, /Niveau 0 : \*\*une\*\* story/, /le niveau monte/],
+    'skills/auditer/SKILL.md': [/\*\*Selon le niveau\*\*/, /à tout niveau/],
+    'agents/verificateur.md': [/\*\*Niveau\*\*/, /`prd\.md` présent/],
+  };
+  for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
+  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.1.0');
+});
+
 // Lot P0 : point d'extension (capacités supplémentaires, liste vide), détection, analyse réutilisée, orchestration sobre
 test('Chantier (P0) : capacités supplémentaires, environnement détecté, orchestration sobre et mesurée', () => {
   const P = path.join(__dirname, '..', 'plugin', 'chantier');

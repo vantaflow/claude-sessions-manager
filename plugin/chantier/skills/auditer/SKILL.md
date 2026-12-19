@@ -33,6 +33,8 @@ Chaque agent est lancé **à neuf**, avec **seulement** les chemins utiles : le 
 | `simplificateur` | `rapports/simplificateur.md` |
 | `architecture` | `rapports/architecture.md` |
 
+**Selon le niveau** (skill `methode`) : niveau 0 → `adversarial`, `mistral`, `mutation` limitée aux fichiers touchés ; niveau 1 → tout sauf `architecture` si aucun module n'est créé ; niveaux 2 et 3 → tout. `securite` et `transactions` suivent leur déclencheur **à tout niveau**. Agent écarté : « non lancé — niveau <n> » au journal.
+
 S'ajoutent au tableau les capacités supplémentaires (skill `methode`) de phase `chantier` dont le déclencheur s'applique : rapport `rapports/<id>.md`, préfixe des constats = `id` ; liste vide → rien.
 
 Un agent indisponible (Vibe absent, aucun outil de mutation) : le noter dans son rapport et au journal, **sans bloquer** ; jamais remplacer son rapport par un résumé.

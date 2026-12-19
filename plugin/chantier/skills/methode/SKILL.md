@@ -9,6 +9,19 @@ Chantier réunit les **rôles et documents de BMAD** (epics, stories, critères 
 
 `/chantier:cadrer` → `/chantier:concevoir` → `/chantier:decouper` → `/chantier:realiser` (**une story à la fois** : plan → développement → barrière → audits de story sensible) → `/chantier:auditer` → `/chantier:corriger` → `/chantier:verifier` → `/chantier:livrer`. `/chantier` démarre ou reprend.
 
+## Niveau du chantier — la profondeur suit la taille
+
+Choisi par cadrer d'après des faits (fichiers et contrats touchés, epics, écrans, utilisateurs), écrit dans `brief.md` et dans l'en-tête du journal (`niveau : <n>`) ; l'utilisateur peut l'imposer (`/chantier niveau <n> <besoin>`).
+
+| Niveau | Quand | Ce qui change |
+|---|---|---|
+| 0 — correctif | défaut ou réglage, au plus 3 fichiers, aucun contrat ni écran nouveau | `conception.md` réduite (une approche, barrière, retour arrière), second avis seulement si sensible ; 1 story ; audits : `adversarial` + `mistral`, `mutation` sur le code touché |
+| 1 — évolution | 1 epic, au plus 5 stories, aucun écran ni contrat public nouveau | conception à 2 approches ; `architecture` seulement si un module est créé |
+| 2 — fonctionnalité | plusieurs epics, ou nouveau contrat, écran ou migration | la méthode complète |
+| 3 — produit | mode création, nouveaux utilisateurs ou parcours, plusieurs écrans | méthode complète **plus** `prd.md` et `ux.md` (si interface) au cadrage, section Architecture dans la conception, stories tracées vers `FR-n` / `NFR-n` |
+
+Règles : à **tout** niveau, une story ou un chantier sensible garde `securite` et `transactions`, et la vérification finale indépendante reste obligatoire ; le niveau **monte** quand une découverte l'exige (retour à cadrer, ligne « repris »), il ne descend jamais en cours de route ; dans le doute, le niveau supérieur. Un agent écarté par le niveau est noté « non lancé — niveau <n> » au journal.
+
 ## Deux niveaux de contrôle
 
 | Après **chaque story** (obligatoire, bloquant) | À l'échelle du **chantier** (obligatoire, avant livraison) |
@@ -21,7 +34,7 @@ Dans `docs/chantiers/<slug>/` du dépôt — ou **hors du dépôt** (`~/.csm-cha
 
 | Fichier | Écrit par |
 |---|---|
-| `brief.md`, `etat-des-lieux.md` | cadrer |
+| `brief.md`, `etat-des-lieux.md` ; au niveau 3 `prd.md` et `ux.md` | cadrer |
 | `conception.md` (Débat, Barrière, Migration et retour arrière) | concevoir |
 | `stories/S-nn.md` | découper |
 | `stories/S-nn.plan.md` | réaliser (plan rendu par le `planificateur`) |

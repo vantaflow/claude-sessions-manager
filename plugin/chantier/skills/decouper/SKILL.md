@@ -16,7 +16,7 @@ Rôle : scrum master (BMAD). Aucune estimation (ni points, ni durée).
 
 - Epic : <n — nom>
 - Dépend de : S-xx… (ou —)
-- Couvre : critères du brief, décisions D-n
+- Couvre : critères du brief, décisions D-n (niveau 3 : FR-n, NFR-n)
 - Sensible : non | sécurité | transactions | sécurité, transactions
 - Test : comment chaque critère sera prouvé
 
@@ -27,7 +27,8 @@ Rôle : scrum master (BMAD). Aucune estimation (ni points, ni durée).
 
 Règles :
 - **Epic 0** = socle : tests de caractérisation de l'état des lieux, structure, réglages, CI, sécurité. En **mode création**, `S-01` crée le squelette, le lint, l'outil de test avec un premier test, la CI, le README et le `.gitignore`, avant toute fonctionnalité.
-- Epics 1..n = fonctionnalités ; 2 à 6 stories par epic (une dérogation se note).
+- Epics 1..n = fonctionnalités ; 2 à 6 stories par epic (une dérogation se note). Niveau 0 : **une** story, sans epic 0 sauf tests de caractérisation ; niveau 1 : un epic, au plus 5 stories ; dépasser → le niveau monte (retour à cadrer).
+- Niveau 3 : chaque `FR-n` « doit » et chaque `NFR-n` couverts par au moins une story ; une story avec interface cite les écrans et états de `ux.md` dans ses critères.
 - **2 à 5 critères** par story, chacun testable (cas limites : vide, erreur, droit refusé, doublon).
 - Une story trop grosse pour un seul plan clair se découpe.
 - **Sensible** : sécurité (authentification, droits, entrées externes, secrets, données personnelles) ; transactions (montants, paiements, facturation, soldes, remboursements, mouvements financiers).

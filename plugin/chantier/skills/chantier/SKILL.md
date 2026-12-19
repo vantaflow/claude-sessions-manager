@@ -7,7 +7,7 @@ description: "Démarre ou reprend un chantier avec la méthode Chantier de CSM (
 
 Lire d'abord le skill `methode` (règles communes), puis :
 
-## Démarrer (`/chantier <besoin>`)
+## Démarrer (`/chantier <besoin>` ou `/chantier niveau <0-3> <besoin>`)
 
 1. Choisir un **slug** à partir du besoin (minuscules, chiffres, tirets ; ajouter `-2`, `-3`… s'il existe déjà).
 2. Dossier : `docs/chantiers/<slug>/` dans le dépôt ; **hors du dépôt** (`~/.csm-chantiers/<nom du dépôt>/<slug>/`) si l'utilisateur l'a demandé ou si sa mémoire le dit (dépôt public ou sensible). Sans dépôt git, ou dépôt vide : `docs/chantiers/<slug>/` du dossier courant, et cadrer passe en mode création.
@@ -17,6 +17,7 @@ Lire d'abord le skill `methode` (règles communes), puis :
 
    format: 2
    lancé par : utilisateur   (ou « Claude » si le chantier n'a pas été demandé par l'utilisateur)
+   niveau : <0-3>   (rempli par cadrer ; « imposé » si donné par l'utilisateur)
 
    | date | étape | état | fait / décidé | preuve |
    |---|---|---|---|---|
