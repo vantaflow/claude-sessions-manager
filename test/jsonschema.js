@@ -13,33 +13,47 @@ function resolve(root, ref) {
 function checkKeywords(s) {
   for (const k of Object.keys(s)) if (!KEYWORDS.has(k) && !ANNOTATIONS.has(k)) throw new Error(`mot-clé non pris en charge : ${k}`);
 }
-const typeOk = (t, v) => (t === 'object' ? v !== null && typeof v === 'object' && !Array.isArray(v)
-  : t === 'array' ? Array.isArray(v) : t === 'integer' ? Number.isInteger(v) : t === 'null' ? v === null
-    : t === 'number' ? typeof v === 'number' && Number.isFinite(v) : typeof v === t);
+const TYPE_TESTS = {
+  object: v => v !== null && typeof v === 'object' && !Array.isArray(v),
+  array: v => Array.isArray(v),
+  integer: v => Number.isInteger(v),
+  null: v => v === null,
+  number: v => typeof v === 'number' && Number.isFinite(v),
+};
+const typeOk = (t, v) => (TYPE_TESTS[t] ? TYPE_TESTS[t](v) : typeof v === t);
 
 // erreurs [{ path, keyword, message }] ; tableau vide = conforme
 function validate(root, data) {
   const errors = [];
+  const add = (path, keyword, message) => errors.push({ path, keyword, message });
   const walk = (s, v, at) => {
     if (s === true) return;
-    if (s === false) { errors.push({ path: at, keyword: 'false', message: 'interdit' }); return; }
+    if (s === false) { add(at, 'false', 'interdit'); return; }
     checkKeywords(s);
     if (s.$ref) { walk(resolve(root, s.$ref), v, at); return; }
-    if (s.type !== undefined) {
-      const types = [].concat(s.type);
-      if (!types.some(t => typeOk(t, v))) { errors.push({ path: at, keyword: 'type', message: `attendu ${types.join('|')}` }); return; }
-    }
-    if ('const' in s && v !== s.const) errors.push({ path: at, keyword: 'const', message: `attendu ${JSON.stringify(s.const)}` });
-    if (s.enum && !s.enum.includes(v)) errors.push({ path: at, keyword: 'enum', message: `hors liste` });
-    if (s.pattern && typeof v === 'string' && !new RegExp(s.pattern, 'u').test(v)) errors.push({ path: at, keyword: 'pattern', message: `ne suit pas ${s.pattern}` });
+    if (!checkType(s, v, at)) return;
+    checkValue(s, v, at);
     if (Array.isArray(v) && s.items) v.forEach((x, i) => walk(s.items, x, `${at}/${i}`));
-    if (v && typeof v === 'object' && !Array.isArray(v)) {
-      for (const r of s.required || []) if (!(r in v)) errors.push({ path: `${at}/${r}`, keyword: 'required', message: 'manquant' });
-      for (const [k, x] of Object.entries(v)) {
-        if (s.properties && k in s.properties) walk(s.properties[k], x, `${at}/${k}`);
-        else if (s.additionalProperties === false) errors.push({ path: `${at}/${k}`, keyword: 'additionalProperties', message: 'propriété inconnue' });
-        else if (s.additionalProperties && typeof s.additionalProperties === 'object') walk(s.additionalProperties, x, `${at}/${k}`);
-      }
+    if (TYPE_TESTS.object(v)) checkObject(s, v, at);
+  };
+  const checkType = (s, v, at) => {
+    if (s.type === undefined) return true;
+    const types = [s.type].flat();
+    if (types.some(t => typeOk(t, v))) return true;
+    add(at, 'type', `attendu ${types.join('|')}`);
+    return false;
+  };
+  const checkValue = (s, v, at) => {
+    if ('const' in s && v !== s.const) add(at, 'const', `attendu ${JSON.stringify(s.const)}`);
+    if (s.enum && !s.enum.includes(v)) add(at, 'enum', 'hors liste');
+    if (s.pattern && typeof v === 'string' && !new RegExp(s.pattern, 'u').test(v)) add(at, 'pattern', `ne suit pas ${s.pattern}`);
+  };
+  const checkObject = (s, v, at) => {
+    for (const r of s.required || []) if (!(r in v)) add(`${at}/${r}`, 'required', 'manquant');
+    for (const [k, x] of Object.entries(v)) {
+      if (s.properties && k in s.properties) walk(s.properties[k], x, `${at}/${k}`);
+      else if (s.additionalProperties === false) add(`${at}/${k}`, 'additionalProperties', 'propriété inconnue');
+      else if (s.additionalProperties && typeof s.additionalProperties === 'object') walk(s.additionalProperties, x, `${at}/${k}`);
     }
   };
   walk(root, data, '');
