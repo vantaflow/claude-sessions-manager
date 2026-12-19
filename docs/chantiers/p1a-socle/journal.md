@@ -21,3 +21,4 @@ niveau : 2
 | 2026-12-19 22:10 | verifier | repris | CI lancée (4 passages) : défaut réel trouvé et corrigé (minuteur du budget sous Node 22) + tests adaptés à Windows ; 4e passage tout vert | preuves/S-05/ci.md |
 | 2026-12-19 22:12 | verifier | fait | relance ciblée : VÉRIFICATION : CONFORME ; écarts basses VER-8..13 corrigés (D-3, registre, mutation.md, journal) | rapports/verificateur-final.md, rapport-final.md, CI run 50545091280 |
 | 2026-12-19 22:12 | livrer | en cours | fusion dans main, tag v3.125.0, branche temporaire supprimée | — |
+| 2026-12-19 22:33 | livrer | fait | 3.125.0 publiée et Latest (tag v3.125.0, 811a712) ; 1er build : test serveur Windows en échec non lié (ECONNRESET pendant un test de worktree) → job relancé, vert ; branche feat/p1a-socle supprimée (3 branches) | gh release list : v3.125.0 Latest 2026-12-19T22:33:27Z |
