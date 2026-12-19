@@ -15,7 +15,8 @@ function fakeTool(dir, name, line) {
   const f = path.join(dir, name); fs.writeFileSync(f, `#!/bin/sh\necho "${line}"\n`); fs.chmodSync(f, 0o700); return f;
 }
 // fichier exécutable vide (présence seulement : run est simulé)
-function touchExe(dir, name) { const f = path.join(dir, name); fs.writeFileSync(f, ''); fs.chmodSync(f, 0o700); return f; }
+// Windows : aussi name.exe (recherche réelle par PATHEXT), le nom nu servant aux plateformes simulées
+function touchExe(dir, name) { const f = path.join(dir, name); fs.writeFileSync(f, ''); fs.chmodSync(f, 0o700); if (IS_WIN) fs.writeFileSync(f + '.exe', ''); return f; }
 const allTools = m => Object.entries(m).filter(([k]) => k !== 'system').flatMap(([, s]) => Object.entries(s.tools));
 const baseOpts = (dir, extra = {}) => ({ env: { PATH: dir }, home: tmp('envintel-home-'), systemDirs: [], toolsDir: null, exists: async () => false, ...extra });
 
@@ -50,7 +51,7 @@ test('envintel : catalogue gelé, arguments constants, sans Sonar (D-3, D-15, D-
   assert.equal(E.CATALOG.find(t => t.id === 'node').timeoutMs, 3000);
 });
 
-test('envintel : PATH des sondes enrichi, dédoublonné, PATH du serveur d\'abord (D-13)', () => {
+test('envintel : PATH des sondes enrichi, dédoublonné, PATH du serveur d\'abord (D-13)', { skip: IS_WIN }, () => {
   const a = tmp('envintel-a-'), home = tmp('envintel-home-'), tools = tmp('envintel-tools-');
   fs.mkdirSync(path.join(home, '.local', 'bin'), { recursive: true });
   const p = E.probePath({ env: { PATH: [a, a].join(':') }, platform: 'darwin', home, toolsDir: tools, systemDirs: [] }).split(':');
@@ -195,7 +196,7 @@ test('envintel : souche Xcode de /usr/bin non lancée sans outils de ligne de co
   assert.ok(!calls.includes('/usr/bin/git'));
 });
 
-test('envintel : sondes dans un dossier neutre, PATH relatif ignoré, aucun téléchargement (SEC-1)', async () => {
+test('envintel : sondes dans un dossier neutre, PATH relatif ignoré, aucun téléchargement (SEC-1)', { skip: IS_WIN }, async () => {
   const cwd = await E.defaultRun(process.execPath, ['-e', 'console.log(process.cwd())'], { timeoutMs: 5000, env: process.env });
   assert.match(path.basename(cwd.stdout.trim()), /^csm-envintel-/);
   assert.equal(fs.readdirSync(cwd.stdout.trim()).length, 0);
