@@ -736,7 +736,7 @@ test('Environnement : budget dépassé — aucune recherche pour les sondes en a
   const dirs = Array.from({ length: 20 }, () => tmp('envintel-pd-'));
   const st = t.mock.method(fs.promises, 'stat');
   await E.createEnvIntel(baseOpts(dir, { platform: SIM, env: { PATH: dirs.join(path.delimiter) }, run: hang, budgetMs: 0 })).machine();
-  assert.ok(st.mock.callCount() < 500, String(st.mock.callCount())); // 8 sondes lancées + navigateurs Linux ; sans l'arrêt en tête de sonde : ~38 sondes × 20 dossiers + navigateurs (≈ 940)
+  assert.ok(st.mock.callCount() < (IS_WIN ? 1500 : 500), String(st.mock.callCount())); // Windows : 3 extensions essayées par dossier // 8 sondes lancées + navigateurs Linux ; sans l'arrêt en tête de sonde : ~38 sondes × 20 dossiers + navigateurs (≈ 940)
   st.mock.restore();
   const ei = E.createEnvIntel(baseOpts(dir, { detectTests: () => { const e = Date.now() + 30; while (Date.now() < e) { /* lent */ } return null; } }));
   const all = await Promise.all(Array.from({ length: 12 }, (_, i) => { const d = path.join(dir, 'q' + i); fs.mkdirSync(d); return ei.project(d); }));
