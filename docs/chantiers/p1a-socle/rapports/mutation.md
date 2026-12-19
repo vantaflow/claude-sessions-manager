@@ -28,3 +28,16 @@ Survivants révélateurs :
 - MUT-13 · basse · envintel.js:452-455, 409 — budget de hachage et mise en commun des détections simultanées non testés.
 
 Rapports bruts (HTML, JSON, 17 Mo, hors du dépôt public) : CSM Partage/chantier-refonte/p1a-mutation/ ; résumé par statut et journaux (chemins personnels retirés) : preuves/mutation/.
+
+## Deuxième passage (commit f0f79d4, après le 1er cycle de corrections)
+StrykerJS 9.6.1, 1825 mutants, 47 min 30 s ; couverture : engineering.js 100 %, tests.js 46-67 entières, envintel.js tout sauf la ligne 400 (Windows cmd.exe).
+
+| fichier | couverts | tués (délais) | survivants | non couverts | équivalents | score |
+|---|---|---|---|---|---|---|
+| lib/envintel.js | 1610 | 1089 (15) | 491 | 8 | 30 | 68,6 % |
+| lib/engineering.js | 172 | 119 (0) | 42 | 0 | 11 | 73,9 % |
+| lib/tests.js (detect, readSmall) | 35 | 25 (2) | 4 | 0 | 6 | 86,2 % |
+
+Score global : 69,4 % (1233 / 1778), seuil 70 % — NON ATTEINT (brut Stryker 67,56 %). 47 équivalents justifiés un par un par l'agent (catch rendant undefined, valeurs par défaut jamais utilisées, optionnels sur objets toujours présents, chaînes sans chiffre pour parseVersion, clé interne d'empreinte, etc.).
+Survivants révélateurs : MUT2-1 (haute) route : dossier refusé → 400 sans rapport ; MUT2-2 (haute) zonesOf et zones des sessions ; MUT2-3 (haute) expect sur le vrai envintel ; MUT2-4 compteur de la file ; MUT2-5 fermeture du descripteur ; MUT2-6 ENOENT / délai d'une sonde ; MUT2-7 limitationsOf ; MUT2-8 assemblage de report ; MUT2-9 entrées vides du PATH ; MUT2-10 refus du dossier neutre ; MUT2-11 defaultRun ; MUT2-12 bornes du refresh ; MUT2-13 zone UNC ; MUT2-14 casse Windows ; MUT2-15 bornes de la route ; MUT2-16 courses et bornes coûteuses ; MUT2-17 catalogue et textes.
+Rapports bruts : CSM Partage/chantier-refonte/p1a-mutation/passe2/ ; journal (chemins retirés) : preuves/mutation/run-passe2.log.
