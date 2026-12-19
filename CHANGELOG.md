@@ -9,7 +9,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Contrat publié : `docs/schemas/environment.schema.json` (JSON Schema 2020-12, `api.engineering` 1) et `environment.d.ts`.
 - Méthode Chantier : Cadrer et Méthode lisent d'abord l'environnement détecté, puis se rabattent sur les commandes de détection.
 ### Corrigé
-- Panneau Tests : la reconnaissance de la commande de test ne suit plus les liens symboliques et ne lit que des fichiers ordinaires d'au plus 1 Mo (un dépôt contenant `package.json` → `/dev/zero` bloquait le serveur).
+- Panneau Tests : la reconnaissance de la commande de test ne lit que des fichiers ordinaires d'au plus 1 Mo, contrôlés sur le fichier ouvert et sans attendre sur un tube (un dépôt contenant `package.json` → `/dev/zero` bloquait le serveur) ; les liens vers un fichier ordinaire restent suivis.
 
 ## [3.124.1] — 2026-12-20
 ### Corrigé
