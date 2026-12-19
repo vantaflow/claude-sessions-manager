@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.125.0] — 2026-12-20
+### Ajouté
+- Environnement de développement détecté (méthode Chantier, lot P1a) : présence et version des runtimes, gestionnaires de paquets, outils de build, de qualité et de mutation, navigateurs, bases locales et conteneurs de la machine et du projet, commande de test, et recommandations (mutation, tests de bout en bout, base de test, agents en parallèle) dans l'ordre installé → proposé avec accord → limitation. Rien n'est installé ; Docker est signalé, jamais choisi par défaut ; aucun chemin, contenu de fichier ni secret n'est rendu. Sondes en parallèle avec délais, hors du dossier du projet ; cache local non synchronisé.
+- Outil `environnement` du serveur MCP csm-memoire et route locale `GET /api/engineering/environment` (dossier limité au dossier personnel et à ceux des sessions ouvertes, comparé sur le chemin réel).
+- Contrat publié : `docs/schemas/environment.schema.json` (JSON Schema 2020-12, `api.engineering` 1) et `environment.d.ts`.
+- Méthode Chantier : Cadrer et Méthode lisent d'abord l'environnement détecté, puis se rabattent sur les commandes de détection.
+### Corrigé
+- Panneau Tests : la reconnaissance de la commande de test ne suit plus les liens symboliques et ne lit que des fichiers ordinaires d'au plus 1 Mo (un dépôt contenant `package.json` → `/dev/zero` bloquait le serveur).
+
 ## [3.124.1] — 2026-12-20
 ### Corrigé
 - Méthode Chantier : au niveau 3, le second avis de Mistral sur la conception reçoit aussi `prd.md` et `ux.md` (il signalait à tort des exigences introuvables).

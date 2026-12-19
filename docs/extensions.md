@@ -127,3 +127,13 @@ Une extension dont les outils ont besoin d'un jeton (API, dépôt privé…) le 
 - **Déjà configuré** si `env` (ou un `alsoEnv`) est défini, ou si le trousseau contient `keychain` (ou un `alsoKeychain`).
 - **Ne plus demander** masque la demande ; l'extension désactivée, plus rien n'est demandé.
 - `url` : https seulement. Au plus 10 secrets par extension.
+
+## Contrat de l'environnement (api.engineering)
+
+Une extension ou un outil qui veut savoir ce qui est installé lit le rapport d'environnement au lieu de lancer ses propres commandes : outil MCP `environnement` dans une session, ou `GET /api/engineering/environment?cwd=&sections=&refresh=1` sur le serveur local.
+
+- **Contrat** : [`schemas/environment.schema.json`](schemas/environment.schema.json) (JSON Schema 2020-12) et [`schemas/environment.d.ts`](schemas/environment.d.ts). Racine : `api.engineering` (1), `generatedAt`, `machine`, `project` (si un dossier est donné), `recommendations`, `limitations`.
+- **Outil** : `{ present, version?, status }`, `status` parmi `ok`, `absent`, `timeout`, `error`. Recommandation : `installed`, `propose` (commande à faire accepter, taille indiquée) ou `limitation`.
+- **Sections** : `system` (toujours), `runtimes`, `packages`, `build`, `quality`, `mutation`, `browsers`, `databases`, `containers`, `project` ; un nom inconnu est ignoré.
+- **Garanties** : aucun chemin, aucun contenu de fichier, aucun secret ; rien n'est installé ; Docker signalé, jamais recommandé par défaut.
+- **Version** : un `api.engineering` plus grand que celui que tu connais reste lisible pour ses champs connus ; note-le.
