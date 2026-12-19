@@ -17,6 +17,8 @@ Lire `brief.md`, `conception.md`, `stories/*.md` et contrôler :
 6. **Niveau** (`brief.md`) cohérent avec les faits (fichiers, epics, écrans, contrats) et avec le nombre de stories ; niveau trop bas = écart de fond.
 7. Niveau 3 : `prd.md` présent ; chaque `FR-n` « doit » et chaque `NFR-n` couverts par une story ; `ux.md` présent si interface, et ses états (vide, chargement, erreur, droit refusé) repris dans les critères.
 
+**Relance ciblée** (on te donne ton rapport précédent et les sections modifiées) : pour chaque correction de fond demandée, dire « faite » ou « non faite » avec la preuve ; contrôler les sections modifiées ; ne rien rouvrir d'autre, sauf une exigence « doit » ou un critère de réussite qui n'a aucune story.
+
 Séparer les écarts de **forme** (numérotation, mot manquant : à corriger, ne font pas échouer la porte) des écarts **de fond**. Terminer par **« PORTE : PASSÉE »** ou **« PORTE : ÉCHOUÉE »** suivi des seules corrections de fond nécessaires.
 
 ## Vérification finale indépendante

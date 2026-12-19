@@ -39,7 +39,9 @@ Règles :
 
 Lancer l'agent `verificateur` (porte du découpage) sur `brief.md`, `conception.md` et `stories/`. Il rend « PORTE : PASSÉE » ou « PORTE : ÉCHOUÉE ».
 - Écarts de forme : corrigés tout de suite, ne comptent pas.
-- Corrections de fond : les appliquer, relancer. **Deux échecs de fond** de suite → « suspendu » et compte rendu.
+- Rapport de chaque passage enregistré tel quel : `rapports/verificateur-decoupage-<n>.md`.
+- Corrections de fond : les appliquer, puis **relance ciblée** : le `verificateur` reçoit, en plus des documents, son propre rapport précédent et la liste des sections modifiées ; il contrôle que chaque correction demandée est faite et que les sections modifiées sont correctes, sans rouvrir le reste (seule exception : une exigence « doit » ou un critère de réussite sans aucune story, écart de fond toujours signalé).
+- **Deux échecs de fond** de suite sur **le même écart** (non corrigé, ou correction qui en crée un) → « suspendu » et compte rendu ; un écart nouveau trouvé en relance ciblée ne compte pas comme un échec répété.
 
 ## Fin
 
