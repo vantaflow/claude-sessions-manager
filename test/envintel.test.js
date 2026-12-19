@@ -8,6 +8,19 @@ const path = require('node:path');
 const E = require('../lib/envintel');
 
 const IS_WIN = process.platform === 'win32';
+// plateforme simulée avec de vrais dossiers : Linux, ou Windows sous Windows (chemins C:\… incompatibles avec « : »)
+const SIM = IS_WIN ? 'win32' : 'linux';
+const binName = f => path.parse(f).name; // nom sans .exe / .cmd
+// dossier temporaire HORS du dossier personnel (sous Windows, %TEMP% est dans le profil) ; null si introuvable
+function outsideHome(name) {
+  const home = fs.realpathSync.native(os.homedir()).toLowerCase();
+  const base = [os.tmpdir(), process.env.RUNNER_TEMP, path.join(__dirname, '..')].filter(Boolean).map(b => fs.realpathSync.native(b))
+    .find(b => { const rel = path.relative(home, b.toLowerCase()); return rel.startsWith('..') || path.isAbsolute(rel); });
+  if (!base) return null;
+  const d = fs.realpathSync.native(fs.mkdtempSync(path.join(base, name)));
+  test.after?.(() => fs.rmSync(d, { recursive: true, force: true }));
+  return d;
+}
 const tmp = name => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), name)));
 // faux exécutable qui affiche une ligne (vrai système)
 function fakeTool(dir, name, line) {
@@ -104,7 +117,7 @@ test('envintel : absent, délai, erreur, exception, budget dépassé → jamais 
   for (const b of ['node', 'git', 'make', 'java', 'npm']) touchExe(dir, b);
   const seen = {};
   const run = async (file, args, o) => {
-    const b = path.basename(file); seen[b] = o.timeoutMs;
+    const b = binName(file); seen[b] = o.timeoutMs;
     if (b === 'git') return { timedOut: true };
     if (b === 'make') return { code: 1, stdout: 'v9.9.9' };
     if (b === 'npm') throw new Error('boum');
@@ -204,7 +217,7 @@ test('envintel : sondes dans un dossier neutre, PATH relatif ignoré, aucun tél
   const dir = tmp('envintel-env-');
   touchExe(dir, 'go');
   let seen = null;
-  await E.createEnvIntel(baseOpts(dir, { run: async (f, a, o) => { if (path.basename(f) === 'go') seen = o.env; return { code: 0, stdout: 'go1.22.0' }; } })).machine();
+  await E.createEnvIntel(baseOpts(dir, { run: async (f, a, o) => { if (binName(f) === 'go') seen = o.env; return { code: 0, stdout: 'go1.22.0' }; } })).machine();
   assert.equal(seen.GOTOOLCHAIN, 'local');
   assert.equal(seen.COREPACK_ENABLE_NETWORK, '0');
 });
@@ -307,7 +320,7 @@ test('envintel : cache machine — PATH changé, 1 h, disque, date future, résu
   let probes = 0, clock = 1e12;
   const run = async () => { probes++; return { code: 0, stdout: 'v1.0.0' }; };
   const env = { PATH: dir };
-  const mk = () => E.createEnvIntel(baseOpts(dir, { DATA, env, run, platform: 'linux', now: () => clock }));
+  const mk = () => E.createEnvIntel(baseOpts(dir, { DATA, env, run, platform: SIM, now: () => clock }));
   const ei = mk();
   await ei.machine(); const n1 = probes; assert.ok(n1 > 0);
   await ei.machine(); assert.equal(probes, n1);
@@ -691,14 +704,14 @@ test('Environnement : souche java de macOS non lancée sans JDK, version java lu
   const noJdk = await E.createEnvIntel({ env: { PATH: '/usr/bin' }, home: tmp('envintel-home-'), systemDirs: [], platform: 'darwin', run, exists: async () => false }).machine();
   if (fs.existsSync('/usr/bin/java')) { assert.deepEqual(noJdk.runtimes.tools.java, { present: false, status: 'absent' }); assert.ok(!calls.includes('/usr/bin/java')); }
   const dir = tmp('envintel-java-'); touchExe(dir, 'java');
-  const m = await E.createEnvIntel(baseOpts(dir, { run, platform: 'linux' })).machine();
+  const m = await E.createEnvIntel(baseOpts(dir, { run, platform: SIM })).machine();
   assert.equal(m.runtimes.tools.java.version, '21.0.2');
 });
 
 test('Environnement : arguments de version du catalogue, ancrage des motifs (MUT-12)', async () => {
   const dir = tmp('envintel-args-'); for (const b of ['java', 'go', 'php', 'nuget', 'sqlcmd', 'mvn']) touchExe(dir, b);
   const seen = {};
-  await E.createEnvIntel(baseOpts(dir, { platform: 'linux', run: async (f, a) => { seen[path.basename(f)] = a.join(' '); return { code: 0, stdout: 'v1.0' }; } })).machine();
+  await E.createEnvIntel(baseOpts(dir, { platform: SIM, run: async (f, a) => { seen[binName(f)] = a.join(' '); return { code: 0, stdout: 'v1.0' }; } })).machine();
   assert.deepEqual(seen, { java: '-version', go: 'version', php: '-v', nuget: 'help', sqlcmd: '-?', mvn: '-v' });
   const p = await E.createEnvIntel(baseOpts(dir)).project(projectDir({ 'compose.yaml.bak': '', 'xcompose.yml': '', 'compose.yml': '' }));
   assert.deepEqual(p.files.map(f => f.name), ['compose.yml']);
@@ -707,7 +720,7 @@ test('Environnement : arguments de version du catalogue, ancrage des motifs (MUT
 test('Environnement : bornes du refresh, clé machine jamais évincée, détections simultanées mises en commun (MUT-8, MUT-13)', async () => {
   const dir = tmp('envintel-rf-'); touchExe(dir, 'node');
   let probes = 0, clock = 1e12;
-  const ei = E.createEnvIntel(baseOpts(dir, { platform: 'linux', now: () => clock, run: async () => { probes++; await new Promise(r => setTimeout(r, 10)); return { code: 0, stdout: 'v1' }; } }));
+  const ei = E.createEnvIntel(baseOpts(dir, { platform: SIM, now: () => clock, run: async () => { probes++; await new Promise(r => setTimeout(r, 10)); return { code: 0, stdout: 'v1' }; } }));
   await Promise.all([ei.machine(), ei.machine()]);
   assert.equal(probes, 1);
   await ei.machine({ refresh: true }); assert.equal(probes, 2);
@@ -722,7 +735,7 @@ test('Environnement : budget dépassé — aucune recherche pour les sondes en a
   const hang = (f, a, o) => new Promise(res => o.signal.addEventListener('abort', () => res({ timedOut: true })));
   const dirs = Array.from({ length: 20 }, () => tmp('envintel-pd-'));
   const st = t.mock.method(fs.promises, 'stat');
-  await E.createEnvIntel(baseOpts(dir, { platform: 'linux', env: { PATH: dirs.join(':') }, run: hang, budgetMs: 0 })).machine();
+  await E.createEnvIntel(baseOpts(dir, { platform: SIM, env: { PATH: dirs.join(path.delimiter) }, run: hang, budgetMs: 0 })).machine();
   assert.ok(st.mock.callCount() < 500, String(st.mock.callCount())); // 8 sondes lancées + navigateurs Linux ; sans l'arrêt en tête de sonde : ~38 sondes × 20 dossiers + navigateurs (≈ 940)
   st.mock.restore();
   const ei = E.createEnvIntel(baseOpts(dir, { detectTests: () => { const e = Date.now() + 30; while (Date.now() < e) { /* lent */ } return null; } }));
@@ -732,7 +745,7 @@ test('Environnement : budget dépassé — aucune recherche pour les sondes en a
 
 test('Environnement : machine() rend une copie, jamais le cache (C-21)', async () => {
   const dir = tmp('envintel-cp-'); touchExe(dir, 'node');
-  const ei = E.createEnvIntel(baseOpts(dir, { platform: 'linux', run: async () => ({ code: 0, stdout: 'v1.0.0' }) }));
+  const ei = E.createEnvIntel(baseOpts(dir, { platform: SIM, run: async () => ({ code: 0, stdout: 'v1.0.0' }) }));
   const a = await ei.machine(); a.runtimes.tools.node.version = 'piégé';
   assert.equal((await ei.machine()).runtimes.tools.node.version, '1.0.0');
 });
@@ -757,7 +770,7 @@ test('Environnement : dossier neutre des sondes dans les données de CSM, réuti
 test('Environnement : outils de CSM pris dans le réglage courant (C-9)', async () => {
   const dir = tmp('envintel-td-'), tools = tmp('envintel-tools-'); touchExe(tools, 'oxlint');
   let on = true;
-  const ei = E.createEnvIntel(baseOpts(dir, { platform: 'linux', toolsDir: () => (on ? tools : null), run: async () => ({ code: 0, stdout: 'v1.2.0' }) }));
+  const ei = E.createEnvIntel(baseOpts(dir, { platform: SIM, toolsDir: () => (on ? tools : null), run: async () => ({ code: 0, stdout: 'v1.2.0' }) }));
   assert.equal((await ei.machine()).quality.tools.oxlint.present, true);
   on = false;
   assert.equal((await ei.machine()).quality.tools.oxlint.present, false); // clé de cache changée : redétection
@@ -824,7 +837,8 @@ test('Environnement : route — session partagée refusée, machine seule sans d
 // ---------------------------------------------------------------- survivants du 2e passage de mutation
 test('Environnement : route — dossier refusé sans rapport, zones des sessions ouvertes (MUT2-1, MUT2-2, MUT2-14, MUT2-15)', async () => {
   const engineering = require('../lib/engineering');
-  const out = tmp('envintel-zone-'), git = tmp('envintel-git-');
+  const out = outsideHome('envintel-zone-'), git = outsideHome('envintel-git-');
+  if (!out || !git) return; // aucun dossier temporaire hors du dossier personnel sur cette machine
   fs.mkdirSync(path.join(git, '.git')); fs.mkdirSync(path.join(git, 'sub'));
   const routes = [];
   const sessions = new Map([['S1', { id: 'S1', cwd: path.join(git, 'sub') }], ['S3', { id: 'S3' }]]);
@@ -883,7 +897,7 @@ test('Environnement : file d\'analyses — le compteur redescend, borne exacte (
 
 test('Environnement : ENOENT au lancement = absent, délai = timeout ; limitations des recommandations (MUT2-6, MUT2-7)', async () => {
   const dir = tmp('envintel-en-'); touchExe(dir, 'node'); touchExe(dir, 'go');
-  const m = await E.createEnvIntel(baseOpts(dir, { platform: 'linux', run: async f => (path.basename(f) === 'node' ? { spawnError: 'ENOENT' } : { timedOut: true }) })).machine();
+  const m = await E.createEnvIntel(baseOpts(dir, { platform: SIM, run: async f => (binName(f) === 'node' ? { spawnError: 'ENOENT' } : { timedOut: true }) })).machine();
   assert.deepEqual(m.runtimes.tools.node, { present: false, status: 'absent' });
   assert.deepEqual(m.runtimes.tools.go, { present: true, status: 'timeout' });
   assert.equal(m.runtimes.status, 'complete'); // délai propre à l'outil, pas le budget
@@ -897,7 +911,7 @@ test('Environnement : ENOENT au lancement = absent, délai = timeout ; limitatio
 test('Environnement : report — refresh transmis, pas d\'analyse de projet hors sections, machine en erreur (MUT2-8)', async () => {
   const dir = projectDir({ 'package.json': PKG }); touchExe(dir, 'node');
   let runs = 0, clock = 1e12, detects = 0;
-  const ei = E.createEnvIntel(baseOpts(dir, { platform: 'linux', now: () => clock, detectTests: () => { detects++; return null; }, run: async () => { runs++; return { code: 0, stdout: 'v1' }; } }));
+  const ei = E.createEnvIntel(baseOpts(dir, { platform: SIM, now: () => clock, detectTests: () => { detects++; return null; }, run: async () => { runs++; return { code: 0, stdout: 'v1' }; } }));
   await ei.report(dir); const r1 = runs;
   await ei.report(dir); assert.equal(runs, r1);
   await ei.report(dir, { refresh: true }); assert.ok(runs > r1);
@@ -905,7 +919,7 @@ test('Environnement : report — refresh transmis, pas d\'analyse de projet hors
   const part = await ei.report(dir, { sections: ['runtimes'] });
   assert.equal(detects, d0); assert.equal(part.project, undefined);
   await ei.report(null); assert.equal(detects, d0);
-  const broken = E.createEnvIntel(baseOpts(dir, { platform: 'linux', exists: () => { throw new Error('x'); }, env: { get PATH() { throw new Error('PATH illisible'); } } }));
+  const broken = E.createEnvIntel(baseOpts(dir, { platform: SIM, exists: () => { throw new Error('x'); }, env: { get PATH() { throw new Error('PATH illisible'); } } }));
   const r = await broken.report(null);
   assert.deepEqual(r.machine, { system: { status: 'error' } });
   assert.ok(r.limitations.some(l => l.area === 'machine'));
