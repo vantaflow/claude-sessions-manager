@@ -1,0 +1,5 @@
+✖ 3 problems (0 errors, 3 warnings)
+ℹ tests 386
+ℹ pass 384
+ℹ fail 0
+ℹ skipped 2
