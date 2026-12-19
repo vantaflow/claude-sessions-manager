@@ -1,0 +1,14 @@
+# Lot P1b — extensions Engineering (capacités déclarées, découverte, prérequis, intégration à Chantier) — journal
+
+format: 2
+lancé par : utilisateur
+niveau : 2
+
+| date | étape | état | fait / décidé | preuve |
+|---|---|---|---|---|
+| 2026-12-19 23:03 | cadrer | en cours | démarrage ; sources : plan d'adaptations § 3 P1 (4-7), arbitrages P1a (privés, hors dépôt) | — |
+| 2026-12-19 23:06 | cadrer | fait | brief (H-1..H-6, critères 1-7), état des lieux ; niveau 2 | brief.md, etat-des-lieux.md |
+| 2026-12-19 23:06 | concevoir | fait | approche A ; D-1..D-18 ; Mistral : 4 hautes acceptées (confidentialité des sorties, injection, format agent, keywords), 5 moyennes, 5 basses traitées | conception.md (Débat) |
+| 2026-12-19 23:06 | decouper | en cours | 5 stories (epics 0-4), 4 sensibles ; porte du vérificateur lancée | stories/ |
+| 2026-12-19 23:07 | decouper | fait | porte PASSÉE au 1er passage ; écarts de forme F-1..F-6 appliqués | stories/ |
+| 2026-12-19 23:15 | realiser S-01 | en cours | réalisée par l'agent developpeur (be03453) : lib/glob.js, cleanEngineering, branchements ; barrière verte (70 / 69 / 0 / 1 ; extensions 18 / 18) ; revue sécurité lancée | preuves/S-01/barriere.md |
