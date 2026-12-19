@@ -73,4 +73,26 @@ function checkSchema(root) {
   walk(root);
 }
 
-module.exports = { validate, checkSchema };
+// traduction TypeScript (.d.ts) : chaque objet du schéma qui a des propriétés obligatoires porte un title, et
+// l'interface de ce nom déclare chacune d'elles (non facultative) → { interface: corps } ; lève une exception sinon
+function checkDts(root, dts) {
+  const blocks = {};
+  for (const m of dts.matchAll(/export interface (\w+) \{([^}]*)\}/g)) blocks[m[1]] = m[2];
+  const objs = [];
+  const walk = s => {
+    if (!s || typeof s !== 'object') return;
+    if (s.required) objs.push(s);
+    for (const v of Object.values(s.properties || {})) walk(v);
+    for (const v of Object.values(s.$defs || {})) walk(v);
+    if (s.items) walk(s.items);
+  };
+  walk(root);
+  for (const s of objs) {
+    if (!s.title) throw new Error('objet obligatoire sans title : ' + JSON.stringify(s.required));
+    if (!blocks[s.title]) throw new Error('interface manquante : ' + s.title);
+    for (const r of s.required) if (!new RegExp(`^\\s*${r}\\s*:`, 'm').test(blocks[s.title])) throw new Error(`${s.title}.${r} non déclaré`);
+  }
+  return blocks;
+}
+
+module.exports = { validate, checkSchema, checkDts };
