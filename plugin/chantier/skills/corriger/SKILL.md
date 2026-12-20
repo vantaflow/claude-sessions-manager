@@ -23,7 +23,8 @@ Rôle : développeur. Ne jamais appliquer une suggestion d'agent sans l'avoir **
    - **accepté comme risque** : pourquoi on ne corrige pas maintenant et ce que cela implique ;
    - **non reproductible** : ce qui a été essayé ;
    - **déjà corrigé** : le commit.
-3. Aucun constat ne disparaît du registre ; aucun ne reste « à traiter » ou « accepté » à la fin.
+3. Constat d'une capacité confidentielle (skill `methode`) : justification, relances et rapports hors du dépôt, ici seulement l'`id` et le statut.
+4. Aucun constat ne disparaît du registre ; aucun ne reste « à traiter » ou « accepté » à la fin.
 
 Une correction qui change le périmètre ou une décision `D-n` → retour à cadrer ou concevoir.
 

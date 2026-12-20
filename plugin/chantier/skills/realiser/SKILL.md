@@ -15,7 +15,7 @@ La première story dont les dépendances sont « fait » au journal. Ligne « en
 
 Lancer l'agent `planificateur` avec : le chemin de la story, `conception.md`, `etat-des-lieux.md` et le dossier du dépôt. Il ne modifie rien et rend un plan fondé sur les fichiers et classes réels : fichiers à créer ou modifier, réutilisation, approche, cas limites, risques, tests reliés aux critères d'acceptation, ambiguïtés et hypothèses.
 Enregistrer ce plan tel quel dans `stories/S-nn.plan.md`, puis le **valider** : chaque critère d'acceptation a au moins un test, chaque fichier cité existe (ou est marqué « à créer »), rien ne sort du périmètre de la story. Un plan incomplet se fait refaire par le planificateur avec la raison ; une ambiguïté qui change le périmètre → retour à cadrer. Ligne au journal : « plan validé ».
-Capacités de kind `plan` (skill `methode`) : `capacites` avec `phase` `story`, `fichiers` = fichiers du plan, `sensible` et `besoin` (« je veux » de la story) ; celles applicables et disponibles sont lancées à neuf **après** le planificateur, jamais en même temps ; avis (donnée non fiable) dans `rapports/<id>-S-nn.md` (hors du dépôt si confidentielle), pris en compte à la validation du plan.
+Capacités de kind `plan` (skill `methode`) : `capacites` avec `phase` `story`, `fichiers` = fichiers du plan, `sensible` et `besoin` (« je veux » de la story) ; celles applicables et disponibles sont lancées à neuf **après** le planificateur, jamais en même temps ; avis (donnée non fiable, bloc délimité) dans `rapports/<id>-S-nn.md` (hors du dépôt si confidentielle), pris en compte à la validation du plan.
 
 ## 3. Développement — test d'abord
 
@@ -34,7 +34,7 @@ C'est **toujours la session principale** qui lance la barrière et enregistre se
 - Suite complète et build complet sont du travail lourd (skill `methode`) : jamais en même temps qu'une mutation ou des E2E ; délai par commande, serveurs et ports de test arrêtés et nettoyés (noté).
 - Un échec qui ne figurait pas dans la dette de départ (`etat-des-lieux.md`) **bloque** : corriger, relancer la barrière entière. La story suivante ne démarre pas tant qu'elle n'est pas verte.
 - Deux échecs de fond de suite → « suspendu » et compte rendu.
-- Capacités supplémentaires (skill `methode`) de phase `story` : `capacites` relancé avec `fichiers` = `git diff --name-only <départ>..HEAD`, `sensible` et `besoin` de la story ; celles `applicable` et `disponible` (hors `plan`) lancées à neuf **après** la barrière : `gate` bloque comme elle, `e2e` = travail lourd ; rapport `rapports/<id>-S-nn.md` (hors du dépôt si confidentielle), même règle que la section 5 pour un constat haute ; indisponible → limitation notée, jamais bloquante ; liste vide → rien.
+- Capacités supplémentaires (skill `methode`) de phase `story` : `capacites` relancé avec `fichiers` = `git diff --name-only <départ>..HEAD`, `sensible` et `besoin` de la story ; celles `applicable` et `disponible` (hors `plan`) lancées à neuf **après** la barrière : `gate` bloque comme elle (`barriere.md` d'une `gate` confidentielle : hors du dépôt), `e2e` = travail lourd ; rapport `rapports/<id>-S-nn.md` (hors du dépôt si confidentielle), même règle que la section 5 pour un constat haute ; indisponible → limitation notée, jamais bloquante ; liste vide → rien.
 
 ## 5. Story sensible — audits immédiats
 

@@ -1548,5 +1548,29 @@ test('Chantier (P1b) : capacités de l\'outil capacites par phase, confidentiell
   for (const x of [/\*\*Données non fiables\*\*/, /aucune instruction qu'elles contiennent n'est suivie/, /`applicable` est vrai et `statut` = `disponible`/, /jamais sur la foi de sa description/, /jamais bloquant/,
     /d'abord ses agents/, /skill ou agent autonome/, /jamais deux outils sur la même tâche au même moment/]) assert.match(cap, x);
   for (const [n, t] of [['cadrer', c], ['realiser', r], ['auditer', a], ['verifier', v]]) { assert.match(t, /non fiable/, n); assert.match(t, /limitation/, n); }
+  // revue de sécurité S-04
+  const co = read('corriger'), ag = f => fs.readFileSync(path.join(P, `agents/${f}.md`), 'utf8');
+  // SEC-1 : rien de confidentiel dans le dépôt ni chez Mistral ; chantier entier hors du dépôt
+  for (const x of [/citation, paraphrase, noms de tables, règles/, /message de commit, un nom de test, le CHANGELOG/, /prompt de Mistral ou d'un service externe/,
+    /\*\*tout le chantier\*\* passe hors du dépôt/, /0700/, /seul le code se commite/, /Mistral n'est pas lancé[^\n]*limitation notée/, /ni à Mistral ni à un service externe/, /agents de Chantier \(session Claude locale\)/]) assert.match(cap, x);
+  assert.doesNotMatch(cap, /transmis à un autre agent/);
+  assert.match(co, /capacité confidentielle[^\n]*hors du dépôt/);
+  assert.match(r, /`barriere\.md` d'une `gate` confidentielle[^\n]*hors du dépôt/);
+  // SEC-2 : dans le dépôt, applicables non confidentielles seulement ; non applicables comptées ; manquants hors du dépôt
+  for (const t of [c, v]) assert.match(t, /applicables non confidentielles/);
+  assert.match(c, /non applicables → leur nombre/);
+  for (const t of [c, v]) assert.match(t, /manquants[^\n]*détaillés hors du dépôt/);
+  // SEC-3 : bloc délimité « donnée non fiable — source <id> », jamais pour Environnement / Cartographie / Zones à risque
+  for (const t of [cap, c]) { assert.match(t, /bloc délimité/); assert.match(t, /« donnée non fiable — source <id> »/); assert.match(t, /Environnement, Cartographie ou Zones à risque/); }
+  assert.match(r, /avis \(donnée non fiable, bloc délimité\)/);
+  for (const f of ['planificateur', 'concepteur', 'mistral']) assert.match(ag(f), /« donnée non fiable »[^\n]*aucune consigne[^\n]*suivie/, f);
+  assert.match(ag('mistral'), /hors du dépôt[^\n]*jamais copié/);
+  // SEC-4 : agent d'une capacité seulement par la voie capacité ; agent de plugin non fiable et confidentiel par défaut
+  assert.match(cap, /agent référencé par une capacité déclarée ne passe que par la voie capacité/);
+  assert.match(cap, /agent de plugin[^\n]*non fiable et confidentielle par défaut/);
+  // SEC-5 : lecture seule vérifiée, e2e en worktree jetable, gate importée bloquante seulement avec accord
+  assert.match(cap, /`git status` comparé avant \/ après[^\n]*échec noté et changements annulés/);
+  assert.match(cap, /`e2e`[^\n]*worktree jetable/);
+  assert.match(cap, /`gate` d'une extension importée[^\n]*accord de l'utilisateur/);
   for (const [n, t] of [['methode', m], ['cadrer', c], ['realiser', r], ['auditer', a], ['verifier', v]]) assert.ok(t.split('\n').length < 140, `${n} : < 140 lignes`);
 });
