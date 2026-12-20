@@ -478,7 +478,7 @@ test('S-02 coffre : hasEnv vrai pour une variable appliquée ou le PAT du dossie
   await ctx.vault.ready;
   const dir = tmp('csm-cap-dir-');
   try {
-    assert.equal(ctx.vault.hasEnv('OUTIL_TOKEN'), true);
+    assert.equal(ctx.vault.hasEnv('OUTIL_TOKEN'), false, 'sans dossier : rien n’est donné (comme sessionSecrets, C-5)');
     assert.equal(ctx.vault.hasEnv('OUTIL_TOKEN', dir), true);
     assert.equal(ctx.vault.hasEnv('NON_APPLIQUEE', dir), false, 'cible non appliquée');
     assert.equal(ctx.vault.hasEnv('SANS_VALEUR', dir), false, 'valeur absente');
@@ -1405,4 +1405,31 @@ test('C-8 cache : plugins et agents relus au plus toutes les 10 s par dossier, a
     E.clearCapCache();
     for (const d of [dir, dir2]) fs.rmSync(d, { recursive: true, force: true });
   }
+}));
+
+// ---------------------------------------------------------------- C-5 : hasEnv = variables réellement données
+test('C-5 coffre : hasEnv égal aux variables que vaultEnv donne à une session du dossier (même règle, secretsFor)', isolated(async ({ data }) => {
+  const b = require('../lib/vault/backend').open(data, { fileOnly: true });
+  await b.put('aaaaaaaaaaaa', 'valeur-a');
+  await b.put('cccccccccccc', 'valeur-c');
+  await b.put('bbbbbbbbbbbb', 'valeur-b');
+  fs.writeFileSync(path.join(data, 'vault.json'), JSON.stringify({ items: [
+    { id: 'aaaaaaaaaaaa', name: 'A', kind: 'secret', targets: { env: 'OUTIL_TOKEN' }, applied: true, orgs: {} },
+    // appliquée sur la variable du PAT : le PAT du dossier passe avant elle
+    { id: 'cccccccccccc', name: 'C', kind: 'secret', targets: { env: 'AZURE_DEVOPS_PAT' }, applied: true, orgs: {} },
+    { id: 'bbbbbbbbbbbb', name: 'PAT', kind: 'azure-pat', targets: {}, applied: false, orgs: {} },
+  ], map: { orgs: {}, folders: {}, def: 'bbbbbbbbbbbb', updated: 1 } }));
+  const ctx = { route() { }, json() { }, readBody() { }, DATA: data, IS_MAC: false, IS_WIN: false, getSettings: () => ({}) };
+  require('../lib/vault')(ctx);
+  await ctx.vault.ready;
+  const dir = tmp('csm-cap-dir-');
+  try {
+    for (const cwd of [dir, undefined]) {
+      const given = Object.entries(ctx.vaultEnv({ id: 's', cwd })).filter(([, v]) => typeof v === 'string' && v).map(([k]) => k);
+      for (const n of ['OUTIL_TOKEN', 'AZURE_DEVOPS_PAT', 'AZURE_DEVOPS_EXT_PAT', 'INCONNUE'])
+        assert.equal(ctx.vault.hasEnv(n, cwd), given.includes(n), `${n} (${cwd ? 'dossier' : 'sans dossier'})`);
+    }
+    assert.equal(ctx.vault.hasEnv('AZURE_DEVOPS_EXT_PAT', dir), true, 'PAT du dossier');
+    assert.equal(ctx.vault.hasEnv('OUTIL_TOKEN'), false, 'sans dossier : rien n’est donné');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }));
