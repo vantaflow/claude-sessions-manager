@@ -10,7 +10,7 @@ Obligatoire avant la livraison, même si des audits de story ont déjà eu lieu.
 ## 1. Préparer
 
 - Plage du diff : du commit de départ du chantier (première ligne de réaliser au journal) à `HEAD`.
-- Liste des fichiers modifiés : `git diff --name-only <départ>..HEAD`.
+- Liste des fichiers modifiés : `git -c core.quotePath=false diff --name-only <départ>..HEAD` (noms non cités, relatifs au dépôt).
 - Ligne « en cours » au journal.
 
 ## 2. Lancer les audits — indépendants, par vagues
