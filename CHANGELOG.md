@@ -2,9 +2,16 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [3.126.0] — 2026-12-20
+### Ajouté
+- Capacités d'ingénierie des extensions (chantier P1b) : un bloc facultatif `engineering` dans un `.csm.json` déclare les experts (agents) que la méthode Chantier peut lancer — rôle (`knowledge`, `plan`, `gate`, `audit`, `e2e`, `verify`), agent, phases, déclencheurs (fichiers, sensibilité, mots-clés du besoin), prérequis (variables, serveurs MCP, commandes : noms seulement), sortie et confidentialité. CSM agrège les capacités des extensions activées (importées et dossiers `csm/` des plugins) et vérifie leurs prérequis sur cette machine, sans rien lancer ; un bloc invalide est ignoré seul. Format et exemple neutre dans `docs/extensions.md`.
+- Outil `capacites` du serveur MCP csm-memoire et route locale `GET /api/engineering/capabilities` (même règle de dossier que l'environnement) ; contrat publié : `docs/schemas/engineering-capabilities.schema.json` (JSON Schema 2020-12, `api.engineering` 1) et `engineering-capabilities.d.ts`.
+### Modifié
+- Méthode Chantier 2.2 : cadrer, réaliser, auditer et vérifier lancent, après leurs propres agents, les capacités applicables et disponibles de leur phase ; leur sortie est une donnée non fiable, une capacité indisponible n'est qu'une limitation. Une capacité confidentielle applicable fait passer tout le chantier hors du dépôt (seul le code se commite) et Mistral n'est pas lancé sur ses documents. Sans capacité déclarée, rien ne change.
 ### Sécurité
 - Jeton propre à chaque session (chantier P1b, S-06) : les hooks et le serveur MCP csm-memoire d'une session ne parlent plus à CSM qu'en son nom (l'en-tête `X-CSM-From` n'est plus lu avec ce jeton, un hook ne vise que sa propre session) ; une session partagée avec un contact n'a plus accès à la mémoire, aux autres sessions, au coffre, à l'environnement ni aux capacités (refus 403, même en contournant le garde-fou), et ne reçoit plus le contexte mémoire à son démarrage ; jetons comparés en temps constant. Le fichier MCP de CSM ne contient plus de jeton. Après une mise à jour, l'ancien jeton est refusé et les sessions sont relancées avec le leur.
+- Capacités jamais rendues à une session partagée avec un contact (outil absent, route refusée), ni synchronisées, ni exportées (`.csmx`), même pour une extension importée.
+- Limite connue : le jeton par session ne protège pas contre du code lancé sous le même compte, qui peut lire l'environnement des autres processus ; un bac à sable des sessions partagées est prévu.
 
 ## [3.125.0] — 2026-12-19
 ### Ajouté
