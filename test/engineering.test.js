@@ -97,7 +97,8 @@ test('motifs : motifs pathologiques sur chemin long en moins de 50 ms', () => {
 });
 
 // ---------------------------------------------------------------- bloc engineering (critères 2 et 3)
-const cap = (o = {}) => ({ id: 'audit-sql', kind: 'audit', agent: 'exemple-metier:auditeur-sql', phase: ['story', 'chantier'], ...o });
+// agent sans préfixe sans kind donné : kind `plan` (gate, audit, verify exigent `plugin:nom`, C-10)
+const cap = (o = {}) => ({ id: 'audit-sql', kind: typeof o.agent === 'string' && !o.agent.includes(':') ? 'plan' : 'audit', agent: 'exemple-metier:auditeur-sql', phase: ['story', 'chantier'], ...o });
 
 test('bloc engineering valide : capacités normalisées et bornées', () => {
   const { cleanEngineering } = require('../lib/extensions');
@@ -129,7 +130,7 @@ test('bloc engineering valide : capacités normalisées et bornées', () => {
   // tous les kinds et toutes les phases
   for (const kind of ['plan', 'gate', 'audit', 'e2e', 'verify', 'knowledge'])
     assert.equal(cleanEngineering({ capabilities: [cap({ kind, phase: ['cadrer', 'story', 'chantier', 'final'] })] }).capabilities[0].kind, kind);
-  // bornes : 30 capacités, 20 motifs, 20 mots-clés de 60, description de 600 (points de code)
+  // bornes : 30 capacités, 20 motifs, 20 mots-clés de 60, description de 600 (unités UTF-16, C-7)
   const many = Array.from({ length: 40 }, (_, i) => cap({ id: 'cap-' + i }));
   assert.equal(cleanEngineering({ capabilities: many }).capabilities.length, 30);
   const big = cleanEngineering({ capabilities: [cap({
@@ -141,7 +142,7 @@ test('bloc engineering valide : capacités normalisées et bornées', () => {
   assert.equal(big.when.keywords.length, 20);
   assert.equal(big.when.keywords[0].length, 60);
   assert.equal(big.requires.env.length, 10); assert.equal(big.requires.mcp.length, 10); assert.equal(big.requires.commands.length, 10);
-  assert.equal(Array.from(big.description).length, 600);
+  assert.equal(big.description.length, 600);
   assert.ok(!/[\uD800-\uDBFF]$/.test(big.description), 'pas de demi-paire');
 });
 
@@ -601,7 +602,8 @@ test('S-02 capacités : agrégation, statut, manquants typés, aucune fuite, lim
     });
     extCtx(data); // crée le dossier des extensions
     fs.writeFileSync(path.join(data, 'extensions', 'importee.csm.json'), JSON.stringify({ csm: 1, id: 'importee', engineering: { capabilities: [
-      cap({ id: 'perso', agent: 'securite', kind: 'gate', phase: ['story', 'final'], requires: { env: [ENV_OK] } }),
+      cap({ id: 'perso', agent: 'securite', kind: 'plan', // nom seul : pas gate (C-10)
+        phase: ['story', 'final'], requires: { env: [ENV_OK] } }),
     ] } }));
     fs.writeFileSync(path.join(data, 'extensions', 'ext-cachee.csm.json'), JSON.stringify({ csm: 1, id: 'ext-cachee' }));
     fs.writeFileSync(path.join(data, 'extensions', 'eteinte.csm.json'), JSON.stringify({ csm: 1, id: 'eteinte', engineering: { capabilities: [cap({ id: 'jamais' })] } }));
@@ -835,7 +837,8 @@ function capFixture(conf, data) {
   });
   extCtx(data);
   fs.writeFileSync(path.join(data, 'extensions', 'importee.csm.json'), JSON.stringify({ csm: 1, id: 'importee', engineering: { capabilities: [
-    cap({ id: 'barriere', kind: 'gate', agent: 'agent-absent', phase: ['story', 'final'], when: { sensitive: ['securite'], keywords: ['paiement'] },
+    cap({ id: 'barriere', kind: 'plan', agent: 'agent-absent', // nom seul : pas gate (C-10)
+      phase: ['story', 'final'], when: { sensitive: ['securite'], keywords: ['paiement'] },
       requires: { env: ['OUTIL_TEST_ABSENT_S03'], commands: ['outil-absent-s03'] }, output: 'rapport' }),
   ] } }));
   fs.writeFileSync(path.join(data, 'extensions', 'masquee.csm.json'), JSON.stringify({ csm: 1, id: 'masquee' }));
@@ -1143,7 +1146,7 @@ test('C-1 synchro A↔B : le bloc engineering local est gardé, l’extension re
   const dataB = tmp('csm-cap-data-b-');
   try {
     const a = extCtx(data), b = extCtx(dataB);
-    const src = { csm: 1, id: 'avec-bloc', name: 'Avec bloc', engineering: { capabilities: [cap({ agent: 'securite' })] } };
+    const src = { csm: 1, id: 'avec-bloc', name: 'Avec bloc', engineering: { capabilities: [cap({ agent: 'chantier:securite' })] } };
     fs.writeFileSync(path.join(data, 'extensions', 'avec-bloc.csm.json'), JSON.stringify(src));
     fs.writeFileSync(path.join(dataB, 'extensions', 'avec-bloc.csm.json'), JSON.stringify(src));
     const before = fs.readFileSync(path.join(data, 'extensions', 'avec-bloc.csm.json'), 'utf8');
@@ -1192,3 +1195,76 @@ test('C-2 import et réception : bloc engineering invalide écrit tel que reçu,
   ctx.putExtension({ csm: 1, id: 'recue-bad', engineering: bad }, true, 'autre');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data, 'extensions', 'recue-bad.csm.json'), 'utf8')).engineering, bad);
 }));
+
+// ---------------------------------------------------------------- C-3 : ids réservés, doublons entre extensions
+test('C-3 ids réservés : agents et rapports de la méthode refusés (nom seul ou préfixe)', () => {
+  const { cleanEngineering, RESERVED_IDS } = require('../lib/extensions');
+  const agents = fs.readdirSync(path.join(__dirname, '..', 'plugin', 'chantier', 'agents')).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3));
+  for (const a of agents) assert.ok(RESERVED_IDS.includes(a), 'agent livré réservé : ' + a);
+  assert.ok(RESERVED_IDS.includes('verification-finale'));
+  for (const id of ['securite', 'adversarial', 'adversarial-mistral', 'securite-relance-1', 'securite-s-01', 'verificateur-decoupage-2', 'verification-finale', 'mutation'])
+    assert.throws(() => cleanEngineering({ capabilities: [cap({ id })] }), /id réservé/, id);
+  for (const id of ['revue-regles', 'securites', 'audit-securite', 'expert'])
+    assert.equal(cleanEngineering({ capabilities: [cap({ id })] }).capabilities[0].id, id);
+});
+
+test('C-3 doublons entre extensions : seule la première capacité gardée, limitation', isolated(async ({ data }) => {
+  const { capabilities } = require('../lib/engineering');
+  extCtx(data);
+  fs.writeFileSync(path.join(data, 'extensions', 'aa.csm.json'), JSON.stringify({ csm: 1, id: 'aa', engineering: { capabilities: [cap({ id: 'revue', confidential: false })] } }));
+  fs.writeFileSync(path.join(data, 'extensions', 'bb.csm.json'), JSON.stringify({ csm: 1, id: 'bb', engineering: { capabilities: [cap({ id: 'revue', agent: 'autre:x' }), cap({ id: 'seule' })] } }));
+  const r = await capabilities(extCtx(data), { phase: 'story' });
+  assert.deepEqual(r.capabilities.map(c => [c.id, c.extension]), [['revue', 'aa'], ['seule', 'bb']]);
+  assert.ok(r.limitations.some(l => l.area === 'extension' && /« revue ».*« bb ».*« aa »/.test(l.reason)), JSON.stringify(r.limitations));
+}));
+
+// ---------------------------------------------------------------- C-10 : préfixe exigé pour gate, audit, verify
+test('C-10 gate, audit, verify : agent « plugin:nom » exigé ; autres kinds : nom seul accepté', () => {
+  const { cleanEngineering } = require('../lib/extensions');
+  for (const kind of ['gate', 'audit', 'verify']) {
+    assert.throws(() => cleanEngineering({ capabilities: [cap({ kind, agent: 'securite' })] }), /plugin:nom.*exigé/, kind);
+    assert.equal(cleanEngineering({ capabilities: [cap({ kind, agent: 'chantier:securite' })] }).capabilities[0].agent, 'chantier:securite');
+  }
+  for (const kind of ['plan', 'e2e', 'knowledge']) assert.equal(cleanEngineering({ capabilities: [cap({ kind, agent: 'perso' })] }).capabilities[0].agent, 'perso', kind);
+});
+
+// ---------------------------------------------------------------- C-7 : description bornée en unités UTF-16
+test('C-7 description : 400 emojis bornés en unités UTF-16 sans couper de paire, réponse conforme au schéma', isolated(async ({ data }) => {
+  const { cleanEngineering, plainText } = require('../lib/extensions');
+  const { capabilities } = require('../lib/engineering');
+  const d = cleanEngineering({ capabilities: [cap({ description: '😀'.repeat(400) })] }).capabilities[0].description;
+  assert.ok(d.length <= 600 && d.length >= 598, 'unités UTF-16 : ' + d.length);
+  assert.ok(!/\p{Cs}/u.test(d), 'aucune demi-paire');
+  assert.equal(plainText('a😀', 2), 'a', 'paire non coupée');
+  assert.equal(plainText('é'.repeat(10), 5), 'é'.repeat(5));
+  extCtx(data);
+  fs.writeFileSync(path.join(data, 'extensions', 'emo.csm.json'), JSON.stringify({ csm: 1, id: 'emo', engineering: { capabilities: [cap({ agent: 'x:y', description: '😀'.repeat(400) })] } }));
+  assert.deepEqual(SV.validate(capSchema(), await capabilities(extCtx(data), { phase: 'story' })), []);
+}));
+
+// ---------------------------------------------------------------- C-14 : une seule règle de nom de commande, suffixe Windows
+test('C-14 commandes : même règle qu’envintel ; « psql.exe » cherché tel quel sous Windows', async () => {
+  const { cleanEngineering } = require('../lib/extensions');
+  const E = require('../lib/envintel');
+  for (const n of ['.cache', '..', '.x']) assert.throws(() => cleanEngineering({ capabilities: [cap({ requires: { commands: [n] } })] }), /commande/, n);
+  for (const n of ['psql', 'psql.exe', 'g++', 'node-gyp']) assert.deepEqual(cleanEngineering({ capabilities: [cap({ requires: { commands: [n] } })] }).capabilities[0].requires.commands, [n]);
+  const dir = tmp('csm-cap-win-');
+  try {
+    fs.writeFileSync(path.join(dir, 'psql.exe'), '');
+    fs.writeFileSync(path.join(dir, 'outil.CMD'), '');
+    const env = { PATHEXT: '.EXE;.CMD' };
+    assert.deepEqual(await E.findBin('psql.exe', { dirs: [dir], platform: 'win32', env }), { file: path.join(dir, 'psql.exe'), kind: 'exe' });
+    assert.deepEqual(await E.findBin('psql', { dirs: [dir], platform: 'win32', env }), { file: path.join(dir, 'psql.exe'), kind: 'exe' });
+    assert.deepEqual(await E.findBin('outil.CMD', { dirs: [dir], platform: 'win32', env }), { file: path.join(dir, 'outil.CMD'), kind: 'cmd' });
+    assert.equal(await E.findBin('psql.exe.exe', { dirs: [dir], platform: 'win32', env }), null);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---------------------------------------------------------------- C-15 : mot-clé sans lettre ni chiffre refusé
+test('C-15 mots-clés : normalisation partagée, mot-clé sans lettre ni chiffre refusé', () => {
+  const { cleanEngineering, normWords: nw } = require('../lib/extensions');
+  const { normWords } = require('../lib/engineering');
+  assert.equal(nw, normWords, 'une seule fonction');
+  for (const k of ['--', '!!!', '« »']) assert.throws(() => cleanEngineering({ capabilities: [cap({ when: { keywords: [k] } })] }), /mot-clé/, k);
+  assert.deepEqual(cleanEngineering({ capabilities: [cap({ when: { keywords: ['C++', 'Sécurité'] } })] }).capabilities[0].when.keywords, ['C++', 'Sécurité']);
+});
