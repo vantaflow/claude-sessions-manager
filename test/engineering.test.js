@@ -1433,3 +1433,37 @@ test('C-5 coffre : hasEnv égal aux variables que vaultEnv donne à une session 
     assert.equal(ctx.vault.hasEnv('OUTIL_TOKEN'), false, 'sans dossier : rien n’est donné');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }));
+
+// ---------------------------------------------------------------- C-9 : jetons de session indexés et purgés
+test('C-9 jetons : index jeton → session, purge à la suppression, aucune comparaison par session', () => {
+  const { createSessionTokens } = require('../lib/sessiontokens');
+  const sessions = new Map();
+  const t = createSessionTokens(require('node:crypto').randomBytes(32), sessions);
+  for (let i = 0; i < 1000; i++) sessions.set('s' + i, { id: 's' + i });
+  const tk = t.tokenFor('s500');
+  assert.match(tk, /^[0-9a-f]{64}$/);
+  assert.equal(t.tokenFor('s500'), tk, 'stable');
+  assert.notEqual(t.tokenFor('s501'), tk);
+  assert.equal(t.sessionOf(tk), sessions.get('s500'));
+  assert.equal(t.size(), 2, 'seuls les jetons donnés sont indexés');
+  for (const bad of ['', null, undefined, 42, 'x'.repeat(64), tk.toUpperCase(), tk + '0']) assert.equal(t.sessionOf(bad), null, String(bad));
+  // suppression de la session : jeton purgé et refusé
+  sessions.delete('s500');
+  assert.equal(t.sessionOf(tk), null);
+  assert.equal(t.size(), 1, 'purgé à la lecture');
+  t.drop('s501');
+  assert.equal(t.size(), 0);
+  // server.js : la suppression d'une session purge son jeton (sessions.delete)
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(src, /sessions\.delete = .*drop\(/);
+});
+
+// ---------------------------------------------------------------- C-13 : enum de l'outil capacites reliés au code
+test('C-13 outil capacites : enum de phase = PHASES, de sensible = SENSITIVE', () => {
+  const { PHASES, SENSITIVE } = require('../lib/extensions');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'memai', 'mcp.js'), 'utf8');
+  const tool = src.slice(src.indexOf("name: 'capacites'"));
+  const enumOf = re => JSON.parse(tool.match(re)[1].replaceAll("'", '"'));
+  assert.deepEqual(enumOf(/phase: \{ type: 'string', enum: (\[[^\]]+\])/), PHASES);
+  assert.deepEqual(enumOf(/sensible: \{ type: 'array', items: \{ type: 'string', enum: (\[[^\]]+\])/), SENSITIVE);
+});
