@@ -1120,3 +1120,18 @@ test('S-03 résumé : en-tête, une ligne par capacité, description citée comm
   const ctl = summarizeCapabilities({ ...r, capabilities: [{ ...r.capabilities[2], description: 'a\nb\u0007c' }] });
   assert.match(ctl, /« a b c »/);
 });
+
+// ---------------------------------------------------------------- documentation (S-05, critère 6)
+test('documentation : bloc engineering de docs/extensions.md', () => {
+  const { cleanExtension, CAP_KINDS, PHASES, OUTPUTS, SENSITIVE } = require('../lib/extensions');
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'extensions.md'), 'utf8');
+  const blocks = [...doc.matchAll(/```json\n([\s\S]*?)```/g)].map(m => m[1]);
+  const src = blocks.find(b => b.includes('"id": "exemple-metier"'));
+  assert.ok(src, 'exemple complet « exemple-metier » absent');
+  const e = cleanExtension(JSON.parse(src), { plugin: 'exemple-plugin' });
+  assert.equal(e.engineeringError, undefined);
+  assert.equal(e.engineering.capabilities.length, 2);
+  assert.ok(e.engineering.capabilities.every(c => c.confidential === true));
+  for (const v of [...CAP_KINDS, ...PHASES, ...OUTPUTS, ...SENSITIVE]) assert.ok(doc.includes('`' + v + '`'), `valeur non citée : ${v}`);
+  for (const s of ['`capacites`', '`/api/engineering/capabilities', 'schemas/engineering-capabilities.schema.json']) assert.ok(doc.includes(s), `absent : ${s}`);
+});

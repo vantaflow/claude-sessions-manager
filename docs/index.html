@@ -264,6 +264,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
       <div class="card new"><h3><svg class="i"><use href="#i-terminal"/></svg>Revenir avant une demande</h3><p>Avant chaque demande, CSM copie les fichiers du dépôt sans toucher à git. Si Claude part dans la mauvaise direction, un clic remet tout comme avant, et ce retour se défait aussi. Les chemins « fichier:ligne » du terminal s'ouvrent dans l'éditeur à la bonne ligne.</p></div>
       <div class="card new"><h3><svg class="i"><use href="#i-layers"/></svg>Méthode Chantier</h3><p>/chantier mène un développement de bout en bout : stories BMAD, une story à la fois avec une barrière build et qualité bloquante, puis audits indépendants (relecture adversariale Claude et Mistral, tests de mutation, sécurité, transactions, architecture, simplification), registre des constats et vérification finale indépendante. La profondeur suit la taille, du correctif (niveau 0) au produit (niveau 3 : PRD, UX, architecture). Preuves dans le dépôt, sans te solliciter entre les étapes.</p></div>
       <div class="card new"><h3><svg class="i"><use href="#i-terminal"/></svg>Environnement détecté</h3><p>Avant de choisir une commande de build, de test ou de mutation, Claude demande à CSM ce qui est installé : runtimes, outils de build et de qualité, navigateurs, bases locales, avec leur version. Recommandations dans l'ordre installé, proposé avec ton accord, limitation. Rien n'est installé, Docker n'est jamais choisi par défaut, aucun chemin n'est rendu. Outil MCP environnement et route locale /api/engineering/environment ; contrat publié en JSON Schema (api.engineering 1).</p></div>
+      <div class="card new"><h3><svg class="i"><use href="#i-layers"/></svg>Experts de vos extensions</h3><p>Une extension peut déclarer des capacités : les experts (agents) que la méthode Chantier lance au cadrage, sur le plan, à la barrière, à l'audit ou à la vérification finale, avec quand les appeler et ce qu'il leur faut. CSM vérifie leurs prérequis sur cette machine sans rien lancer ; une capacité confidentielle garde tout le chantier hors du dépôt. Outil MCP capacites et route locale /api/engineering/capabilities ; contrat publié en JSON Schema.</p></div>
       <div class="card new"><h3><svg class="i"><use href="#i-terminal"/></svg>Claude in Chrome partout</h3><p>Chaque session, même ancienne, démarre avec Claude in Chrome : Claude peut piloter votre navigateur. Un réglage pour tout couper, <code>--no-chrome</code> pour exclure une session.</p></div>
       <div class="card new"><h3><svg class="i"><use href="#i-terminal"/></svg>Skills à portée de main</h3><p>La fenêtre Skills disponibles liste tous les skills et commandes utilisables dans CSM (personnels, plugins, dossier de la session active), avec ce que fait chacun. Un clic écrit <code>/nom</code> dans la session active, et vos favoris ont leur raccourci Ctrl+Maj+1…9.</p></div>
       <div class="card new"><h3><svg class="i"><use href="#i-brain"/></svg>Mémoire IA</h3><p>Une fiche par sujet, écrite par Haiku quelques minutes après chaque réponse : où on en est, la suite, les décisions et les choses à faire. Le résumé de la session s'affiche en couleurs à la reprise, et Claude peut chercher dans toute la mémoire.</p></div>
@@ -336,6 +337,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
           <li>Importez un fichier, ou collez un lien GitHub (fichier, dossier, dépôt, gist), même privé</li>
           <li>Ou fournie par un plugin Claude Code, qui l'apporte avec ses skills</li>
           <li>Synchronisée avec vos autres machines si vous le souhaitez</li>
+          <li>Peut déclarer des experts que la méthode Chantier appelle au bon moment (bloc engineering)</li>
         </ul>
         <p class="kbds"><a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/docs/extensions.md">Le format des extensions</a> · <a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/extensions/revue-de-code.csm.json">un exemple : Revue de code</a></p>
       </div>
@@ -366,7 +368,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
           <li>À la reprise, le résumé de la session s'affiche en couleurs dans le terminal, comme claude-mem</li>
           <li>Onglet Mémoire du panneau : sujets, observations rangées par type, sessions du même dossier</li>
           <li>Claude cherche dans toute la mémoire (outil csm-memoire), sur toutes vos machines</li>
-          <li>Claude sait aussi quels outils de développement sont installés (outil environnement)</li>
+          <li>Claude sait aussi quels outils de développement sont installés (outil environnement) et quels experts vos extensions proposent (outil capacites)</li>
           <li>Partagée chiffrée par la synchro ; claude-mem reste disponible hors de l'app</li>
         </ul>
       </div>
@@ -535,7 +537,7 @@ csm                # ouvre la fenêtre</pre>
     <h2>Local, isolé, sans télémétrie</h2>
     <p class="sub">Vos sessions ne quittent pas votre machine : seul Claude Code parle à l'API d'Anthropic, comme d'habitude. La synchro est désactivée par défaut.</p>
     <div class="grid g3">
-      <div class="card"><h3><svg class="i"><use href="#i-lock"/></svg>Serveur local uniquement</h3><p>Écoute sur <code>127.0.0.1</code>, jeton aléatoire exigé, jeton séparé pour les hooks, contrôle de l'en-tête Host.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-lock"/></svg>Serveur local uniquement</h3><p>Écoute sur <code>127.0.0.1</code>, jeton aléatoire exigé, jeton propre à chaque session, refusé à une session partagée, contrôle de l'en-tête Host.</p></div>
       <div class="card"><h3><svg class="i"><use href="#i-box"/></svg>Fenêtre isolée</h3><p>Isolation de contexte et bac à sable, aucun accès Node côté page, navigation verrouillée.</p></div>
       <div class="card"><h3><svg class="i"><use href="#i-shield"/></svg>CSP stricte</h3><p>Aucun script inline ni ressource externe ; les polices sont intégrées, les liens s'ouvrent dans votre navigateur.</p></div>
       <div class="card"><h3><svg class="i"><use href="#i-puzzle"/></svg>Extensions sans code</h3><p>Format déclaratif : les vues sont affichées en texte, jamais exécutées. Les options passées à Claude sont filtrées.</p></div>
@@ -551,7 +553,7 @@ csm                # ouvre la fenêtre</pre>
       <div class="card"><h3>Que devient une session quand je quitte l'app ?</h3><p>Elle continue de tourner. Pour en arrêter une, utilise <b>Fermer</b> : elle est retirée de cette machine et de toutes les autres (synchro).</p></div>
       <div class="card"><h3>Mes réglages Claude Code sont-ils conservés ?</h3><p>Oui : chaque session lance votre <code>claude</code> habituel, avec votre configuration, vos hooks, vos plugins et vos serveurs MCP.</p></div>
       <div class="card"><h3>Puis-je passer d'un ordinateur à l'autre ?</h3><p>Oui : Réglages › Synchronisation › « Créer un code » sur la première machine, « J'ai déjà un code » sur les autres. « Reprendre » continue la conversation là où elle en était.</p></div>
-      <div class="card"><h3>Une extension peut-elle exécuter du code ?</h3><p>Non. Elle décrit des modèles, des prompts et un affichage ; c'est Claude, dans votre session, qui fait le travail avec ses autorisations habituelles.</p></div>
+      <div class="card"><h3>Une extension peut-elle exécuter du code ?</h3><p>Non. Elle décrit des modèles, des prompts et un affichage ; c'est Claude, dans votre session, qui fait le travail avec ses autorisations habituelles. Elle peut aussi déclarer des experts (agents d'un plugin) que Claude lance dans la session, jamais l'application.</p></div>
       <div class="card"><h3>Le coût affiché est-il facturé ?</h3><p>Non : c'est une estimation aux tarifs publics de l'API, indicative. Avec un abonnement Claude, il est inclus.</p></div>
       <div class="card"><h3>Est-ce un produit Anthropic ?</h3><p>Non. Projet libre et indépendant. « Claude » et « Claude Code » sont des marques d'Anthropic.</p></div>
     </div>

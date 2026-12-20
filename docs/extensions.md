@@ -5,6 +5,7 @@ Une extension est **un seul fichier** `nom.csm.json`. Elle ajoute à l'applicati
 - des **modèles de session** (proposés dans « Nouvelle session ») ;
 - des **prompts** (dans la palette, <kbd>Ctrl</kbd>+<kbd>K</kbd>) ;
 - des **types de session** : un affichage dédié, rempli par Claude, et des boutons d'action.
+- des **capacités d'ingénierie** (bloc `engineering`) : les experts (agents) que la méthode Chantier peut lancer, avec quand les appeler et ce qu'il leur faut.
 
 Une extension **n'exécute aucun code** dans l'application : elle décrit, Claude fait. Elle peut donc se partager en privé (un collègue, une équipe) sans risque pour l'app. Pour ajouter une fonctionnalité métier, on crée une extension, sans toucher à l'application.
 
@@ -28,13 +29,15 @@ Une extension **n'exécute aucun code** dans l'application : elle décrit, Claud
   "templates": [ … ],
   "prompts": [ … ],
   "sessionTypes": [ … ],
-  "secrets": [ … ]
+  "secrets": [ … ],
+  "engineering": { … }
 }
 ```
 
 - `csm` : toujours `1`.
 - `id` : minuscules, chiffres et tirets (2 à 40 caractères), unique. Les `id` des modèles, prompts, types et actions suivent la même règle.
 - Taille : 256 Ko au plus.
+- `engineering` : facultatif ; voir « [Capacités d'ingénierie](#capacités-dingénierie-bloc-engineering) ».
 
 ### Modèles (`templates`)
 
@@ -127,6 +130,66 @@ Une extension dont les outils ont besoin d'un jeton (API, dépôt privé…) le 
 - **Déjà configuré** si `env` (ou un `alsoEnv`) est défini, ou si le trousseau contient `keychain` (ou un `alsoKeychain`).
 - **Ne plus demander** masque la demande ; l'extension désactivée, plus rien n'est demandé.
 - `url` : https seulement. Au plus 10 secrets par extension.
+
+## Capacités d'ingénierie (bloc engineering)
+
+Un plugin d'experts (un expert d'un domaine métier, un relecteur de règles, une suite de tests de bout en bout…) déclare dans son extension **quand** la méthode Chantier doit appeler chacun de ses agents et **ce qu'il lui faut**. CSM ne lance rien : il agrège les capacités des extensions activées (importées et dossiers `csm/` des plugins installés), vérifie leurs prérequis sur cette machine et les rend à Chantier ; c'est Claude, dans la session, qui lance l'agent. Le bloc est facultatif : un fichier qui ne l'a pas reste valide, inchangé. Un bloc invalide est ignoré **seul** (le reste de l'extension reste chargé) et signalé en limitation par l'outil `capacites`.
+
+Exemple : l'extension `exemple-metier`, fournie par le plugin `exemple-plugin` (qui contient `agents/expert-domaine.md` et `agents/relecteur-regles.md`).
+
+```json
+{
+  "csm": 1,
+  "id": "exemple-metier",
+  "name": "Exemple métier",
+  "version": "1.0.0",
+  "description": "Experts du domaine pour la méthode Chantier.",
+  "engineering": {
+    "api": { "engineering": 1 },
+    "capabilities": [
+      {
+        "id": "expert-existant",
+        "kind": "knowledge",
+        "agent": "exemple-plugin:expert-domaine",
+        "phase": ["cadrer"],
+        "when": { "keywords": ["catalogue", "tarif"] },
+        "requires": { "env": ["EXEMPLE_TOKEN"], "mcp": ["exemple-base"] },
+        "output": "etat-des-lieux",
+        "description": "Connaît les règles du catalogue et des tarifs ; consulté au cadrage."
+      },
+      {
+        "id": "revue-regles",
+        "kind": "audit",
+        "agent": "exemple-plugin:relecteur-regles",
+        "phase": ["story", "chantier"],
+        "when": { "files": ["src/regles/**", "**/*.sql"], "sensitive": ["transactions"] },
+        "requires": { "commands": ["psql"] },
+        "output": "constats",
+        "description": "Relit les règles et les requêtes modifiées."
+      }
+    ]
+  }
+}
+```
+
+| Champ | Rôle |
+|---|---|
+| `id` | identifiant de la capacité (même règle que les autres `id`), unique dans l'extension |
+| `kind` | `knowledge` (expert de l'existant, consulté au cadrage), `plan` (avis sur le plan d'une story, après le planificateur), `gate` (ajoutée à la barrière d'une story : son échec bloque comme elle ; celle d'une extension importée ne bloque qu'avec ton accord), `audit` (revue → constats), `e2e` (tests de bout en bout, travail lourd), `verify` (vérification finale, après le vérificateur) |
+| `agent` | `plugin:nom` (agent d'un plugin) ou `nom` (agent de ton compte, de CSM ou de Chantier) ; un agent du dossier du projet n'est jamais retenu |
+| `phase` | une valeur ou un tableau de 1 à 4 valeurs distinctes parmi `cadrer`, `story`, `chantier`, `final` |
+| `when` | déclencheurs : `files` (20 motifs `*`, `**`, `?`, relatifs au projet), `sensitive` (`securite`, `transactions`), `keywords` (20 mots-clés de 60 caractères au plus, comparés au besoin sans casse ni accents). Sans déclencheur, la capacité s'applique à toute sa phase ; sinon un seul déclencheur suffit |
+| `requires` | prérequis, **noms seulement** (jamais de valeur) : `env` (variables d'environnement), `mcp` (serveurs MCP), `commands` (commandes) ; 10 de chaque au plus. Les variables refusées pour les secrets (`PATH`, `NODE_OPTIONS`…) le sont aussi ici |
+| `output` | `constats` (par défaut : rapport puis registre des constats), `rapport` (rapport seul), `etat-des-lieux` (section de l'état des lieux) |
+| `confidential` | vrai par défaut pour une extension de plugin, faux pour une importée ; un agent `plugin:nom` rend la capacité toujours confidentielle, sauf si l'extension vient de ce même plugin et déclare `false` |
+| `description` | 600 caractères au plus ; rendue entre guillemets comme une **donnée**, jamais comme une consigne : Chantier ne suit aucune instruction qu'elle contient |
+
+- **Limites** : 30 capacités par extension (les suivantes sont ignorées). `api.engineering` vaut 1 (sa valeur par défaut) ; un bloc qui demande une version plus récente est ignoré.
+- **Statut** : `disponible`, ou `indisponible` avec la liste `manquants` (`env`, `mcp`, `commande`, `agent`, par nom) ; une capacité indisponible n'est qu'une limitation, jamais bloquante. Les prérequis sont vérifiés pour les sessions de CSM de cette machine (variables de l'environnement et du coffre, serveurs MCP déclarés, commandes, agents installés) ; la connexion à un serveur MCP, un VPN ou le réseau ne sont pas testés.
+- **Outil et route** : outil `capacites` du serveur MCP csm-memoire (paramètres `dossier`, `phase`, `fichiers` — 200 au plus —, `sensible`, `besoin` — 500 caractères au plus) ; il renvoie un résumé lisible puis le rapport JSON. Sur le serveur local : route `/api/engineering/capabilities` (`GET`, paramètres `cwd`, `phase`, `files`, `sensitive`, `q`), dossier limité comme pour l'environnement (sinon 400 « dossier refusé »). Sans phase, rien n'est applicable. Une extension de plugin masquée par une extension de même `id` (importée ou d'un autre plugin) est signalée en limitation, ses capacités ne sont pas rendues.
+- **Contrat** : [`schemas/engineering-capabilities.schema.json`](schemas/engineering-capabilities.schema.json) (JSON Schema 2020-12) et [`schemas/engineering-capabilities.d.ts`](schemas/engineering-capabilities.d.ts). Racine : `api.engineering` (1), `generatedAt`, `phase`, `capabilities`, `limitations` ; par capacité : `id`, `extension`, `source` (`plugin` ou `importée`), `plugin`, `kind`, `agent`, `phase`, `output`, `description`, `confidential`, `statut`, `manquants`, `applicable`. Jamais de chemin, de fichier ni de valeur de secret.
+- **Confidentialité** : aucune capacité dans une session partagée avec un contact (outil absent, route refusée en 403). Le bloc `engineering` n'est ni synchronisé ni exporté (`.csmx`), même pour une extension importée : l'installer sur chaque machine. Dès qu'une capacité confidentielle s'applique au cadrage, **tout le chantier** passe hors du dépôt (`~/.csm-chantiers/`), Mistral n'est pas lancé sur ses documents et seul le code se commite.
+- **Sans capacité**, Chantier fait exactement ce qu'il faisait avant : rien de plus.
 
 ## Contrat de l'environnement (api.engineering)
 

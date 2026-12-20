@@ -1476,7 +1476,7 @@ test('Chantier 2.1 : niveau du chantier et cadrage PRD / UX', () => {
     'agents/mistral.md': [/au niveau 3 `prd\.md` et `ux\.md`/],
   };
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
-  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.1.1');
+  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.2.0');
 });
 
 // Chantier P1a : environnement lu par l'outil de CSM d'abord, repli sur les commandes de détection
