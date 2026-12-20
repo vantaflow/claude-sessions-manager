@@ -113,6 +113,8 @@ fs.writeFileSync(path.join(dir, `${sessionId}.settings.json`), JSON.stringify(se
 fs.writeFileSync(path.join(dir, `${sessionId}.args.json`), JSON.stringify(argv)); // arguments reçus (test : --mcp-config)
 fs.writeFileSync(path.join(dir, `${sessionId}.env.json`), JSON.stringify({ AZURE_DEVOPS_PAT: process.env.AZURE_DEVOPS_PAT, AZURE_DEVOPS_EXT_PAT: process.env.AZURE_DEVOPS_EXT_PAT, SONAR_TOKEN: process.env.SONAR_TOKEN, CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK: process.env.CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK })); // PAT reçu (test du coffre) ; pas de bascule de modèle
 // processus en cours par session (~/.fake-pids/<CSM_ID>-<pid>) : repère un claude laissé orphelin (test)
+// jeton reçu par la session (~/.fake-tokens/<CSM_ID>, dossier temporaire des tests) : propre à chaque session (S-06)
+if (process.env.CSM_ID) { const td = path.join(os.homedir(), '.fake-tokens'); fs.mkdirSync(td, { recursive: true }); fs.writeFileSync(path.join(td, process.env.CSM_ID), process.env.CSM_TOKEN || ''); }
 if (process.env.CSM_ID) { const pd = path.join(os.homedir(), '.fake-pids'); fs.mkdirSync(pd, { recursive: true }); fs.writeFileSync(path.join(pd, `${process.env.CSM_ID}-${process.pid}`), ''); }
 const log = o => fs.appendFileSync(transcript, JSON.stringify({ ...o, sessionId, cwd, timestamp: new Date().toISOString() }) + '\n');
 

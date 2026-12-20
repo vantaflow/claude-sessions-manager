@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Sécurité
+- Jeton propre à chaque session (chantier P1b, S-06) : les hooks et le serveur MCP csm-memoire d'une session ne parlent plus à CSM qu'en son nom (l'en-tête `X-CSM-From` n'est plus lu avec ce jeton, un hook ne vise que sa propre session) ; une session partagée avec un contact n'a plus accès à la mémoire, aux autres sessions, au coffre, à l'environnement ni aux capacités (refus 403, même en contournant le garde-fou), et ne reçoit plus le contexte mémoire à son démarrage ; jetons comparés en temps constant. Le fichier MCP de CSM ne contient plus de jeton. Après une mise à jour, l'ancien jeton est refusé et les sessions sont relancées avec le leur.
+
 ## [3.125.0] — 2026-12-19
 ### Ajouté
 - Environnement de développement détecté (méthode Chantier, lot P1a) : présence et version des runtimes, gestionnaires de paquets, outils de build, de qualité et de mutation, navigateurs, bases locales et conteneurs de la machine et du projet, commande de test, et recommandations (mutation, tests de bout en bout, base de test, agents en parallèle) dans l'ordre installé → proposé avec accord → limitation. Rien n'est installé ; Docker est signalé, jamais choisi par défaut ; aucun chemin, contenu de fichier ni secret n'est rendu. Sondes en parallèle avec délais, hors du dossier du projet ; cache local non synchronisé.

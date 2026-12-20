@@ -77,9 +77,17 @@ try { fs.chmodSync(TOKEN_FILE, 0o600); } catch { }
 // écrite ni donnée à la page ou aux sessions. Une requête marquée « autre machine » (X-CSM-Remote) sans elle est
 // refusée : une session ne peut pas se faire passer pour une autre machine (saisie directe, lib/peers.js).
 const REMOTE_KEY = crypto.randomBytes(24).toString('hex');
-// Jeton donné aux sessions (hooks) : n'ouvre que /api/hook. Tout ce que Claude exécute (Bash, MCP, scripts
-// d'un dépôt cloné) en hérite ; le jeton complet de l'API ne doit pas en faire partie.
-const HOOK_TOKEN = crypto.randomBytes(24).toString('hex');
+// Jetons donnés aux sessions (hooks, MCP csm-memoire) : un par session (S-06), dérivé d'un secret gardé en mémoire
+// seulement (jamais écrit), stable pendant la vie du serveur, renouvelé à son redémarrage. Tout ce que Claude exécute
+// (Bash, MCP, scripts d'un dépôt cloné) en hérite : il n'ouvre que les routes des sessions (sessionRoute), toujours
+// au nom de la session à qui il a été donné (X-CSM-From ignoré) ; le jeton complet de l'API n'en fait jamais partie.
+const HOOK_SECRET = crypto.randomBytes(32);
+const sessionTokens = new Map();
+function tokenFor(id) {
+  let t = sessionTokens.get(id);
+  if (!t) { t = crypto.createHmac('sha256', HOOK_SECRET).update('csm-session\0' + id).digest('hex'); sessionTokens.set(id, t); }
+  return t;
+}
 
 // Claude Code installé après le démarrage du serveur (premier lancement sur une machine neuve) : cherché de
 // nouveau tant qu'il est introuvable (le serveur survit à la fermeture de l'app, relancer l'app ne suffirait pas).
@@ -121,7 +129,7 @@ const CURL = process.env.CSM_HOOK_NODE === '1' ? '' // CSM_HOOK_NODE=1 : toujour
   : IS_WIN ? (() => { const f = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe'); return fs.existsSync(f) ? f : ''; })()
   : process.env.CSM_HOOK_CURL === '1' ? which('curl') || '' : '';
 const curlHook = (s, ev) => [{ hooks: [{ type: 'command', timeout: ev === 'idle' ? 600 : 15,
-  command: `"${fwd(CURL)}" -s -m ${ev === 'idle' ? 590 : 8} -X POST -H "X-CSM-Token: ${HOOK_TOKEN}" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${PORT}/api/hook/raw?id=${s.id}&e=${ev}" || exit 0` }] }];
+  command: `"${fwd(CURL)}" -s -m ${ev === 'idle' ? 590 : 8} -X POST -H "X-CSM-Token: ${tokenFor(s.id)}" -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:${PORT}/api/hook/raw?id=${s.id}&e=${ev}" || exit 0` }] }];
 const hooksFor = s => (CURL && s ? { SessionStart: curlHook(s, 'start'), UserPromptSubmit: curlHook(s, 'working'), PreToolUse: curlHook(s, 'working'),
   Notification: curlHook(s, 'attention'), Stop: curlHook(s, 'idle'), SessionEnd: curlHook(s, 'end') } : null);
 // fin de tour (idle) : jusqu'à 10 min, le temps d'une analyse Sonar (lib/sonar.js) ; réponse immédiate sinon
@@ -781,7 +789,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   args.push(...(ctx.remoteArgs?.(s) || [])); // accès depuis l'app Claude (lib/remote.js)
   args.push(...(ctx.typeArgs?.(s) || [])); // type de session d'une extension : consignes (lib/extensions.js)
   args.push(...(ctx.mcpArgs?.(s) || [])); // recherche dans la mémoire IA (MCP csm-memoire, lib/memai)
-  const env = { ...process.env, CSM_ID: s.id, CSM_PORT: String(PORT), CSM_TOKEN: HOOK_TOKEN, COLORTERM: 'truecolor' };
+  const env = { ...process.env, CSM_ID: s.id, CSM_PORT: String(PORT), CSM_TOKEN: tokenFor(s.id), COLORTERM: 'truecolor' };
   const share = ctx.syncEnabled?.() && ctx.shareDir?.(); // dossier partagé entre machines (lib/sync.js)
   if (share) env.CSM_SHARE = share;
   // RTK (lib/rtk.js) : les commandes réécrites par son hook appellent « rtk » (dossier du programme en tête du PATH)
@@ -1326,6 +1334,25 @@ function safeEqual(a, b) {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
+// session à qui ce jeton a été donné (comparé en temps constant à celui de chaque session, lancée ou non) ; null sinon
+function sessionOfToken(tk) {
+  if (!tk) return null;
+  let found = null;
+  for (const s of sessions.values()) if (safeEqual(tk, tokenFor(s.id))) found = s;
+  return found;
+}
+// Routes ouvertes au jeton d'une session (S-06) : 'collab' = aussi à une session partagée avec un contact (hooks, salons) ;
+// 'own' = refusé à une session partagée (mémoire, autres sessions, coffre, environnement, capacités : rien de tout cela
+// ne doit atteindre un contact, garde-fou de lib/salons.js contourné ou non)
+function sessionRoute(method, p) {
+  if (method === 'POST' && (p === '/api/hook' || p === '/api/hook/raw')) return 'collab';
+  if ((method === 'GET' && p === '/api/salons/mine') || (method === 'POST' && p === '/api/salons/send')) return 'collab'; // salons entre utilisateurs (lib/salons.js)
+  if (method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p)) return 'own'; // MCP csm-memoire (lib/memai/mcp.js)
+  if ((method === 'GET' && p === '/api/peers') || (method === 'POST' && p === '/api/peers/wake')) return 'own'; // sessions entre elles (lib/peers.js)
+  if (method === 'POST' && (p === '/api/vault/from-session' || p === '/api/vault/load-session')) return 'own'; // outils `coffre` (ajout seul) et `coffre_charger` (lib/vault)
+  if (method === 'GET' && (p === '/api/engineering/environment' || p === '/api/engineering/capabilities')) return 'own'; // outils `environnement` et `capacites` (lib/engineering.js)
+  return '';
+}
 function hostOk(req) {
   const h = (req.headers.host || '').toLowerCase();
   return h === `127.0.0.1:${PORT}` || h === `localhost:${PORT}`;
@@ -1404,17 +1431,19 @@ const server = http.createServer(async (req, res) => {
 
   if (!p.startsWith('/api/')) { res.writeHead(404); return res.end(); }
   const tk = String(req.headers['x-csm-token'] || '');
-  // jeton des hooks : le hook, et la lecture de la mémoire IA par le serveur MCP csm-memoire (lib/memai/mcp.js)
-  const hookOk = p === '/api/hook' || p === '/api/hook/raw' || (req.method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p))
-    || (req.method === 'GET' && p === '/api/peers') || (req.method === 'POST' && p === '/api/peers/wake')
-    || (req.method === 'GET' && p === '/api/salons/mine') || (req.method === 'POST' && p === '/api/salons/send') // salons entre utilisateurs (lib/salons.js); // sessions entre elles (lib/peers.js)
-    || (req.method === 'POST' && p === '/api/vault/from-session') // outil `coffre` : ajout d'un secret donné dans la session, jamais de lecture (lib/vault)
-    || (req.method === 'POST' && p === '/api/vault/load-session') // outil `coffre_charger` : coffre de la session chargé sans la relancer (lib/vault/live.js)
-    || (req.method === 'GET' && p === '/api/engineering/environment') // outil `environnement` : lecture seule, session d'origine vérifiée (lib/engineering.js)
-    || (req.method === 'GET' && p === '/api/engineering/capabilities') // outil `capacites` : lecture seule, session d'origine vérifiée et non partagée (lib/engineering.js)
-  if (!(tk === TOKEN || (hookOk && tk === HOOK_TOKEN))) return json(res, 401, { error: 'token' });
+  // jeton de l'app (fenêtre, relais) : X-CSM-From pris tel quel. Sinon, jeton d'une session (S-06) : seulement ses
+  // routes ; la session est celle du jeton (req.csmSession, X-CSM-From réécrit à son identifiant pour les modules)
+  const isApp = safeEqual(tk, TOKEN);
+  if (!isApp) {
+    const kind = sessionRoute(req.method, p);
+    const own = kind ? sessionOfToken(tk) : null;
+    if (!own) return json(res, 401, { error: 'token' });
+    if (kind === 'own' && collabOf(own)) return json(res, 403, { error: 'indisponible dans une session partagée avec un contact' });
+    req.csmSession = own;
+    req.headers['x-csm-from'] = own.id;
+  }
   // mot de passe maître (lib/master.js) : fenêtre de cette machine non déverrouillée
-  if (tk === TOKEN && ctx.masterBlocked?.(req, p)) {
+  if (isApp && ctx.masterBlocked?.(req, p)) {
     await new Promise(r => { req.on('end', r); req.on('error', r); req.resume(); });
     return json(res, 423, { error: 'csm-master' });
   }
@@ -1450,7 +1479,10 @@ const server = http.createServer(async (req, res) => {
       // celle de Claude Code, la réponse le texte qu'il attend sur la sortie du hook (même mise en forme que hook.js)
       const rawHook = p === '/api/hook/raw';
       const q = rawHook ? new URL(req.url, 'http://x').searchParams /* NOSONAR base factice pour lire la requête, aucun appel réseau */ : null;
+      // jeton d'une session : seulement ses propres hooks (réponse JSON, même pour la route directe)
+      if (rawHook && req.csmSession && q.get('id') !== req.csmSession.id) return jsonReply(res, 403, { error: 'session' });
       const { csm, event, data } = rawHook ? { csm: q.get('id'), event: q.get('e'), data: hookdata.shape(q.get('e'), await readBody(req)) } : await readBody(req);
+      if (req.csmSession && csm !== req.csmSession.id) return jsonReply(res, 403, { error: 'session' });
       // eslint-disable-next-line no-shadow
       const json = rawHook ? (r, code, v) => { r.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); r.end(hookdata.output(event, v)); } : jsonReply;
       let hookOut = {};
@@ -1476,9 +1508,11 @@ const server = http.createServer(async (req, res) => {
         // mémoire native (lib/memory.js) : contexte des sessions précédentes du dossier, affiché à Claude par hook.js.
         // Pas après un compactage : le résumé l'inclut déjà, le réinjecter remplirait le contexte pour rien.
         // + contexte CSM (lib/csmcontext.js) : à chaque démarrage, compactage compris (le résumé ne le garde pas toujours)
-        const context = fitContext(ctx.csmContext?.(s) || '', data && data.source === 'compact' ? '' : ctx.memoryContext?.(s, data && data.session_id) || '');
+        // Session partagée avec un contact (S-06) : jamais la mémoire, ni dans le contexte ni à l'écran
+        const noMemory = (data && data.source === 'compact') || collabOf(s);
+        const context = fitContext(ctx.csmContext?.(s) || '', noMemory ? '' : ctx.memoryContext?.(s, data && data.session_id) || '');
         // résumé visible dans le terminal (mémoire IA), aux mêmes moments : pas après un compactage
-        const display = data && data.source === 'compact' ? '' : ctx.memoryDisplay?.(s, data && data.session_id) || '';
+        const display = noMemory ? '' : ctx.memoryDisplay?.(s, data && data.session_id) || '';
         broadcast({ t: 'session', s: publicView(s) });
         return json(res, 200, { ...(context ? { context } : {}), ...(display ? { display: require('./lib/memory').colorDisplay(display) } : {}) }); // en couleurs dans le terminal
       }
@@ -1630,7 +1664,7 @@ function broadcastAll() { broadcast({ t: 'sessions', list: [...sessions.values()
 
 server.on('upgrade', (req, sock, head) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
-  if (!hostOk(req) || url.pathname !== '/ws' || url.searchParams.get('token') !== TOKEN) { sock.destroy(); return; }
+  if (!hostOk(req) || url.pathname !== '/ws' || !safeEqual(String(url.searchParams.get('token') || ''), TOKEN)) { sock.destroy(); return; }
   wss.handleUpgrade(req, sock, head, ws => {
     if (ctx.masterWsBlocked?.(req, url)) { ws.close(4001, 'csm-master'); return; } // mot de passe maître (lib/master.js)
     clients.add(ws);
@@ -1833,7 +1867,7 @@ on('idle', s => {
 
 const ctx = {
   route, on, emit, json, readBody, sessions, publicView, persist, persistHooks, broadcast, broadcastLocal, createSession, killSession, spawnSession,
-  renameSession, history, transcriptPath, setStatus, pauseAndSave, restartSession, liveRename, lockedResume, splitArgs, DATA, ROOT, PORT, VERSION, IS_WIN, IS_MAC, TOKEN_FILE, CLAUDE_INSTALL, HOOK_TOKEN, TOKEN, REMOTE_KEY,
+  renameSession, history, transcriptPath, setStatus, pauseAndSave, restartSession, liveRename, lockedResume, splitArgs, DATA, ROOT, PORT, VERSION, IS_WIN, IS_MAC, TOKEN_FILE, CLAUDE_INSTALL, TOKEN, REMOTE_KEY,
 };
 // réglages de lancement changés sans passer par l'interface (RTK installé) : chaque session ouverte est relancée
 // dans sa conversation à la fin de son prochain tour

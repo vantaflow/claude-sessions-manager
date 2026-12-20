@@ -820,7 +820,7 @@ function capFixture(conf, data) {
 // ---------------------------------------------------------------- tâche 0 : caractérisation
 test('S-03 caractérisation : route environment toujours déclarée, ctx.capabilities posé par le module', isolated(({ data }) => {
   const routes = [];
-  const ctx = { ...extCtx(data), route: (m, re) => routes.push([m, re.source]), json: () => { }, HOOK_TOKEN: 'h' };
+  const ctx = { ...extCtx(data), route: (m, re) => routes.push([m, re.source]), json: () => { } };
   require('../lib/engineering')(ctx);
   assert.ok(routes.some(([m, s]) => m === 'GET' && s.includes('environment')), 'route environment présente');
   assert.equal(typeof ctx.capabilities, 'function');
@@ -956,16 +956,17 @@ function routeCtx(ctx, { salons = {} } = {}) {
   const routes = [];
   const sessions = new Map();
   Object.assign(ctx, { route: (method, re, fn) => routes.push({ method, re, fn }), json: (res, code, v) => { res.code = code; res.body = v; },
-    sessions, HOOK_TOKEN: 'jeton-hooks', salonsOf: id => salons[id] || [] });
+    sessions, salonsOf: id => salons[id] || [] });
   const envintel = ctx.envintel;
   require('../lib/engineering')(ctx);
   if (envintel) ctx.envintel = Object.assign(ctx.envintel, { hasCommand: envintel.hasCommand }); // commandes simulées gardées
-  const call = async (url, headers = {}) => {
+  // csmSession : session du jeton, retrouvée par server.js (S-06) ; absente = jeton de l'app
+  const call = async (url, headers = {}, csmSession) => {
     const u = new URL('http://127.0.0.1' + url);
     const r = routes.find(x => x.method === 'GET' && x.re.test(u.pathname));
     if (!r) return { code: 404 };
     const res = {};
-    await r.fn({ req: { headers }, res, url: u });
+    await r.fn({ req: { headers, csmSession }, res, url: u });
     return res;
   };
   return { call, sessions };
@@ -1014,17 +1015,18 @@ test('S-03 route : applicable selon phase, fichiers (répétés ou virgules), se
       const x = await call(`/api/engineering/capabilities?cwd=${encodeURIComponent(d)}&phase=story`);
       assert.equal(x.code, 400, d); assert.deepEqual(x.body, { error: 'dossier refusé' });
     }
-    // jeton des hooks : session d'origine connue et non partagée, dossier de la session par défaut
-    const hk = from => ({ 'x-csm-token': 'jeton-hooks', ...(from ? { 'x-csm-from': from } : {}) });
-    assert.deepEqual(await call('/api/engineering/capabilities?phase=story', hk()), { code: 403, body: { error: 'refusé' } });
-    assert.equal((await call('/api/engineering/capabilities', hk('inconnue'))).code, 403);
+    // jeton d'une session (S-06) : la session du jeton (req.csmSession), connue et non partagée, son dossier par défaut ;
+    // X-CSM-From jamais lu
     sessions.set('s1', { id: 's1', cwd: out });
     sessions.set('partagee', { id: 'partagee', cwd: dir });
-    assert.deepEqual(await call(base, hk('partagee')), { code: 403, body: { error: 'refusé' } }, 'session partagée avec un contact');
-    r = await call('/api/engineering/capabilities?phase=story&files=db/a.sql', hk('s1'));
+    const hk = id => [{ 'x-csm-from': 's1' }, sessions.get(id) || { id, cwd: dir }];
+    assert.equal((await call('/api/engineering/capabilities', ...hk('inconnue'))).code, 403, 'session supprimée entre-temps');
+    assert.deepEqual(await call(base, ...hk('partagee')), { code: 403, body: { error: 'refusé' } }, 'session partagée avec un contact, X-CSM-From sans effet');
+    r = await call('/api/engineering/capabilities?phase=story&files=db/a.sql', ...hk('s1'));
     assert.equal(r.code, 200, 'dossier de la session (zone ouverte) : ' + JSON.stringify(r.body));
     assert.equal(by(r, 'audit-sql').applicable, true);
-    r = await call(base + '&phase=story', hk('s1'));
+    assert.equal((await call('/api/engineering/capabilities?phase=story&files=db/a.sql', { 'x-csm-from': 'partagee' })).code, 200, 'jeton de l’app : X-CSM-From sans effet');
+    r = await call(base + '&phase=story', ...hk('s1'));
     assert.equal(r.code, 200);
     // erreur interne : 500 sans message
     ctx.capabilities = async () => { throw new Error('DETAIL-INTERNE ' + home); };

@@ -815,13 +815,14 @@ test('Environnement : route — session partagée refusée, machine seule sans d
   const proj = fs.mkdtempSync(path.join(home, '.csm-envintel-test-'));
   try {
     const sessions = new Map([['S1', { id: 'S1', cwd: proj }], ['S2', { id: 'S2', cwd: proj }]]);
-    const ctx = { route: (m, re, fn) => routes.push({ m, re, fn }), json: (res, code, body) => { res.code = code; res.body = body; }, sessions, DATA: tmp('envintel-data-'), HOOK_TOKEN: 'hook', salonsOf: id => (id === 'S2' ? [{}] : []) };
+    const ctx = { route: (m, re, fn) => routes.push({ m, re, fn }), json: (res, code, body) => { res.code = code; res.body = body; }, sessions, DATA: tmp('envintel-data-'), salonsOf: id => (id === 'S2' ? [{}] : []) };
     engineering(ctx);
     const calls = [];
     ctx.envintel = { report: async (dir, o) => { calls.push({ dir, o }); return { ok: true }; } };
-    const call = async (q, headers = {}) => { const res = {}; await routes[0].fn({ req: { headers }, res, url: new URL('http://x/api/engineering/environment' + q) }); return res; };
-    assert.deepEqual(await call('', { 'x-csm-token': 'hook', 'x-csm-from': 'S2' }), { code: 403, body: { error: 'refusé' } });
-    assert.equal((await call('', { 'x-csm-token': 'hook', 'x-csm-from': 'S1' })).code, 200);
+    // csmSession : session du jeton, retrouvée par server.js (S-06) ; X-CSM-From jamais lu
+    const call = async (q, headers = {}, csmSession) => { const res = {}; await routes[0].fn({ req: { headers, csmSession }, res, url: new URL('http://x/api/engineering/environment' + q) }); return res; };
+    assert.deepEqual(await call('', { 'x-csm-from': 'S1' }, sessions.get('S2')), { code: 403, body: { error: 'refusé' } });
+    assert.equal((await call('', { 'x-csm-from': 'S2' }, sessions.get('S1'))).code, 200);
     assert.equal(calls.at(-1).dir, fs.realpathSync(proj)); // dossier de la session par défaut
     const r = await call('');
     assert.equal(r.code, 200); assert.equal(calls.at(-1).dir, null); assert.equal(calls.at(-1).o.expect, undefined); // machine seule
@@ -842,7 +843,7 @@ test('Environnement : route — dossier refusé sans rapport, zones des sessions
   fs.mkdirSync(path.join(git, '.git')); fs.mkdirSync(path.join(git, 'sub'));
   const routes = [];
   const sessions = new Map([['S1', { id: 'S1', cwd: path.join(git, 'sub') }], ['S3', { id: 'S3' }]]);
-  const ctx = { route: (m, re, fn) => routes.push(fn), json: (res, code, body) => { res.code = code; res.body = body; }, sessions, DATA: tmp('envintel-data-'), HOOK_TOKEN: 'hook' };
+  const ctx = { route: (m, re, fn) => routes.push(fn), json: (res, code, body) => { res.code = code; res.body = body; }, sessions, DATA: tmp('envintel-data-') };
   engineering(ctx);
   const calls = [];
   ctx.envintel = { report: async (dir, o) => { calls.push({ dir, o }); return {}; } };
