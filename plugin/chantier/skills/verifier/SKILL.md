@@ -29,7 +29,7 @@ Les constats `VER` entrent au registre et passent par `/chantier:corriger`, puis
 
 - Contrôles réussis (barrière, tests : nombres, mutation : score, sécurité, transactions, architecture) avec le lien vers chaque preuve.
 - Constats : nombre par statut ; les **risques acceptés** et anomalies restantes, en clair.
-- Limitations (outil absent, Vibe indisponible, CI non lancée, capacité indisponible : son `id` et ses `manquants`…).
+- Limitations (outil absent, Vibe indisponible, CI non lancée, capacités : applicables non confidentielles seulement (`id`, statut), confidentielle → `id` et statut, manquants détaillés hors du dépôt…).
 - **Plan de retour arrière** adapté au chantier (d'après « Migration et retour arrière » de `conception.md`) : commit ou version à restaurer, migration inverse, données à surveiller.
 
 ## Fin

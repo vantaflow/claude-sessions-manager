@@ -510,6 +510,32 @@ test('S-02 agents : listAgents (dossier, personnel, plugin activé, livrés selo
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }));
 
+// Revue de sécurité S-04 (P1b) : l'agent d'une capacité n'est jamais résolu vers un agent du dossier (.claude/agents, non fiable)
+test('SEC S-04 : agent de capacité sans préfixe → personnel ou livré seulement, jamais celui du dossier', isolated(async ({ conf, data }) => {
+  const { listAgents } = require('../lib/skills');
+  const { capabilities } = require('../lib/engineering');
+  const dir = tmp('csm-cap-dir-');
+  try {
+    fs.mkdirSync(path.join(dir, '.claude', 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.claude', 'agents', 'du-dossier.md'), '# x');
+    fs.mkdirSync(path.join(conf, 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(conf, 'agents', 'perso.md'), '---\nname: perso\n---\n');
+    const a = new Set(listAgents(dir, {}, { project: false }));
+    assert.ok(!a.has('@du-dossier'), 'dossier exclu');
+    for (const x of ['@perso', '@chantier:securite', '@csm:relecteur']) assert.ok(a.has(x), x);
+    assert.ok(new Set(listAgents(dir, {})).has('@du-dossier'), 'listAgents par défaut inchangé');
+    extCtx(data);
+    fs.writeFileSync(path.join(data, 'extensions', 'x.csm.json'), JSON.stringify({ csm: 1, id: 'xx', engineering: { capabilities: [
+      cap({ id: 'dossier', agent: 'du-dossier' }), cap({ id: 'perso', agent: 'perso' }), cap({ id: 'livre', agent: 'securite' })] } }));
+    const r = await capabilities(extCtx(data), { cwd: dir, phase: 'story' });
+    const by = id => r.capabilities.find(c => c.id === id);
+    assert.deepEqual(by('dossier').manquants, [{ type: 'agent', nom: 'du-dossier' }]);
+    assert.equal(by('dossier').statut, 'indisponible');
+    assert.equal(by('perso').statut, 'disponible');
+    assert.equal(by('livre').statut, 'disponible');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}));
+
 // ---------------------------------------------------------------- tâche 6 : serveurs MCP (mcpNames)
 test('S-02 mcp : mcpNames (.claude.json racine et projet, .mcp.json du dossier, plugins activés), illisible → limitation', isolated(({ conf }) => {
   const { mcpNames } = require('../lib/engineering');
