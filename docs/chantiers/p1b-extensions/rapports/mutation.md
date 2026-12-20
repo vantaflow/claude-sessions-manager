@@ -32,3 +32,9 @@ Limites : test « motifs pathologiques en moins de 50 ms » exclu (trop lent sou
 - MUT-14 · basse · extensions.js:299 — plugin sans nom → confidentielle par défaut.
 - MUT-15 · basse · extensions.js:34, 69, 71, 81, 92 — messages ciblés (`capabilities: [null]`, `when: 'x'`), invisible → espace.
 - MUT-16 · basse · engineering.js:62 — plugin `undefined` → « d'un plugin inconnu ».
+
+## Limites de la mesure (vérification finale)
+
+- Mesure faite sur 9ea445d, avant les corrections (c9c3dee a changé glob.js et engineering.js) ; Stryker non relancé sur HEAD. Score brut sans exclusion des équivalents : 88,97 %, seuil atteint quand même.
+- safefile.js : 66,67 % brut avant les tests C-26 ; après, mutation manuelle 16 / 19 (non enregistrée), survivants = double protection lstat / O_NOFOLLOW, équivalents hors course.
+- Équivalents (une ligne chacun) : extensions.js:52 (`plugin === owner` implique une chaîne) ; :78 (contrôles suivants bornent la longueur) ; :95 (valeur hors SENSITIVE, même refus) ; engineering.js:87 (un mot normalisé n'a pas d'espace) ; :91 (boucle déjà fausse) ; :92 (itérations bornées sur `undefined`) ; :100 ×2 (`hit` lu seulement avec le budget de capabilities, 4 000 < 100 000) ; :103 ×3 (tableaux toujours produits par cleanEngineering) ; :134 (clés d'objet toujours des chaînes) ; :186 (hasEnv lève, attrapé → `ok = false`) ; :190 (`false` et `undefined` lus pareil) ; :277 (`d.dir || ''`) ; safefile.js:10 (openSync lève la même erreur, classée pareil).
