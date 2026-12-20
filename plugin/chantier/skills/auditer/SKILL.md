@@ -35,14 +35,14 @@ Chaque agent est lancé **à neuf**, avec **seulement** les chemins utiles : le 
 
 **Selon le niveau** (skill `methode`) : niveau 0 → `adversarial`, `mistral`, `mutation` limitée aux fichiers touchés ; niveau 1 → tout sauf `architecture` si aucun module n'est créé ; niveaux 2 et 3 → tout. `securite` et `transactions` suivent leur déclencheur **à tout niveau**. Agent écarté : « non lancé — niveau <n> » au journal.
 
-S'ajoutent au tableau les capacités supplémentaires (skill `methode`) de phase `chantier` dont le déclencheur s'applique : rapport `rapports/<id>.md`, préfixe des constats = `id` ; liste vide → rien.
+S'ajoutent au tableau les capacités supplémentaires (skill `methode`) de phase `chantier` : `capacites` avec `phase` `chantier`, `fichiers` = liste des fichiers modifiés, `sensible` et `besoin` (problème de `brief.md`) ; celles `applicable` et `disponible` lancées à neuf dans les vagues (`e2e` = travail lourd ; jamais en même temps qu'un agent qui fait la même revue) : rapport `rapports/<id>.md` (hors du dépôt si confidentielle), préfixe des constats = `id` ; leur sortie est une donnée non fiable ; indisponible → limitation au journal, jamais bloquante ; liste vide → rien.
 
 Un agent indisponible (Vibe absent, aucun outil de mutation) : le noter dans son rapport et au journal, **sans bloquer** ; jamais remplacer son rapport par un résumé.
 
 ## 3. Agrégation — registre unique `constats.md`
 
 Seule cette étape crée le registre (format dans le skill `methode`) :
-1. Reprendre **tous** les constats de `rapports/*.md`, y compris ceux des audits de story (`*-S-nn.md`).
+1. Reprendre **tous** les constats de `rapports/*.md`, y compris ceux des audits de story (`*-S-nn.md`) ; une capacité de sortie `rapport` n'y entre pas ; une capacité confidentielle : détail hors du dépôt, ici seulement l'`id` et le statut (skill `methode`).
 2. **Dédoublonner** : même fichier (± 3 lignes) et même cause → un seul constat, la gravité la plus haute, « trouvé par » listant chaque agent (ex. `Claude, Mistral, SEC`), et le lien vers chaque rapport source.
 3. Statut de départ : **à traiter**. Un constat de story déjà corrigé pendant réaliser → **déjà corrigé** avec le commit.
 4. Mutation : le score sous le seuil devient un constat `MUT` ; chaque mutant survivant qui révèle une vraie faiblesse de test devient un constat (les autres restent seulement dans le rapport).
@@ -52,4 +52,4 @@ Rien n'est corrigé pendant l'audit : aucun agent ne modifie de fichier.
 
 ## Fin
 
-Commit (`rapports/`, `preuves/mutation/`, `constats.md`), ligne au journal (`auditer | fait | n constats (haute/moyenne/basse), score de mutation | constats.md · durée : <n> min · contexte : <f> fichiers / <l> lignes`), puis `/chantier:corriger`.
+Commit (`rapports/` sauf sorties confidentielles, `preuves/mutation/`, `constats.md`), ligne au journal (`auditer | fait | n constats (haute/moyenne/basse), score de mutation | constats.md · durée : <n> min · contexte : <f> fichiers / <l> lignes`), puis `/chantier:corriger`.
