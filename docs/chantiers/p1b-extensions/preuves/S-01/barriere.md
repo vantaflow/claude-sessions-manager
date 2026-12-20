@@ -7,13 +7,13 @@
 > eslint server.js lib electron hook.js statusline.js bin
 
 
-/Users/lilou/Projects/csm-p1b/lib/skills.js
+<dépôt>/lib/skills.js
   153:171  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/lib/sync.js
+<dépôt>/lib/sync.js
   1297:104  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/server.js
+<dépôt>/server.js
   1453:7  warning  Unused eslint-disable directive (no problems were reported from 'no-shadow')
 
 ✖ 3 problems (0 errors, 3 warnings)
@@ -153,13 +153,13 @@ exit=0
 > eslint server.js lib electron hook.js statusline.js bin
 
 
-/Users/lilou/Projects/csm-p1b/lib/skills.js
+<dépôt>/lib/skills.js
   153:171  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/lib/sync.js
+<dépôt>/lib/sync.js
   1297:104  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/server.js
+<dépôt>/server.js
   1453:7  warning  Unused eslint-disable directive (no problems were reported from 'no-shadow')
 
 ✖ 3 problems (0 errors, 3 warnings)

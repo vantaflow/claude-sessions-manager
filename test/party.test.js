@@ -1574,3 +1574,25 @@ test('Chantier (P1b) : capacités de l\'outil capacites par phase, confidentiell
   assert.match(cap, /`gate` d'une extension importée[^\n]*accord de l'utilisateur/);
   for (const [n, t] of [['methode', m], ['cadrer', c], ['realiser', r], ['auditer', a], ['verifier', v]]) assert.ok(t.split('\n').length < 140, `${n} : < 140 lignes`);
 });
+
+// Lot P1b, étape corriger : mémoire sans provenance (C-6), bascule au cadrage pour toutes les phases (C-11),
+// preuves sans chemin personnel (C-12), noms de fichiers non cités par git (C-17)
+test('Chantier (P1b corriger) : mémoire sans provenance, capacités confidentielles de toutes les phases, preuves nettoyées, quotePath', () => {
+  const P = path.join(__dirname, '..', 'plugin', 'chantier');
+  const read = f => fs.readFileSync(path.join(P, `skills/${f}/SKILL.md`), 'utf8');
+  const m = read('methode'), c = read('cadrer'), r = read('realiser'), a = read('auditer');
+  assert.match(c, /mcp__csm-memoire__chercher[^\n]*\*\*sans provenance\*\*[^\n]*rien n'en est recopié dans un document du dépôt/);
+  assert.match(c, /limite connue \(Hub de savoir\)/);
+  assert.match(m, /mcp__csm-memoire__chercher[^\n]*sans provenance/);
+  assert.match(c, /`capacites` est aussi interrogé \*\*sans `fichiers` pour chaque phase\*\*[^\n]*confidentielle déclarée, applicable ou non → tout le chantier hors du dépôt/);
+  assert.match(m, /\*\*Chantier confidentiel\*\* : dès qu'une capacité confidentielle est déclarée pour l'une des phases/);
+  assert.match(r, /preuves\/S-nn\/barriere\.md`, chemins nettoyés : dossier du dépôt[^\n]*`<dépôt>`[^\n]*dossier personnel → `~`/);
+  for (const t of [r, a]) { assert.match(t, /git -c core\.quotePath=false diff --name-only/); assert.doesNotMatch(t, /`git diff --name-only/); }
+  for (const [n, t] of [['methode', m], ['cadrer', c], ['realiser', r], ['auditer', a]]) assert.ok(t.split('\n').length <= 140, `${n} : ≤ 140 lignes`);
+  // preuves du lot P1b : aucun chemin personnel
+  const pr = path.join(__dirname, '..', 'docs', 'chantiers', 'p1b-extensions', 'preuves');
+  for (const d of fs.readdirSync(pr).filter(x => /^S-0\d$/.test(x))) {
+    const f = path.join(pr, d, 'barriere.md');
+    if (fs.existsSync(f)) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /(\/Users|\/home)\/[\w.-]+\/|[A-Z]:\\Users\\[\w.-]+\\/, d);
+  }
+});

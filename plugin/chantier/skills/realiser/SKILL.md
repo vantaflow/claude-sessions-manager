@@ -30,11 +30,11 @@ Test d'abord **quand c'est pertinent**, c'est-à-dire par défaut ; une exceptio
 ## 4. Barrière build et qualité — obligatoire et bloquante
 
 C'est **toujours la session principale** qui lance la barrière et enregistre ses preuves, même si l'agent `developpeur` a rendu ses propres sorties. Lancer **toutes** les commandes de la section « Barrière » de `conception.md` : compilation de tous les projets concernés, lint, tests unitaires et d'intégration pertinents, analyse statique, Sonar si disponible, et les tests des fonctionnalités touchées (non-régression).
-- Enregistrer chaque commande et sa sortie (nombre de réussites et d'échecs) dans `preuves/S-nn/barriere.md`.
+- Enregistrer chaque commande et sa sortie (nombre de réussites et d'échecs) dans `preuves/S-nn/barriere.md`, chemins nettoyés : dossier du dépôt (ou du worktree) → `<dépôt>`, dossier personnel → `~` (aucun nom de compte dans une preuve).
 - Suite complète et build complet sont du travail lourd (skill `methode`) : jamais en même temps qu'une mutation ou des E2E ; délai par commande, serveurs et ports de test arrêtés et nettoyés (noté).
 - Un échec qui ne figurait pas dans la dette de départ (`etat-des-lieux.md`) **bloque** : corriger, relancer la barrière entière. La story suivante ne démarre pas tant qu'elle n'est pas verte.
 - Deux échecs de fond de suite → « suspendu » et compte rendu.
-- Capacités supplémentaires (skill `methode`) de phase `story` : `capacites` relancé avec `fichiers` = `git diff --name-only <départ>..HEAD`, `sensible` et `besoin` de la story ; celles `applicable` et `disponible` (hors `plan`) lancées à neuf **après** la barrière : `gate` bloque comme elle (`barriere.md` d'une `gate` confidentielle : hors du dépôt), `e2e` = travail lourd ; rapport `rapports/<id>-S-nn.md` (hors du dépôt si confidentielle), même règle que la section 5 pour un constat haute ; indisponible → limitation notée, jamais bloquante ; liste vide → rien.
+- Capacités supplémentaires (skill `methode`) de phase `story` : `capacites` relancé avec `fichiers` = `git -c core.quotePath=false diff --name-only <départ>..HEAD`, `sensible` et `besoin` de la story ; celles `applicable` et `disponible` (hors `plan`) lancées à neuf **après** la barrière : `gate` bloque comme elle (`barriere.md` d'une `gate` confidentielle : hors du dépôt), `e2e` = travail lourd ; rapport `rapports/<id>-S-nn.md` (hors du dépôt si confidentielle), même règle que la section 5 pour un constat haute ; indisponible → limitation notée, jamais bloquante ; liste vide → rien.
 
 ## 5. Story sensible — audits immédiats
 

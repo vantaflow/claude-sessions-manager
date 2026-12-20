@@ -9,13 +9,13 @@ Base : 373a4e5 + modifications de S-06 (avant commit).
 > eslint server.js lib electron hook.js statusline.js bin
 
 
-/Users/lilou/Projects/csm-p1b/lib/skills.js
+<dépôt>/lib/skills.js
   171:171  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/lib/sync.js
+<dépôt>/lib/sync.js
   1297:104  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/server.js
+<dépôt>/server.js
   1486:7  warning  Unused eslint-disable directive (no problems were reported from 'no-shadow')
 
 ✖ 3 problems (0 errors, 3 warnings)
@@ -166,13 +166,13 @@ exit 0
 > eslint server.js lib electron hook.js statusline.js bin
 
 
-/Users/lilou/Projects/csm-p1b/lib/skills.js
+<dépôt>/lib/skills.js
   171:171  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/lib/sync.js
+<dépôt>/lib/sync.js
   1297:104  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/server.js
+<dépôt>/server.js
   1486:7  warning  Unused eslint-disable directive (no problems were reported from 'no-shadow')
 
 ✖ 3 problems (0 errors, 3 warnings)
@@ -444,34 +444,34 @@ exit 0
 ✔ ramener : une session gérée par un autre moteur CSM n’est pas proposée (elle n’est pas « dans un terminal ») (3.619584ms)
 ✔ groupes et épinglage (1.326125ms)
 [test] serveur arrêté de lui-même (code 0, signal null)
-2026-12-20T00:17:51.768Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:17:51.768Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:01.807Z arrêt du serveur (code 0, pid 56669)
-2026-12-20T00:18:03.041Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:03.041Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:04.230Z mémoire IA : API Error: 529 overloaded
 2026-12-20T00:18:05.427Z mémoire IA : API Error: 529 overloaded
 2026-12-20T00:18:06.510Z mémoire IA : API Error: 529 overloaded
 2026-12-20T00:18:08.537Z arrêt du serveur (code 0, pid 57208)
-2026-12-20T00:18:09.742Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:09.742Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:11.994Z arrêt du serveur (code 0, pid 57697)
-2026-12-20T00:18:13.179Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:13.179Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:16.149Z arrêt du serveur (code 0, pid 57883)
-2026-12-20T00:18:17.377Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:17.377Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:34.311Z arrêt du serveur (code 0, pid 58131)
-2026-12-20T00:18:35.544Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:35.544Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:36.765Z arrêt du serveur (code 0, pid 58709)
-2026-12-20T00:18:37.956Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:37.956Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:45.376Z arrêt du serveur (code 0, pid 58801)
-2026-12-20T00:18:46.582Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:46.582Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:46.785Z arrêt du serveur (code 0, pid 59838)
-2026-12-20T00:18:47.966Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:47.966Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:54.161Z arrêt du serveur (code 0, pid 59854)
-2026-12-20T00:18:55.431Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:55.431Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:18:57.989Z arrêt du serveur (code 0, pid 60167)
-2026-12-20T00:18:59.197Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:18:59.197Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:19:16.469Z arrêt du serveur (code 0, pid 60329)
-2026-12-20T00:19:17.634Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:19:17.634Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:19:17.854Z arrêt du serveur (code 0, pid 61380)
-2026-12-20T00:19:19.014Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: /Users/lilou/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
+2026-12-20T00:19:19.014Z Claude Sessions Manager -> http://127.0.0.1:18010  (claude: ~/.local/share/fnm/node-versions/v24.3.0/installation/bin/node)
 2026-12-20T00:19:25.364Z arrêt du serveur (code 0, pid 61408)
 
 ✔ arrêt du serveur (mise à jour, Quitter et arrêter) : dernière synchro avant de sortir (1501.188875ms)

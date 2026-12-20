@@ -9,13 +9,13 @@ Date : 2026-12-19T23:55:51Z — branche feat/p1b-extensions, avant commit
 > eslint server.js lib electron hook.js statusline.js bin
 
 
-/Users/lilou/Projects/csm-p1b/lib/skills.js
+<dépôt>/lib/skills.js
   171:171  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/lib/sync.js
+<dépôt>/lib/sync.js
   1297:104  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/server.js
+<dépôt>/server.js
   1454:7  warning  Unused eslint-disable directive (no problems were reported from 'no-shadow')
 
 ✖ 3 problems (0 errors, 3 warnings)
@@ -189,7 +189,7 @@ Seul échec : « mémoire IA : outil de recherche », qui dépend d'une fiche IA
 test at test/server.test.js:207:1
 ✖ mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limité à la lecture de la mémoire (1900.1865ms)
   AssertionError [ERR_ASSERTION]: observation trouvée : Rien trouvé.
-      at TestContext.<anonymous> (/Users/lilou/Projects/csm-p1b/test/server.test.js:232:10)
+      at TestContext.<anonymous> (<dépôt>/test/server.test.js:232:10)
       at async Test.run (node:internal/test_runner/test:1069:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:332:3) {
     generatedMessage: false,

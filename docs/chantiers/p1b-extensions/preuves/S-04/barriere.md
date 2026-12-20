@@ -9,13 +9,13 @@ Commit de départ : 0369eb0. Date : 2026-12-20 00:35.
 > eslint server.js lib electron hook.js statusline.js bin
 
 
-/Users/lilou/Projects/csm-p1b/lib/skills.js
+<dépôt>/lib/skills.js
   171:171  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/lib/sync.js
+<dépôt>/lib/sync.js
   1297:104  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/server.js
+<dépôt>/server.js
   1486:7  warning  Unused eslint-disable directive (no problems were reported from 'no-shadow')
 
 ✖ 3 problems (0 errors, 3 warnings)
@@ -201,13 +201,13 @@ Revue : rapports/securite-S-04.md (SEC-1 à SEC-5, « À vérifier » 1). Commit
 > eslint server.js lib electron hook.js statusline.js bin
 
 
-/Users/lilou/Projects/csm-p1b/lib/skills.js
+<dépôt>/lib/skills.js
   172:171  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/lib/sync.js
+<dépôt>/lib/sync.js
   1297:104  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
 
-/Users/lilou/Projects/csm-p1b/server.js
+<dépôt>/server.js
   1486:7  warning  Unused eslint-disable directive (no problems were reported from 'no-shadow')
 
 ✖ 3 problems (0 errors, 3 warnings)
