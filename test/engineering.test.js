@@ -325,10 +325,11 @@ test('extensions : bloc chargé (plugin confidentiel, importée non), fichier é
     assert.ok(!('engineeringError' in pub.find(e => e.id === 'importee')));
     // synchro : le bloc ne voyage pas (keys/plain inchangés)
     for (const e of ctx.listSyncExtensions()) assert.ok(!('engineering' in e.ext) && !('engineeringError' in e.ext), e.id);
-    // putExtension : écrit sans engineeringError ; même contenu → gardée telle quelle
+    // putExtension : écrit sans engineeringError, bloc invalide gardé brut (C-2)
     ctx.putExtension({ csm: 1, id: 'recue', engineering: { capabilities: [cap({ kind: 'review' })] } }, true, 'autre');
     const saved = JSON.parse(fs.readFileSync(path.join(data, 'extensions', 'recue.csm.json'), 'utf8'));
-    assert.ok(!('engineeringError' in saved) && !('engineering' in saved));
+    assert.ok(!('engineeringError' in saved));
+    assert.equal(saved.engineering.capabilities[0].kind, 'review');
   } finally {
     if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = prev;
     for (const d of [data, conf, inst]) fs.rmSync(d, { recursive: true, force: true });
@@ -1135,3 +1136,59 @@ test('documentation : bloc engineering de docs/extensions.md', () => {
   for (const v of [...CAP_KINDS, ...PHASES, ...OUTPUTS, ...SENSITIVE]) assert.ok(doc.includes('`' + v + '`'), `valeur non citée : ${v}`);
   for (const s of ['`capacites`', '`/api/engineering/capabilities', 'schemas/engineering-capabilities.schema.json']) assert.ok(doc.includes(s), `absent : ${s}`);
 });
+
+// ================================================================ étape corriger (registre des constats C-n)
+// ---------------------------------------------------------------- C-1 : synchro et import .csmx gardent le bloc local
+test('C-1 synchro A↔B : le bloc engineering local est gardé, l’extension reste activée, aucun ping-pong', isolated(({ data }) => {
+  const dataB = tmp('csm-cap-data-b-');
+  try {
+    const a = extCtx(data), b = extCtx(dataB);
+    const src = { csm: 1, id: 'avec-bloc', name: 'Avec bloc', engineering: { capabilities: [cap({ agent: 'securite' })] } };
+    fs.writeFileSync(path.join(data, 'extensions', 'avec-bloc.csm.json'), JSON.stringify(src));
+    fs.writeFileSync(path.join(dataB, 'extensions', 'avec-bloc.csm.json'), JSON.stringify(src));
+    const before = fs.readFileSync(path.join(data, 'extensions', 'avec-bloc.csm.json'), 'utf8');
+    // A publie (sans bloc), B reçoit ; B republie, A reçoit
+    const fromA = a.listSyncExtensions().find(e => e.id === 'avec-bloc');
+    b.putExtension(fromA.ext, fromA.enabled, 'A');
+    const fromB = b.listSyncExtensions().find(e => e.id === 'avec-bloc');
+    a.putExtension(fromB.ext, fromB.enabled, 'B');
+    for (const [ctx, d] of [[a, data], [b, dataB]]) {
+      const saved = JSON.parse(fs.readFileSync(path.join(d, 'extensions', 'avec-bloc.csm.json'), 'utf8'));
+      assert.ok(saved.engineering, 'bloc gardé dans le fichier');
+      const e = ctx.enabledExtensions().find(x => x.id === 'avec-bloc');
+      assert.ok(e, 'extension toujours activée');
+      assert.equal(e.engineering.capabilities.length, 1);
+    }
+    assert.equal(fs.readFileSync(path.join(data, 'extensions', 'avec-bloc.csm.json'), 'utf8'), before, 'fichier de A inchangé');
+    // changement réel reçu (nom) : bloc local gardé, extension désactivée comme avant (à réactiver)
+    a.putExtension({ ...fromB.ext, name: 'Renommée' }, true, 'B');
+    const saved = JSON.parse(fs.readFileSync(path.join(data, 'extensions', 'avec-bloc.csm.json'), 'utf8'));
+    assert.equal(saved.name, 'Renommée');
+    assert.deepEqual(saved.engineering, src.engineering, 'bloc local gardé tel quel');
+    assert.ok(!a.enabledExtensions().some(x => x.id === 'avec-bloc'), 'changée : désactivée en attendant');
+  } finally { fs.rmSync(dataB, { recursive: true, force: true }); }
+}));
+
+// ---------------------------------------------------------------- C-2 : bloc invalide gardé dans le fichier
+test('C-2 import et réception : bloc engineering invalide écrit tel que reçu, erreur recalculée au chargement', isolated(async ({ data }) => {
+  const routes = [];
+  let body = {};
+  const ctx = { route: (method, re, fn) => routes.push({ method, re, fn }), json: (res, code, v) => { res.code = code; res.body = v; },
+    readBody: async () => body, sessions: new Map(), broadcast: () => { }, DATA: data, on: () => { }, getSettings: () => ({}) };
+  require('../lib/extensions')(ctx);
+  const bad = { api: { engineering: 2 }, capabilities: [] };
+  body = { content: JSON.stringify({ csm: 1, id: 'importee-bad', prompts: [{ id: 'pp', text: 'x' }], engineering: bad }) };
+  const res = {};
+  await routes.find(x => x.method === 'POST' && x.re.test('/api/extensions')).fn({ req: {}, res, m: null });
+  assert.equal(res.code, 200);
+  const file = path.join(data, 'extensions', 'importee-bad.csm.json');
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(saved.engineering, bad, 'bloc brut gardé');
+  assert.ok(!('engineeringError' in saved));
+  // redémarrage : l'erreur est recalculée
+  const again = extCtx(data);
+  assert.match(again.enabledExtensions().find(e => e.id === 'importee-bad').engineeringError, /api\.engineering 2/);
+  // réception (synchro) d'une extension nouvelle avec un bloc invalide : même règle
+  ctx.putExtension({ csm: 1, id: 'recue-bad', engineering: bad }, true, 'autre');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data, 'extensions', 'recue-bad.csm.json'), 'utf8')).engineering, bad);
+}));
