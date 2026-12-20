@@ -788,17 +788,18 @@ test('statut : un serveur du .mcp.json du dossier ne compte que s’il est appro
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }));
 
-test('SEC-2 : globs compilés une fois, budget de 100 000 comparaisons fichier × motif par appel, limitation au-delà', isolated(async ({ data }) => {
+test('SEC-2 : globs compilés une fois, budget en opérations de caractères par appel (C-4), limitation au-delà', isolated(async ({ data }) => {
   const { capabilities, globCacheSize } = require('../lib/engineering');
   const glob = require('../lib/glob');
   extCtx(data);
-  const globs = Array.from({ length: 20 }, (_, i) => `x${i}/**`);
+  const globs = Array.from({ length: 20 }, (_, i) => ('src/' + '*a'.repeat(95) + '*x' + i).slice(0, 200));
   const caps = [cap({ id: 'tot', agent: 'securite', when: { files: ['src/0.js'] } }),
     ...Array.from({ length: 28 }, (_, i) => cap({ id: 'c-' + i, agent: 'securite', when: { files: globs } })),
     cap({ id: 'tard', agent: 'securite', when: { files: ['src/199.js'] } })];
   fs.writeFileSync(path.join(data, 'extensions', 'lourde.csm.json'), JSON.stringify({ csm: 1, id: 'lourde', engineering: { capabilities: caps } }));
   const ctx = extCtx(data);
-  const files = Array.from({ length: 200 }, (_, i) => `src/${i}.js`);
+  // chemins longs : le coût réel (opérations de caractères) dépasse le budget avant la dernière capacité
+  const files = Array.from({ length: 200 }, (_, i) => (i === 0 || i === 199 ? `src/${i}.js` : `src/${'a'.repeat(250)}${i}.js`));
   const orig = glob.compileGlob;
   let compiled = 0;
   glob.compileGlob = p => { compiled++; return orig(p); };
@@ -1002,7 +1003,7 @@ function routeCtx(ctx, { salons = {} } = {}) {
   return { call, sessions };
 }
 
-test('S-03 route : applicable selon phase, fichiers (répétés ou virgules), sensibilité et q ; jeton des hooks ; 403, 400, 500', isolated(async ({ conf, data }) => {
+test('S-03 route : applicable selon phase, fichiers (répétés), sensibilité (répétée ou virgules) et q ; jeton des hooks ; 403, 400, 500', isolated(async ({ conf, data }) => {
   const ctx = capFixture(conf, data);
   const home = tmp('csm-cap-home-');
   const prevHome = process.env.HOME, prevProfile = process.env.USERPROFILE;
@@ -1028,7 +1029,7 @@ test('S-03 route : applicable selon phase, fichiers (répétés ou virgules), se
     r = await call(base + '&phase=story&files=src/a.js&files=db/b.sql');
     assert.equal(by(r, 'audit-sql').applicable, true, 'fichiers répétés');
     r = await call(base + '&phase=story&files=src/a.js,db/b.sql&sensitive=transactions,securite');
-    assert.equal(by(r, 'audit-sql').applicable, true, 'fichiers séparés par des virgules');
+    assert.equal(by(r, 'audit-sql').applicable, false, 'une valeur seule n’est plus découpée sur les virgules (C-16)');
     assert.equal(by(r, 'barriere').applicable, true, 'sensibilités séparées par des virgules');
     r = await call(base + '&phase=cadrer');
     assert.equal(by(r, 'expert').applicable, true);
@@ -1268,3 +1269,140 @@ test('C-15 mots-clés : normalisation partagée, mot-clé sans lettre ni chiffre
   for (const k of ['--', '!!!', '« »']) assert.throws(() => cleanEngineering({ capabilities: [cap({ when: { keywords: [k] } })] }), /mot-clé/, k);
   assert.deepEqual(cleanEngineering({ capabilities: [cap({ when: { keywords: ['C++', 'Sécurité'] } })] }).capabilities[0].when.keywords, ['C++', 'Sécurité']);
 });
+
+// ---------------------------------------------------------------- C-4 : budget en opérations de caractères
+test('C-4 motifs : segment de 255 et chemin de 1024 au plus ; matchGlob compte ses opérations', () => {
+  const { normPath, matchGlob, compileGlob, MAX_PATH, MAX_SEGMENT } = require('../lib/glob');
+  assert.equal(MAX_PATH, 1024); assert.equal(MAX_SEGMENT, 255);
+  assert.equal(normPath('a'.repeat(255)), 'a'.repeat(255));
+  assert.equal(normPath('a'.repeat(256)), null, 'segment trop long');
+  assert.equal(normPath(('a'.repeat(210) + '/').repeat(5) + 'b'), null, 'chemin de plus de 1024');
+  const m = { left: 1e9, hit: false };
+  assert.equal(matchGlob(compileGlob('src/**/*.js'), 'src/a/b.js', m), true);
+  assert.ok(m.left < 1e9, 'opérations décomptées');
+  const z = { left: 0, hit: false };
+  assert.equal(matchGlob(compileGlob('src/**/*.js'), 'src/a/b.js', z), false, 'budget épuisé : faux');
+  assert.equal(z.hit, true);
+});
+
+test('C-4 capacités : 4 extensions × 30 capacités adverses × 200 chemins longs en moins de 200 ms, limitation', isolated(async ({ data }) => {
+  const { capabilities } = require('../lib/engineering');
+  extCtx(data);
+  const globs = ['*a'.repeat(99) + '*b', '?*'.repeat(99) + 'b', '**/*a*a*a*a*a*a*a*a*b', 'a/**/a/**/a/**/a/**/a/**/a/**/a/**/a/**/*b'];
+  for (let x = 0; x < 4; x++) {
+    const caps = Array.from({ length: 30 }, (_, i) => cap({ id: `c${x}-${i}`, when: { files: Array.from({ length: 20 }, (_, j) => (globs[j % 4] + (j > 3 ? j : '')).slice(-200)) } }));
+    fs.writeFileSync(path.join(data, 'extensions', `e${x}.csm.json`), JSON.stringify({ csm: 1, id: `adverse-${x}`, engineering: { capabilities: caps } }));
+  }
+  const ctx = extCtx(data);
+  const files = Array.from({ length: 200 }, (_, i) => (i % 2 ? ('a'.repeat(250) + '/').repeat(3) + 'a'.repeat(240) + i : 'a/'.repeat(500) + i));
+  await capabilities(ctx, { phase: 'story', files }); // premier passage (JIT, cache des motifs)
+  const t0 = process.hrtime.bigint();
+  const r = await capabilities(ctx, { phase: 'story', files });
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.equal(r.capabilities.length, 120);
+  assert.ok(ms < 200, `${ms.toFixed(0)} ms`);
+  assert.ok(r.limitations.some(l => /budget de comparaison des fichiers dépassé/.test(l.reason)));
+}));
+
+// ---------------------------------------------------------------- C-16, C-17 : liste de fichiers
+test('C-16 files : une valeur seule n’est plus découpée sur les virgules ; sensibilités toujours', () => {
+  const { normRequest } = require('../lib/engineering');
+  assert.deepEqual(normRequest({ phase: 'story', files: 'docs/a,b.md' }).files, ['docs/a,b.md']);
+  assert.deepEqual(normRequest({ phase: 'story', files: ['a', 'b,c'] }).files, ['a', 'b,c']);
+  assert.deepEqual(normRequest({ phase: 'story', sensitive: 'securite,transactions' }).sensitive, ['securite', 'transactions']);
+});
+
+test('C-17 files : absolu sous le dossier ramené en relatif ; sinon compté et signalé', isolated(async ({ data }) => {
+  const { normRequest, capabilities } = require('../lib/engineering');
+  const dir = tmp('csm-cap-abs-');
+  try {
+    const r = normRequest({ cwd: dir, files: [path.join(dir, 'db', 'a.sql'), path.join(os.tmpdir(), 'ailleurs.sql'), '"db/caf\\303\\251.sql"', '../x', 'db/b.sql', ''] });
+    assert.deepEqual(r.files, ['db/a.sql', 'db/b.sql']);
+    assert.equal(r.ignored, 3, 'hors du dossier, cité par git, « .. » (vide non compté)');
+    assert.equal(normRequest({ files: [path.join(dir, 'a')] }).ignored, 1, 'absolu sans dossier : ignoré');
+    extCtx(data);
+    fs.writeFileSync(path.join(data, 'extensions', 'x.csm.json'), JSON.stringify({ csm: 1, id: 'xx', engineering: { capabilities: [cap({ when: { files: ['db/**'] } })] } }));
+    const c = await capabilities(extCtx(data), { cwd: dir, phase: 'story', files: [path.join(dir, 'db', 'a.sql'), '"db/x"'] });
+    assert.equal(c.capabilities[0].applicable, true, 'chemin absolu sous le dossier');
+    const lim = c.limitations.find(l => /fichier.* ignoré/.test(l.reason));
+    assert.ok(lim && lim.reason.startsWith('1 '), JSON.stringify(c.limitations));
+    assert.ok(!JSON.stringify(c).includes(dir), 'aucun chemin rendu');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}));
+
+// ---------------------------------------------------------------- C-20 : 200 capacités au plus
+test('C-20 capacités : 200 rendues au plus, limitation au-delà', isolated(async ({ data }) => {
+  const { capabilities } = require('../lib/engineering');
+  extCtx(data);
+  for (let x = 0; x < 7; x++) fs.writeFileSync(path.join(data, 'extensions', `e${x}.csm.json`), JSON.stringify({ csm: 1, id: `ext-${x}`,
+    engineering: { capabilities: Array.from({ length: 30 }, (_, i) => cap({ id: `c${x}-${i}` })) } }));
+  const r = await capabilities(extCtx(data), { phase: 'story' });
+  assert.equal(r.capabilities.length, 200);
+  assert.ok(r.limitations.some(l => /10 capacités non rendues/.test(l.reason)), JSON.stringify(r.limitations));
+  assert.deepEqual(SV.validate(capSchema(), r), []);
+}));
+
+// ---------------------------------------------------------------- C-21, C-19 : .mcp.json et réglages de l'utilisateur
+test('C-21 .mcp.json JSON non objet : limitation comme illisible', isolated(() => {
+  const { mcpNames } = require('../lib/engineering');
+  const dir = tmp('csm-cap-mcp-');
+  try {
+    for (const t of ['[1,2]', '"x"', 'null', '3']) {
+      fs.writeFileSync(path.join(dir, '.mcp.json'), t);
+      assert.ok(mcpNames(dir, {}).limitations.some(l => /\.mcp\.json du dossier ignoré/.test(l.reason)), t);
+    }
+    fs.rmSync(path.join(dir, '.mcp.json'));
+    assert.deepEqual(mcpNames(dir, {}).limitations, [], 'absent : rien');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}));
+
+test('C-19 approbation : ~/.claude/settings.json lu ; disabledMcpjsonServers retire le serveur partout', isolated(({ conf }) => {
+  const { mcpNames } = require('../lib/engineering');
+  const dir = tmp('csm-cap-mcp-');
+  const names = () => [...mcpNames(dir, {}).names].sort();
+  try {
+    fs.writeFileSync(path.join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { un: {}, deux: {}, trois: {} } }));
+    assert.deepEqual(names(), []);
+    fs.writeFileSync(path.join(conf, 'settings.json'), JSON.stringify({ enabledMcpjsonServers: ['un'] }));
+    assert.deepEqual(names(), ['un'], 'approbation de l’utilisateur');
+    fs.writeFileSync(path.join(conf, 'settings.json'), JSON.stringify({ enableAllProjectMcpServers: true, disabledMcpjsonServers: ['deux'] }));
+    assert.deepEqual(names(), ['trois', 'un'], 'tous sauf le désactivé');
+    fs.mkdirSync(path.join(dir, '.claude'));
+    fs.writeFileSync(path.join(dir, '.claude', 'settings.local.json'), JSON.stringify({ disabledMcpjsonServers: ['trois'] }));
+    assert.deepEqual(names(), ['un'], 'désactivé dans le dossier');
+    fs.writeFileSync(path.join(conf, '.claude.json'), JSON.stringify({ projects: { [dir]: { disabledMcpjsonServers: ['un'] } } }));
+    assert.deepEqual(names(), [], 'désactivé dans le projet de .claude.json');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}));
+
+// ---------------------------------------------------------------- C-8 : cache court des serveurs MCP et des agents
+test('C-8 cache : plugins et agents relus au plus toutes les 10 s par dossier, aussitôt si un réglage change', isolated(async ({ conf, data }) => {
+  const E = require('../lib/engineering');
+  const skills = require('../lib/skills');
+  extCtx(data);
+  fs.writeFileSync(path.join(data, 'extensions', 'x.csm.json'), JSON.stringify({ csm: 1, id: 'xx', engineering: { capabilities: [cap({ requires: { mcp: ['m'] } })] } }));
+  const ctx = extCtx(data);
+  const orig = { plugins: skills.plugins, listAgents: skills.listAgents };
+  let n = 0;
+  skills.plugins = (...a) => { n++; return orig.plugins(...a); };
+  skills.listAgents = (...a) => { n++; return orig.listAgents(...a); };
+  const dir = tmp('csm-cap-cache-'), dir2 = tmp('csm-cap-cache-');
+  try {
+    E.clearCapCache();
+    await E.capabilities(ctx, { cwd: dir, phase: 'story' });
+    const first = n;
+    assert.ok(first >= 2);
+    await E.capabilities(ctx, { cwd: dir, phase: 'story' });
+    assert.equal(n, first, 'second appel : rien relu');
+    await E.capabilities(ctx, { cwd: dir2, phase: 'story' });
+    assert.ok(n > first, 'autre dossier : relu');
+    const k = n;
+    fs.writeFileSync(path.join(conf, 'settings.json'), JSON.stringify({ enabledPlugins: {} }));
+    await E.capabilities(ctx, { cwd: dir, phase: 'story' });
+    assert.ok(n > k, 'réglages changés : relu');
+  } finally {
+    Object.assign(skills, orig);
+    E.clearCapCache();
+    for (const d of [dir, dir2]) fs.rmSync(d, { recursive: true, force: true });
+  }
+}));
