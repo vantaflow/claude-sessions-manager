@@ -80,6 +80,8 @@ function wsClient() {
 }
 const session = async id => (await api('GET', '/api/sessions')).find(s => s.id === id);
 const idle = id => waitFor(async () => { const s = await session(id); return s && s.status === 'idle' && s.claudeSessionId ? s : null; }, 15000, 'session prête');
+// jeton propre à une session (S-06), tel que son claude l'a reçu (CSM_TOKEN, noté par test/fake-claude.js) ; « not » : attendre un autre
+const tokenOf = (id, not = '') => waitFor(() => { try { const t = fs.readFileSync(path.join(HOME, '.fake-tokens', id), 'utf8'); return t && t !== not ? t : null; } catch { return null; } }, 15000, 'jeton de la session');
 
 before(startServer);
 after(async () => {
@@ -216,7 +218,9 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   const srv = JSON.parse(fs.readFileSync(cfgFile, 'utf8')).mcpServers['csm-memoire'];
   // une fiche IA existe déjà (test précédent) : le MCP la trouve
   const { spawn: sp } = require('child_process');
-  const p = sp(srv.command, srv.args, { env: { ...process.env, ...srv.env } });
+  assert.ok(!('CSM_TOKEN' in srv.env), 'aucun jeton dans le fichier (S-06)');
+  const sessionTk = await tokenOf(A.id); // hérité de la session par le MCP, comme sous Claude Code (CSM_ID, CSM_TOKEN)
+  const p = sp(srv.command, srv.args, { env: { ...process.env, ...srv.env, CSM_ID: A.id, CSM_TOKEN: sessionTk } });
   t.after(() => { try { p.kill(); } catch { } }); // échec avant p.kill() : le serveur MCP ne garde pas la suite en vie
   let out = '';
   p.stdout.on('data', d => { out += d; });
@@ -240,7 +244,7 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   assert.match((await answer(5)).result.content[0].text, /Observations/);
   p.kill();
   // jeton des hooks : lecture de la mémoire seulement
-  const hk = { 'X-CSM-Token': srv.env.CSM_TOKEN };
+  const hk = { 'X-CSM-Token': sessionTk };
   assert.equal((await req('GET', '/api/memory/ai/search?q=choix', undefined, { headers: hk })).status, 200);
   assert.equal((await req('GET', '/api/sessions', undefined, { headers: hk })).status, 401);
   assert.equal((await req('GET', '/api/memory/ai/status', undefined, { headers: hk })).status, 401);
@@ -593,8 +597,7 @@ test('deux sessions sur le même fichier : la seconde demande avant d’écrire 
   fs.writeFileSync(path.join(dir, 'app.js'), 'x');
   const A = await api('POST', '/api/sessions', { cwd: dir, name: 'premiere' });
   const B = await api('POST', '/api/sessions', { cwd: dir, name: 'seconde' });
-  const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
-  const write = async (id, file) => (await req('POST', '/api/hook', { csm: id, event: 'working', data: { tool_name: 'Edit', tool_input: { file_path: file } } }, { headers: { 'X-CSM-Token': hook } })).body || {};
+  const write = async (id, file) => (await req('POST', '/api/hook', { csm: id, event: 'working', data: { tool_name: 'Edit', tool_input: { file_path: file } } }, { headers: { 'X-CSM-Token': await tokenOf(id) } })).body || {}; // jeton de chaque session (S-06)
   try {
     await idle(A.id); await idle(B.id);
     assert.deepEqual(await write(A.id, path.join(dir, 'app.js')), {}, 'premier à écrire : rien');
@@ -619,10 +622,10 @@ test('coffre : chargé dans une session lancée sans la relancer (Bash et PowerS
   const dir = path.join(TMP, 'coffre-charge'); fs.mkdirSync(dir, { recursive: true });
   const S = await api('POST', '/api/sessions', { cwd: dir, name: 'coffre-charge' });
   const it = await api('POST', '/api/vault', { name: 'LIVE_TEST_TOKEN', kind: 'secret', value: "a'b $c", targets: { env: 'LIVE_TEST_TOKEN' } });
-  const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+  const hook = await tokenOf(S.id); // jeton propre à la session (S-06), hérité par son MCP
   const sh = path.join(DATA, 'session-env', S.id + '.sh'), ps1 = path.join(DATA, 'session-env', S.id + '.ps1');
   try {
-    assert.equal((await req('POST', '/api/vault/load-session', {}, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': 'inconnue' } })).status, 403, 'session inconnue');
+    assert.equal((await req('POST', '/api/vault/load-session', {}, { headers: { 'X-CSM-Token': '0'.repeat(64), 'X-CSM-From': S.id } })).status, 401, 'jeton inconnu');
     const r = await req('POST', '/api/vault/load-session', {}, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': S.id } });
     assert.equal(r.status, 200);
     assert.match(r.text, /LIVE_TEST_TOKEN/);
@@ -660,8 +663,10 @@ test('coffre : raccourci du back-office (code TOTP), sans secret ni synchro refu
     const r = await req('POST', '/api/vault/admin-link', {});
     assert.equal(r.status, 409, 'sans synchro : adresse du serveur inconnue');
     assert.ok(!r.text.includes('GEZDGNBV'), 'jamais le secret');
-    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    const ADM = await api('POST', '/api/sessions', { cwd: WORK, name: 'admin-link' });
+    const hook = await tokenOf(ADM.id); // jeton d'une session (S-06)
     assert.equal((await req('POST', '/api/vault/admin-link', {}, { headers: { 'X-CSM-Token': hook } })).status, 401, 'jeton des sessions');
+    await api('DELETE', `/api/sessions/${ADM.id}`);
   } finally { await req('DELETE', `/api/vault/${it.id}`); }
 });
 
@@ -5184,7 +5189,7 @@ test('sessions entre elles : une session voit les autres et réveille une sessio
     await api('POST', `/api/sessions/${B.id}/sleep`);
     await waitFor(async () => { const s = await session(B.id); return s.sleeping && !s.alive; }, 15000, 'mise en veille');
     // le vrai serveur MCP, comme Claude Code le lance pour la session A (jeton des hooks, identifiant de la session)
-    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    const hook = await tokenOf(A.id); // jeton propre à la session (S-06), hérité par son MCP
     const direct = await req('GET', '/api/peers', undefined, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': A.id } });
     assert.equal(direct.status, 200, `jeton des hooks (${String(hook).length} car.) : ${direct.text}`);
     mcp = require('child_process').spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: A.id } });
@@ -5233,7 +5238,7 @@ test('sessions entre elles : une session arrêtée est relancée par une autre q
     await idle(B.id);
     await api('POST', `/api/sessions/${B.id}/kill`);
     await waitFor(async () => !(await session(B.id)).alive, 15000, 'session arrêtée');
-    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    const hook = await tokenOf(A.id); // jeton propre à la session (S-06), hérité par son MCP
     const wake = (body) => req('POST', '/api/peers/wake', body, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': A.id } });
     const r = await wake({ session: 'revue-arretee', message: 'revois-la-pr-773' });
     assert.equal(r.status, 200, r.text);
@@ -5260,7 +5265,7 @@ test('coffre depuis une session : l’outil coffre range un secret donné par l�
   let mcp; const ids = [];
   try {
     await idle(A.id);
-    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+    const hook = await tokenOf(A.id); // jeton propre à la session (S-06), hérité par son MCP
     mcp = require('child_process').spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: A.id } });
     let out = ''; mcp.stdout.on('data', d => { out += d; });
     let rid = 0;
@@ -5368,7 +5373,7 @@ test('sessions entre machines : une session d’une machine réveille une sessio
     assert.ok(!(c.out[S.id] || '').includes('forge-remote'), 'message forgé jamais remis');
     assert.equal((await B.call('POST', '/api/peers/user', { machine: 'inconnue', session: 'x', message: 'y' })).status, 404);
     assert.equal((await B.call('POST', '/api/peers/user', { machine: 'pc-maison', message: 'sans-session' })).status, 400, 'session active non synchronisée : refusée');
-    const hookOk = /const hookOk = ([^]*?)\n {2}if \(/.exec(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'))[1];
+    const hookOk = /function sessionRoute\(([^]*?)\n\}/.exec(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'))[1]; // routes du jeton des sessions (S-06)
     assert.doesNotMatch(hookOk, /peers\/user/, 'jeton des hooks (sessions) refusé sur /api/peers/user');
     await api('PUT', '/api/settings', { peerUserInput: false });
     await B.call('POST', '/api/peers/user', { machine: 'pc-maison', session: 'cle-azure', message: 'coupe-test' });
@@ -6214,8 +6219,8 @@ test('Environnement : route — jeton, dossier refusé, rapport conforme', { tim
     assert.equal(part.project, undefined);
     assert.deepEqual(SV.validate(SCHEMA, part), []);
     // jeton des hooks : session d'origine exigée, dossier de la session par défaut, rien d'autre d'ouvert
-    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
-    assert.equal((await req('GET', '/api/engineering/environment', undefined, { headers: { 'X-CSM-Token': hook } })).status, 403);
+    const hook = await tokenOf(S.id); // jeton propre à la session (S-06), hérité par son MCP
+    assert.equal((await req('GET', '/api/engineering/environment', undefined, { headers: { 'X-CSM-Token': '0'.repeat(64), 'X-CSM-From': S.id } })).status, 401, 'jeton inconnu');
     const viaHook = await req('GET', '/api/engineering/environment', undefined, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': S.id } });
     assert.equal(viaHook.status, 200, viaHook.text); assert.ok(viaHook.body.project);
     assert.equal((await req('GET', '/api/sessions', undefined, { headers: { 'X-CSM-Token': hook } })).status, 401);
@@ -6231,7 +6236,7 @@ test('Environnement : outil MCP par la même route, même règle de dossier', { 
   const out = path.join(TMP, 'dehors-mcp'); fs.mkdirSync(out, { recursive: true });
   const S = await api('POST', '/api/sessions', { cwd: sess, name: 'env-mcp' });
   t.after(() => api('DELETE', `/api/sessions/${S.id}`).catch(() => { }));
-  const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+  const hook = await tokenOf(S.id); // jeton propre à la session (S-06), hérité par son MCP
   const launch = extra => {
     const p = spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: S.id, ...extra } });
     t.after(() => { try { p.kill(); } catch { } });
@@ -6296,9 +6301,9 @@ test('Capacités : route — jeton, jeton des hooks (session d’origine), dossi
   const sess = path.join(TMP, 'sess-cap'); fs.mkdirSync(path.join(sess, '.git'), { recursive: true });
   const S = await api('POST', '/api/sessions', { cwd: sess, name: 'cap' });
   try {
-    const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
-    assert.equal((await req('GET', '/api/engineering/capabilities', undefined, { headers: { 'X-CSM-Token': hook } })).status, 403);
-    assert.equal((await req('GET', '/api/engineering/capabilities', undefined, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': 'inconnue' } })).status, 403);
+    const hook = await tokenOf(S.id); // jeton propre à la session (S-06), hérité par son MCP
+    assert.equal((await req('GET', '/api/engineering/capabilities', undefined, { headers: { 'X-CSM-Token': '0'.repeat(64), 'X-CSM-From': S.id } })).status, 401, 'jeton inconnu');
+    assert.equal((await req('GET', '/api/engineering/capabilities?phase=story&files=db/x.sql', undefined, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': 'inconnue' } })).status, 200, 'X-CSM-From sans effet : la session du jeton');
     const viaHook = await req('GET', '/api/engineering/capabilities?phase=story&files=db/x.sql', undefined, { headers: { 'X-CSM-Token': hook, 'X-CSM-From': S.id } });
     assert.equal(viaHook.status, 200, viaHook.text);
     assert.deepEqual(SV.validate(SCHEMA, viaHook.body), []);
@@ -6318,7 +6323,7 @@ test('Capacités : outil MCP capacites — résumé (description non fiable cit�
   const out = path.join(TMP, 'dehors-cap-mcp'); fs.mkdirSync(out, { recursive: true });
   const S = await api('POST', '/api/sessions', { cwd: sess, name: 'cap-mcp' });
   t.after(() => api('DELETE', `/api/sessions/${S.id}`).catch(() => { }));
-  const hook = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'].env.CSM_TOKEN;
+  const hook = await tokenOf(S.id); // jeton propre à la session (S-06), hérité par son MCP
   const launch = extra => {
     const p = spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: S.id, ...extra } });
     t.after(() => { try { p.kill(); } catch { } });
@@ -6355,4 +6360,133 @@ test('Capacités : outil MCP capacites — résumé (description non fiable cit�
   assert.ok(!(await collab('tools/list', {})).result.tools.some(x => x.name === 'capacites'));
   const refused = (await collab('tools/call', { name: 'capacites', arguments: {} })).result;
   assert.ok(refused.isError && /indisponible/.test(refused.content[0].text));
+});
+
+// ---------------------------------------------------------------- jeton propre à chaque session (chantier p1b-extensions, S-06)
+const asSession = (tk, from) => ({ headers: { 'X-CSM-Token': tk, ...(from ? { 'X-CSM-From': from } : {}) } });
+test('S-06 jeton par session : X-CSM-From ignoré, jeton inconnu refusé, hook d’une autre session refusé', { timeout: 90000 }, async (t) => {
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 's06-a' });
+  const B = await api('POST', '/api/sessions', { cwd: WORK, name: 's06-b' });
+  t.after(async () => { for (const x of [A, B]) await api('DELETE', `/api/sessions/${x.id}`).catch(() => { }); });
+  await idle(A.id); await idle(B.id);
+  const ta = await tokenOf(A.id), tb = await tokenOf(B.id);
+  assert.notEqual(ta, tb, 'un jeton par session');
+  assert.notEqual(ta, token, 'jamais le jeton de l’app');
+  // B se fait passer pour A (X-CSM-From) : CSM agit pour B
+  const peers = await req('GET', '/api/peers', undefined, asSession(tb, A.id));
+  assert.equal(peers.status, 200, peers.text);
+  assert.ok(peers.body.some(x => x.id === A.id), 'A vue par B');
+  assert.ok(!peers.body.some(x => x.id === B.id), 'liste de B (sans elle-même), pas celle de A');
+  // jeton inconnu : refusé, quel que soit X-CSM-From
+  assert.equal((await req('GET', '/api/peers', undefined, asSession('0'.repeat(64), A.id))).status, 401);
+  assert.equal((await req('GET', '/api/peers', undefined, asSession(ta + 'x'))).status, 401);
+  // hook d'une autre session : refusé (hook.js et route directe curl) ; le sien : accepté
+  const other = await req('POST', '/api/hook', { csm: A.id, event: 'attention', data: { notification_type: 'idle_prompt' } }, asSession(tb));
+  assert.equal(other.status, 403, other.text);
+  const raw = await fetch(`http://127.0.0.1:${PORT}/api/hook/raw?id=${A.id}&e=attention`, { method: 'POST', headers: { 'X-CSM-Token': tb, 'Content-Type': 'application/json', Host: `127.0.0.1:${PORT}` }, body: '{}' });
+  assert.equal(raw.status, 403);
+  assert.equal((await req('POST', '/api/hook', { csm: B.id, event: 'attention', data: { notification_type: 'idle_prompt' } }, asSession(tb))).status, 200);
+  // le jeton d'une session n'ouvre toujours rien d'autre
+  assert.equal((await req('GET', '/api/sessions', undefined, asSession(tb))).status, 401);
+});
+
+test('S-06 session partagée avec un contact : mémoire, pairs, environnement, capacités, coffre refusés ; salons et hooks possibles ; pas de mémoire au démarrage', { timeout: 120000 }, async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'z'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 's06-partagee' });
+  const N = await api('POST', '/api/sessions', { cwd: WORK, name: 's06-seule' });
+  try {
+    await idle(S.id); await idle(N.id);
+    const ts = await tokenOf(S.id), tn = await tokenOf(N.id);
+    // contrôle : session non partagée, contexte mémoire du dossier au démarrage
+    const startN = await req('POST', '/api/hook', { csm: N.id, event: 'start', data: { source: 'startup' } }, asSession(tn));
+    assert.equal(startN.status, 200, startN.text);
+    assert.match(startN.body.context || '', /Mémoire partagée/, 'contrôle : mémoire donnée à une session non partagée');
+    await api('PUT', '/api/settings', { friendMessages: true, syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-s06' });
+    await api('PUT', '/api/salons/identity', { name: 'Khalil' });
+    const salon = await api('POST', '/api/salons', { name: 'S06', sessionIds: [S.id] });
+    const refused = [['GET', '/api/memory/ai/search?q=bonjour'], ['GET', '/api/memory/ai/item/abcdef'], ['GET', '/api/memory/ai/timeline/abcdef'],
+      ['GET', '/api/peers'], ['POST', '/api/peers/wake', { session: 's06-seule', message: 'x' }],
+      ['POST', '/api/vault/from-session', { name: 'S06_X', value: 'v' }], ['POST', '/api/vault/load-session', {}],
+      ['GET', '/api/engineering/environment'], ['GET', '/api/engineering/capabilities']];
+    for (const [m, p, b] of refused) {
+      for (const from of ['', N.id]) { // X-CSM-From d'une session non partagée : sans effet
+        const r = await req(m, p, b, asSession(ts, from));
+        assert.equal(r.status, 403, `${m} ${p} : ${r.text}`);
+        assert.match(r.body?.error || '', /session partagée avec un contact/);
+      }
+    }
+    // salons : possibles (route de la session elle-même)
+    const mine = await req('GET', '/api/salons/mine', undefined, asSession(ts));
+    assert.equal(mine.status, 200, mine.text);
+    assert.equal(mine.body.length, 0, 'contact pas encore arrivé ni autorisé'); // filtré par allowed(), mais la route répond pour S
+    const send = await req('POST', '/api/salons/send', { message: 'x' }, asSession(ts));
+    assert.ok(send.status !== 401 && !/session partagée avec un contact/.test(send.text), send.text);
+    // hooks : possibles, garde-fou compris ; aucun contexte mémoire au démarrage, ni résumé affiché
+    assert.equal((await req('POST', '/api/hook', { csm: S.id, event: 'attention', data: { notification_type: 'idle_prompt' } }, asSession(ts))).status, 200);
+    const g = await req('POST', '/api/hook', { csm: S.id, event: 'guard', data: { tool_name: 'mcp__csm-memoire__chercher', tool_input: {} } }, asSession(ts));
+    assert.equal(g.status, 200); assert.equal(g.body.decision, 'deny');
+    const startS = await req('POST', '/api/hook', { csm: S.id, event: 'start', data: { source: 'startup' } }, asSession(ts));
+    assert.equal(startS.status, 200, startS.text);
+    assert.doesNotMatch(startS.body.context || '', /Mémoire partagée|bonjour/, 'jamais la mémoire dans une session partagée');
+    assert.equal(startS.body.display, undefined);
+    // la session non partagée garde ses accès
+    assert.equal((await req('GET', '/api/peers', undefined, asSession(tn))).status, 200);
+    // salon fermé : la session n'est plus partagée, accès rendus
+    await api('DELETE', `/api/salons/${salon.id}`);
+    assert.equal((await req('GET', '/api/peers', undefined, asSession(ts))).status, 200);
+  } finally {
+    for (const x of (await api('GET', '/api/salons')).list) await api('DELETE', `/api/salons/${x.id}`);
+    for (const x of [S, N]) await api('DELETE', `/api/sessions/${x.id}`).catch(() => { });
+    await api('PUT', '/api/settings', { syncCode: '', syncServer: '', friendMessages: false });
+    fake.srv.close();
+  }
+});
+
+test('S-06 hooks et MCP comme avant : jeton de la session hérité (mcp.json sans jeton), comparaison en temps constant', { timeout: 60000 }, async (t) => {
+  for (const f of ['mcp.json', 'mcp-collab.json']) {
+    const env = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', f), 'utf8')).mcpServers['csm-memoire'].env;
+    assert.ok(!('CSM_TOKEN' in env), `${f} : aucun jeton écrit`);
+  }
+  const src = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.doesNotMatch(src, /[!=]==\s*(HOOK_)?TOKEN\b|\b(HOOK_)?TOKEN\s*[!=]==/, 'jetons comparés en temps constant');
+  assert.doesNotMatch(src, /\bHOOK_TOKEN\b/, 'plus de jeton commun aux sessions');
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 's06-mcp' });
+  t.after(() => api('DELETE', `/api/sessions/${A.id}`).catch(() => { }));
+  await idle(A.id); // hooks reçus (hook.js, jeton de la session)
+  const ta = await tokenOf(A.id);
+  // le MCP hérite de l'environnement de la session (CSM_ID, CSM_TOKEN), comme sous Claude Code
+  const srv = JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'mcp.json'), 'utf8')).mcpServers['csm-memoire'];
+  const p = spawn(srv.command, srv.args, { env: { ...ENV, ...srv.env, CSM_ID: A.id, CSM_TOKEN: ta } });
+  t.after(() => { try { p.kill(); } catch { } });
+  let out = ''; p.stdout.on('data', d => { out += d; });
+  let rid = 0;
+  const rpc = async (method, params) => {
+    const id = ++rid; p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    return waitFor(() => out.split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).find(m => m && m.id === id), 10000, method);
+  };
+  await rpc('initialize', {});
+  const list = (await rpc('tools/call', { name: 'sessions', arguments: {} })).result;
+  assert.ok(!list.isError, JSON.stringify(list));
+  assert.ok(!(await rpc('tools/call', { name: 'chercher', arguments: { q: 'bonjour' } })).result.isError);
+});
+
+test('S-06 mise à jour de CSM : ancien jeton refusé, session relancée avec son propre jeton, refus explicite du MCP', { timeout: 120000 }, async (t) => {
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 's06-maj' });
+  t.after(() => api('DELETE', `/api/sessions/${A.id}`).catch(() => { }));
+  await idle(A.id);
+  const old = await tokenOf(A.id);
+  await stopServer(); await startServer();
+  assert.equal((await req('GET', '/api/peers', undefined, asSession(old))).status, 401, 'ancien jeton : refusé, jamais un accès élargi');
+  const fresh = await waitFor(() => { try { const x = fs.readFileSync(path.join(HOME, '.fake-tokens', A.id), 'utf8'); return x && x !== old ? x : null; } catch { return null; } }, 40000, 'session relancée');
+  await idle(A.id);
+  assert.equal((await req('GET', '/api/peers', undefined, asSession(fresh))).status, 200, 'nouveau jeton de la session');
+  const p = spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: old, CSM_ID: A.id } });
+  t.after(() => { try { p.kill(); } catch { } });
+  let out = ''; p.stdout.on('data', d => { out += d; });
+  p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'sessions', arguments: {} } }) + '\n');
+  const r = (await waitFor(() => out.split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).find(m => m && m.id === 1), 10000, 'réponse MCP')).result;
+  assert.ok(r.isError);
+  assert.match(r.content[0].text, /jeton de session refusé \(CSM mis à jour ou session relancée\) : relancer la session/);
 });
