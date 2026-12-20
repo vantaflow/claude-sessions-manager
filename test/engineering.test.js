@@ -1467,3 +1467,189 @@ test('C-13 outil capacites : enum de phase = PHASES, de sensible = SENSITIVE', (
   assert.deepEqual(enumOf(/phase: \{ type: 'string', enum: (\[[^\]]+\])/), PHASES);
   assert.deepEqual(enumOf(/sensible: \{ type: 'array', items: \{ type: 'string', enum: (\[[^\]]+\])/), SENSITIVE);
 });
+
+// ================================================================ mutation (rapports/mutation.md) : C-25, C-26
+// ---------------------------------------------------------------- C-25 (MUT-1) : .mcp.json lien vers un JSON ordinaire
+test('C-25 MUT-1 : .mcp.json lien vers un JSON ordinaire → refusé, serveur absent, limitation', { skip: IS_WIN }, isolated(({ conf }) => {
+  const { mcpNames } = require('../lib/engineering');
+  const dir = tmp('csm-mut1-'), ailleurs = tmp('csm-mut1-cible-');
+  try {
+    fs.writeFileSync(path.join(conf, 'settings.json'), JSON.stringify({ enableAllProjectMcpServers: true }));
+    fs.writeFileSync(path.join(ailleurs, 'mcp.json'), JSON.stringify({ mcpServers: { 'par-lien': {} } }));
+    fs.symlinkSync(path.join(ailleurs, 'mcp.json'), path.join(dir, '.mcp.json'));
+    const r = mcpNames(dir, {});
+    assert.ok(!r.names.has('par-lien'), 'lien jamais suivi');
+    assert.equal(r.limitations.filter(l => /\.mcp\.json du dossier ignoré/.test(l.reason)).length, 1);
+    // témoin : le même fichier ordinaire est lu
+    fs.rmSync(path.join(dir, '.mcp.json'));
+    fs.copyFileSync(path.join(ailleurs, 'mcp.json'), path.join(dir, '.mcp.json'));
+    assert.ok(mcpNames(dir, {}).names.has('par-lien'));
+  } finally { for (const d of [dir, ailleurs]) fs.rmSync(d, { recursive: true, force: true }); }
+}));
+
+// ---------------------------------------------------------------- C-26 (MUT-2 à MUT-16)
+test('C-26 MUT-2 : contrat de readBounded / readUntrusted (absent : ENOENT, ENOTDIR ; refusé : EACCES, dossier, lien)', { skip: IS_WIN }, () => {
+  const { readBounded, readUntrusted, readSmall, UNTRUSTED_MAX } = require('../lib/safefile');
+  const d = tmp('csm-mut2-');
+  try {
+    fs.writeFileSync(path.join(d, 'f.txt'), 'abc');
+    fs.writeFileSync(path.join(d, 'vide.txt'), '');
+    fs.mkdirSync(path.join(d, 'dossier'));
+    for (const follow of [true, false]) {
+      assert.deepEqual(readBounded(path.join(d, 'absent'), 10, { follow }), { absent: true }, 'ENOENT ' + follow);
+      assert.deepEqual(readBounded(path.join(d, 'f.txt', 'x'), 10, { follow }), { absent: true }, 'ENOTDIR ' + follow);
+      assert.deepEqual(readBounded(path.join(d, 'dossier'), 10, { follow }), { refused: true }, 'dossier ' + follow);
+      assert.deepEqual(readBounded(path.join(d, 'f.txt'), 3, { follow }), { text: 'abc' }, 'taille = borne ' + follow);
+      assert.deepEqual(readBounded(path.join(d, 'f.txt'), 2, { follow }), { refused: true }, 'taille > borne ' + follow);
+      assert.deepEqual(readBounded(path.join(d, 'vide.txt'), 2, { follow }), { text: '' });
+    }
+    assert.deepEqual(readBounded(path.join(d, 'f.txt')), { text: 'abc' }, 'options par défaut');
+    // tube et périphérique de taille 0 : refusés, jamais lus comme un fichier vide
+    mkfifo(path.join(d, 'tube'));
+    for (const follow of [true, false]) assert.deepEqual(readBounded(path.join(d, 'tube'), 10, { follow }), { refused: true }, 'FIFO ' + follow);
+    assert.deepEqual(readBounded('/dev/zero', 10), { refused: true }, '/dev/zero');
+    assert.deepEqual(readBounded('/dev/null', 10), { refused: true }, '/dev/null');
+    if (process.getuid?.() !== 0) {
+      fs.chmodSync(path.join(d, 'f.txt'), 0o000);
+      for (const follow of [true, false]) assert.deepEqual(readBounded(path.join(d, 'f.txt'), 10, { follow }), { refused: true }, 'EACCES ' + follow);
+      fs.chmodSync(path.join(d, 'f.txt'), 0o600);
+      // dossier parent illisible : lstat en EACCES → refusé (pas absent)
+      fs.mkdirSync(path.join(d, 'ferme')); fs.writeFileSync(path.join(d, 'ferme', 'x'), 'x'); fs.chmodSync(path.join(d, 'ferme'), 0o000);
+      try { assert.deepEqual(readBounded(path.join(d, 'ferme', 'x'), 10, { follow: false }), { refused: true }); } finally { fs.chmodSync(path.join(d, 'ferme'), 0o700); }
+    }
+    assert.equal(UNTRUSTED_MAX, 256 * 1024);
+    fs.symlinkSync(path.join(d, 'f.txt'), path.join(d, 'lien'));
+    assert.deepEqual(readUntrusted(path.join(d, 'lien')), { refused: true });
+    assert.deepEqual(readUntrusted(path.join(d, 'f.txt')), { text: 'abc' });
+    fs.writeFileSync(path.join(d, 'gros'), 'x'.repeat(UNTRUSTED_MAX + 1));
+    assert.deepEqual(readUntrusted(path.join(d, 'gros')), { refused: true });
+    assert.equal(readSmall(path.join(d, 'f.txt')), 'abc');
+    assert.equal(readSmall(path.join(d, 'absent')), '');
+    // borne par défaut : 1 Mo
+    fs.writeFileSync(path.join(d, 'mo'), 'x'.repeat(1e6));
+    assert.equal(readBounded(path.join(d, 'mo')).text.length, 1e6);
+    fs.appendFileSync(path.join(d, 'mo'), 'x');
+    assert.deepEqual(readBounded(path.join(d, 'mo')), { refused: true });
+    // descripteur toujours refermé (fichier lu, trop gros, dossier)
+    const { openSync, closeSync } = fs;
+    const opened = [], closed = [];
+    fs.openSync = (...a) => { const fd = openSync(...a); opened.push(fd); return fd; };
+    fs.closeSync = fd => { closed.push(fd); return closeSync(fd); };
+    try {
+      for (const [f, n] of [['f.txt', 10], ['f.txt', 1], ['dossier', 10]]) readBounded(path.join(d, f), n);
+    } finally { Object.assign(fs, { openSync, closeSync }); }
+    assert.equal(opened.length, 3);
+    assert.deepEqual(closed, opened);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('C-26 MUT-3 : pas de .mcp.json → aucune limitation ; JSON invalide → limitation', isolated(() => {
+  const { mcpNames } = require('../lib/engineering');
+  const dir = tmp('csm-mut3-');
+  try {
+    assert.deepEqual(mcpNames(dir, {}).limitations, []);
+    fs.writeFileSync(path.join(dir, '.mcp.json'), '{pas du json');
+    assert.equal(mcpNames(dir, {}).limitations.length, 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}));
+
+test('C-26 MUT-4, 5, 12, 15 : api, phase, mots-clés et messages ciblés ; invisible → espace', () => {
+  const { cleanEngineering, plainText } = require('../lib/extensions');
+  assert.throws(() => cleanEngineering({ api: null, capabilities: [] }), /api : objet attendu/);
+  assert.throws(() => cleanEngineering({ api: 'x', capabilities: [] }), /api : objet attendu/);
+  assert.equal(cleanEngineering({ api: {}, capabilities: [] }).api.engineering, 1, 'api sans version : 1');
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ phase: ['story', 'x'] })] }), /phase invalide/);
+  assert.deepEqual(cleanEngineering({ capabilities: [cap({ phase: 'final' })] }).capabilities[0].phase, ['final'], 'phase en texte');
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ when: { keywords: [42] } })] }), /keywords : mot-clé/);
+  assert.throws(() => cleanEngineering({ capabilities: [null] }), /^Error: capacité 1 : objet attendu$/);
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ when: 'x' })] }), /capacité 1 \(audit-sql\) : when : objet attendu/);
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ requires: [] })] }), /requires : objet attendu/);
+  assert.throws(() => cleanEngineering({ capabilities: [cap({ when: { files: 'x' } })] }), /files : tableau attendu/);
+  assert.equal(plainText('a\u200bb\u202ec', 10), 'a b c');
+  assert.equal(cleanEngineering({ capabilities: [cap({ description: 'x\u2066y', when: { keywords: ['mot\u200bclé'] } })] }).capabilities[0].description, 'x y');
+  assert.deepEqual(cleanEngineering({ capabilities: [cap({ when: { keywords: ['mot\u200bclé'] } })] }).capabilities[0].when.keywords, ['mot clé']);
+});
+
+test('C-26 MUT-6, 7 : mot-clé sans lettre ni chiffre ne déclenche rien ; fichiers absents ou invalides', () => {
+  const { triggerOf, normRequest } = require('../lib/engineering');
+  const { cleanEngineering } = require('../lib/extensions');
+  const hand = { phase: ['story'], when: { files: [], sensitive: [], keywords: ['--'] } };
+  assert.equal(triggerOf(hand, normRequest({ phase: 'story', q: '-- --' })), false);
+  assert.deepEqual(normRequest({}).files, []);
+  assert.deepEqual(normRequest({ files: 42 }).files, []);
+  assert.equal(normRequest({ files: 42 }).ignored, 0);
+  assert.deepEqual(normRequest({ files: [42, null] }).files, []);
+  const all = cleanEngineering({ capabilities: [cap({ when: { files: ['**'] } })] }).capabilities[0];
+  assert.equal(triggerOf(all, normRequest({ phase: 'story' })), false, '`**` sans fichiers : non applicable');
+  assert.equal(triggerOf(all, normRequest({ phase: 'story', files: ['a'] })), true);
+});
+
+test('C-26 MUT-8 : cache des motifs borné à 2000', () => {
+  const { triggerOf, normRequest, globCacheSize } = require('../lib/engineering');
+  const req = normRequest({ phase: 'story', files: ['zz'] });
+  for (let i = 0; i < 2100; i++) triggerOf({ phase: ['story'], when: { files: [`mut8-${i}/*`], sensitive: [], keywords: [] } }, req);
+  const n = globCacheSize();
+  assert.ok(n > 0 && n <= 2000, String(n));
+});
+
+test('C-26 MUT-9, 11 : sans cwd, dossier (racine git) de la session appelante ; sans session ni cwd, aucun dossier', isolated(async ({ data }) => {
+  const ctx = extCtx(data);
+  const { call, sessions } = routeCtx(ctx);
+  const seen = [];
+  ctx.capabilities = async o => { seen.push(o); return { ok: 1 }; };
+  const repo = tmp('csm-mut9-');
+  try {
+    fs.mkdirSync(path.join(repo, '.git'));
+    const sub = path.join(repo, 'src'); fs.mkdirSync(sub);
+    sessions.set('s9', { id: 's9', cwd: sub });
+    const r = await call('/api/engineering/capabilities?phase=story', {}, sessions.get('s9'));
+    assert.equal(r.code, 200, JSON.stringify(r.body));
+    assert.equal(seen[0].cwd, fs.realpathSync(repo), 'racine git de la session');
+    await call('/api/engineering/capabilities?phase=story');
+    assert.equal(seen[1].cwd, '', 'jeton de l’app sans cwd : aucun dossier');
+  } finally { fs.rmSync(repo, { recursive: true, force: true }); }
+}));
+
+test('C-26 MUT-11 : sans dossier, rien n’est lu dans le dossier du processus', isolated(async () => {
+  const { mcpNames } = require('../lib/engineering');
+  const d = tmp('csm-mut11-'), prev = process.cwd();
+  try {
+    fs.writeFileSync(path.join(d, '.mcp.json'), '{illisible');
+    fs.mkdirSync(path.join(d, '.claude'));
+    fs.writeFileSync(path.join(d, '.claude', 'settings.json'), JSON.stringify({ enableAllProjectMcpServers: true }));
+    process.chdir(d);
+    assert.deepEqual(mcpNames('', {}).limitations, [], '.mcp.json du dossier courant jamais lu');
+    assert.deepEqual(mcpNames(undefined, {}).limitations, []);
+  } finally { process.chdir(prev); fs.rmSync(d, { recursive: true, force: true }); }
+}));
+
+test('C-26 MUT-10, 16 : cas nominal sans autre limitation ; plugin inconnu nommé « d’un plugin inconnu »', async () => {
+  const { capabilities, KNOWN_LIMIT } = require('../lib/engineering');
+  const { cleanEngineering } = require('../lib/extensions');
+  const ext = { id: 'nominale', kind: 'imported', engineering: cleanEngineering({ capabilities: [cap({ agent: 'perso' })] }) };
+  const ctx = { getSettings: () => ({}), enabledExtensions: () => [ext] };
+  const r = await capabilities(ctx, { phase: 'story' });
+  assert.deepEqual(r.limitations, [{ area: 'prérequis', reason: KNOWN_LIMIT }]);
+  ctx.maskedPluginExtensions = () => [{ id: 'masquee', by: 'importée', plugin: undefined }, { id: 'autre', by: 'plugin ', plugin: 'p' }];
+  const m = await capabilities(ctx, { phase: 'story' });
+  assert.ok(m.limitations.some(l => l.reason === 'extension « masquee » importée : masque celle d’un plugin inconnu, ses capacités ne sont pas rendues'), JSON.stringify(m.limitations));
+  assert.ok(m.limitations.some(l => l.reason === 'extension « autre » d’un plugin inconnu : masque celle du plugin « p », ses capacités ne sont pas rendues'), JSON.stringify(m.limitations));
+});
+
+test('C-26 MUT-13, 14 : extension de plugin masquée par un autre plugin ; plugin sans nom → confidentielle', isolated(async ({ conf, data }) => {
+  const { capabilities } = require('../lib/engineering');
+  installPlugin(conf, 'premier', { exts: [{ csm: 1, id: 'meme-id', engineering: { capabilities: [cap({ id: 'du-premier' })] } }] });
+  installPlugin(conf, 'second', { exts: [{ csm: 1, id: 'meme-id', engineering: { capabilities: [cap({ id: 'du-second' })] } }] });
+  const ctx = extCtx(data);
+  assert.deepEqual(ctx.maskedPluginExtensions(), [{ id: 'meme-id', by: 'plugin premier', plugin: 'second' }]);
+  const r = await capabilities(ctx, { phase: 'story' });
+  assert.deepEqual(r.capabilities.map(c => c.id), ['du-premier']);
+  assert.ok(r.limitations.some(l => l.reason === 'extension « meme-id » du plugin « premier » : masque celle du plugin « second », ses capacités ne sont pas rendues'), JSON.stringify(r.limitations));
+  // plugin sans nom (clé « @marketplace ») : plugin inconnu, capacité confidentielle par défaut
+  const { cleanEngineering } = require('../lib/extensions');
+  assert.equal(cleanEngineering({ capabilities: [cap({ agent: 'perso' })] }, { plugin: true }).capabilities[0].confidential, true);
+  installPlugin(conf, '', { exts: [{ csm: 1, id: 'sans-nom', engineering: { capabilities: [cap({ id: 'anonyme', agent: 'perso' })] } }] });
+  const e = extCtx(data).enabledExtensions().find(x => x.id === 'sans-nom');
+  assert.ok(e, 'extension chargée');
+  assert.equal(e.engineering.capabilities[0].confidential, true);
+}));
