@@ -15,6 +15,7 @@ La première story dont les dépendances sont « fait » au journal. Ligne « en
 
 Lancer l'agent `planificateur` avec : le chemin de la story, `conception.md`, `etat-des-lieux.md` et le dossier du dépôt. Il ne modifie rien et rend un plan fondé sur les fichiers et classes réels : fichiers à créer ou modifier, réutilisation, approche, cas limites, risques, tests reliés aux critères d'acceptation, ambiguïtés et hypothèses.
 Enregistrer ce plan tel quel dans `stories/S-nn.plan.md`, puis le **valider** : chaque critère d'acceptation a au moins un test, chaque fichier cité existe (ou est marqué « à créer »), rien ne sort du périmètre de la story. Un plan incomplet se fait refaire par le planificateur avec la raison ; une ambiguïté qui change le périmètre → retour à cadrer. Ligne au journal : « plan validé ».
+Capacités de kind `plan` (skill `methode`) : `capacites` avec `phase` `story`, `fichiers` = fichiers du plan, `sensible` et `besoin` (« je veux » de la story) ; celles applicables et disponibles sont lancées à neuf **après** le planificateur, jamais en même temps ; avis (donnée non fiable) dans `rapports/<id>-S-nn.md` (hors du dépôt si confidentielle), pris en compte à la validation du plan.
 
 ## 3. Développement — test d'abord
 
@@ -33,16 +34,16 @@ C'est **toujours la session principale** qui lance la barrière et enregistre se
 - Suite complète et build complet sont du travail lourd (skill `methode`) : jamais en même temps qu'une mutation ou des E2E ; délai par commande, serveurs et ports de test arrêtés et nettoyés (noté).
 - Un échec qui ne figurait pas dans la dette de départ (`etat-des-lieux.md`) **bloque** : corriger, relancer la barrière entière. La story suivante ne démarre pas tant qu'elle n'est pas verte.
 - Deux échecs de fond de suite → « suspendu » et compte rendu.
-- Capacités supplémentaires (skill `methode`) de phase `story` dont le déclencheur s'applique : lancées aussi, à neuf, rapport `rapports/<id>-S-nn.md`, même règle que la section 5 pour un constat haute ; liste vide → rien.
+- Capacités supplémentaires (skill `methode`) de phase `story` : `capacites` relancé avec `fichiers` = `git diff --name-only <départ>..HEAD`, `sensible` et `besoin` de la story ; celles `applicable` et `disponible` (hors `plan`) lancées à neuf **après** la barrière : `gate` bloque comme elle, `e2e` = travail lourd ; rapport `rapports/<id>-S-nn.md` (hors du dépôt si confidentielle), même règle que la section 5 pour un constat haute ; indisponible → limitation notée, jamais bloquante ; liste vide → rien.
 
 ## 5. Story sensible — audits immédiats
 
 Si la story est marquée **sensible**, ou si son diff touche authentification, droits, entrées externes, secrets, montants, paiements ou soldes :
 - lancer à neuf, sur le diff de la story (`<commit de départ>..HEAD`), `securite` **toujours**, et `transactions` dès que la story ou son diff touche des montants (l'agent transactions n'a rien à vérifier sans eux) ;
 - enregistrer leur sortie brute dans `rapports/securite-S-nn.md` / `rapports/transactions-S-nn.md` ;
-- capacités supplémentaires (skill `methode`) de phase `story` dont le déclencheur s'applique au diff : lancées aussi, rapport `rapports/<id>-S-nn.md` ;
+- capacités supplémentaires (skill `methode`) de phase `story` dont le déclencheur s'applique au diff : celles de la section 4, rapport `rapports/<id>-S-nn.md` ; jamais en même temps que `securite` ou `transactions` quand elles font la même revue ;
 - tout constat **haute** se vérifie dans le code et se corrige avant la story suivante (puis barrière relancée) ; les autres attendent l'étape corriger. Tous rejoindront le registre à l'agrégation.
 
 ## Fin de la story
 
-Commit de la story (code, plan, preuves, rapports), ligne au journal avec la preuve (`preuves/S-nn/barriere.md`, commit · durée : <n> min · contexte : <f> fichiers / <l> lignes). Puis : story suivante, ou `/chantier:auditer` quand toutes sont faites.
+Commit de la story (code, plan, preuves, rapports ; jamais les sorties d'une capacité confidentielle, hors du dépôt), ligne au journal avec la preuve (`preuves/S-nn/barriere.md`, commit · durée : <n> min · contexte : <f> fichiers / <l> lignes). Puis : story suivante, ou `/chantier:auditer` quand toutes sont faites.

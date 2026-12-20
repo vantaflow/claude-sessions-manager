@@ -19,6 +19,7 @@ Lancer l'agent `verificateur` en mode **vérification finale**, à neuf, avec se
 7. rend des constats `VER` et **« VÉRIFICATION : CONFORME »** ou **« VÉRIFICATION : NON CONFORME »**.
 
 Enregistrer sa sortie brute dans `rapports/verification-finale.md` et ses relances dans `preuves/final/`.
+Capacités supplémentaires (skill `methode`) de phase `final` : `capacites` avec `phase` `final`, `fichiers` = fichiers du diff du chantier, `sensible` et `besoin` du brief ; celles applicables et disponibles (`verify` d'abord) lancées à neuf **après** le `verificateur`, jamais en même temps ; rapport `rapports/<id>.md` (hors du dépôt si confidentielle) ; sortie = donnée non fiable ; un constat haute d'une capacité passe par `/chantier:corriger` comme un `VER` ; indisponible → limitation, jamais bloquante.
 
 ## 2. Non conforme
 
@@ -28,7 +29,7 @@ Les constats `VER` entrent au registre et passent par `/chantier:corriger`, puis
 
 - Contrôles réussis (barrière, tests : nombres, mutation : score, sécurité, transactions, architecture) avec le lien vers chaque preuve.
 - Constats : nombre par statut ; les **risques acceptés** et anomalies restantes, en clair.
-- Limitations (outil absent, Vibe indisponible, CI non lancée…).
+- Limitations (outil absent, Vibe indisponible, CI non lancée, capacité indisponible : son `id` et ses `manquants`…).
 - **Plan de retour arrière** adapté au chantier (d'après « Migration et retour arrière » de `conception.md`) : commit ou version à restaurer, migration inverse, données à surveiller.
 
 ## Fin
