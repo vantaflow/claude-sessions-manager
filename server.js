@@ -16,6 +16,7 @@ const { WebSocketServer } = require('ws');
 const { ROOT, PORT, IS_WIN, IS_MAC, DATA, LEGACY_DATA, which, resolveClaude, stablePath, addBinDirToPath, claudeVersion, ptyColors } = require('./lib/config');
 
 const HOST = '127.0.0.1';
+const { createSessionTokens } = require('./lib/sessiontokens');
 const VERSION = require('./package.json').version;
 const PROJECTS = path.join(os.homedir(), '.claude', 'projects');
 // Fichiers déposés / images collées : le navigateur ne donne pas le chemin d'origine, on enregistre une copie
@@ -81,13 +82,10 @@ const REMOTE_KEY = crypto.randomBytes(24).toString('hex');
 // seulement (jamais écrit), stable pendant la vie du serveur, renouvelé à son redémarrage. Tout ce que Claude exécute
 // (Bash, MCP, scripts d'un dépôt cloné) en hérite : il n'ouvre que les routes des sessions (sessionRoute), toujours
 // au nom de la session à qui il a été donné (X-CSM-From ignoré) ; le jeton complet de l'API n'en fait jamais partie.
+// Index jeton → session et purge à la suppression : lib/sessiontokens.js (C-9).
 const HOOK_SECRET = crypto.randomBytes(32);
-const sessionTokens = new Map();
-function tokenFor(id) {
-  let t = sessionTokens.get(id);
-  if (!t) { t = crypto.createHmac('sha256', HOOK_SECRET).update('csm-session\0' + id).digest('hex'); sessionTokens.set(id, t); }
-  return t;
-}
+let sessionTokens = null; // créé avec la table des sessions
+const tokenFor = id => sessionTokens.tokenFor(id);
 
 // Claude Code installé après le démarrage du serveur (premier lancement sur une machine neuve) : cherché de
 // nouveau tant qu'il est introuvable (le serveur survit à la fermeture de l'app, relancer l'app ne suffirait pas).
@@ -526,6 +524,9 @@ const settingsFor = s => sessionSettings(userHasStatusLine(s.cwd) ? 'relay' : ct
 const STORE = path.join(DATA, 'sessions.json');
 /** @type {Map<string, any>} */
 const sessions = new Map();
+sessionTokens = createSessionTokens(HOOK_SECRET, sessions);
+// session supprimée (ici ou par un module) : son jeton est oublié
+sessions.delete = function (id) { sessionTokens.drop(id); return Map.prototype.delete.call(this, id); };
 
 // Champs ajoutés par les modules (lib/*) : mémorisés et envoyés à l'interface tels quels.
 const EXTRA_FIELDS = ['group', 'pinned', 'color', 'worktree', 'queue', 'quotaWait', 'alerts', 'remote', 'syncId', 'origin', 'syncCwd', 'type', 'paused', 'quotaStop', 'sleeping', 'noSleep', 'sonar', 'sonarState'];
@@ -1334,13 +1335,8 @@ function safeEqual(a, b) {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
-// session à qui ce jeton a été donné (comparé en temps constant à celui de chaque session, lancée ou non) ; null sinon
-function sessionOfToken(tk) {
-  if (!tk) return null;
-  let found = null;
-  for (const s of sessions.values()) if (safeEqual(tk, tokenFor(s.id))) found = s;
-  return found;
-}
+// session à qui ce jeton a été donné (index, puis comparaison en temps constant) ; null sinon
+const sessionOfToken = tk => sessionTokens.sessionOf(tk);
 // Routes ouvertes au jeton d'une session (S-06) : 'collab' = aussi à une session partagée avec un contact (hooks, salons) ;
 // 'own' = refusé à une session partagée (mémoire, autres sessions, coffre, environnement, capacités : rien de tout cela
 // ne doit atteindre un contact, garde-fou de lib/salons.js contourné ou non)
