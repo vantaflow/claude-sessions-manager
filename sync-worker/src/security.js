@@ -17,13 +17,14 @@
 //   Mise en place : sync-worker/scripts/admin-setup.mjs.
 
 import { ADMIN_PAGE } from './admin-page.js';
+import { gdriveEnabled } from './gdrive-config.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 const DEV = /^[0-9a-f]{12}$/;
 const enc = new TextEncoder();
-const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+export const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const unhex = h => new Uint8Array((h.match(/../g) || []).map(x => Number.parseInt(x, 16)));
-function same(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+export function same(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 
 export const devOf = req => { const d = req.headers.get('x-csm-dev') || ''; return DEV.test(d) ? d : ''; };
 const SPACE = /^[0-9a-f]{64}$|^[A-Za-z0-9_-]{16,128}$/;
@@ -192,7 +193,8 @@ export async function wipeRoutes(req, env, url, space, ctx) {
 // clé d'accès comme l'app (le code ne quitte jamais le navigateur) et appelle ces routes, avec la même autorisation
 // qu'une machine de l'espace. Un espace bloqué y reste accessible (voir son état, effacer ou couper une machine,
 // débloquer s'il l'a bloqué lui-même) ; un blocage de l'administrateur ne se lève pas d'ici.
-// GET  /account : état (machines, place par catégorie, liens d'accès web, activité, dernière version connue)
+// GET  /account : état (machines, place par catégorie, liens d'accès web, activité, dernière version connue) ;
+//      mirror { on, since } si la copie Google Drive est configurée (jamais de jeton, de compte ni de dossier)
 // GET  /account/log : activité complète (export, 1000 lignes) ; GET /account/salons : mes salons (à la demande)
 // POST /account/block { blocked } ; /account/device { dev, blocked } ; /account/wipe { dev, cancel } ;
 //      /account/device-name { dev, name } ; /account/forget { dev } ; /account/web { w } (révoquer un lien) ;
@@ -220,6 +222,9 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
         env.DB.prepare('SELECT COUNT(*) AS n FROM csm_salons WHERE space = ?').bind(space),
       ]);
       const i = info.results[0] || {};
+      // copie Google Drive (liste blanche) : branchée (jeton présent) et depuis quand
+      const g = gdriveEnabled(env) ? await env.DB.prepare('SELECT since FROM csm_gdrive WHERE space = ? AND tok IS NOT NULL').bind(space).first() : undefined;
+      const mirror = g === undefined ? undefined : g ? { on: true, since: g.since } : { on: false, since: 0 };
       return json({
         user: i.user || '', bytes: i.bytes || 0, max: spaceLimit ? await spaceLimit(env, space) : null, sessions: i.sessions || 0,
         parts: usageParts ? await usageParts(env, space) : {},
@@ -229,6 +234,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
         latest: vers.results.reduce((v, r) => newer(r.ver, v) ? r.ver : v, ''),
         salons: salons.results[0]?.n || 0,
         log: log.results.map(r => ({ ...r, detail: r.actor === 'admin' ? '' : r.detail })),
+        mirror,
       }, 200, sec);
     }
     if (url.pathname === '/account/log') {

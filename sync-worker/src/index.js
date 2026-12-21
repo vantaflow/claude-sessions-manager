@@ -43,6 +43,8 @@ import { store, storeKind, LIMITS, blobHandler } from './store.js';
 import { salonRoutes } from './salon.js';
 import { gate, wipeRoutes, adminRoutes, accountRoutes, audit } from './security.js';
 import { ACCOUNT_PAGE } from './account-page.js';
+import { gdriveConnect, gdriveCallback } from './gdrive-routes.js';
+import { gdriveEnabled } from './gdrive-config.js';
 export { Salon } from './salon.js';
 import { withDb } from './turso.js';
 
@@ -573,6 +575,10 @@ export default {
     if (url.pathname === '/web' || url.pathname === '/web/') return webPage(LOADER, 'text/html; charset=utf-8', url);
     if (url.pathname === '/web/remote-crypto.js') return webPage(REMOTE_CRYPTO, 'text/javascript; charset=utf-8', url);
     if (url.pathname.startsWith('/web/')) return webPublic(req, env, url);
+    // copie Google Drive (src/gdrive-routes.js) : retour de Google avant le contrôle d'accès (cookie et état à usage
+    // unique, pas de clé) ; sans GDRIVE_* configurés, 404 partout. _url : hôte servi (adresses de test en local seulement)
+    if (url.pathname === '/gdrive/callback') return gdriveCallback(req, { ...env, _url: url }, url, ctx);
+    if (url.pathname === '/account/gdrive/connect' && !gdriveEnabled(env)) return json({ error: 'not found' }, 404);
     // backoffice d'administration (src/security.js)
     const adm = await adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit: spaceMax, ctx });
     // page Mon compte (3.94) : chaque utilisateur gère son espace avec son code de synchro (src/account-page.js)
@@ -587,7 +593,7 @@ export default {
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32})(?:\/(code|open))?)?$/);
     const wr = /^\/web-request(\/done)?$/.test(url.pathname);
     const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
-    const acc = /^\/account(\/(block|device|wipe|web|device-name|forget|salons|salon-close|log|delete-space))?$/.test(url.pathname);
+    const acc = /^\/account(\/(block|device|wipe|web|device-name|forget|salons|salon-close|log|delete-space|gdrive\/connect))?$/.test(url.pathname);
     if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wr && !wp && !acc) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
     if (!space) return json({ error: 'unauthorized' }, 401);
@@ -595,6 +601,7 @@ export default {
     const stop = await gate(req, env, space, ctx);
     if (stop) return stop;
     if (wp) return wipeRoutes(req, env, url, space, ctx);
+    if (url.pathname === '/account/gdrive/connect') return gdriveConnect(req, { ...env, _url: url }, url, space, ctx);
     if (acc) return accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace });
     if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live', req)) : json({ error: 'not found' }, 404);
     if (url.pathname === '/relay') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/relay' + url.search, req)) : json({ error: 'not found' }, 404);

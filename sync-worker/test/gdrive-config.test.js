@@ -125,3 +125,28 @@ test('adresse de test : protocole http/https seulement, chemin gardé, barres fi
   assert.equal(googleUrls(env('http://127.0.0.1:1234/a//b')).revoke, 'http://127.0.0.1:1234/a//b/revoke', 'barres internes gardées');
   assert.equal(googleUrls({ GDRIVE_TEST: 1, GDRIVE_TEST_BASE: 'http://127.0.0.1:1234' }).api, GOOGLE.api, 'GDRIVE_TEST : chaîne « 1 » exactement');
 });
+
+test('wrangler.toml : GDRIVE_CLIENT_ID public dans [vars], secrets jamais hors commentaires', () => {
+  const toml = fs.readFileSync(path.join(DIR, 'wrangler.toml'), 'utf8');
+  const code = toml.split(/\r?\n/).map(l => l.replace(/#.*$/, '')); // fin de ligne CRLF (Windows) ou LF
+  const vars = code.join('\n').split(/^\[vars\]$/m)[1]?.split(/^\[/m)[0] ?? '';
+  assert.match(vars, /^GDRIVE_CLIENT_ID = "[0-9]+-[0-9a-z]+\.apps\.googleusercontent\.com"$/m);
+  for (const l of code) assert.doesNotMatch(l, /GDRIVE_CLIENT_SECRET|GDRIVE_KEY|GDRIVE_TEST/, l);
+  // procédure de mise en service rappelée en commentaire
+  for (const s of ['wrangler secret put GDRIVE_CLIENT_SECRET', 'wrangler secret put GDRIVE_KEY', 'openssl rand -base64 32', '/gdrive/callback', 'en production']) assert.ok(toml.includes(s), s);
+});
+
+test('warnTestFlag : GDRIVE_TEST posé hors hôte local → une seule ligne figée par isolat ; hôte local ou absent → rien', async () => {
+  const { warnTestFlag } = await import('../src/gdrive-routes.js');
+  const seen = [], warn = console.warn;
+  console.warn = (...a) => seen.push(a.join(' '));
+  try {
+    warnTestFlag({}, new URL('https://sync.example.test/gdrive/callback'));
+    warnTestFlag({ GDRIVE_TEST: '1', GDRIVE_TEST_BASE: 'http://127.0.0.1:1' }, new URL('http://127.0.0.1:8787/gdrive/callback'));
+    assert.deepEqual(seen, []);
+    for (let i = 0; i < 3; i++) warnTestFlag({ GDRIVE_TEST: '1', GDRIVE_TEST_BASE: 'http://127.0.0.1:1' }, new URL('https://sync.example.test/gdrive/callback'));
+    assert.equal(seen.length, 1);
+    assert.match(seen[0], /GDRIVE_TEST/);
+    assert.ok(!seen[0].includes('127.0.0.1'), 'aucune valeur de configuration');
+  } finally { console.warn = warn; }
+});
