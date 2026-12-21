@@ -231,7 +231,7 @@ function render() {
     var head = '<div class="sp-h"><div class="grow"><h3>' + esc(title) + '</h3>' + who + '<span class="code" title="' + esc(s.space) + '">' + esc(s.space.slice(0, 20)) + '…</span></div>'
       + (s.blocked !== null ? '<span class="tag bad">Bloqué' + (s.blockedBy === 'compte' ? ' par son utilisateur' : '') + '</span>' : on ? '<span class="tag ok">' + on + ' en ligne</span>' : '')
       + (wait.length ? '<span class="tag warn">' + wait.length + ' effacement' + (wait.length > 1 ? 's' : '') + ' en attente</span>' : '') + '</div>';
-    var meta = '<div class="meta"><span>Créé le ' + day(s.createdAt) + '</span><span>Vu ' + ago(s.seen) + '</span><span>' + s.sessions + ' éléments</span><span>' + size(s.bytes) + ' sur ' + size(s.quota || meta.defaultMax) + (s.quota ? ' (place propre)' : '') + '</span>'
+    var infos = '<div class="meta"><span>Créé le ' + day(s.createdAt) + '</span><span>Vu ' + ago(s.seen) + '</span><span>' + s.sessions + ' éléments</span><span>' + size(s.bytes) + ' sur ' + size(s.quota || meta.defaultMax) + (s.quota ? ' (place propre)' : '') + '</span>'
       + (s.blocked ? '<span>Raison du blocage : ' + esc(s.blocked) + '</span>' : '') + '</div>';
     var devs = s.devices.length ? '<div class="devs">' + s.devices.map(function (d) {
       var w = s.wipes.find(function (x) { return x.dev === d.dev; });
@@ -244,7 +244,7 @@ function render() {
     var acts = '<div class="acts"><button class="btn sm" data-a="label" data-i="' + i + '">Renommer</button><button class="btn sm" data-a="quota" data-i="' + i + '">Place maximale</button>'
       + (s.blocked !== null ? '<button class="btn sm" data-a="unblock" data-i="' + i + '">Débloquer</button>' : '<button class="btn bad sm" data-a="block" data-i="' + i + '">Bloquer</button>')
       + (s.devices.length ? '<button class="btn bad sm" data-a="wipeall" data-i="' + i + '">Effacer toutes ses machines</button>' : '') + '</div>';
-    return '<article class="sp' + (s.blocked !== null ? ' blocked' : '') + '">' + head + meta + devs + acts + '</article>';
+    return '<article class="sp' + (s.blocked !== null ? ' blocked' : '') + '">' + head + infos + devs + acts + '</article>';
   }).join('');
 }
 $('#stats').onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; filter = filter === b.dataset.f && b.dataset.f !== 'all' ? 'all' : b.dataset.f; render(); };
