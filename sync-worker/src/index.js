@@ -577,7 +577,7 @@ export default {
     const adm = await adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit: spaceMax, ctx });
     // page Mon compte (3.94) : chaque utilisateur gère son espace avec son code de synchro (src/account-page.js)
     if (url.pathname === '/compte' || url.pathname === '/compte/') {
-      return new Response(ACCOUNT_PAGE.replace('/*REMOTE_CRYPTO*/', () => REMOTE_CRYPTO), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", 'cross-origin-opener-policy': 'same-origin' } }); // même politique que /web : l'onglet de pilotage ouvert d'ici garde le lien (clé remise sans mot de passe)
+      return new Response(ACCOUNT_PAGE.replace('/*REMOTE_CRYPTO*/', () => REMOTE_CRYPTO), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", 'cross-origin-opener-policy': 'same-origin' } }); // même politique que /web : l'onglet de pilotage ouvert d'ici garde le lien (clé remise sans mot de passe)
     }
     if (adm) return adm;
     // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
