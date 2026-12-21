@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.126.2] — 2026-12-21
+### Modifié
+- Synchro : le serveur public quitte Cloudflare pour un serveur dédié, `https://sync.ipitivi.com`. Rien à changer : une machine réglée sur l'ancienne adresse (ou dont le code la contient) passe d'elle-même sur la nouvelle et y renvoie ses données ; codes, machines et salons sont repris tels quels.
+
 ## [3.126.1] — 2026-12-21
 ### Corrigé
 - Serveur de synchro : les fichiers du dossier partagé « CSM Partage » ne sont plus effacés du serveur par le ménage de la nuit (ils disparaissaient environ une heure après l'envoi, faute de session associée) : une machine qui synchronisait plus tard ne les recevait jamais.

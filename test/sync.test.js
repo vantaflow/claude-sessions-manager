@@ -14,6 +14,15 @@ test('code de synchro : aller-retour et refus', () => {
   assert.equal(decodeCode(encodeCode('javascript:alert(1)', 'a'.repeat(32))), null);
 });
 
+test('ancienne adresse du serveur public (Cloudflare) : redirigée vers le serveur par défaut', () => {
+  const { DEFAULT_SERVER } = require('../lib/sync');
+  const old = 'https://csm-sync.ancien-compte.workers.dev';
+  const want = DEFAULT_SERVER.replace(/\/+$/, '');
+  assert.equal(decodeCode('ABCD-EFGH-JKMN-PQRS-TVWX', old + '/').url, want, 'réglage enregistré');
+  assert.equal(decodeCode(encodeCode(old, 'a'.repeat(32))).url, want, 'code csm1 qui contient l’ancienne adresse');
+  assert.equal(decodeCode('ABCD-EFGH-JKMN-PQRS-TVWX', 'https://autre.dev').url, 'https://autre.dev', 'autre serveur inchangé');
+});
+
 test('code court : saisie tolérante, serveur du réglage', () => {
   const k = 'ABCD-EFGH-JKMN-PQRS-TVWX';
   assert.deepEqual(decodeCode(k, 'https://s.dev/'), { url: 'https://s.dev', key: 'ABCDEFGHJKMNPQRSTVWX', code: k });
