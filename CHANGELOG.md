@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## 3.127.1
+
+### Corrigé
+- Synchro : un gros rattrapage se termine bien ; la courte pause entre deux conversations ne s'applique plus qu'à celles qui ont demandé du travail et ne compte plus dans le temps de l'étape.
+- Copie Google Drive : rattrapage toutes les 5 minutes sur un serveur auto-hébergé ; adresse de retour de Google toujours en https derrière un proxy ; l'option « corbeille » ne s'affiche qu'après « Arrêter la copie ».
+- Pages du serveur de synchro (Mon compte, administration) : nouveau style, pleine largeur, bouton retour, option « rester connecté 30 jours ».
+
 ## [3.127.0] — 2026-12-21
 ### Ajouté
 - Copie Google Drive (facultative) : depuis la page Mon compte, « Copier aussi dans mon Google Drive » garde une copie de l'espace dans le dossier « CSM Sync » du Google Drive de l'utilisateur, chiffrée par ses machines (Google ne peut pas la lire). Le serveur reste la référence : la copie suit chaque envoi, une panne de Drive ne change rien pour les machines et ce qui manque est rattrapé la nuit. La carte Stockage montre l'état (à jour, en retard, Google Drive déconnecté à rebrancher). « Arrêter la copie » la coupe aussitôt sans rien effacer sur le serveur, avec une case pour mettre aussi le dossier à la corbeille ; supprimer un espace arrête sa copie de la même façon. Accès limité aux fichiers créés par l'application (`drive.file`) ; mise en service dans le README (secrets `GDRIVE_CLIENT_SECRET` et `GDRIVE_KEY`, URI de retour `/gdrive/callback`).
