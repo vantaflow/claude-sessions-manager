@@ -61,7 +61,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg .row{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}
 #toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:50}
 .toast{padding:11px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh);font-weight:600;font-size:13px}
-.toast.ok{border-left:4px solid var(--ok)}.toast.bad{border-left:4px solid var(--bad)}
+.pill{padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px;color:var(--mut);white-space:nowrap}.toast.ok{border-left:4px solid var(--ok)}.toast.bad{border-left:4px solid var(--bad)}
 @media (max-width:700px){.stats{grid-template-columns:1fr}main{padding:12px}header.top{padding:10px 12px}}
 :root{--glass:rgba(255,255,255,.04);--glassl:rgba(255,255,255,.09)}@media (prefers-color-scheme:light){:root{--glass:rgba(255,255,255,.7);--glassl:rgba(0,0,0,.08)}}.card,.box,.stat,dialog{background:var(--glass)!important;border-color:var(--glassl)!important;border-radius:18px!important;box-shadow:0 20px 60px rgba(0,0,0,.25)}.card{max-width:460px;padding:34px}.brand h1{font-size:22px;letter-spacing:-.3px}.btn{border-radius:11px;transition:.15s}.btn:hover{transform:translateY(-1px)}.btn.pri{background:linear-gradient(135deg,#e0ac4a,#b97f22)!important;border:0!important;color:#1a1205!important}.inp{border-radius:11px;background:var(--glass);border-color:var(--glassl)}header.top{background:rgba(10,12,16,.55)!important;border-bottom-color:var(--glassl)!important}@media (prefers-color-scheme:light){header.top{background:rgba(246,244,239,.7)!important}}.box h2{border-bottom-color:var(--glassl)!important}.stat b{font-size:26px}main{max-width:none!important;width:100%;padding:22px clamp(16px,3vw,48px)!important}.stats{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}#login{background:radial-gradient(700px 380px at 50% 0%,rgba(224,172,74,.22),transparent 70%)}#login .card{max-width:480px;padding:40px 38px;text-align:left}#login .brand{flex-direction:column;align-items:flex-start;gap:14px;margin-bottom:26px}#login .logo,#login .logo img{width:56px;height:56px}#login .brand h1{font-size:28px;letter-spacing:-.6px;background:linear-gradient(90deg,#e0ac4a,#f5cd7c);-webkit-background-clip:text;background-clip:text;color:transparent}#login .brand p{font-size:14px}#login .btn.pri{width:100%;justify-content:center;padding:12px 16px;font-size:15px}#login .inp{padding:12px 14px;font-size:15px}</style></head><body>
 
@@ -82,6 +82,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <header class="top"><a class="back" href="/">← Accueil</a>
     <img src="/favicon.svg" alt="" style="width:30px;height:30px">
     <b id="who">Mon compte</b><span class="grow"></span>
+    <span class="pill" id="left" title="Durée pendant laquelle ce navigateur garde l'espace ouvert"></span>
     <button class="btn ghost sm" id="refresh">Actualiser</button>
     <button class="btn sm" id="logout">Fermer</button>
   </header>
@@ -228,7 +229,9 @@ $('#loginForm').addEventListener('submit', async function (e) {
     ckey = await codeKey(code);
     data = await api('');
     await loadReqs();
-    try { if ($('#remember').checked) localStorage.setItem('csm_compte', JSON.stringify({ c: code, exp: Date.now() + 30 * 864e5 })); } catch (e) { }
+    until = 0;
+    try { if ($('#remember').checked) { var prev = JSON.parse(localStorage.getItem('csm_compte') || 'null'); until = prev && prev.c === code && prev.exp > Date.now() ? prev.exp : Date.now() + 30 * 864e5; localStorage.setItem('csm_compte', JSON.stringify({ c: code, exp: until })); } } catch (e) { }
+    tick();
     $('#code').value = ''; $('#login').hidden = true; $('#app').hidden = false; render();
   } catch (x) {
     key = '';
@@ -239,7 +242,19 @@ $('#loginForm').addEventListener('submit', async function (e) {
 async function load() { try { data = await api(''); await loadReqs(); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
 // clés et données oubliées, retour à l'écran du code (déconnexion, départ vers Google)
-function resetSession() { key = ''; data = null; wkey = null; ckey = null; webreqs = {}; storageErr = ''; $('#app').hidden = true; $('#login').hidden = false; }
+function resetSession() { key = ''; data = null; wkey = null; ckey = null; webreqs = {}; storageErr = ''; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
+// durée pendant laquelle ce navigateur garde l'espace ouvert (« Se souvenir de moi » : 30 jours)
+var until = 0;
+function leftText(ms) {
+  var s = Math.max(0, Math.round(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? d + ' j ' + h + ' h' : h ? h + ' h ' + String(m).padStart(2, '0') : m + ':' + String(s % 60).padStart(2, '0');
+}
+function tick() {
+  if (!key) return;
+  if (until && until <= Date.now()) { try { localStorage.removeItem('csm_compte'); } catch (e) { } resetSession(); return; }
+  $('#left').textContent = until ? 'Mémorisé · ' + leftText(until - Date.now()) : 'Jusqu’à la fermeture';
+}
+setInterval(tick, 1000);
 $('#logout').onclick = function () { try { localStorage.removeItem('csm_compte'); } catch (e) { } resetSession(); $('#code').focus(); };
 setInterval(function () { if (key && !document.hidden && !$('#dlg').open) load(); }, 60e3);
 
