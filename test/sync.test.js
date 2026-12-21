@@ -14,12 +14,13 @@ test('code de synchro : aller-retour et refus', () => {
   assert.equal(decodeCode(encodeCode('javascript:alert(1)', 'a'.repeat(32))), null);
 });
 
-test('ancienne adresse du serveur public (Cloudflare) : redirigée vers le serveur par défaut', () => {
+test('anciennes adresses du serveur public (Cloudflare, ipitivi) : redirigées vers le serveur par défaut', () => {
   const { DEFAULT_SERVER } = require('../lib/sync');
-  const old = 'https://csm-sync.khalilbenaz.workers.dev';
   const want = DEFAULT_SERVER.replace(/\/+$/, '');
-  assert.equal(decodeCode('ABCD-EFGH-JKMN-PQRS-TVWX', old + '/').url, want, 'réglage enregistré');
-  assert.equal(decodeCode(encodeCode(old, 'a'.repeat(32))).url, want, 'code csm1 qui contient l’ancienne adresse');
+  for (const old of ['https://csm-sync.khalilbenaz.workers.dev', 'https://sync.ipitivi.com']) {
+    assert.equal(decodeCode('ABCD-EFGH-JKMN-PQRS-TVWX', old + '/').url, want, 'réglage enregistré : ' + old);
+    assert.equal(decodeCode(encodeCode(old, 'a'.repeat(32))).url, want, 'code csm1 qui contient ' + old);
+  }
   assert.equal(decodeCode('ABCD-EFGH-JKMN-PQRS-TVWX', 'https://autre.dev').url, 'https://autre.dev', 'autre serveur inchangé');
 });
 
