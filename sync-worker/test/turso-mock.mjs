@@ -43,7 +43,9 @@ export async function startTursoMock(file, token) {
   };
   const cond = (c, ok) => !c || (c.type === 'ok' ? ok[c.step] === true : c.type === 'error' ? ok[c.step] === false
     : c.type === 'not' ? !cond(c.cond, ok) : c.type === 'and' ? c.conds.every(x => cond(x, ok)) : c.type === 'or' ? c.conds.some(x => cond(x, ok)) : false);
+  let requests = 0; // requêtes HTTP reçues (budget de sous-requêtes)
   const server = http.createServer((req, res) => {
+    requests++;
     let body = '';
     req.on('data', d => { body += d; });
     req.on('end', () => {
@@ -69,5 +71,5 @@ export async function startTursoMock(file, token) {
     });
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  return { port: server.address().port, close: () => { server.close(); db.close(); } };
+  return { port: server.address().port, requests: () => requests, close: () => { server.close(); db.close(); } };
 }

@@ -6,7 +6,9 @@ import crypto from 'node:crypto';
 
 export function startS3Mock(bucket) {
   const objects = new Map();
+  let requests = 0; // requêtes HTTP reçues (budget de sous-requêtes)
   const server = http.createServer(async (req, res) => {
+    requests++;
     const u = new URL(req.url, 'http://x');
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = Buffer.concat(chunks);
@@ -33,5 +35,5 @@ export function startS3Mock(bucket) {
     if (req.method === 'DELETE' && key) { objects.delete(key); return send(204); }
     send(400, '<Error><Code>BadRequest</Code></Error>');
   });
-  return new Promise(r => server.listen(0, '127.0.0.1', () => r({ port: server.address().port, objects, close: () => server.close() })));
+  return new Promise(r => server.listen(0, '127.0.0.1', () => r({ port: server.address().port, objects, requests: () => requests, close: () => server.close() })));
 }

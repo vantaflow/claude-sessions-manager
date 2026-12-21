@@ -44,6 +44,7 @@ import { salonRoutes } from './salon.js';
 import { gate, wipeRoutes, adminRoutes, accountRoutes, audit } from './security.js';
 import { ACCOUNT_PAGE } from './account-page.js';
 import { gdriveConnect, gdriveCallback } from './gdrive-routes.js';
+import { mirrorPut, mirrorDrop } from './mirror.js';
 import { gdriveEnabled } from './gdrive-config.js';
 export { Salon } from './salon.js';
 import { withDb } from './turso.js';
@@ -310,6 +311,7 @@ async function dropParts(env, rows) {
     await env.DB.batch(rows.slice(i, i + 400).map(r => del.bind(r.space, r.uid, r.ver, r.n)));
   }
   await env.DB.batch([...freed].map(([sp, b]) => addUsage(env, sp, -b)));
+  await mirrorDrop(env, rows); // copies Drive marquées à effacer (rattrapage), jamais d'erreur
 }
 
 async function transcripts(req, env, space, parts, ctx) {
@@ -349,6 +351,8 @@ async function transcripts(req, env, space, parts, ctx) {
       addUsage(env, space, delta),
     ]);
     await store(env).put(partKey(space, uid, ver, idx), body);
+    // copie Google Drive après coup (waitUntil) : sans effet sur la réponse ni sur le serveur
+    mirrorPut(env, ctx, space, partKey(space, uid, ver, idx), body);
     return json({ ok: true });
   }
   if (uid && ver === undefined && req.method === 'PUT') {
