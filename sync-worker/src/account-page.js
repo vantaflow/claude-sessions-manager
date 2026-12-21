@@ -256,7 +256,7 @@ function mirrorHtml(m, err) {
       : m.state === 'late' ? '<div><span class="tag warn">Copie en retard (' + late + ')</span></div>' : '<div><span class="tag ok">Copie à jour</span></div>')
       + (since ? '<p class="muted small" style="margin:0">Copie activée le ' + esc(since) + '.</p>' : '')
       + '<p class="muted" style="margin:0">Tes données restent sur ce serveur, qui sert la synchro. Une copie, chiffrée par tes machines (Google ne peut pas la lire), est rangée dans le dossier « CSM Sync » de ton Google Drive.</p>'
-      + '<div class="stack"><label class="small"><input type="checkbox" id="gdtrash"> Mettre aussi le dossier « CSM Sync » à la corbeille de Google Drive</label>'
+      + '<div class="stack"><label class="small" id="gdopt" hidden><input type="checkbox" id="gdtrash"> Mettre aussi le dossier « CSM Sync » à la corbeille de Google Drive</label>'
       + '<div><button class="btn bad" data-a="gdstop">Arrêter la copie</button></div>'
       + '<p class="muted small" style="margin:0">Arrêter la copie ne touche pas à tes données sur ce serveur ni à tes machines. Sans la case, le dossier reste dans ton Drive (il n’est plus mis à jour).</p></div>';
   } else {
@@ -411,7 +411,7 @@ document.addEventListener('click', async function (e) {
     if (a === 'unblock') { await api('/block', { blocked: false }); toast('Espace débloqué'); }
     if (a === 'rename') { var nn = await askText('Renommer « ' + name + ' »', 'Visible ici, dans CSM (Réglages › Sécurité) et pour l’administrateur. Vide : nom d’origine.', (x && x.label) || ''); if (nn === null) return; await api('/device-name', { dev: dev, name: nn }); toast('Machine renommée'); }
     if (a === 'gdconnect') { await storageBusy(mirrorConnect); return; }
-    if (a === 'gdstop') { await mirrorStop(); return; }
+    if (a === 'gdstop') { var o = $('#gdopt'); if (o && o.hidden) { o.hidden = false; b.textContent = 'Confirmer l’arrêt'; return; } await mirrorStop(); return; }
     if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour une machine qui n’existe plus. Si elle se reconnecte, elle réapparaît (et tu seras prévenu) ; pour l’en empêcher, coupe plutôt son accès.', ok: 'Retirer' }))) return; await api('/forget', { dev: dev }); toast('Machine retirée'); }
     if (a === 'webnew') { await createWeb(dev, name); return; }
     if (a === 'webopen') { openWeb(b.dataset.w); return; }
