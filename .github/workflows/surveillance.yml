@@ -1,0 +1,22 @@
+# Surveillance du serveur de synchro (VPS) : toutes les 10 minutes, /health doit répondre {"ok":true}.
+# En cas d'échec, le run échoue et GitHub prévient par e-mail (notifications des actions planifiées).
+name: Surveillance synchro
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: sync.ipitivi.com répond
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS -m 20 https://sync.ipitivi.com/health | grep -q '"ok":true'; then echo "OK"; exit 0; fi
+            sleep 30
+          done
+          echo "::error::Le serveur de synchro https://sync.ipitivi.com ne répond pas (3 essais)"
+          exit 1
