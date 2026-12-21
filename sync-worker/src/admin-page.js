@@ -10,7 +10,7 @@ export const ADMIN_PAGE = (configured, withPassword = true) => String.raw`<!doct
 <style>
 :root{--bg:#0d0f12;--panel:#15181d;--panel2:#1b1f26;--line:#262b33;--fg:#e8eaed;--mut:#8b93a1;--acc:#d9a441;--acc2:#f0c26b;--ok:#3fb27f;--warn:#e0a040;--bad:#e5534b;--focus:#6ea8fe;--r:12px;--sh:0 10px 30px rgba(0,0,0,.35)}
 @media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--panel:#fff;--panel2:#f7f8fa;--line:#e3e6ea;--fg:#16191d;--mut:#5f6773;--sh:0 10px 30px rgba(20,30,50,.10)}}
-*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;color:var(--fg);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}body{min-height:100vh;background:radial-gradient(1100px 560px at 12% -12%,rgba(224,172,74,.16),transparent 60%),radial-gradient(800px 460px at 110% 110%,rgba(224,172,74,.08),transparent 60%),var(--bg);background-attachment:fixed}.back{display:inline-flex;align-items:center;gap:6px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:9px}.back:hover{color:var(--fg);border-color:var(--acc)}.card,.box,.stat{backdrop-filter:blur(6px)}.logo{background:none!important;width:40px;height:40px}.logo img{width:40px;height:40px}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -85,7 +85,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
 <section id="login" hidden>
   <form class="card" id="loginForm" novalidate>
-    <div class="brand"><div class="logo" aria-hidden="true">CS</div><div><h1>Administration</h1><p>Serveur de synchro · Claude Sessions Manager</p></div></div>
+    <a class="back" href="/" style="margin-bottom:18px">← Accueil du serveur</a><div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Administration</h1><p>Serveur de synchro · Claude Sessions Manager</p></div></div>
     <div class="stack">
       <div class="field" id="pwField"${withPassword ? '' : ' hidden'}><label for="pw">Mot de passe</label>
         <div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password"${withPassword ? ' required' : ''}><button type="button" class="eye" id="eye" aria-label="Afficher le mot de passe">Afficher</button></div></div>
@@ -99,7 +99,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 </section>
 
 <section id="app" hidden>
-  <header class="top">
+  <header class="top"><a class="back" href="/">← Accueil</a>
     <div class="logo" aria-hidden="true" style="width:32px;height:32px;border-radius:9px;font-size:12px">CS</div>
     <b>Administration</b><span class="grow"></span>
     <span class="pill" aria-label="Temps de session restant" id="left" title="Temps restant avant déconnexion"></span>
