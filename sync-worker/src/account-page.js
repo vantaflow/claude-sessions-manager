@@ -243,13 +243,16 @@ $('#logout').onclick = function () { resetSession(); $('#code').focus(); };
 setInterval(function () { if (key && !document.hidden && !$('#dlg').open) load(); }, 60e3);
 
 /* ---- carte Stockage ---- */
-// Fonction pure (testée hors navigateur, test/account-page.test.js) : m = mirror de GET /account ({ on, since }),
+// Fonction pure (testée hors navigateur, test/account-page.test.js) : m = mirror de GET /account ({ on, state, late, since, at }),
 // err = message d'une action ratée (échappé). Une date invalide n'est jamais affichée telle quelle.
 function day(t) { return typeof t === 'number' && t > 0 ? new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
 function mirrorHtml(m, err) {
   var h, since = day(m && m.since);
   if (m && m.on === true) {
-    h = '<div><span class="tag ok">Copie activée</span></div>'
+    var late = Math.max(0, Math.floor(Number(m.late)) || 0);
+    h = (m.state === 'broken'
+      ? '<div><span class="tag bad">Google Drive déconnecté, rebranchez-le</span></div><div><button class="btn pri" data-a="gdconnect">Rebrancher Google Drive</button></div>'
+      : m.state === 'late' ? '<div><span class="tag warn">Copie en retard (' + late + ')</span></div>' : '<div><span class="tag ok">Copie à jour</span></div>')
       + (since ? '<p class="muted small" style="margin:0">Copie activée le ' + esc(since) + '.</p>' : '')
       + '<p class="muted" style="margin:0">Tes données restent sur ce serveur, qui sert la synchro. Une copie, chiffrée par tes machines (Google ne peut pas la lire), est rangée dans le dossier « CSM Sync » de ton Google Drive.</p>';
   } else {

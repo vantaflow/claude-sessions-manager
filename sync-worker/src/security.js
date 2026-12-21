@@ -17,7 +17,7 @@
 //   Mise en place : sync-worker/scripts/admin-setup.mjs.
 
 import { ADMIN_PAGE } from './admin-page.js';
-import { gdriveEnabled } from './gdrive-config.js';
+import { mirrorStatus } from './mirror.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 const DEV = /^[0-9a-f]{12}$/;
@@ -222,9 +222,8 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
         env.DB.prepare('SELECT COUNT(*) AS n FROM csm_salons WHERE space = ?').bind(space),
       ]);
       const i = info.results[0] || {};
-      // copie Google Drive (liste blanche) : branchée (jeton présent) et depuis quand
-      const g = gdriveEnabled(env) ? await env.DB.prepare('SELECT since FROM csm_gdrive WHERE space = ? AND tok IS NOT NULL').bind(space).first() : undefined;
-      const mirror = g === undefined ? undefined : g ? { on: true, since: g.since } : { on: false, since: 0 };
+      // copie Google Drive (liste blanche) : { on, state ok | late | broken, late, since, at }
+      const mirror = await mirrorStatus(env, space); // undefined si Drive n'est pas configuré
       return json({
         user: i.user || '', bytes: i.bytes || 0, max: spaceLimit ? await spaceLimit(env, space) : null, sessions: i.sessions || 0,
         parts: usageParts ? await usageParts(env, space) : {},
