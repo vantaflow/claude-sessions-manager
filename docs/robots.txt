@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+# documents de travail du projet et point d'accès MCP : pas d'indexation
+Disallow: /chantiers/
+Disallow: /specs/
+Disallow: /superpowers/
+Disallow: /schemas/
+Disallow: /memory
+
+Sitemap: https://csm.kalyxo.cc/sitemap.xml
