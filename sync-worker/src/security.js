@@ -391,7 +391,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     await env.DB.prepare('DELETE FROM csm_admin_tries WHERE at < ?').bind(now - 3600e3).run();
     const t = await env.DB.prepare('SELECT SUM(ip = ? AND at > ?) AS mine, COUNT(*) AS total FROM csm_admin_tries').bind(ip, now - 900e3).first();
     if ((t.mine || 0) >= 5 || (t.total || 0) >= 20) return json({ error: 'trop d’essais : réessaie plus tard' }, 429, sec);
-    const { password, code } = await req.json().catch(() => ({}));
+    const { password, code, remember } = await req.json().catch(() => ({}));
     const ok = (!withPassword || (await pbkdf2Check(password, env.ADMIN_PASSWORD_HASH))) && (await totpCheck(env.ADMIN_TOTP, code));
     if (!ok) {
       await env.DB.prepare('INSERT INTO csm_admin_tries (ip, at) VALUES (?, ?)').bind(ip, now).run();
@@ -402,8 +402,9 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     }
     void audit(env, ctx, req, 'admin', 'connexion');
     void alert(env, ctx, `connexion au backoffice depuis ${ip || 'une adresse inconnue'}`);
-    const exp = now + 30 * 60e3;
-    return json({ ok: true }, 200, { ...sec, 'set-cookie': `csm_admin=${await signSession(env, exp)}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=1800` });
+    // « rester connecté » : 30 jours au lieu de 30 minutes (cookie HttpOnly signé, déconnexion possible à tout moment)
+    const life = remember === true ? 30 * 86400 : 1800, exp = now + life * 1000;
+    return json({ ok: true, exp }, 200, { ...sec, 'set-cookie': `csm_admin=${await signSession(env, exp)}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=${life}` });
   }
   if (url.pathname === '/admin/api/logout') return json({ ok: true }, 200, { ...sec, 'set-cookie': 'csm_admin=; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=0' });
   if (!(await adminOk(req, env))) return json({ error: 'connexion requise' }, 401, sec);

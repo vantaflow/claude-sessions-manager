@@ -91,10 +91,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password"${withPassword ? ' required' : ''}><button type="button" class="eye" id="eye" aria-label="Afficher le mot de passe">Afficher</button></div></div>
       <div class="field"><label id="otpL">Code à 6 chiffres <span class="muted small">(application d'authentification)</span></label>
         <div class="otp" role="group" aria-labelledby="otpL"></div></div>
+      <label class="check" style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="remember"> Rester connecté 30 jours sur cet appareil</label>
       <button class="btn pri" id="go" type="submit" style="justify-content:center">Se connecter</button>
     </div>
     <div class="err" id="err" role="alert"></div>
-    <p class="note">Session de 30 minutes · 5 essais par quart d'heure</p>
+    <p class="note">Session de 30 minutes (ou 30 jours si tu restes connecté) · 5 essais par quart d'heure</p>
   </form>
 </section>
 
@@ -181,8 +182,8 @@ $('#loginForm').addEventListener('submit', async function (e) {
   if (code().length !== 6) { err.textContent = 'Saisis les 6 chiffres affichés par ton application.'; err.classList.add('on'); (cells.find(function (c) { return !c.value; }) || cells[0]).focus(); return; }
   go.disabled = true; go.textContent = 'Connexion…'; err.classList.remove('on');
   try {
-    await api('login', WITH_PASSWORD ? { password: $('#pw').value, code: code() } : { code: code() });
-    $('#pw').value = ''; expires = Date.now() + 30 * 60e3; enter();
+    var rem = $('#remember').checked, lr = await api('login', WITH_PASSWORD ? { password: $('#pw').value, code: code(), remember: rem } : { code: code(), remember: rem });
+    $('#pw').value = ''; expires = lr.exp || Date.now() + 30 * 60e3; try { localStorage.setItem('csm_admin_exp', String(expires)); } catch (e) { } enter();
   } catch (x) {
     err.textContent = x.status === 429 ? 'Trop d’essais : attends un quart d’heure avant de réessayer.' : x.status === 401 ? (WITH_PASSWORD ? 'Mot de passe ou code incorrect.' : 'Code incorrect.') + ' Le code change toutes les 30 secondes.' : x.status === 503 ? 'Backoffice pas encore configuré sur ce serveur.' : 'Connexion impossible : ' + x.message;
     err.classList.add('on'); cells.forEach(function (c) { c.value = ''; }); cells[0].focus();
@@ -250,7 +251,7 @@ function render() {
 $('#stats').onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; filter = filter === b.dataset.f && b.dataset.f !== 'all' ? 'all' : b.dataset.f; render(); };
 $('#q').oninput = render;
 $('#refresh').onclick = function () { load(); };
-$('#logout').onclick = async function () { try { await api('logout', {}); } catch (e) { } expires = 0; data = []; showLogin(''); toast('Déconnecté'); };
+$('#logout').onclick = async function () { try { await api('logout', {}); } catch (e) { } try { localStorage.removeItem('csm_admin_exp'); } catch (e) { } expires = 0; data = []; showLogin(''); toast('Déconnecté'); };
 
 /* ---- fenêtres de confirmation ---- */
 function ask(o) {
@@ -371,6 +372,6 @@ $('#purge').onclick = async function () {
 
 /* ---- démarrage ---- */
 if (!CONFIGURED) { showLogin('Backoffice pas encore configuré : lance sync-worker/scripts/admin-setup.mjs.'); $('#go').disabled = true; }
-else api('spaces').then(function (j) { data = j.spaces; meta = j; expires = Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
+else api('spaces').then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
 setInterval(function () { if (!$('#app').hidden && tab === 'spaces') load(); }, 60e3);
 </script></body></html>`;
