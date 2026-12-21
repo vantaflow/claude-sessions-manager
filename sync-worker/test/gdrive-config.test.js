@@ -50,8 +50,8 @@ test('adresse de test prise avec GDRIVE_TEST=1 et 127.0.0.1 ou localhost (barre 
     auth: base + '/o/oauth2/v2/auth', token: base + '/token', revoke: base + '/revoke',
     api: base + '/drive/v3', upload: base + '/upload/drive/v3', batch: base + '/batch/drive/v3',
   });
-  assert.deepEqual(googleUrls({ GDRIVE_TEST: '1', GDRIVE_TEST_BASE: 'http://127.0.0.1:1234/' }), t('http://127.0.0.1:1234'));
-  assert.deepEqual(googleUrls({ GDRIVE_TEST: '1', GDRIVE_TEST_BASE: 'http://localhost:1234' }), t('http://localhost:1234'));
+  assert.deepEqual(googleUrls({ GDRIVE_TEST: '1', GDRIVE_TEST_BASE: 'http://127.0.0.1:1234/', _url: new URL('http://127.0.0.1:8799/') }), t('http://127.0.0.1:1234'));
+  assert.deepEqual(googleUrls({ GDRIVE_TEST: '1', GDRIVE_TEST_BASE: 'http://localhost:1234', _url: new URL('http://127.0.0.1:8799/') }), t('http://localhost:1234'));
 });
 
 test('SEC-4 (revue S-04) : adresse de test ignorée si l’hôte servi n’est pas local (argument ou env._url)', () => {
@@ -64,8 +64,8 @@ test('SEC-4 (revue S-04) : adresse de test ignorée si l’hôte servi n’est p
     assert.equal(googleUrls(env, new URL(u)).auth, 'http://127.0.0.1:1234/o/oauth2/v2/auth', u);
     assert.equal(googleUrls({ ...env, _url: new URL(u) }).auth, 'http://127.0.0.1:1234/o/oauth2/v2/auth', '_url ' + u);
   }
-  // sans hôte servi (tâche nocturne) : règle de l'adresse de test seule
-  assert.equal(googleUrls(env).auth, 'http://127.0.0.1:1234/o/oauth2/v2/auth');
+  // sans hôte servi (copie, tâche nocturne) : adresses Google réelles, jamais l'adresse de test (SEC-3)
+  assert.deepEqual(googleUrls(env), GOOGLE);
   assert.deepEqual(googleUrls({ GDRIVE_TEST_BASE: 'http://127.0.0.1:1234' }, new URL('http://127.0.0.1:1/')), GOOGLE, 'sans GDRIVE_TEST');
 });
 
@@ -118,7 +118,7 @@ test('MUT-10 : seuils exacts de keyOk — 42/43 caractères hors base64, 31/32 o
 });
 
 test('adresse de test : protocole http/https seulement, chemin gardé, barres finales retirées, adresse non chaîne ignorée', () => {
-  const env = b => ({ GDRIVE_TEST: '1', GDRIVE_TEST_BASE: b });
+  const env = b => ({ GDRIVE_TEST: '1', GDRIVE_TEST_BASE: b, _url: new URL('http://127.0.0.1:8799/') });
   for (const b of ['ftp://127.0.0.1:1234', 'file://127.0.0.1/x', 'ws://localhost:1', 42, null, 'pas une adresse']) assert.deepEqual(googleUrls(env(b)), GOOGLE, String(b));
   assert.equal(googleUrls(env('https://127.0.0.1:1234///')).token, 'https://127.0.0.1:1234/token');
   assert.equal(googleUrls(env('http://127.0.0.1:1234/base/')).api, 'http://127.0.0.1:1234/base/drive/v3');

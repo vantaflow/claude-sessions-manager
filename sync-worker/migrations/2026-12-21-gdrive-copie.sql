@@ -1,5 +1,8 @@
 -- 2026-12-21 : copie Google Drive (tables nouvelles seulement ; aucune table existante touchée).
--- wrangler d1 execute csm-sync --remote --file=migrations/2026-12-21-gdrive-copie.sql
+-- Base Turso (production) : appliqué par la CI au déploiement (scripts/turso-schema.mjs, depuis schema.sql).
+-- Serveur auto-hébergé (workerd, wrangler dev --local) :
+--   wrangler d1 execute csm-sync --local --persist-to <data> --file schema.sql -c <config>
+-- D1 distante seulement : wrangler d1 execute csm-sync --remote --file=migrations/2026-12-21-gdrive-copie.sql
 -- Copie Google Drive (facultative, GDRIVE_* configurés) : un compte Drive par espace.
 CREATE TABLE IF NOT EXISTS csm_gdrive (
   space   TEXT PRIMARY KEY,

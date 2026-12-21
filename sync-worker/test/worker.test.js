@@ -840,18 +840,21 @@ test('copie Drive : retour Google refusé sans rien changer (rejeu, expiré, san
   const flow = async (consent = {}) => { const c = await gdConnect(s); return { c, cb: await gdAuthorize(c.body.url, { account, ...consent }) }; };
   const texts = [];
   const cbk = async (url, cookie, status, msg) => { const r = await gdCallback(url, cookie); assert.equal(r.status, status, msg); texts.push(r.text); unchanged(); return r; };
+  const stateRow = cb => sql(`SELECT COUNT(*) AS n FROM csm_gdrive_states WHERE h = '${sha(new URL(cb).searchParams.get('state'))}'`)[0].n;
   let { c, cb } = await flow();
+  // SEC-2 : sans cookie, refus avant toute requête base ; SEC-1 : un autre navigateur ne consomme pas l'état
   await cbk(cb, undefined, 403, 'sans cookie');
-  await cbk(cb, c.cookie, 400, 'état déjà consommé');
-  ({ c, cb } = await flow());
-  await cbk(cb, (await gdConnect(s)).cookie, 403, 'cookie d’un autre navigateur');
-  ({ c, cb } = await flow());
+  assert.equal(stateRow(cb), 1, 'état gardé (sans cookie)');
+  await cbk(cb, (await gdConnect(s)).cookie, 400, 'cookie d’un autre navigateur');
+  assert.equal(stateRow(cb), 1, 'état gardé (autre navigateur)');
   sql(`UPDATE csm_gdrive_states SET exp = 1 WHERE h = '${sha(new URL(cb).searchParams.get('state'))}'`);
   await cbk(cb, c.cookie, 400, 'expiré');
+  assert.equal(stateRow(cb), 0, 'état consommé');
+  await cbk(cb, c.cookie, 400, 'état déjà consommé');
   // état obtenu par un autre espace, présenté avec le cookie de la victime
   const co = await gdConnect(other), cbo = await gdAuthorize(co.body.url, { account });
   ({ c } = await flow());
-  await cbk(cbo, c.cookie, 403, 'état d’un autre espace');
+  await cbk(cbo, c.cookie, 400, 'état d’un autre espace');
   assert.equal(grow(sha(other.key)), undefined);
   ({ c, cb } = await flow({ denied: true }));
   await cbk(cb, c.cookie, 400, 'refusé par l’utilisateur');
@@ -1071,11 +1074,11 @@ test('copie miroir : budget d’un PUT de morceau ≤ 50 sous-requêtes (base, s
 // ---------------------------------------------------------------- rattrapage nocturne et état (S-04)
 const nightly = async () => assert.equal((await fetch(U + '/__scheduled?cron=17+3+*+*+*')).status, 200);
 
-test('rattrapage : morceaux manquants copiés la nuit, suppressions effacées, /account ok / late(n), ménage entier ≤ 50 sous-requêtes', T, async () => {
+test('rattrapage : /account late(n), tâche nocturne sans hôte servi → aucun appel au faux Google (SEC-3), ménage entier ≤ 50 sous-requêtes', T, async () => {
   sql("UPDATE csm_gdrive SET state = 'broken'"); // espaces des tests précédents mis à l'écart
   const s = await space(), sp = sha(s.key), uid = 'sess-rattr1';
   assert.equal((await gdBranch(s)).status, 200);
-  const { folder } = grow(sp);
+  assert.ok(grow(sp).folder, 'dossier créé');
   assert.equal((await s.j('POST', '/sessions', { items: [{ uid, data: {}, updatedAt: 1 }] })).status, 200); // session présente (le ménage garde sa conversation)
   // copie directe en échec (Drive en panne) : les morceaux restent à rattraper
   const u0 = google.count('upload');
@@ -1095,22 +1098,21 @@ test('rattrapage : morceaux manquants copiés la nuit, suppressions effacées, /
   assert.equal((await s.j('POST', '/sessions', { items: [{ uid: old, data: {}, updatedAt: 5, deleted: true }] })).status, 200);
   assert.equal(mfiles(sp)[0].del, 1);
   const count = () => google.calls.filter(c => c.op !== 'batch.delete').length + turso.requests() + s3.requests();
-  const c0 = count();
+  const c0 = count(), g0 = google.calls.length;
   await nightly();
-  await until(() => inFolder(folder).length === 3);
   await new Promise(res => setTimeout(res, 200));
   const used = count() - c0;
   assert.ok(used <= 50, `sous-requêtes du ménage nocturne : ${used}`);
-  console.log(`# budget ménage nocturne (rattrapage compris) : ${used} sous-requêtes`);
-  assert.ok(!google.files.has(oldFid), 'suppression reportée dans Drive');
-  assert.deepEqual(inFolder(folder).map(f => f.data.toString()).sort(), ['r0', 'r1', 'r2']);
-  assert.deepEqual(mfiles(sp).map(r => r.del), [0, 0, 0]);
+  console.log(`# budget ménage nocturne : ${used} sous-requêtes`);
+  // SEC-3 : la tâche nocturne n'a pas d'hôte servi → jamais l'adresse de test ; avec GDRIVE_TEST, le rattrapage ne
+  // fait rien (le rattrapage lui-même est couvert par test/mirror.test.js, hôte local fourni)
+  assert.equal(google.calls.length, g0, 'aucun appel au faux Google la nuit');
+  assert.ok(google.files.has(oldFid), 'suppression laissée au rattrapage');
   const m = (await s.j('GET', '/account')).body.mirror;
-  assert.deepEqual([m.on, m.state, m.late], [true, 'ok', 0]);
-  assert.ok(m.at > 0, 'dernière copie datée');
+  assert.deepEqual([m.on, m.state, m.late], [true, 'late', 3]);
 });
 
-test('rattrapage : jeton révoqué côté Google → broken, /account broken, PUT toujours 200 ; panne Drive sans effet sur le ménage', T, async () => {
+test('copie : jeton révoqué côté Google → broken, /account broken, PUT toujours 200 ; panne Drive sans effet sur le ménage', T, async () => {
   sql("UPDATE csm_gdrive SET state = 'broken'");
   const s = await space(), sp = sha(s.key), uid = 'sess-rattr2', account = google.addAccount();
   assert.equal((await gdBranch(s, account)).status, 200);
@@ -1128,10 +1130,10 @@ test('rattrapage : jeton révoqué côté Google → broken, /account broken, PU
   assert.equal(sql(`SELECT COUNT(*) c FROM csm_parts WHERE space = '${sp}' AND uid = 'sess-attente'`)[0].c, 0, 'ménage fait');
   assert.equal((await s.j('GET', '/account')).body.mirror.state, 'late', JSON.stringify([mfiles(sp), google.calls.slice(-8).map(c => c.op)]));
   google.clearInjections();
-  // accès retiré côté Google
+  // accès retiré côté Google : constaté à la copie suivante (la tâche nocturne n'appelle pas le faux Google, SEC-3)
   google.revokeAll(account);
   google.expireAccessTokens();
-  await nightly();
+  assert.equal((await s.putPart(uid, V('a'), 0, Buffer.from('x'))).status, 200);
   await until(() => grow(sp).state === 'broken');
   const m = (await s.j('GET', '/account')).body.mirror;
   assert.deepEqual([m.on, m.state], [true, 'broken']);

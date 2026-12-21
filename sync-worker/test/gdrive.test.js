@@ -16,7 +16,7 @@ let g, env;
 
 before(async () => {
   g = await startGoogleMock({ clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUris: [REDIRECT] });
-  env = { GDRIVE_CLIENT_ID: CLIENT_ID, GDRIVE_CLIENT_SECRET: CLIENT_SECRET, GDRIVE_KEY: KEY, GDRIVE_TEST: '1', GDRIVE_TEST_BASE: g.base };
+  env = { GDRIVE_CLIENT_ID: CLIENT_ID, GDRIVE_CLIENT_SECRET: CLIENT_SECRET, GDRIVE_KEY: KEY, GDRIVE_TEST: '1', GDRIVE_TEST_BASE: g.base, _url: new URL('http://127.0.0.1:8799/') };
 });
 after(async () => { await g.close(); });
 beforeEach(() => { g.reset(); });

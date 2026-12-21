@@ -108,12 +108,14 @@ export async function gdriveCallback(req, env, url, ctx) {
   warnTestFlag(env, url);
   const state = url.searchParams.get('state') || '';
   if (!TOKEN_RE.test(state)) return refused(400, 'Retour Google invalide.');
-  // usage unique : l'état est retiré avant toute autre vérification
-  const row = await env.DB.prepare('DELETE FROM csm_gdrive_states WHERE h = ? RETURNING space, ck, exp').bind(await sha256Hex(state)).first();
-  if (!row) return refused(400, 'Autorisation inconnue ou déjà utilisée.');
-  if (row.exp < Date.now()) return refused(400, 'Autorisation expirée (10 minutes).');
+  // SEC-2 : sans cookie, refus avant toute requête base
   const cookie = /(?:^|;\s*)__Host-csm_gd=([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.headers.get('cookie') || '')?.[1];
-  if (!cookie || !same(await sha256Hex(cookie), row.ck)) return refused(403, 'Autorisation demandée depuis un autre navigateur.');
+  if (!cookie) return refused(403, 'Autorisation demandée depuis un autre navigateur.');
+  // usage unique, gardé sur l'empreinte du cookie (SEC-1) : un autre navigateur ne consomme pas l'état
+  const ck = await sha256Hex(cookie);
+  const row = await env.DB.prepare('DELETE FROM csm_gdrive_states WHERE h = ? AND ck = ? RETURNING space, ck, exp').bind(await sha256Hex(state), ck).first();
+  if (!row || !same(ck, row.ck)) return refused(400, 'Autorisation inconnue, déjà utilisée ou demandée depuis un autre navigateur.');
+  if (row.exp < Date.now()) return refused(400, 'Autorisation expirée (10 minutes).');
   if (url.searchParams.has('error')) return refused(400, 'Autorisation refusée sur Google.');
   const space = row.space;
   // SEC-C3 : espace supprimé depuis la demande : aucun appel Google

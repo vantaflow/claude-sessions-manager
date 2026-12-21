@@ -21,6 +21,7 @@ import { mirrorStatus } from './mirror.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 const DEV = /^[0-9a-f]{12}$/;
+const GDRIVE_PURGE_MAX = 3; // espaces branchés à Drive nettoyés par purge (budget de sous-requêtes)
 const enc = new TextEncoder();
 export const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const unhex = h => new Uint8Array((h.match(/../g) || []).map(x => Number.parseInt(x, 16)));
@@ -282,7 +283,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     if (b.confirm !== 'SUPPRIMER' || !clearSpace) return json({ error: 'confirmation manquante' }, 400, sec);
     await audit(env, null, req, 'compte', 'espace supprimé', { space, detail: who });
     void alert(env, ctx, `espace « ${who} » supprimé par son utilisateur (page Mon compte)`);
-    await clearSpace(env, space, { keepAccess: false });
+    await clearSpace(env, space, { keepAccess: false, ctx });
     await env.DB.batch(['csm_devices', 'csm_wipes', 'csm_blocked', 'csm_device_blocks', 'csm_device_labels', 'csm_space_names', 'csm_admin_labels', 'csm_quota']
       .map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
     await kick(env, space);
@@ -470,18 +471,22 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     // espaces inactifs effacés entièrement (accès compris) ; chacun revérifié inactif au moment de l'effacer
     const days = Math.min(3650, Math.max(30, Number(b.days) || 180));
     const list = (Array.isArray(b.spaces) ? b.spaces : []).map(String).filter(s => SPACE.test(s)).slice(0, 50);
-    let done = 0;
+    // ADV-4 : nettoyage Google (corbeille, révocation : 4 sous-requêtes au plus) borné à GDRIVE_PURGE_MAX espaces
+    // branchés par appel ; les suivants restent dans la liste (more), effacés au clic suivant
+    let done = 0, gd = 0, more = false;
     for (const space of list) {
-      const r = await env.DB.prepare(`SELECT ${LAST_ACTIVITY} AS last FROM csm_spaces s WHERE s.space = ?`).bind(space).first();
+      const r = await env.DB.prepare(`SELECT ${LAST_ACTIVITY} AS last, EXISTS (SELECT 1 FROM csm_gdrive g WHERE g.space = s.space AND g.tok IS NOT NULL) AS gd FROM csm_spaces s WHERE s.space = ?`).bind(space).first()
+        .catch(() => env.DB.prepare(`SELECT ${LAST_ACTIVITY} AS last, 0 AS gd FROM csm_spaces s WHERE s.space = ?`).bind(space).first());
       if (!r || r.last >= Date.now() - days * 864e5) continue;
+      if (r.gd && ++gd > GDRIVE_PURGE_MAX) { more = true; continue; }
       const who = await spaceName(env, space);
-      await clearSpace(env, space, { keepAccess: false });
+      await clearSpace(env, space, { keepAccess: false, ctx });
       await env.DB.batch(['csm_devices', 'csm_wipes', 'csm_blocked', 'csm_device_blocks', 'csm_device_labels', 'csm_space_names', 'csm_admin_labels', 'csm_quota']
         .map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
       void log('espace inactif effacé', { space, detail: `${who} (inactif depuis plus de ${days} jours)` });
       done++;
     }
-    return json({ ok: true, deleted: done }, 200, sec);
+    return json({ ok: true, deleted: done, more }, 200, sec);
   }
   const space = String(b.space || '');
   if (!SPACE.test(space)) return json({ error: 'espace invalide' }, 400, sec);
@@ -512,7 +517,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     if (!devs.length || devs.some(d => !DEV.test(d))) return json({ error: 'machine invalide' }, 400, sec);
     for (const d of devs) await requestWipe(env, space, d, 'admin');
     // tout l'espace : données en ligne effacées aussi (l'accès reste, pour que chaque machine reçoive son ordre)
-    if (b.dev === '*' && b.online && clearSpace) await clearSpace(env, space, { keepAccess: true });
+    if (b.dev === '*' && b.online && clearSpace) await clearSpace(env, space, { keepAccess: true, ctx });
     void log(b.dev === '*' ? 'effacement de toutes les machines' : 'effacement demandé', { space, dev: b.dev === '*' ? '' : devs[0], detail: b.dev === '*' ? `${devs.length} machine(s)${b.online ? ', données en ligne comprises' : ''}` : await deviceName(env, space, devs[0]) });
     return json({ ok: true, devices: devs.length }, 200, sec);
   }

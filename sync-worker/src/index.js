@@ -557,9 +557,14 @@ async function sha256Hex(h) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function clearSpace(env, space, { keepAccess = false } = {}) {
-  // copie Google Drive (ADV-8) : jeton lu, lignes effacées, puis corbeille et révocation au mieux (jamais d'erreur Google)
-  try { await (await gdriveForget(env, space, { trash: true })).done; } catch { }
+async function clearSpace(env, space, { keepAccess = false, ctx } = {}) {
+  // copie Google Drive (ADV-8) : jeton lu, lignes effacées, puis corbeille et révocation au mieux, sans les attendre
+  // (ADV-4 : ctx.waitUntil si disponible, sinon lancées et avalées ; jamais d'erreur Google)
+  try {
+    const { done } = await gdriveForget(env, space, { trash: true });
+    const p = Promise.resolve(done).catch(() => { });
+    if (ctx?.waitUntil) ctx.waitUntil(p);
+  } catch { }
   // tous les morceaux de l'espace (y compris ceux qu'aucune ligne ne référence), puis toutes les lignes
   await store(env).clear(space);
   const tables = ['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_web', ...(keepAccess ? [] : ['csm_auth', 'csm_spaces'])];
@@ -573,8 +578,10 @@ async function currentRev(env, space) {
 
 export default {
   async fetch(req, env, ctx) {
-    env = withDb(env); // métadonnées sur Turso si TURSO_URL est défini (src/turso.js), sinon D1
     const url = new URL(req.url);
+    // métadonnées sur Turso si TURSO_URL est défini (src/turso.js), sinon D1 ; _url : hôte servi (copie Google Drive,
+    // adresses de test en local seulement, SEC-3)
+    env = { ...withDb(env), _url: url };
     if (url.pathname === '/health') return json({ ok: true });
     if (url.pathname === '/spaces') return req.method === 'POST' ? createSpace(req, env) : json({ error: 'method not allowed' }, 405);
     if (url.pathname === '/spaces/link') return req.method === 'POST' ? linkSpace(req, env) : json({ error: 'method not allowed' }, 405);
@@ -625,7 +632,7 @@ export default {
     }
     if (url.pathname === '/space') {
       if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);
-      await clearSpace(env, space);
+      await clearSpace(env, space, { ctx });
       return json({ ok: true });
     }
 
