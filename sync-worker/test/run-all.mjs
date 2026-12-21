@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 {
   console.log('\n=== tests unitaires ===');
-  const r = spawnSync(process.execPath, ['--test', 'test/google-mock.test.js', 'test/gdrive.test.js', 'test/gdrive-config.test.js', 'test/gdrive-schema.test.js', 'test/account-page.test.js'], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, ['--test', 'test/google-mock.test.js', 'test/gdrive.test.js', 'test/gdrive-config.test.js', 'test/gdrive-schema.test.js', 'test/mirror.test.js', 'test/account-page.test.js'], { stdio: 'inherit' });
   if (r.status) process.exit(r.status);
 }
 for (const [store, db, gdrive] of [['', '', ''], ['s3', '', ''], ['', 'turso', ''], ['s3', 'turso', 'gdrive']]) {

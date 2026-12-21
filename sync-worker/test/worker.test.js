@@ -967,3 +967,103 @@ test('copie Drive : écritures gardées sur since (MIS-3) — un branchement con
   assert.ok(mine.every(x => x.trashed), 'dossier créé pour rien à la corbeille');
   assert.ok(google.grantsOf(acc2).every(x => x.revoked), 'accès inutilisé révoqué');
 });
+
+// ---------------------------------------------------------------- copie miroir (S-03)
+const mfiles = sp => sql(`SELECT k, fid, del FROM csm_gdrive_files WHERE space = '${sp}' ORDER BY k`).map(r => ({ ...r }));
+const inFolder = folder => [...google.files.values()].filter(f => f.parents.includes(folder) && !f.trashed);
+const pkey = (sp, uid, ver, n) => `${sp}/${uid}/${ver}/${n}`;
+
+test('copie miroir : PUT réussi → copié dans Drive ; GET → 0 appel Google ; remplacement → un seul fichier', T, async () => {
+  const s = await space(), sp = sha(s.key), uid = 'sess-miroir1';
+  assert.equal((await gdBranch(s)).status, 200);
+  const { folder } = grow(sp);
+  const r = await s.putPart(uid, V('a'), 0, Buffer.from('morceau-1'));
+  assert.deepEqual([r.status, await r.text()], [200, '{"ok":true}']);
+  await until(() => mfiles(sp).length === 1);
+  const f = inFolder(folder);
+  assert.equal(f.length, 1);
+  assert.equal(f[0].data.toString(), 'morceau-1');
+  assert.deepEqual(mfiles(sp), [{ k: pkey(sp, uid, V('a'), 0), fid: f[0].id, del: 0 }]);
+  const g0 = google.calls.length;
+  assert.equal(await (await s.getPart(uid, V('a'), 0)).text(), 'morceau-1');
+  await new Promise(res => setTimeout(res, 300));
+  assert.equal(google.calls.length, g0, 'lecture : aucun appel Google');
+  // remplacement de la clé, puis deux écritures concurrentes
+  await s.putPart(uid, V('a'), 0, Buffer.from('morceau-2'));
+  await until(() => inFolder(folder).length === 1 && inFolder(folder)[0].data.toString() === 'morceau-2');
+  await Promise.all([s.putPart(uid, V('a'), 0, Buffer.from('morceau-3')), s.putPart(uid, V('a'), 0, Buffer.from('morceau-4'))]);
+  await until(() => inFolder(folder).length === 1 && /morceau-[34]/.test(inFolder(folder)[0].data.toString()) && mfiles(sp)[0].fid === inFolder(folder)[0].id);
+  await new Promise(res => setTimeout(res, 300));
+  assert.equal(inFolder(folder).length, 1, 'un seul fichier par clé');
+});
+
+test('copie miroir : Drive en échec (429, quota plein, invalid_grant) → PUT inchangé, serveur intact, broken sur invalid_grant', T, async () => {
+  const s = await space(), sp = sha(s.key), uid = 'sess-miroir2';
+  assert.equal((await gdBranch(s)).status, 200);
+  const { folder } = grow(sp);
+  let n = 0;
+  for (const inj of [{ op: 'upload', status: 429, reason: 'rateLimitExceeded' }, { op: 'upload', status: 403, reason: 'storageQuotaExceeded' }]) {
+    google.inject(inj);
+    const c0 = google.count('upload');
+    const r = await s.putPart(uid, V('a'), n, Buffer.from('m' + n));
+    assert.deepEqual([r.status, await r.text()], [200, '{"ok":true}'], inj.reason);
+    await until(() => google.count('upload') > c0);
+    await new Promise(res => setTimeout(res, 200));
+    assert.equal(await (await s.getPart(uid, V('a'), n)).text(), 'm' + n, 'serveur intact');
+    assert.equal(grow(sp).state, 'ok', inj.reason);
+    n++;
+  }
+  assert.equal(inFolder(folder).length, 0);
+  assert.equal(mfiles(sp).length, 0);
+  // accès retiré : jeton d'accès expiré puis invalid_grant au rafraîchissement → broken, PUT inchangé
+  google.expireAccessTokens();
+  google.inject({ op: 'token', status: 400, reason: 'invalid_grant', times: 3 });
+  const r = await s.putPart(uid, V('a'), n, Buffer.from('m' + n));
+  assert.deepEqual([r.status, await r.text()], [200, '{"ok":true}']);
+  await until(() => grow(sp).state === 'broken');
+  assert.equal(await (await s.getPart(uid, V('a'), n)).text(), 'm' + n);
+  google.clearInjections();
+  // broken : plus aucun appel Google
+  const g0 = google.calls.length;
+  assert.equal((await s.putPart(uid, V('a'), n + 1, Buffer.from('x'))).status, 200);
+  await new Promise(res => setTimeout(res, 300));
+  assert.equal(google.calls.length, g0);
+  const ok = await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('a'), chunks: n + 2, updatedAt: 1 });
+  assert.equal(ok.body.applied, true, 'conversation validée');
+});
+
+test('copie miroir : morceaux effacés du serveur → del = 1, rien effacé sur Drive', T, async () => {
+  const s = await space(), sp = sha(s.key), uid = 'sess-miroir3';
+  assert.equal((await gdBranch(s)).status, 200);
+  const { folder } = grow(sp);
+  await s.putPart(uid, V('a'), 0, Buffer.from('a0'));
+  await until(() => mfiles(sp).length === 1);
+  assert.equal((await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('a'), chunks: 1, updatedAt: 1 })).body.applied, true);
+  await s.putPart(uid, V('b'), 0, Buffer.from('b0'));
+  await until(() => mfiles(sp).length === 2);
+  const g0 = google.calls.length;
+  assert.equal((await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('b'), chunks: 1, updatedAt: 2 })).body.applied, true);
+  assert.deepEqual(mfiles(sp).map(r => [r.k, r.del]), [[pkey(sp, uid, V('a'), 0), 1], [pkey(sp, uid, V('b'), 0), 0]]);
+  // session supprimée : ses morceaux aussi
+  assert.equal((await s.j('POST', '/sessions', { items: [{ uid, data: {}, updatedAt: 5, deleted: true }] })).status, 200);
+  assert.deepEqual(mfiles(sp).map(r => r.del), [1, 1]);
+  await new Promise(res => setTimeout(res, 200));
+  assert.equal(google.calls.length, g0, 'aucun appel Google');
+  assert.equal(inFolder(folder).length, 2, 'effacement réel au rattrapage (S-04)');
+});
+
+test('copie miroir : budget d’un PUT de morceau ≤ 50 sous-requêtes (base, stockage, Google)', T, async () => {
+  const s = await space(), sp = sha(s.key), uid = 'sess-miroir4';
+  assert.equal((await gdBranch(s)).status, 200);
+  await s.putPart(uid, V('a'), 0, Buffer.from('v1'));
+  await until(() => mfiles(sp).length === 1);
+  google.expireAccessTokens(); // pire cas : 401, rafraîchissement, nouvel essai
+  const count = () => google.calls.length + turso.requests() + s3.requests();
+  const c0 = count(), fid0 = mfiles(sp)[0].fid;
+  assert.equal((await s.putPart(uid, V('a'), 0, Buffer.from('v2'))).status, 200);
+  await until(() => mfiles(sp)[0].fid !== fid0 && !google.files.has(fid0));
+  await new Promise(res => setTimeout(res, 200));
+  const used = count() - c0;
+  assert.ok(used <= 50, `sous-requêtes : ${used}`);
+  console.log(`# budget PUT de morceau (copie miroir, pire cas 401) : ${used} sous-requêtes`);
+});
