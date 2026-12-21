@@ -195,7 +195,8 @@ function enter() { $('#login').hidden = true; $('#app').hidden = false; load(); 
 setInterval(function () {
   if ($('#app').hidden || !expires) return;
   var s = Math.max(0, Math.round((expires - Date.now()) / 1000));
-  $('#left').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  $('#left').textContent = d ? d + ' j ' + h + ' h' : h ? h + ' h ' + String(m).padStart(2, '0') : m + ':' + String(s % 60).padStart(2, '0');
   $('#left').title = 'Déconnexion automatique dans ' + Math.floor(s / 60) + ' min';
   if (!s) showLogin('Session expirée : reconnecte-toi.');
 }, 1000);
