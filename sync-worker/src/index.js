@@ -678,9 +678,9 @@ export default {
   async scheduled(event, env) {
     env = withDb(env);
     const hourAgo = Date.now() - 3600e3;
-    // conversation sans ligne de session (cf- configuration, nm-, ob- et mem- mémoires, sec- coffre : jamais de session)
+    // conversation sans ligne de session (cf- configuration, nm-, ob- et mem- mémoires, sec- coffre, fs- dossier partagé : jamais de session)
     await env.DB.prepare(
-      `DELETE FROM csm_transcripts WHERE updatedAt < ?1 AND uid NOT LIKE 'cf-%' AND uid NOT LIKE 'nm-%' AND uid NOT LIKE 'ob-%' AND uid NOT LIKE 'sec-%' AND uid NOT LIKE 'mem-%'
+      `DELETE FROM csm_transcripts WHERE updatedAt < ?1 AND uid NOT LIKE 'cf-%' AND uid NOT LIKE 'nm-%' AND uid NOT LIKE 'ob-%' AND uid NOT LIKE 'sec-%' AND uid NOT LIKE 'mem-%' AND uid NOT LIKE 'fs-%'
          AND NOT EXISTS (SELECT 1 FROM csm_sessions s WHERE s.space = csm_transcripts.space AND s.uid = csm_transcripts.uid)`,
     ).bind(hourAgo).run();
     for (let round = 0; round < 10; round++) {

@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.126.1] — 2026-12-21
+### Corrigé
+- Serveur de synchro : les fichiers du dossier partagé « CSM Partage » ne sont plus effacés du serveur par le ménage de la nuit (ils disparaissaient environ une heure après l'envoi, faute de session associée) : une machine qui synchronisait plus tard ne les recevait jamais.
+
 ## [3.126.0] — 2026-12-20
 ### Ajouté
 - Capacités d'ingénierie des extensions (chantier P1b) : un bloc facultatif `engineering` dans un `.csm.json` déclare les experts (agents) que la méthode Chantier peut lancer — rôle (`knowledge`, `plan`, `gate`, `audit`, `e2e`, `verify`), agent, phases, déclencheurs (fichiers, sensibilité, mots-clés du besoin), prérequis (variables, serveurs MCP, commandes : noms seulement), sortie et confidentialité. CSM agrège les capacités des extensions activées (importées et dossiers `csm/` des plugins) et vérifie leurs prérequis sur cette machine, sans rien lancer ; un bloc invalide est ignoré seul. Format et exemple neutre dans `docs/extensions.md`.

@@ -326,6 +326,18 @@ test('plafond de lignes : les suppressions ne comptent pas ; ménage : vieilles 
   assert.equal((await s.getPart('orphelin-aa', V('c'), 0)).status, 404);
 });
 
+test('ménage nocturne : un fichier du dossier partagé (fs-, jamais de session) reste sur le serveur', async () => {
+  const s = await space(), uid = 'fs-' + crypto.randomBytes(16).toString('hex'), blob = crypto.randomBytes(80);
+  assert.equal((await s.putPart(uid, V('d'), 0, blob)).status, 200);
+  assert.equal((await s.j('PUT', `/transcripts/${uid}`, { cid: 'share', ver: V('d'), chunks: 1, updatedAt: Date.now() - 2 * 3600e3 })).body.applied, true);
+  sql(`UPDATE csm_parts SET at = 0 WHERE space = '${sha(s.key)}'`);
+  assert.equal((await fetch(U + '/__scheduled?cron=17+3+*+*+*')).status, 200);
+  assert.deepEqual((await s.j('GET', '/transcripts')).body.items.map(x => x.uid), [uid], 'toujours listé');
+  const r = await s.getPart(uid, V('d'), 0);
+  assert.equal(r.status, 200);
+  assert.ok(Buffer.from(await r.arrayBuffer()).equals(blob), 'toujours lisible');
+});
+
 // ---------------------------------------------------------------- pilotage à distance
 const wsOpen = (p, headers = {}) => new Promise((resolve, reject) => {
   const ws = new WS(U.replace('http', 'ws') + p, { headers });
