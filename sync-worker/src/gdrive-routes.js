@@ -204,3 +204,36 @@ export async function gdriveCallback(req, env, url, ctx) {
   if (info?.at) lines.push(`Dernier branchement : ${esc(when(info.at))}.`);
   return callbackPage(200, 'Copie activée', lines);
 }
+
+// ---------------------------------------------------------------- arrêt de la copie (S-05)
+// Ordre (ADV-8) : jeton lu, lignes csm_gdrive* de l'espace effacées (la copie s'arrête aussitôt, le serveur garde
+// tout), puis Google au mieux : dossier « CSM Sync » à la corbeille si trash, accès révoqué sauf si le compte sert
+// encore à un autre espace. Rend { done } : la promesse du nettoyage Google, qui ne rejette jamais ; journal sans aucun secret.
+export async function gdriveForget(env, space, { trash = false } = {}) {
+  const row = await env.DB.prepare('SELECT tok, acct, folder FROM csm_gdrive WHERE space = ?').bind(space).first();
+  await env.DB.batch(['csm_gdrive', 'csm_gdrive_files'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
+  forgetToken(space);
+  if (!row || !row.tok || !gdriveEnabled(env)) return { done: Promise.resolve() };
+  const done = (async () => {
+    const miss = [];
+    try {
+      const d = gdrive(env, { space, tok: String(row.tok), folder: row.folder || undefined, cache: new Map() });
+      if (trash && row.folder) await d.trashFolder().catch(() => miss.push('corbeille'));
+      const shared = await sharedAcct(env, row.acct, space).catch(() => true);
+      if (!shared && !(await d.revoke().catch(() => false))) miss.push('révocation');
+    } catch { miss.push('nettoyage'); }
+    if (miss.length) console.warn(`CSM : copie Google Drive arrêtée, ${miss.join(' et ')} non faite(s) (espace ${space.slice(0, 12)}…)`);
+  })();
+  return { done };
+}
+
+// POST /account/gdrive/disconnect { trash } : jamais refusé (copie non branchée ou Drive non configuré : rien à faire)
+export async function gdriveDisconnect(req, env, space, ctx) {
+  if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  const b = await req.json().catch(() => ({}));
+  const trash = !!(b && b.trash === true);
+  const { done } = await gdriveForget(env, space, { trash });
+  if (ctx?.waitUntil) ctx.waitUntil(done); else await done;
+  void audit(env, ctx, req, 'compte', trash ? 'copie Google Drive arrêtée (dossier à la corbeille)' : 'copie Google Drive arrêtée', { space });
+  return json({ ok: true });
+}

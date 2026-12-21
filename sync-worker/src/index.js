@@ -43,7 +43,7 @@ import { store, storeKind, LIMITS, blobHandler } from './store.js';
 import { salonRoutes } from './salon.js';
 import { gate, wipeRoutes, adminRoutes, accountRoutes, audit } from './security.js';
 import { ACCOUNT_PAGE } from './account-page.js';
-import { gdriveConnect, gdriveCallback } from './gdrive-routes.js';
+import { gdriveConnect, gdriveCallback, gdriveDisconnect, gdriveForget } from './gdrive-routes.js';
 import { mirrorPut, mirrorDrop, mirrorCatchUp } from './mirror.js';
 import { gdriveEnabled } from './gdrive-config.js';
 export { Salon } from './salon.js';
@@ -558,6 +558,8 @@ async function sha256Hex(h) {
 }
 
 async function clearSpace(env, space, { keepAccess = false } = {}) {
+  // copie Google Drive (ADV-8) : jeton lu, lignes effacées, puis corbeille et révocation au mieux (jamais d'erreur Google)
+  try { await (await gdriveForget(env, space, { trash: true })).done; } catch { }
   // tous les morceaux de l'espace (y compris ceux qu'aucune ligne ne référence), puis toutes les lignes
   await store(env).clear(space);
   const tables = ['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_web', ...(keepAccess ? [] : ['csm_auth', 'csm_spaces'])];
@@ -597,7 +599,7 @@ export default {
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32})(?:\/(code|open))?)?$/);
     const wr = /^\/web-request(\/done)?$/.test(url.pathname);
     const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
-    const acc = /^\/account(\/(block|device|wipe|web|device-name|forget|salons|salon-close|log|delete-space|gdrive\/connect))?$/.test(url.pathname);
+    const acc = /^\/account(\/(block|device|wipe|web|device-name|forget|salons|salon-close|log|delete-space|gdrive\/connect|gdrive\/disconnect))?$/.test(url.pathname);
     if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wr && !wp && !acc) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
     if (!space) return json({ error: 'unauthorized' }, 401);
@@ -605,6 +607,7 @@ export default {
     const stop = await gate(req, env, space, ctx);
     if (stop) return stop;
     if (wp) return wipeRoutes(req, env, url, space, ctx);
+    if (url.pathname === '/account/gdrive/disconnect') return gdriveDisconnect(req, { ...env, _url: url }, space, ctx);
     if (url.pathname === '/account/gdrive/connect') return gdriveConnect(req, { ...env, _url: url }, url, space, ctx);
     if (acc) return accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace });
     if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live', req)) : json({ error: 'not found' }, 404);

@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS csm_gdrive (
   state   TEXT NOT NULL DEFAULT 'ok', -- ok | auth | full | error…
   since   INTEGER NOT NULL,
   at      INTEGER NOT NULL,
-  last_ok INTEGER
+  last_ok INTEGER,                    -- dernière copie réussie (rattrapage)
+  tried   INTEGER                     -- dernière tentative de rattrapage, réussie ou non (rotation)
 );
 -- Fichiers copiés : clé de l'objet → id du fichier Drive ; del = suppression à reporter sur Drive.
 CREATE TABLE IF NOT EXISTS csm_gdrive_files (

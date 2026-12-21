@@ -54,3 +54,12 @@ test('carte Stockage : état de la copie — à jour, en retard (n), déconnect�
   assert.doesNotMatch(text(b), /Copie à jour/);
   assert.ok(!f({ on: true, state: 'late', late: '<i>', since: T0 }, '').includes('<i>'), 'nombre jamais injecté');
 });
+
+test('carte Stockage : copie activée — bouton « Arrêter la copie » ; non activée — absent', () => {
+  const f = load();
+  const on = f({ on: true, state: 'ok', late: 0, since: T0, at: T0 }, '');
+  assert.match(on, /data-a="gdstop"[^>]*>Arrêter la copie</);
+  const br = f({ on: true, state: 'broken', late: 0, since: T0, at: 0 }, '');
+  assert.match(br, /data-a="gdstop"/);
+  assert.doesNotMatch(f({ on: false }, ''), /data-a="gdstop"/);
+});
