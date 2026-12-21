@@ -698,6 +698,12 @@ export default {
   // recalcul de la place occupée. Par lots (suppressions groupées) pour rester sous la limite d'appels d'une exécution.
   async scheduled(event, env) {
     env = withDb(env);
+    // serveur auto-hébergé (VPS) : rattrapage de la copie Google Drive seul, toutes les quelques minutes, sans les
+    // limites d'un Worker Cloudflare (minuterie systemd → /__scheduled?cron=*/5+*+*+*+*) ; jamais déclenché sur Cloudflare
+    if (event?.cron === '*/5 * * * *') {
+      try { await mirrorCatchUp(env, { spaces: 10, calls: 200, subs: 400 }); } catch { }
+      return;
+    }
     const hourAgo = Date.now() - 3600e3;
     // conversation sans ligne de session (cf- configuration, nm-, ob- et mem- mémoires, sec- coffre, fs- dossier partagé : jamais de session)
     await env.DB.prepare(
