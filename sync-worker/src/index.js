@@ -44,7 +44,7 @@ import { salonRoutes } from './salon.js';
 import { gate, wipeRoutes, adminRoutes, accountRoutes, audit } from './security.js';
 import { ACCOUNT_PAGE } from './account-page.js';
 import { gdriveConnect, gdriveCallback } from './gdrive-routes.js';
-import { mirrorPut, mirrorDrop } from './mirror.js';
+import { mirrorPut, mirrorDrop, mirrorCatchUp } from './mirror.js';
 import { gdriveEnabled } from './gdrive-config.js';
 export { Salon } from './salon.js';
 import { withDb } from './turso.js';
@@ -707,5 +707,7 @@ export default {
       env.DB.prepare('UPDATE csm_usage SET bytes = (SELECT COALESCE(SUM(size), 0) FROM csm_parts WHERE csm_parts.space = csm_usage.space)'),
       env.DB.prepare('INSERT INTO csm_usage (space, bytes) SELECT space, SUM(size) FROM csm_parts GROUP BY space ON CONFLICT(space) DO NOTHING'),
     ]);
+    // en dernier : rattrapage de la copie Google Drive (3 espaces, 15 appels Google au plus), jamais bloquant
+    try { await mirrorCatchUp(env); } catch { }
   },
 };

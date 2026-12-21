@@ -41,3 +41,16 @@ test('carte Stockage : message d’erreur échappé, valeurs inconnues jamais in
   const g = f({ on: true, since: '<b id="x">' }, '');
   assert.ok(!g.includes('id="x"'), 'date jamais injectée');
 });
+
+test('carte Stockage : état de la copie — à jour, en retard (n), déconnecté avec bouton rebrancher', () => {
+  const f = load();
+  const ok = text(f({ on: true, state: 'ok', late: 0, since: T0, at: T0 }, ''));
+  assert.match(ok, /Copie à jour/);
+  const late = text(f({ on: true, state: 'late', late: 7, since: T0, at: 0 }, ''));
+  assert.match(late, /Copie en retard \(7\)/);
+  const b = f({ on: true, state: 'broken', late: 2, since: T0, at: 0 }, '');
+  assert.match(text(b), /Google Drive déconnecté, rebranchez-le/);
+  assert.match(b, /data-a="gdconnect"/, 'bouton rebrancher = connect');
+  assert.doesNotMatch(text(b), /Copie à jour/);
+  assert.ok(!f({ on: true, state: 'late', late: '<i>', since: T0 }, '').includes('<i>'), 'nombre jamais injecté');
+});

@@ -9,15 +9,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startGoogleMock } from './google-mock.mjs';
 import { startTursoMock, openDb } from './turso-mock.mjs';
+import { startS3Mock } from './s3-mock.mjs';
 import { tursoDb } from '../src/turso.js';
 import { sealToken, forgetToken } from '../src/gdrive.js';
-import { mirrorPut, mirrorDrop, markBroken } from '../src/mirror.js';
+import { mirrorPut, mirrorDrop, markBroken, mirrorCatchUp, mirrorStatus } from '../src/mirror.js';
 
 const DIR = path.dirname(fileURLToPath(new URL('.', import.meta.url)));
 const CLIENT_ID = 'client-factice.apps.googleusercontent.com', CLIENT_SECRET = 'secret-factice';
 const KEY = 'cle-factice-de-test-0123456789abcdef-0123456789';
 const V = c => c.repeat(32);
-let g, turso, file, env, db, n = 0;
+let g, turso, s3, file, env, db, n = 0;
 
 before(async () => {
   g = await startGoogleMock({ clientId: CLIENT_ID, clientSecret: CLIENT_SECRET });
@@ -27,9 +28,11 @@ before(async () => {
   db.exec(fs.readFileSync(path.join(DIR, 'migrations', '2026-12-21-gdrive-copie.sql'), 'utf8'));
   turso = await startTursoMock(file, 'jeton-factice');
   const base = { TURSO_URL: `http://127.0.0.1:${turso.port}`, TURSO_TOKEN: 'jeton-factice' };
-  env = { GDRIVE_CLIENT_ID: CLIENT_ID, GDRIVE_CLIENT_SECRET: CLIENT_SECRET, GDRIVE_KEY: KEY, GDRIVE_TEST: '1', GDRIVE_TEST_BASE: g.base, DB: tursoDb(base) };
+  s3 = await startS3Mock('csm-test');
+  base.STORE = 's3'; Object.assign(base, { S3_ENDPOINT: `http://127.0.0.1:${s3.port}`, S3_BUCKET: 'csm-test', S3_REGION: 'test', S3_KEY_ID: 'id', S3_SECRET: 'secret' });
+  env = { ...base, GDRIVE_CLIENT_ID: CLIENT_ID, GDRIVE_CLIENT_SECRET: CLIENT_SECRET, GDRIVE_KEY: KEY, GDRIVE_TEST: '1', GDRIVE_TEST_BASE: g.base, DB: tursoDb(base) };
 });
-after(async () => { await g.close(); turso.close(); db.close(); });
+after(async () => { await g.close(); s3.close(); turso.close(); db.close(); });
 beforeEach(() => { g.reset(); });
 
 // espace branché : compte du faux Google, jeton scellé, dossier « CSM Sync »
@@ -170,4 +173,105 @@ test('budget : mirrorPut ≤ 8 sous-requêtes (remplacement, jeton à rafraîchi
   await put(s.space, key(s.space), new Uint8Array([2]));
   const used = g.calls.length - g0 + turso.requests() - t0;
   assert.ok(used <= 8, `sous-requêtes : ${used}`);
+});
+
+// ---------------------------------------------------------------- rattrapage nocturne et état (S-04)
+// morceau validé sur le serveur (version en vigueur), contenu dans le stockage S3 factice
+function part(space, uid, ver, i, data = Buffer.from(`${uid}-${i}`), ok = 1) {
+  db.prepare('INSERT OR REPLACE INTO csm_parts (space, uid, ver, n, size, at, ok) VALUES (?, ?, ?, ?, ?, 1, ?)').run(space, uid, ver, i, data.length, ok);
+  s3.objects.set(`${space}/${uid}/${ver}/${i}`, data);
+}
+function current(space, uid, ver, chunks) {
+  db.prepare("INSERT OR REPLACE INTO csm_transcripts (space, uid, cid, ver, chunks, size, updatedAt) VALUES (?, ?, 'c', ?, ?, 1, 1)").run(space, uid, ver, chunks);
+}
+const httpCalls = () => g.calls.filter(c => c.op !== 'batch.delete').length; // requêtes HTTP réelles (batch = 1)
+const gstate = space => db.prepare('SELECT state, last_ok FROM csm_gdrive WHERE space = ?').get(space);
+// les autres espaces branchés par les tests précédents ne gênent pas : on les met à l'écart
+const isolate = () => db.prepare("UPDATE csm_gdrive SET state = 'broken'").run();
+
+test('mirrorCatchUp : copie les morceaux en vigueur manquants (ni ancienne version, ni en attente), last_ok mis à jour', async () => {
+  isolate();
+  const s = await branched(), u = 'sess-rattr1';
+  current(s.space, u, V('b'), 2);
+  part(s.space, u, V('b'), 0); part(s.space, u, V('b'), 1);
+  part(s.space, u, V('a'), 0); // ancienne version
+  part(s.space, 'sess-attente', V('c'), 0, undefined, 0); // jamais validé
+  assert.deepEqual({ ...(await mirrorStatus(env, s.space)), since: 0, at: 0 }, { on: true, state: 'late', late: 2, since: 0, at: 0 });
+  await mirrorCatchUp(env);
+  const files = inFolder(s.folder).map(f => f.name).sort();
+  assert.deepEqual(files, [`${u}-${V('b')}-0`, `${u}-${V('b')}-1`]);
+  assert.equal(rows(s.space).length, 2);
+  assert.ok(gstate(s.space).last_ok > 0, 'last_ok');
+  const st = await mirrorStatus(env, s.space);
+  assert.deepEqual([st.on, st.state, st.late, st.since, st.at], [true, 'ok', 0, 1, gstate(s.space).last_ok]);
+  // rien à faire : aucun appel Google
+  const g0 = g.calls.length;
+  await mirrorCatchUp(env);
+  assert.equal(g.calls.length, g0);
+});
+
+test('mirrorCatchUp : suppressions marquées effacées dans Drive par lot, seules les réussites retirent les lignes', async () => {
+  isolate();
+  const s = await branched();
+  for (const i of [0, 1, 2]) await put(s.space, key(s.space, i), new Uint8Array([i]));
+  await mirrorDrop(env, [0, 1, 2].map(i => ({ space: s.space, uid: 'sess-aaaaaa', ver: V('a'), n: i })));
+  g.inject({ op: 'batch', status: 500, reason: 'backendError' });
+  await mirrorCatchUp(env);
+  assert.equal(rows(s.space).length, 3, 'échec : lignes gardées');
+  assert.equal(inFolder(s.folder).length, 3);
+  g.clearInjections();
+  const b0 = g.count('batch');
+  await mirrorCatchUp(env);
+  assert.equal(g.count('batch') - b0, 1, 'un seul /batch');
+  assert.equal(inFolder(s.folder).length, 0, 'effacés dans Drive');
+  assert.equal(rows(s.space).length, 0, 'lignes retirées');
+});
+
+test('mirrorCatchUp : 3 espaces et 15 appels Google au plus, rotation équitable, sous-requêtes bornées', async () => {
+  isolate();
+  const sp = [];
+  for (let i = 0; i < 5; i++) {
+    const s = await branched();
+    current(s.space, 'sess-rot', V('a'), 3);
+    for (const j of [0, 1, 2]) part(s.space, 'sess-rot', V('a'), j);
+    sp.push(s);
+  }
+  const g0 = httpCalls(), t0 = turso.requests(), q0 = s3.requests();
+  await mirrorCatchUp(env);
+  const gUsed = httpCalls() - g0, used = gUsed + turso.requests() - t0 + s3.requests() - q0;
+  assert.ok(gUsed <= 15, `appels Google : ${gUsed}`);
+  assert.ok(used <= 40, `sous-requêtes : ${used}`);
+  const done = () => sp.filter(s => rows(s.space).length > 0).length;
+  assert.equal(done(), 3, 'trois espaces servis');
+  await mirrorCatchUp(env);
+  assert.equal(done(), 5, 'les deux autres la nuit suivante');
+  for (const s of sp) assert.equal((await mirrorStatus(env, s.space)).state, 'ok');
+  console.log(`# rattrapage (5 espaces en retard) : ${gUsed} appels Google, ${used} sous-requêtes`);
+});
+
+test('mirrorCatchUp : jeton révoqué → broken, espace exclu ensuite ; panne Drive (500) → pas d’exception, les autres servis', async () => {
+  isolate();
+  const a = await branched(), b = await branched(), c = await branched();
+  for (const s of [a, b, c]) { current(s.space, 'sess-x', V('a'), 1); part(s.space, 'sess-x', V('a'), 0); }
+  g.revokeAll(a.account);
+  forgetToken(a.space);
+  forgetToken(b.space);
+  g.inject({ op: 'upload', status: 500, reason: 'backendError', times: 3 });
+  await mirrorCatchUp(env);
+  assert.equal(gstate(a.space).state, 'broken');
+  assert.deepEqual((await mirrorStatus(env, a.space)).state, 'broken');
+  g.clearInjections();
+  await mirrorCatchUp(env);
+  assert.equal(rows(b.space).length + rows(c.space).length, 2, 'les autres copiés');
+  const g0 = g.calls.length;
+  await mirrorCatchUp(env);
+  assert.equal(g.calls.length, g0, 'espace broken exclu');
+  // base en panne ou Drive non configuré : jamais d'exception
+  await mirrorCatchUp({ ...env, DB: { prepare: () => { throw new Error('base en panne'); } } });
+  await mirrorCatchUp({ DB: env.DB });
+});
+
+test('mirrorStatus : non branché → on false ; Drive non configuré → undefined', async () => {
+  assert.deepEqual(await mirrorStatus(env, 'd'.repeat(64)), { on: false, state: 'ok', late: 0, since: 0, at: 0 });
+  assert.equal(await mirrorStatus({ DB: env.DB }, 'd'.repeat(64)), undefined);
 });

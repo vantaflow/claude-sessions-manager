@@ -784,7 +784,7 @@ test('copie Drive : connect — adresse Google (PKCE S256, drive.file, offline, 
   assert.equal((await gdConnect(s)).status, 200, 'pas de contrôle de version');
   assert.equal(google.calls.length, g0, 'aucun appel Google');
   assert.equal(grow(sp), undefined, 'rien de branché avant le retour');
-  assert.deepEqual((await s.j('GET', '/account')).body.mirror, { on: false, since: 0 });
+  assert.deepEqual((await s.j('GET', '/account')).body.mirror, { on: false, state: 'ok', late: 0, since: 0, at: 0 });
 });
 
 test('copie Drive : retour Google — copie activée (dossier, jeton chiffré, acct HMAC), page sans script, alerte machines (SEC-C1)', T, async () => {
@@ -818,9 +818,9 @@ test('copie Drive : retour Google — copie activée (dossier, jeton chiffré, a
   assert.equal(folderCount(), f0 + 1);
   assert.ok(row.since > 0 && row.at >= row.since);
   assert.equal(sql(`SELECT COUNT(*) c FROM csm_gdrive_states WHERE space = '${sp}'`)[0].c, 0, 'état consommé');
-  // Mon compte : seulement { on, since } (ni jeton, ni compte, ni dossier)
+  // Mon compte : seulement { on, state, late, since, at } (ni jeton, ni compte, ni dossier)
   const a = await s.j('GET', '/account');
-  assert.deepEqual(a.body.mirror, { on: true, since: row.since });
+  assert.deepEqual(a.body.mirror, { on: true, state: 'ok', late: 0, since: row.since, at: 0 });
   const aj = JSON.stringify(a.body);
   noSecret(aj);
   for (const x of [row.folder, row.acct, String(row.tok), 'example.test']) assert.ok(!aj.includes(x), x);
@@ -1066,4 +1066,75 @@ test('copie miroir : budget d’un PUT de morceau ≤ 50 sous-requêtes (base, s
   const used = count() - c0;
   assert.ok(used <= 50, `sous-requêtes : ${used}`);
   console.log(`# budget PUT de morceau (copie miroir, pire cas 401) : ${used} sous-requêtes`);
+});
+
+// ---------------------------------------------------------------- rattrapage nocturne et état (S-04)
+const nightly = async () => assert.equal((await fetch(U + '/__scheduled?cron=17+3+*+*+*')).status, 200);
+
+test('rattrapage : morceaux manquants copiés la nuit, suppressions effacées, /account ok / late(n), ménage entier ≤ 50 sous-requêtes', T, async () => {
+  sql("UPDATE csm_gdrive SET state = 'broken'"); // espaces des tests précédents mis à l'écart
+  const s = await space(), sp = sha(s.key), uid = 'sess-rattr1';
+  assert.equal((await gdBranch(s)).status, 200);
+  const { folder } = grow(sp);
+  assert.equal((await s.j('POST', '/sessions', { items: [{ uid, data: {}, updatedAt: 1 }] })).status, 200); // session présente (le ménage garde sa conversation)
+  // copie directe en échec (Drive en panne) : les morceaux restent à rattraper
+  const u0 = google.count('upload');
+  google.inject({ op: 'upload', status: 500, reason: 'backendError', times: 3 });
+  for (const n of [0, 1, 2]) assert.equal((await s.putPart(uid, V('a'), n, Buffer.from('r' + n))).status, 200);
+  await until(() => google.count('upload') >= u0 + 3);
+  google.clearInjections();
+  assert.equal((await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('a'), chunks: 3, updatedAt: 1 })).body.applied, true);
+  await new Promise(res => setTimeout(res, 200));
+  assert.deepEqual((await s.j('GET', '/account')).body.mirror.state, 'late');
+  assert.equal((await s.j('GET', '/account')).body.mirror.late, 3);
+  // une suppression marquée à reporter (fichier Drive réel)
+  const old = 'sess-ancien';
+  await s.putPart(old, V('a'), 0, Buffer.from('vieux'));
+  await until(() => mfiles(sp).length === 1);
+  const oldFid = mfiles(sp)[0].fid;
+  assert.equal((await s.j('POST', '/sessions', { items: [{ uid: old, data: {}, updatedAt: 5, deleted: true }] })).status, 200);
+  assert.equal(mfiles(sp)[0].del, 1);
+  const count = () => google.calls.filter(c => c.op !== 'batch.delete').length + turso.requests() + s3.requests();
+  const c0 = count();
+  await nightly();
+  await until(() => inFolder(folder).length === 3);
+  await new Promise(res => setTimeout(res, 200));
+  const used = count() - c0;
+  assert.ok(used <= 50, `sous-requêtes du ménage nocturne : ${used}`);
+  console.log(`# budget ménage nocturne (rattrapage compris) : ${used} sous-requêtes`);
+  assert.ok(!google.files.has(oldFid), 'suppression reportée dans Drive');
+  assert.deepEqual(inFolder(folder).map(f => f.data.toString()).sort(), ['r0', 'r1', 'r2']);
+  assert.deepEqual(mfiles(sp).map(r => r.del), [0, 0, 0]);
+  const m = (await s.j('GET', '/account')).body.mirror;
+  assert.deepEqual([m.on, m.state, m.late], [true, 'ok', 0]);
+  assert.ok(m.at > 0, 'dernière copie datée');
+});
+
+test('rattrapage : jeton révoqué côté Google → broken, /account broken, PUT toujours 200 ; panne Drive sans effet sur le ménage', T, async () => {
+  sql("UPDATE csm_gdrive SET state = 'broken'");
+  const s = await space(), sp = sha(s.key), uid = 'sess-rattr2', account = google.addAccount();
+  assert.equal((await gdBranch(s, account)).status, 200);
+  assert.equal((await s.j('POST', '/sessions', { items: [{ uid, data: {}, updatedAt: 1 }] })).status, 200);
+  const u0 = google.count('upload');
+  google.inject({ op: 'upload', status: 500, reason: 'backendError' });
+  assert.equal((await s.putPart(uid, V('a'), 0, Buffer.from('x'))).status, 200);
+  await until(() => google.count('upload') >= u0 + 1);
+  assert.equal((await s.j('PUT', `/transcripts/${uid}`, { cid: 'c', ver: V('a'), chunks: 1, updatedAt: 1 })).body.applied, true);
+  // panne Drive pendant la nuit : le reste du ménage passe (morceau en attente depuis plus d'une heure retiré)
+  google.inject({ op: 'upload', status: 500, reason: 'backendError', times: 5 });
+  await s.putPart('sess-attente', V('c'), 0, Buffer.from('p'));
+  sql(`UPDATE csm_parts SET at = 1 WHERE space = '${sp}' AND uid = 'sess-attente'`);
+  await nightly();
+  assert.equal(sql(`SELECT COUNT(*) c FROM csm_parts WHERE space = '${sp}' AND uid = 'sess-attente'`)[0].c, 0, 'ménage fait');
+  assert.equal((await s.j('GET', '/account')).body.mirror.state, 'late', JSON.stringify([mfiles(sp), google.calls.slice(-8).map(c => c.op)]));
+  google.clearInjections();
+  // accès retiré côté Google
+  google.revokeAll(account);
+  google.expireAccessTokens();
+  await nightly();
+  await until(() => grow(sp).state === 'broken');
+  const m = (await s.j('GET', '/account')).body.mirror;
+  assert.deepEqual([m.on, m.state], [true, 'broken']);
+  const r = await s.putPart(uid, V('b'), 0, Buffer.from('y'));
+  assert.deepEqual([r.status, await r.text()], [200, '{"ok":true}'], 'rien ne change pour l’app');
 });
