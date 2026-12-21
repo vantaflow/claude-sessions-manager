@@ -30,7 +30,7 @@ before(async () => {
   const base = { TURSO_URL: `http://127.0.0.1:${turso.port}`, TURSO_TOKEN: 'jeton-factice' };
   s3 = await startS3Mock('csm-test');
   base.STORE = 's3'; Object.assign(base, { S3_ENDPOINT: `http://127.0.0.1:${s3.port}`, S3_BUCKET: 'csm-test', S3_REGION: 'test', S3_KEY_ID: 'id', S3_SECRET: 'secret' });
-  env = { ...base, GDRIVE_CLIENT_ID: CLIENT_ID, GDRIVE_CLIENT_SECRET: CLIENT_SECRET, GDRIVE_KEY: KEY, GDRIVE_TEST: '1', GDRIVE_TEST_BASE: g.base, DB: tursoDb(base) };
+  env = { ...base, GDRIVE_CLIENT_ID: CLIENT_ID, GDRIVE_CLIENT_SECRET: CLIENT_SECRET, GDRIVE_KEY: KEY, GDRIVE_TEST: '1', GDRIVE_TEST_BASE: g.base, DB: tursoDb(base), _url: new URL('http://127.0.0.1:8799/') }; // hôte servi local (SEC-3)
 });
 after(async () => { await g.close(); s3.close(); turso.close(); db.close(); });
 beforeEach(() => { g.reset(); });
@@ -65,7 +65,9 @@ async function createFolder(account, refresh) {
 }
 // ctx factice : waitUntil garde les promesses, run() les attend
 const fakeCtx = () => { const ps = []; return { waitUntil: p => ps.push(p), run: () => Promise.all(ps) }; };
-const put = async (space, key, body) => { const ctx = fakeCtx(); mirrorPut(env, ctx, space, key, body); await ctx.run(); };
+// ligne du morceau sur le serveur (ADV-1 : la copie n'écrit sa ligne que si le morceau existe encore)
+const partRow = k => { const [space, uid, ver, n] = k.split('/'); db.prepare('INSERT OR IGNORE INTO csm_parts (space, uid, ver, n, size, at, ok) VALUES (?, ?, ?, ?, 1, 1, 0)').run(space, uid, ver, Number(n)); };
+const put = async (space, key, body) => { partRow(key); const ctx = fakeCtx(); mirrorPut(env, ctx, space, key, body); await ctx.run(); };
 const rows = space => db.prepare('SELECT k, fid, del FROM csm_gdrive_files WHERE space = ? ORDER BY k').all(space);
 const inFolder = folder => [...g.files.values()].filter(f => f.parents.includes(folder));
 const key = (space, i = 0, ver = V('a')) => `${space}/sess-aaaaaa/${ver}/${i}`;
@@ -109,6 +111,7 @@ test('mirrorPut : remplacement d’une clé → un seul fichier (l’ancien effa
 test('mirrorPut : deux écritures concurrentes de la même clé → un seul fichier, celui retenu en base', async () => {
   const s = await branched();
   const ctx = fakeCtx();
+  partRow(key(s.space));
   mirrorPut(env, ctx, s.space, key(s.space), new Uint8Array([1]));
   mirrorPut(env, ctx, s.space, key(s.space), new Uint8Array([2]));
   await ctx.run();
@@ -242,9 +245,11 @@ test('mirrorCatchUp : 3 espaces et 15 appels Google au plus, rotation équitable
   assert.ok(gUsed <= 15, `appels Google : ${gUsed}`);
   assert.ok(used <= 40, `sous-requêtes : ${used}`);
   const done = () => sp.filter(s => rows(s.space).length > 0).length;
-  assert.equal(done(), 3, 'trois espaces servis');
-  await mirrorCatchUp(env);
-  assert.equal(done(), 5, 'les deux autres la nuit suivante');
+  // budget global avec marge (ADV-2) : pire cas réservé par morceau, donc au moins deux espaces servis par nuit
+  assert.ok(done() >= 2 && done() <= 3, `espaces servis : ${done()}`);
+  const full = () => sp.filter(s => rows(s.space).length === 3).length;
+  for (let i = 0; i < 5 && full() < 5; i++) await mirrorCatchUp(env);
+  assert.equal(full(), 5, 'les autres les nuits suivantes');
   for (const s of sp) assert.equal((await mirrorStatus(env, s.space)).state, 'ok');
   console.log(`# rattrapage (5 espaces en retard) : ${gUsed} appels Google, ${used} sous-requêtes`);
 });
@@ -305,4 +310,85 @@ test('mirrorStatus : une ligne del = 1 sur un morceau en vigueur ne compte pas c
   db.prepare('INSERT INTO csm_gdrive_files (space, k, fid, del) VALUES (?, ?, ?, 1)').run(s.space, `${s.space}/sess-del/${V('a')}/0`, 'fid-factice');
   const st = await mirrorStatus(env, s.space);
   assert.deepEqual([st.state, st.late], ['late', 1]);
+});
+
+// ---------------------------------------------------------------- corrections des audits (ADV-1 à ADV-3, statut protégé)
+const dropPart = k => { const [space, uid, ver, n] = k.split('/'); db.prepare('DELETE FROM csm_parts WHERE space = ? AND uid = ? AND ver = ? AND n = ?').run(space, uid, ver, Number(n)); };
+
+test('ADV-1 : morceau effacé du serveur pendant la copie → aucune ligne, aucun fichier restant', async () => {
+  const s = await branched(), k = key(s.space, 7);
+  partRow(k);
+  g.onCall('upload', () => dropPart(k)); // dropParts pendant l'envoi
+  const ctx = fakeCtx();
+  mirrorPut(env, ctx, s.space, k, new Uint8Array([7]));
+  await ctx.run();
+  assert.equal(rows(s.space).length, 0, 'aucune ligne');
+  assert.equal(inFolder(s.folder).length, 0, 'fichier envoyé effacé');
+});
+
+test('ADV-1 : ligne del = 1 dont le morceau n’existe plus → jamais remise à 0, fichier envoyé effacé', async () => {
+  const s = await branched(), k = key(s.space, 8);
+  await put(s.space, k, new Uint8Array([1]));
+  const fid0 = rows(s.space)[0].fid;
+  await mirrorDrop(env, [{ space: s.space, uid: 'sess-aaaaaa', ver: V('a'), n: 8 }]);
+  dropPart(k);
+  const ctx = fakeCtx();
+  mirrorPut(env, ctx, s.space, k, new Uint8Array([2]));
+  await ctx.run();
+  assert.deepEqual(rows(s.space).map(r => ({ ...r })), [{ k, fid: fid0, del: 1 }]);
+  assert.deepEqual(inFolder(s.folder).map(f => f.id), [fid0], 'seul l’ancien fichier (à effacer la nuit)');
+});
+
+test('ADV-2 : écritures en lot en échec pendant le rattrapage → aucun doublon la nuit suivante, tried daté', async () => {
+  isolate();
+  const s = await branched(), u = 'sess-adv2';
+  current(s.space, u, V('a'), 3);
+  for (const i of [0, 1, 2]) part(s.space, u, V('a'), i);
+  // base dont les lots échouent (les requêtes simples passent)
+  const flaky = { ...env, DB: { prepare: (...a) => env.DB.prepare(...a), batch: async () => { throw new Error('lot en échec'); } } };
+  await mirrorCatchUp(flaky);
+  assert.ok(db.prepare('SELECT tried FROM csm_gdrive WHERE space = ?').get(s.space).tried > 0, 'tried écrit malgré l’échec');
+  await mirrorCatchUp(env);
+  assert.equal(inFolder(s.folder).length, 3, 'un fichier par morceau, sans orphelin');
+  assert.equal(rows(s.space).length, 3);
+});
+
+test('ADV-2 : budget du rattrapage (base + stockage + Google) respecté avec marge', async () => {
+  isolate();
+  const s = await branched(), u = 'sess-budget';
+  current(s.space, u, V('a'), 12);
+  for (let i = 0; i < 12; i++) part(s.space, u, V('a'), i);
+  forgetToken(s.space);
+  const t0 = turso.requests(), q0 = s3.requests(), g0 = httpCalls();
+  await mirrorCatchUp(env, { subs: 20 });
+  const used = turso.requests() - t0 + s3.requests() - q0 + httpCalls() - g0;
+  assert.ok(used <= 20, `sous-requêtes : ${used}`);
+  assert.ok(rows(s.space).length > 0, 'du travail fait');
+});
+
+test('ADV-3 : rattrapage perdant une course (ligne écrite entre-temps) → son fichier effacé', async () => {
+  isolate();
+  const s = await branched(), u = 'sess-adv3';
+  current(s.space, u, V('a'), 1);
+  part(s.space, u, V('a'), 0);
+  const k = `${s.space}/${u}/${V('a')}/0`;
+  g.onCall('upload', () => db.prepare('INSERT INTO csm_gdrive_files (space, k, fid, del) VALUES (?, ?, ?, 0)').run(s.space, k, 'fid-gagnant-factice'));
+  await mirrorCatchUp(env);
+  assert.deepEqual(rows(s.space).map(r => r.fid), ['fid-gagnant-factice']);
+  assert.equal(inFolder(s.folder).length, 0, 'fichier perdant effacé');
+});
+
+test('mirrorStatus : tables absentes ou base en panne → undefined, jamais d’exception', async () => {
+  assert.equal(await mirrorStatus({ ...env, DB: { prepare: () => { throw new Error('no such table: csm_gdrive'); } } }, 'd'.repeat(64)), undefined);
+});
+
+test('SEC-3 : rattrapage sans hôte servi avec GDRIVE_TEST → aucun appel au faux Google', async () => {
+  isolate();
+  const s = await branched();
+  current(s.space, 'sess-sec3', V('a'), 1);
+  part(s.space, 'sess-sec3', V('a'), 0);
+  const { _url, ...noHost } = env;
+  const g0 = g.calls.length;
+  await mirrorCatchUp(noHost);
+  assert.equal(g.calls.length, g0);
 });

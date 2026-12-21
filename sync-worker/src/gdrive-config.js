@@ -3,7 +3,7 @@
 // wrangler.toml. L'adresse de test n'est prise qu'avec GDRIVE_TEST === '1' et un hôte exactement 127.0.0.1 ou
 // localhost (http/https, sans identifiants), et seulement si l'hôte servi (url, sinon env._url posé par le Worker pour
 // chaque requête) est lui-même local (SEC-4 de S-04) ; sinon, les adresses Google réelles, sans exception. Sans hôte
-// servi (tâche nocturne), la règle de l'adresse de test suffit.
+// servi (copie hors requête, tâche nocturne) : adresses Google réelles, jamais l'adresse de test (SEC-3).
 
 export const GOOGLE = Object.freeze({
   auth: 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -30,7 +30,7 @@ function testBase(env) {
 // adresses de test : mêmes chemins que les adresses Google, sur l'adresse de test
 export function googleUrls(env, url = env?._url) {
   const base = testBase(env);
-  if (!base || (url && !LOCAL_HOSTS.has(url.hostname))) return GOOGLE;
+  if (!base || !url || !LOCAL_HOSTS.has(url.hostname)) return GOOGLE;
   return Object.fromEntries(Object.entries(GOOGLE).map(([k, v]) => [k, base + new URL(v).pathname]));
 }
 

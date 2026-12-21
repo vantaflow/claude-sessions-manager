@@ -27,13 +27,16 @@ async function copy(env, space, key, body) {
     if (e && e.kind === 'broken') await markBroken(env, space, row.tok);
     return;
   }
-  // gardée sur le branchement (même jeton, même dossier) et sur le fid lu avant l'envoi
+  // gardée sur le branchement (même jeton, même dossier), sur le fid lu avant l'envoi et sur l'existence du morceau
+  // sur le serveur (ADV-1 : effacé entre-temps → aucune ligne, une ligne del = 1 n'est jamais remise à 0)
+  const [, uid, ver, n] = key.split('/');
   const out = await env.DB.prepare(
     `INSERT INTO csm_gdrive_files (space, k, fid, del)
      SELECT ?1, ?2, ?3, 0 WHERE EXISTS (SELECT 1 FROM csm_gdrive WHERE space = ?1 AND tok = ?4 AND folder = ?5)
+       AND EXISTS (SELECT 1 FROM csm_parts WHERE space = ?1 AND uid = ?7 AND ver = ?8 AND n = ?9)
      ON CONFLICT(space, k) DO UPDATE SET fid = excluded.fid, del = 0 WHERE csm_gdrive_files.fid IS ?6`,
-  ).bind(space, key, fid, row.tok, row.folder, row.fid ?? null).run();
-  const won = !!out.meta?.changes;
+  ).bind(space, key, fid, row.tok, row.folder, row.fid ?? null, uid ?? '', ver ?? '', Number(n)).run().catch(() => null);
+  const won = !!out?.meta?.changes;
   const drop = won ? row.fid : fid;
   if (drop) await d.del([drop]).catch(() => {});
 }
@@ -69,6 +72,9 @@ const MISSING = `FROM csm_parts p JOIN csm_transcripts t ON t.space = p.space AN
 // late = morceaux en vigueur pas encore copiés ; at = dernière copie réussie (rattrapage).
 export async function mirrorStatus(env, space) {
   if (!gdriveEnabled(env)) return undefined;
+  try { return await status(env, space); } catch { return undefined; } // tables absentes, base en panne : /account reste 200
+}
+async function status(env, space) {
   const g = await env.DB.prepare('SELECT state, since, last_ok FROM csm_gdrive WHERE space = ? AND tok IS NOT NULL').bind(space).first();
   if (!g) return { on: false, state: 'ok', late: 0, since: 0, at: 0 };
   // une ligne del = 1 (suppression à reporter) ne vaut pas copie
@@ -78,60 +84,73 @@ export async function mirrorStatus(env, space) {
 }
 
 // Rattrapage nocturne (dernier temps de scheduled) : au plus `spaces` espaces (ceux copiés il y a le plus longtemps
-// d'abord : rotation par tried, daté à chaque tentative, réussie ou non : un espace en erreur Drive ne garde pas sa place) et `calls` requêtes Google en tout (compteur dur sur fetch). Par espace : suppressions
-// marquées (del = 1, un /batch ; seules les réussites retirent les lignes), puis morceaux en vigueur manquants, lus dans
-// le stockage du serveur. Écritures en base groupées en un seul lot à la fin. Jamais d'exception.
-// Sous-requêtes : base 2 + 2 par espace + 1 (+ 1 par espace broken), Google ≤ calls, stockage ≤ calls.
-export async function mirrorCatchUp(env, { spaces = 3, calls = 15 } = {}) {
+// d'abord : rotation par tried, daté à chaque tentative, réussie ou non, même si une étape échoue) et `calls` requêtes
+// Google en tout (compteur dur sur fetch). Budget global `subs` : toutes les sous-requêtes (base, stockage, Google) ;
+// un morceau n'est entrepris que s'il reste de quoi le finir (PART) plus la marge de fin (RESERVE). Par espace :
+// suppressions marquées (del = 1, un /batch ; seules les réussites retirent les lignes), puis morceaux en vigueur
+// manquants, lus dans le stockage du serveur ; chaque ligne écrite juste après son envoi (ADV-2), gardée comme
+// copy() (branchement, absence de ligne, morceau encore présent) ; perdant → son fichier effacé (ADV-3).
+// Sans hôte servi et avec GDRIVE_TEST (tests seulement) : rien (SEC-3, jamais l'adresse de test ni Google réel).
+// Jamais d'exception.
+const PART = 7; // lecture stockage + jeton (2) + envoi (2) + ligne + effacement du perdant
+const RESERVE = 2; // datation de tried (+ markBroken)
+export async function mirrorCatchUp(env, { spaces = 3, calls = 15, subs = 40 } = {}) {
   if (!gdriveEnabled(env)) return;
+  if (env.GDRIVE_TEST === '1' && !env._url) return;
+  let used = 0;
+  const q = (sql, ...args) => { used++; return env.DB.prepare(sql).bind(...args); };
   try {
     const now = Date.now();
-    const list = (await env.DB.prepare(
+    const list = (await q(
       `SELECT g.space, g.tok, g.folder FROM csm_gdrive g WHERE g.tok IS NOT NULL AND g.folder IS NOT NULL AND g.state <> 'broken'
          AND (EXISTS (SELECT 1 FROM csm_gdrive_files f WHERE f.space = g.space AND f.del = 1)
            OR EXISTS (SELECT 1 FROM csm_parts p JOIN csm_transcripts t ON t.space = p.space AND t.uid = p.uid AND t.ver = p.ver
              WHERE p.space = g.space AND p.ok = 1 AND NOT EXISTS (SELECT 1 FROM csm_gdrive_files f WHERE f.space = p.space AND f.k = ${PKEY})))
-       ORDER BY COALESCE(g.tried, 0), g.at LIMIT ?1`,
-    ).bind(spaces).all()).results || [];
-    if (!list.length) return;
+       ORDER BY COALESCE(g.tried, 0), g.at LIMIT ?1`, spaces).all()).results || [];
     let left = calls;
-    const budget = (url, init) => { if (left <= 0) return Promise.reject(new Error('budget')); left--; return globalThis.fetch(url, init); };
-    const st = store(env), writes = [];
+    const budget = (url, init) => { if (left <= 0) return Promise.reject(new Error('budget')); left--; used++; return globalThis.fetch(url, init); };
+    const st = store(env);
+    const room = () => subs - used - RESERVE;
     for (const row of list) {
-      if (left <= 0) break;
+      if (left <= 0 || room() < 3) break;
       const { space, tok, folder } = row;
       const d = gdrive(env, { space, tok, folder, fetch: budget });
       let ok = true;
       try {
-        const dels = (await env.DB.prepare('SELECT k, fid FROM csm_gdrive_files WHERE space = ? AND del = 1 LIMIT 100').bind(space).all()).results || [];
+        const dels = (await q('SELECT k, fid FROM csm_gdrive_files WHERE space = ? AND del = 1 LIMIT 100', space).all()).results || [];
         const noFid = dels.filter(r => !r.fid).map(r => r.k);
-        if (noFid.length) writes.push(env.DB.prepare('DELETE FROM csm_gdrive_files WHERE space = ?1 AND del = 1 AND fid IS NULL AND k IN (SELECT value FROM json_each(?2))').bind(space, JSON.stringify(noFid)));
+        if (noFid.length) await q('DELETE FROM csm_gdrive_files WHERE space = ?1 AND del = 1 AND fid IS NULL AND k IN (SELECT value FROM json_each(?2))', space, JSON.stringify(noFid)).run();
         const fids = dels.filter(r => r.fid).map(r => r.fid);
         if (fids.length) {
+          if (room() < 3) throw new Error('budget');
           const { deleted, error } = await d.del(fids);
-          if (deleted.length) writes.push(env.DB.prepare('DELETE FROM csm_gdrive_files WHERE space = ?1 AND del = 1 AND fid IN (SELECT value FROM json_each(?2))').bind(space, JSON.stringify(deleted)));
+          if (deleted.length) await q('DELETE FROM csm_gdrive_files WHERE space = ?1 AND del = 1 AND fid IN (SELECT value FROM json_each(?2))', space, JSON.stringify(deleted)).run();
           if (error) throw error;
         }
-        const miss = left > 0 ? (await env.DB.prepare(`SELECT ${PKEY} AS k ${MISSING} LIMIT ?2`).bind(space, left).all()).results || [] : [];
-        for (const { k } of miss) {
-          if (left <= 0) { ok = false; break; }
+        const max = Math.min(left, Math.floor((room() - 1) / PART));
+        const miss = max > 0 ? (await q(`SELECT ${PKEY} AS k, p.uid, p.ver, p.n ${MISSING} LIMIT ?2`, space, max).all()).results || [] : [];
+        if (max <= 0) ok = false;
+        for (const { k, uid, ver, n } of miss) {
+          if (left <= 0 || room() < PART) { ok = false; break; }
+          used++;
           const body = await st.get(k);
           if (!body) continue; // effacé entre-temps : le ménage du serveur le retirera
           const fid = await d.put(k, body);
-          // gardée sur le branchement et sur l'absence de ligne (une copie concurrente de mirrorPut l'emporte)
-          writes.push(env.DB.prepare(
+          // gardée sur le branchement, l'absence de ligne (une copie concurrente de mirrorPut l'emporte) et le morceau
+          const out = await q(
             `INSERT INTO csm_gdrive_files (space, k, fid, del) SELECT ?1, ?2, ?3, 0
-               WHERE EXISTS (SELECT 1 FROM csm_gdrive WHERE space = ?1 AND tok = ?4 AND folder = ?5) ON CONFLICT(space, k) DO NOTHING`,
-          ).bind(space, k, fid, tok, folder));
+               WHERE EXISTS (SELECT 1 FROM csm_gdrive WHERE space = ?1 AND tok = ?4 AND folder = ?5)
+                 AND EXISTS (SELECT 1 FROM csm_parts WHERE space = ?1 AND uid = ?6 AND ver = ?7 AND n = ?8)
+               ON CONFLICT(space, k) DO NOTHING`, space, k, fid, tok, folder, uid, ver, n).run().catch(() => null);
+          if (!out?.meta?.changes) await d.del([fid]).catch(() => {});
         }
       } catch (e) {
         ok = false;
-        if (e && e.kind === 'broken') await markBroken(env, space, tok).catch(() => {});
+        if (e && e.kind === 'broken') { used++; await markBroken(env, space, tok).catch(() => {}); }
+      } finally {
+        // rotation : tentative datée quoi qu'il arrive (une étape en échec ne garde pas la place de l'espace)
+        await q(ok ? 'UPDATE csm_gdrive SET last_ok = ?2, tried = ?2 WHERE space = ?1 AND tok = ?3' : 'UPDATE csm_gdrive SET tried = ?2 WHERE space = ?1 AND tok = ?3', space, now, tok).run().catch(() => {});
       }
-      writes.push(ok
-        ? env.DB.prepare('UPDATE csm_gdrive SET last_ok = ?2, tried = ?2 WHERE space = ?1 AND tok = ?3').bind(space, now, tok)
-        : env.DB.prepare('UPDATE csm_gdrive SET tried = ?2 WHERE space = ?1 AND tok = ?3').bind(space, now, tok));
     }
-    if (writes.length) await env.DB.batch(writes);
   } catch { } // une panne (base, stockage, Google) n'arrête jamais le reste du ménage nocturne
 }
