@@ -32,7 +32,8 @@ async function pkceVerifier(env, state) {
   return b64url(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode('csm-gdrive-pkce|' + state))));
 }
 const challengeOf = async v => b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(v))));
-const redirectOf = url => url.origin + '/gdrive/callback';
+// derrière un proxy TLS (Caddy sur le VPS), la requête arrive en http : l'adresse publique est toujours en https
+const redirectOf = url => (isLocalHost(url.hostname) ? url.origin : 'https://' + url.host) + '/gdrive/callback';
 
 // GDRIVE_TEST posé et hôte servi non local : ignoré (googleUrls rend les adresses Google réelles), signalé une fois
 // par isolat, sans aucune valeur de configuration
