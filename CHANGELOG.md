@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.127.2] — 2026-12-22
+### Modifié
+- Synchro : le serveur public change d'adresse, `https://sync.kalyxo.cc`. Rien à changer : une machine réglée sur l'ancienne adresse (`sync.ipitivi.com` ou celle de Cloudflare) passe seule à la nouvelle, codes de synchro compris.
+
 ## 3.127.1
 
 ### Corrigé

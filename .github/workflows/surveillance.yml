@@ -12,12 +12,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: sync.ipitivi.com répond
+      - name: sync.kalyxo.cc répond
         run: |
           for _ in 1 2 3; do
-            r=$(curl -fsS -m 20 https://sync.ipitivi.com/health || true)
+            r=$(curl -fsS -m 20 https://sync.kalyxo.cc/health || true)
             if [[ "$r" == *'"ok":true'* ]]; then echo "OK"; exit 0; fi
             sleep 30
           done
-          echo "::error::Le serveur de synchro https://sync.ipitivi.com ne répond pas (3 essais)"
+          echo "::error::Le serveur de synchro https://sync.kalyxo.cc ne répond pas (3 essais)"
           exit 1
