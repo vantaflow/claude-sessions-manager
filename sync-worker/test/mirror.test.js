@@ -275,3 +275,34 @@ test('mirrorStatus : non branché → on false ; Drive non configuré → undefi
   assert.deepEqual(await mirrorStatus(env, 'd'.repeat(64)), { on: false, state: 'ok', late: 0, since: 0, at: 0 });
   assert.equal(await mirrorStatus({ DB: env.DB }, 'd'.repeat(64)), undefined);
 });
+
+test('mirrorCatchUp : un espace en erreur Drive (non broken) ne monopolise pas les places (rotation sur tried)', async () => {
+  isolate();
+  const sp = [];
+  for (let i = 0; i < 4; i++) {
+    const s = await branched();
+    current(s.space, 'sess-tour', V('a'), 1);
+    part(s.space, 'sess-tour', V('a'), 0);
+    sp.push(s);
+  }
+  for (const s of sp.slice(1)) db.prepare('UPDATE csm_gdrive SET at = 2 WHERE space = ?').run(s.space); // le premier passe en tête
+  // le premier échoue toujours (500 sur ses envois) ; les autres doivent être servis à leur tour
+  const bad = sp[0];
+  g.inject({ op: 'upload', status: 500, reason: 'backendError', times: 1000 });
+  await mirrorCatchUp(env, { spaces: 1, calls: 15 });
+  g.clearInjections();
+  assert.equal(gstate(bad.space).state, 'ok', 'pas broken');
+  assert.ok(db.prepare('SELECT tried FROM csm_gdrive WHERE space = ?').get(bad.space).tried > 0, 'tentative datée même en échec');
+  for (let i = 0; i < 3; i++) await mirrorCatchUp(env, { spaces: 1, calls: 15 });
+  for (const s of sp.slice(1)) assert.equal(rows(s.space).length, 1, 'servi malgré l’espace en erreur');
+});
+
+test('mirrorStatus : une ligne del = 1 sur un morceau en vigueur ne compte pas comme copiée (late)', async () => {
+  isolate();
+  const s = await branched();
+  current(s.space, 'sess-del', V('a'), 1);
+  part(s.space, 'sess-del', V('a'), 0);
+  db.prepare('INSERT INTO csm_gdrive_files (space, k, fid, del) VALUES (?, ?, ?, 1)').run(s.space, `${s.space}/sess-del/${V('a')}/0`, 'fid-factice');
+  const st = await mirrorStatus(env, s.space);
+  assert.deepEqual([st.state, st.late], ['late', 1]);
+});

@@ -1138,3 +1138,81 @@ test('rattrapage : jeton révoqué côté Google → broken, /account broken, PU
   const r = await s.putPart(uid, V('b'), 0, Buffer.from('y'));
   assert.deepEqual([r.status, await r.text()], [200, '{"ok":true}'], 'rien ne change pour l’app');
 });
+
+// ---------------------------------------------------------------- arrêt de la copie et suppression d'espace (S-05)
+const gdStop = (s, body) => s.j('POST', '/account/gdrive/disconnect', body);
+
+test('arrêt de la copie : lignes retirées tout de suite, dossier gardé sans case, accès révoqué ; avec case : corbeille', T, async () => {
+  const s = await space(), sp = sha(s.key);
+  const { account } = await gdBranch(s);
+  const { folder } = grow(sp);
+  await s.putPart('sess-stop', V('a'), 0, Buffer.from('s0'));
+  await until(() => mfiles(sp).length === 1);
+  const r = await gdStop(s, { trash: false });
+  assert.deepEqual([r.status, r.body], [200, { ok: true }]);
+  noSecret(JSON.stringify(r.body));
+  assert.equal(grow(sp), undefined, 'ligne csm_gdrive retirée');
+  assert.equal(mfiles(sp).length, 0, 'lignes csm_gdrive_files retirées');
+  assert.equal((await s.j('GET', '/account')).body.mirror.on, false);
+  await until(() => google.grantsOf(account).every(x => x.revoked));
+  assert.ok(!google.files.get(folder).trashed, 'dossier gardé');
+  assert.equal(await (await s.getPart('sess-stop', V('a'), 0)).text(), 's0', 'le serveur garde tout');
+  // plus aucune copie
+  const g0 = google.calls.length;
+  assert.equal((await s.putPart('sess-stop', V('a'), 1, Buffer.from('s1'))).status, 200);
+  await new Promise(res => setTimeout(res, 300));
+  assert.equal(google.calls.length, g0);
+  // avec la case : dossier à la corbeille
+  const s2 = await space(), sp2 = sha(s2.key);
+  await gdBranch(s2);
+  const f2 = grow(sp2).folder;
+  assert.equal((await gdStop(s2, { trash: true })).status, 200);
+  await until(() => google.files.get(f2)?.trashed);
+});
+
+test('arrêt de la copie : compte Google partagé → pas de révocation ; Google en panne → 200 quand même ; non branché → 200', T, async () => {
+  const shared = google.addAccount();
+  const a = await space(), b = await space();
+  await gdBranch(a, shared); await gdBranch(b, shared);
+  const fa = grow(sha(a.key)).folder;
+  assert.equal((await gdStop(a, { trash: true })).status, 200);
+  await until(() => google.files.get(fa)?.trashed);
+  await new Promise(res => setTimeout(res, 300));
+  assert.ok(google.grantsOf(shared).every(x => !x.revoked), 'compte encore utilisé par un autre espace');
+  // Google en panne : corbeille et révocation ratées, arrêt fait quand même
+  const c = await space(), spc = sha(c.key);
+  await gdBranch(c);
+  google.inject({ op: 'trash', status: 500, reason: 'backendError', times: 5 });
+  google.inject({ op: 'revoke', status: 500, reason: 'backendError', times: 5 });
+  const r = await gdStop(c, { trash: true });
+  assert.equal(r.status, 200);
+  assert.equal(grow(spc), undefined);
+  google.clearInjections();
+  // jamais branché, corps absent ou invalide
+  const d = await space();
+  assert.equal((await gdStop(d, {})).status, 200);
+  assert.equal((await d.j('POST', '/account/gdrive/disconnect')).status, 200);
+  assert.equal((await d.j('GET', '/account/gdrive/disconnect')).status, 405);
+});
+
+test('suppression d’espace : lignes Drive effacées, dossier à la corbeille et accès révoqué au mieux', T, async () => {
+  const s = await space(), sp = sha(s.key);
+  const { account } = await gdBranch(s);
+  const { folder } = grow(sp);
+  await s.putPart('sess-del', V('a'), 0, Buffer.from('d0'));
+  await until(() => mfiles(sp).length === 1);
+  assert.equal((await s.j('POST', '/account/delete-space', { confirm: 'SUPPRIMER' })).status, 200);
+  assert.equal(grow(sp), undefined);
+  assert.equal(mfiles(sp).length, 0);
+  await until(() => google.files.get(folder)?.trashed);
+  await until(() => google.grantsOf(account).every(x => x.revoked));
+  // Google en panne : la suppression réussit quand même
+  const s2 = await space(), sp2 = sha(s2.key);
+  await gdBranch(s2);
+  google.inject({ op: 'trash', status: 500, reason: 'backendError', times: 5 });
+  google.inject({ op: 'token', status: 500, reason: 'backendError', times: 5 });
+  google.inject({ op: 'revoke', status: 500, reason: 'backendError', times: 5 });
+  assert.equal((await s2.j('POST', '/account/delete-space', { confirm: 'SUPPRIMER' })).status, 200);
+  assert.equal(grow(sp2), undefined);
+  google.clearInjections();
+});

@@ -254,7 +254,10 @@ function mirrorHtml(m, err) {
       ? '<div><span class="tag bad">Google Drive déconnecté, rebranchez-le</span></div><div><button class="btn pri" data-a="gdconnect">Rebrancher Google Drive</button></div>'
       : m.state === 'late' ? '<div><span class="tag warn">Copie en retard (' + late + ')</span></div>' : '<div><span class="tag ok">Copie à jour</span></div>')
       + (since ? '<p class="muted small" style="margin:0">Copie activée le ' + esc(since) + '.</p>' : '')
-      + '<p class="muted" style="margin:0">Tes données restent sur ce serveur, qui sert la synchro. Une copie, chiffrée par tes machines (Google ne peut pas la lire), est rangée dans le dossier « CSM Sync » de ton Google Drive.</p>';
+      + '<p class="muted" style="margin:0">Tes données restent sur ce serveur, qui sert la synchro. Une copie, chiffrée par tes machines (Google ne peut pas la lire), est rangée dans le dossier « CSM Sync » de ton Google Drive.</p>'
+      + '<div class="stack"><label class="small"><input type="checkbox" id="gdtrash"> Mettre aussi le dossier « CSM Sync » à la corbeille de Google Drive</label>'
+      + '<div><button class="btn bad" data-a="gdstop">Arrêter la copie</button></div>'
+      + '<p class="muted small" style="margin:0">Arrêter la copie ne touche pas à tes données sur ce serveur ni à tes machines. Sans la case, le dossier reste dans ton Drive (il n’est plus mis à jour).</p></div>';
   } else {
     h = '<p class="muted" style="margin:0">Tes données (chiffrées par tes machines avant l’envoi) sont rangées sur ce serveur. Tu peux en garder aussi une copie dans ton Google Drive, toujours chiffrée : le serveur reste la référence, rien ne change pour tes machines.</p>'
       + '<div><button class="btn pri" data-a="gdconnect">Copier aussi dans mon Google Drive</button></div>'
@@ -286,6 +289,24 @@ async function mirrorConnect() {
     resetSession();
     location.assign(g.url);
   } catch (x) { storageErr = x.message; if (data) render(); }
+}
+
+// ADV-11 : boutons de la carte désactivés pendant un appel (pas de double envoi)
+async function storageBusy(fn) {
+  var bs = Array.prototype.slice.call(document.querySelectorAll('#storage button, #storage input'));
+  bs.forEach(function (x) { x.disabled = true; });
+  try { await fn(); } finally { bs.forEach(function (x) { x.disabled = false; }); }
+}
+// Arrêter : confirmation, puis le serveur retire la copie (le dossier part à la corbeille si la case est cochée)
+async function mirrorStop() {
+  var box = $('#gdtrash'), trash = !!(box && box.checked);
+  if (!(await ask({ title: 'Arrêter la copie dans Google Drive ?', text: 'Tes données restent sur ce serveur et sur tes machines ; seule la copie s’arrête. ' + (trash ? 'Le dossier « CSM Sync » part à la corbeille de ton Google Drive (récupérable 30 jours).' : 'Le dossier « CSM Sync » reste dans ton Google Drive, sans mise à jour.') + ' L’accès de l’application à ton Drive est retiré. Tu pourras réactiver la copie plus tard.', ok: 'Arrêter la copie', danger: true }))) return;
+  storageErr = '';
+  await storageBusy(async function () {
+    try { await api('/gdrive/disconnect', { trash: trash }); toast('Copie Google Drive arrêtée'); }
+    catch (x) { storageErr = x.message; }
+  });
+  await load();
 }
 
 var ACTOR = { admin: 'Administrateur', compte: 'Page Mon compte', machine: 'Une machine', serveur: 'Serveur' };
@@ -388,7 +409,8 @@ document.addEventListener('click', async function (e) {
     if (a === 'block') { if (!(await ask({ title: 'Bloquer tout ton espace ?', text: 'Toutes tes machines perdent aussitôt l’accès au serveur (synchro, salons). Rien n’est effacé ; tu pourras débloquer ici avec ton code.', ok: 'Bloquer', danger: true }))) return; await api('/block', { blocked: true }); toast('Espace bloqué'); }
     if (a === 'unblock') { await api('/block', { blocked: false }); toast('Espace débloqué'); }
     if (a === 'rename') { var nn = await askText('Renommer « ' + name + ' »', 'Visible ici, dans CSM (Réglages › Sécurité) et pour l’administrateur. Vide : nom d’origine.', (x && x.label) || ''); if (nn === null) return; await api('/device-name', { dev: dev, name: nn }); toast('Machine renommée'); }
-    if (a === 'gdconnect') { await mirrorConnect(); return; }
+    if (a === 'gdconnect') { await storageBusy(mirrorConnect); return; }
+    if (a === 'gdstop') { await mirrorStop(); return; }
     if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour une machine qui n’existe plus. Si elle se reconnecte, elle réapparaît (et tu seras prévenu) ; pour l’en empêcher, coupe plutôt son accès.', ok: 'Retirer' }))) return; await api('/forget', { dev: dev }); toast('Machine retirée'); }
     if (a === 'webnew') { await createWeb(dev, name); return; }
     if (a === 'webopen') { openWeb(b.dataset.w); return; }

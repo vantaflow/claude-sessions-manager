@@ -35,6 +35,7 @@ test('schema.sql : contient les tables gdrive, et la migration rejouée deux foi
     { name: 'since', type: 'INTEGER', notnull: 1, dflt: null, pk: 0 },
     { name: 'at', type: 'INTEGER', notnull: 1, dflt: null, pk: 0 },
     { name: 'last_ok', type: 'INTEGER', notnull: 0, dflt: null, pk: 0 },
+    { name: 'tried', type: 'INTEGER', notnull: 0, dflt: null, pk: 0 },
   ]);
   assert.deepEqual(cols(db, 'csm_gdrive_files').map(c => [c.name, c.pk]), [['space', 1], ['k', 2], ['fid', 0], ['del', 0]]);
   assert.deepEqual(cols(db, 'csm_gdrive_files').find(c => c.name === 'del'), { name: 'del', type: 'INTEGER', notnull: 1, dflt: '0', pk: 0 });

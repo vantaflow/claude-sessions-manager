@@ -2,6 +2,14 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.127.0] — 2026-12-21
+### Ajouté
+- Copie Google Drive (facultative) : depuis la page Mon compte, « Copier aussi dans mon Google Drive » garde une copie de l'espace dans le dossier « CSM Sync » du Google Drive de l'utilisateur, chiffrée par ses machines (Google ne peut pas la lire). Le serveur reste la référence : la copie suit chaque envoi, une panne de Drive ne change rien pour les machines et ce qui manque est rattrapé la nuit. La carte Stockage montre l'état (à jour, en retard, Google Drive déconnecté à rebrancher). « Arrêter la copie » la coupe aussitôt sans rien effacer sur le serveur, avec une case pour mettre aussi le dossier à la corbeille ; supprimer un espace arrête sa copie de la même façon. Accès limité aux fichiers créés par l'application (`drive.file`) ; mise en service dans le README (secrets `GDRIVE_CLIENT_SECRET` et `GDRIVE_KEY`, URI de retour `/gdrive/callback`).
+### Modifié
+- Synchro : progression enregistrée au fil du renvoi, pause entre conversations, envoi des morceaux 2 par 2.
+### Corrigé
+- Administration de la synchro : page de nouveau lisible (une variable locale masquait les métadonnées).
+
 ## [3.126.2] — 2026-12-21
 ### Modifié
 - Synchro : le serveur public quitte Cloudflare pour un serveur dédié, `https://sync.ipitivi.com`. Rien à changer : une machine réglée sur l'ancienne adresse (ou dont le code la contient) passe d'elle-même sur la nouvelle et y renvoie ses données ; codes, machines et salons sont repris tels quels.
