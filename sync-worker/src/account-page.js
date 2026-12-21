@@ -71,7 +71,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div class="stack">
       <div class="field"><label for="code">Code de synchro</label>
         <input class="inp code-in" id="code" type="password" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></div>
-      <button class="btn pri" id="go" type="submit" style="justify-content:center">Ouvrir mon espace</button>
+      <label class="check" style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="remember"> Rester connecté 30 jours sur cet appareil <span class="muted small">(pas sur un ordinateur partagé)</span></label><button class="btn pri" id="go" type="submit" style="justify-content:center">Ouvrir mon espace</button>
     </div>
     <div class="err" id="err" role="alert"></div>
     <p class="note">Ton code ne quitte pas ce navigateur : la page en tire la clé d'accès, comme l'app, et l'oublie quand tu fermes l'onglet. Tu le trouves dans CSM › Réglages › Synchronisation.</p>
@@ -228,6 +228,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
     ckey = await codeKey(code);
     data = await api('');
     await loadReqs();
+    try { if ($('#remember').checked) localStorage.setItem('csm_compte', JSON.stringify({ c: code, exp: Date.now() + 30 * 864e5 })); } catch (e) { }
     $('#code').value = ''; $('#login').hidden = true; $('#app').hidden = false; render();
   } catch (x) {
     key = '';
@@ -239,7 +240,7 @@ async function load() { try { data = await api(''); await loadReqs(); render(); 
 $('#refresh').onclick = load;
 // clés et données oubliées, retour à l'écran du code (déconnexion, départ vers Google)
 function resetSession() { key = ''; data = null; wkey = null; ckey = null; webreqs = {}; storageErr = ''; $('#app').hidden = true; $('#login').hidden = false; }
-$('#logout').onclick = function () { resetSession(); $('#code').focus(); };
+$('#logout').onclick = function () { try { localStorage.removeItem('csm_compte'); } catch (e) { } resetSession(); $('#code').focus(); };
 setInterval(function () { if (key && !document.hidden && !$('#dlg').open) load(); }, 60e3);
 
 /* ---- carte Stockage ---- */
@@ -430,5 +431,5 @@ document.addEventListener('click', async function (e) {
 var fromApp = (/^#code=([^&]+)$/.exec(location.hash) || [])[1];
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 if (fromApp) { try { $('#code').value = decodeURIComponent(fromApp); } catch (e) { } $('#loginForm').requestSubmit(); }
-else $('#code').focus();
+else { var saved = null; try { saved = JSON.parse(localStorage.getItem('csm_compte') || 'null'); } catch (e) { } if (saved && saved.c && saved.exp > Date.now()) { $('#code').value = saved.c; $('#remember').checked = true; $('#loginForm').requestSubmit(); } else { try { localStorage.removeItem('csm_compte'); } catch (e) { } $('#code').focus(); } }
 </script></body></html>`;
