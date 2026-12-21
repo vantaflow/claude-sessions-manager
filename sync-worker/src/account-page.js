@@ -88,6 +88,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <main>
     <div id="banner"></div>
     <div class="stats" id="stats"></div>
+    <section class="box" id="storageBox" hidden><h2><span class="grow">Stockage</span></h2><div class="pad stack" id="storage"></div></section>
     <section class="box"><h2><span class="grow">Mes machines</span></h2><div id="devs"></div></section>
     <section class="box"><h2><span class="grow">Piloter une machine depuis ce navigateur</span></h2><div id="web"></div><p class="pad muted small" style="margin:0">« Ouvrir » affiche le CSM de cette machine dans un nouvel onglet (sessions, terminaux), chiffré de bout en bout, sans mot de passe : tu es déjà connecté avec ton code. « Créer l’accès web » choisit ici le mot de passe d’une machine : il ne quitte pas ce navigateur, et la machine reçoit sa clé chiffrée par ton code de synchro (le serveur ne la lit pas). Elle doit avoir « Autoriser le contrôle à distance » coché dans son CSM (Réglages › Synchronisation › Avancé), être allumée et CSM ouvert.</p></section>
     <section class="box"><h2><span class="grow">Mes salons</span><button class="btn sm" id="salonsLoad">Afficher</button></h2><div id="salons"><div class="empty" id="salonsNote"></div></div></section>
@@ -132,7 +133,7 @@ async function accessKey(code) {
   return Array.prototype.map.call(new Uint8Array(bits), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
 }
 
-var key = '', data = null, wkey = null, ckey = null, webreqs = {};
+var key = '', data = null, wkey = null, ckey = null, webreqs = {}, storageErr = '';
 /* ---- 3.99.2 : « Ouvrir » sans mot de passe. La machine dépose sa clé web chiffrée par une clé tirée du code (sel
    « csm-webcode », info « v1 ») ; la page la déchiffre et la remet à l'onglet de pilotage (même origine) ---- */
 async function codeKey(code) {
@@ -236,8 +237,53 @@ $('#loginForm').addEventListener('submit', async function (e) {
 });
 async function load() { try { data = await api(''); await loadReqs(); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
-$('#logout').onclick = function () { key = ''; data = null; wkey = null; ckey = null; webreqs = {}; $('#app').hidden = true; $('#login').hidden = false; $('#code').focus(); };
+// clés et données oubliées, retour à l'écran du code (déconnexion, départ vers Google)
+function resetSession() { key = ''; data = null; wkey = null; ckey = null; webreqs = {}; storageErr = ''; $('#app').hidden = true; $('#login').hidden = false; }
+$('#logout').onclick = function () { resetSession(); $('#code').focus(); };
 setInterval(function () { if (key && !document.hidden && !$('#dlg').open) load(); }, 60e3);
+
+/* ---- carte Stockage ---- */
+// Fonction pure (testée hors navigateur, test/account-page.test.js) : m = mirror de GET /account ({ on, since }),
+// err = message d'une action ratée (échappé). Une date invalide n'est jamais affichée telle quelle.
+function day(t) { return typeof t === 'number' && t > 0 ? new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
+function mirrorHtml(m, err) {
+  var h, since = day(m && m.since);
+  if (m && m.on === true) {
+    h = '<div><span class="tag ok">Copie activée</span></div>'
+      + (since ? '<p class="muted small" style="margin:0">Copie activée le ' + esc(since) + '.</p>' : '')
+      + '<p class="muted" style="margin:0">Tes données restent sur ce serveur, qui sert la synchro. Une copie, chiffrée par tes machines (Google ne peut pas la lire), est rangée dans le dossier « CSM Sync » de ton Google Drive.</p>';
+  } else {
+    h = '<p class="muted" style="margin:0">Tes données (chiffrées par tes machines avant l’envoi) sont rangées sur ce serveur. Tu peux en garder aussi une copie dans ton Google Drive, toujours chiffrée : le serveur reste la référence, rien ne change pour tes machines.</p>'
+      + '<div><button class="btn pri" data-a="gdconnect">Copier aussi dans mon Google Drive</button></div>'
+      + '<p class="muted small" style="margin:0">Google affiche « Application non vérifiée » : clique sur <b>Paramètres avancés</b> › <b>Continuer</b>. L’application n’a accès qu’aux fichiers qu’elle crée dans ton Drive, rien d’autre. Tu reviens ensuite ici et tu devras ressaisir ton code.</p>';
+  }
+  return h + (err ? '<div class="err on" role="alert" style="margin:0">' + esc(err) + '</div>' : '');
+}
+/* ---- fin carte Stockage ---- */
+/* ---- adresse de Google ---- */
+// La page ne suit que https://accounts.google.com (port par défaut, sans identifiants) ; servie sur localhost /
+// 127.0.0.1 (tests), elle accepte aussi le faux Google local (http(s), hôte localhost / 127.0.0.1).
+function googleAuthOk(u, here) {
+  var x;
+  if (typeof u !== 'string') return false;
+  try { x = new URL(u); } catch (e) { return false; }
+  if (x.username || x.password) return false;
+  if (x.protocol === 'https:' && x.hostname === 'accounts.google.com' && x.port === '') return true;
+  var local = function (h) { return h === 'localhost' || h === '127.0.0.1'; };
+  return local(here) && local(x.hostname) && (x.protocol === 'http:' || x.protocol === 'https:');
+}
+/* ---- fin adresse de Google ---- */
+// Copier : le serveur rend l'adresse de Google (et pose son cookie) ; la page s'y rend après avoir oublié les clés :
+// au retour, le code est à ressaisir.
+async function mirrorConnect() {
+  storageErr = '';
+  try {
+    var g = await api('/gdrive/connect', {});
+    if (!googleAuthOk(g.url, location.hostname)) throw new Error('Adresse de Google invalide : réessaie plus tard.');
+    resetSession();
+    location.assign(g.url);
+  } catch (x) { storageErr = x.message; if (data) render(); }
+}
 
 var ACTOR = { admin: 'Administrateur', compte: 'Page Mon compte', machine: 'Une machine', serveur: 'Serveur' };
 function render() {
@@ -252,6 +298,8 @@ function render() {
     + '<div class="stat"><b>' + d.sessions + '</b><span>Éléments synchronisés</span></div>'
     + '<div class="stat"><b>' + size(d.bytes) + '</b><span>sur ' + (d.max ? size(d.max) : '—') + ' (' + pct + ' %)</span><div class="gauge"><i style="width:' + pct + '%"></i></div>'
     + '<div class="parts">' + Object.keys(d.parts || {}).sort(function (a, b) { return d.parts[b].bytes - d.parts[a].bytes; }).map(function (k) { return '<div><span>' + esc(PARTS[k] || k) + ' (' + d.parts[k].n + ')</span><span>' + size(d.parts[k].bytes) + '</span></div>'; }).join('') + '</div></div>';
+  $('#storageBox').hidden = !d.mirror;
+  $('#storage').innerHTML = d.mirror ? mirrorHtml(d.mirror, storageErr) : '';
   $('#devs').innerHTML = d.devices.length ? d.devices.map(function (x) {
     var online = x.seen && Date.now() - x.seen < ONLINE, b = blocks[x.dev], w = wipes[x.dev];
     var tags = (b ? '<span class="tag bad">Accès coupé' + (b.origin === 'admin' ? ' (administrateur)' : '') + '</span>' : '') + (w && !w.done ? '<span class="tag warn">Effacement en attente</span>' : '');
@@ -337,6 +385,7 @@ document.addEventListener('click', async function (e) {
     if (a === 'block') { if (!(await ask({ title: 'Bloquer tout ton espace ?', text: 'Toutes tes machines perdent aussitôt l’accès au serveur (synchro, salons). Rien n’est effacé ; tu pourras débloquer ici avec ton code.', ok: 'Bloquer', danger: true }))) return; await api('/block', { blocked: true }); toast('Espace bloqué'); }
     if (a === 'unblock') { await api('/block', { blocked: false }); toast('Espace débloqué'); }
     if (a === 'rename') { var nn = await askText('Renommer « ' + name + ' »', 'Visible ici, dans CSM (Réglages › Sécurité) et pour l’administrateur. Vide : nom d’origine.', (x && x.label) || ''); if (nn === null) return; await api('/device-name', { dev: dev, name: nn }); toast('Machine renommée'); }
+    if (a === 'gdconnect') { await mirrorConnect(); return; }
     if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour une machine qui n’existe plus. Si elle se reconnecte, elle réapparaît (et tu seras prévenu) ; pour l’en empêcher, coupe plutôt son accès.', ok: 'Retirer' }))) return; await api('/forget', { dev: dev }); toast('Machine retirée'); }
     if (a === 'webnew') { await createWeb(dev, name); return; }
     if (a === 'webopen') { openWeb(b.dataset.w); return; }

@@ -26,6 +26,17 @@ STORE_EPOCH = "2026-12-17-b2r"
 S3_ENDPOINT = "https://s3.eu-central-003.backblazeb2.com"
 S3_BUCKET = "CSMSYNC"
 S3_REGION = "eu-central-003"
+# Copie Google Drive de chaque espace (facultative ; src/gdrive-config.js, src/gdrive-routes.js) :
+#  - GDRIVE_CLIENT_ID ci-dessous : identifiant public du client OAuth « Application Web » de Google ;
+#  - secrets, jamais dans ce fichier : npx wrangler secret put GDRIVE_CLIENT_SECRET (secret du client Google) et
+#    npx wrangler secret put GDRIVE_KEY (32 octets au moins : openssl rand -base64 32 ; plus courte, la fonction reste
+#    coupée ; la perdre ou la changer oblige chaque utilisateur à rebrancher son Drive) ;
+#  - URL de retour à déclarer dans le client Google (« URI de redirection autorisés ») : https://<hôte>/gdrive/callback,
+#    une par adresse du Worker (workers.dev, domaine personnalisé…) ;
+#  - écran de consentement de l'application Google publié « en production » (en « Test », les jetons expirent en 7 jours) ;
+#  - sans l'un des trois, la fonction reste invisible (404) ; le serveur reste la référence, rien d'autre ne change.
+# Les variables réservées aux tests (faux Google, test/google-mock.mjs, passées par --var) ne vont jamais ici.
+GDRIVE_CLIENT_ID = "808370623488-qcf61ugbvi25nj6qn5mc55j1il6ia9fh.apps.googleusercontent.com"
 
 # Temps réel et stockage : un Durable Object par espace garde les connexions WebSocket des machines (hibernation).
 [[durable_objects.bindings]]

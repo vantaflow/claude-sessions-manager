@@ -1,5 +1,9 @@
 // Tests du Worker de synchro sur un vrai runtime local (wrangler dev : D1 et Durable Objects locaux, dossier temporaire).
 // CSM_TEST_STORE=s3 : mêmes tests avec le stockage de secours S3, contre un faux serveur S3 (test/s3-mock.mjs).
+// CSM_TEST_GDRIVE=1 : passage « gdrive » : faux Google (test/google-mock.mjs) démarré, migration de la copie Drive
+// appliquée et vérifiée, Worker lancé avec GDRIVE_TEST=1 vers le faux Google et des identifiants factices ; les tests
+// propres à la copie Drive (ignorés dans les autres passages) tournent. Sans ce passage : fonction absente (404).
+// GDRIVE_TEST / GDRIVE_TEST_BASE sont réservés aux tests (src/gdrive-config.js) : jamais dans wrangler.toml.
 // npm test (dans sync-worker/) ; aussi lancé par GitHub Actions avant chaque déploiement.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startS3Mock } from './s3-mock.mjs';
 import { startTursoMock, openDb } from './turso-mock.mjs';
+import { startGoogleMock } from './google-mock.mjs';
 
 const DIR = path.dirname(fileURLToPath(new URL('.', import.meta.url)));
 // wrangler lancé par node directement : même commande sous Linux, macOS et Windows
@@ -18,11 +23,20 @@ const WRANGLER = process.execPath, W = path.join(DIR, 'node_modules', 'wrangler'
 const PORT = 8800 + Math.floor(Math.random() * 500);
 const U = `http://127.0.0.1:${PORT}`;
 const STATE = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-worker-'));
-let dev, s3, turso, tdb;
+let dev, s3, turso, tdb, google;
+const devLog = [];
 // CSM_TEST_DB=turso : métadonnées sur un faux serveur Turso (test/turso-mock.mjs) au lieu de D1
 const TURSO = process.env.CSM_TEST_DB === 'turso', TFILE = path.join(STATE, 'turso.sqlite');
+const GDRIVE = process.env.CSM_TEST_GDRIVE === '1', GDRIVE_MIGRATION = path.join('migrations', '2026-12-21-gdrive-copie.sql');
+const GDRIVE_TABLES = ['csm_gdrive', 'csm_gdrive_files', 'csm_gdrive_states'];
+// identifiants factices du faux Google (jamais de vrai secret)
+const GDRIVE_CLIENT = { clientId: 'client-factice-test.apps.googleusercontent.com', clientSecret: 'secret-factice-test' };
+const GDRIVE_KEY = Buffer.from('cle-factice-de-test-32-octets!!!').toString('base64');
+const T = { skip: !GDRIVE }; // tests propres à la copie Drive
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+// empreinte d'un compte Google en base : HMAC du permissionId par GDRIVE_KEY
+const acctOf = id => crypto.createHmac('sha256', GDRIVE_KEY).update('csm-gdrive-acct|' + id).digest('hex');
 async function space() {
   const key = crypto.randomBytes(16).toString('hex');
   const r = await fetch(U + '/spaces', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': crypto.randomBytes(4).join('.') }, body: JSON.stringify({ auth: sha(key) }) });
@@ -55,23 +69,39 @@ function totpNow(secret = ADMIN_TOTP, t = Date.now()) {
 before(async () => {
   execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--file', 'schema.sql'], { cwd: DIR, stdio: 'ignore' });
   if (TURSO) { const d = openDb(TFILE); d.exec(fs.readFileSync(path.join(DIR, 'schema.sql'), 'utf8')); d.close(); turso = await startTursoMock(TFILE, 'jeton-test'); }
+  if (GDRIVE) {
+    google = await startGoogleMock({ ...GDRIVE_CLIENT, redirectUris: [U + '/gdrive/callback'] });
+    // migration datée appliquée à D1 locale (et au fichier Turso s'il sert), rejouable, puis tables vérifiées
+    execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--file', GDRIVE_MIGRATION], { cwd: DIR, stdio: 'ignore' });
+    const like = "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'csm_gdrive%' ORDER BY name";
+    const d1 = JSON.parse(execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--json', '--command', like], { cwd: DIR, encoding: 'utf8' }))[0].results.map(r => r.name);
+    const got = [['D1', d1]];
+    if (TURSO) { const d = openDb(TFILE); d.exec(fs.readFileSync(path.join(DIR, GDRIVE_MIGRATION), 'utf8')); got.push(['Turso', d.prepare(like).all().map(r => r.name)]); d.close(); }
+    for (const [where, t] of got) if (t.join() !== GDRIVE_TABLES.join()) throw new Error(`tables Drive absentes (${where}) : ${t.join(', ')}`);
+  }
   // passage S3 : backoffice au code TOTP seul (sans ADMIN_PASSWORD_HASH)
   const vars = ['RELAY_STALE_MS:1500', 'STORE_EPOCH:test-epoch', `ADMIN_TOTP:${ADMIN_TOTP}`];
   if (!TOTP_ONLY) vars.push(`ADMIN_PASSWORD_HASH:${ADMIN_HASH}`);
   if (process.env.CSM_TEST_STORE !== 's3') vars.push('STORE:do'); // wrangler.toml peut viser S3 (production) : stockage choisi par le test
   if (TURSO) vars.push(`TURSO_URL:http://127.0.0.1:${turso.port}`, 'TURSO_TOKEN:jeton-test');
+  if (GDRIVE) vars.push('GDRIVE_TEST:1', `GDRIVE_TEST_BASE:${google.base}`, `GDRIVE_CLIENT_SECRET:${GDRIVE_CLIENT.clientSecret}`, `GDRIVE_CLIENT_ID:${GDRIVE_CLIENT.clientId}`, `GDRIVE_KEY:${GDRIVE_KEY}`);
+  // hors passage gdrive : identifiant public de wrangler.toml remplacé par rien (fonction absente, 404)
+  else vars.push('GDRIVE_CLIENT_ID:');
   if (process.env.CSM_TEST_STORE === 's3') {
     s3 = await startS3Mock('csm-test');
     vars.push('STORE:s3', `S3_ENDPOINT:http://127.0.0.1:${s3.port}`, 'S3_BUCKET:csm-test', 'S3_REGION:test', 'S3_KEY_ID:id', 'S3_SECRET:secret');
   }
-  dev = spawn(WRANGLER, [W, 'dev', '--local', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', STATE, '--test-scheduled', ...vars.flatMap(v => ['--var', v]), '--show-interactive-dev-session=false'], { cwd: DIR, stdio: process.env.CSM_TEST_LOG ? ['ignore', fs.openSync(process.env.CSM_TEST_LOG, 'w'), fs.openSync(process.env.CSM_TEST_LOG + '.err', 'w')] : 'ignore' });
+  // sortie de wrangler dev capturée (aucun jeton du faux Google ne doit y paraître) ; CSM_TEST_LOG : copiée dans un fichier
+  dev = spawn(WRANGLER, [W, 'dev', '--local', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', STATE, '--test-scheduled', ...vars.flatMap(v => ['--var', v]), '--show-interactive-dev-session=false'], { cwd: DIR, stdio: ['ignore', 'pipe', 'pipe'] });
+  const logFile = process.env.CSM_TEST_LOG ? fs.openSync(process.env.CSM_TEST_LOG, 'w') : null;
+  for (const st of [dev.stdout, dev.stderr]) st.on('data', d => { devLog.push(String(d)); if (logFile !== null) fs.writeSync(logFile, d); });
   for (let i = 0; i < 120; i++) {
     try { if ((await fetch(U + '/health')).ok) return; } catch { }
     await new Promise(r => setTimeout(r, 500));
   }
   throw new Error('wrangler dev ne répond pas');
 });
-after(() => { dev?.kill(); s3?.close(); turso?.close(); tdb?.close(); try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { } }); // Windows : fichiers encore verrouillés
+after(async () => { dev?.kill(); s3?.close(); turso?.close(); tdb?.close(); await google?.close(); try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { } }); // Windows : fichiers encore verrouillés
 
 test('conversation : envoi, relecture, nouvelle version, suppression de la session', async () => {
   const s = await space(), uid = 'sess-aaaaaa', blob = crypto.randomBytes(300000);
@@ -666,4 +696,274 @@ test('accès web : enveloppe « code » déposée par la machine, ouverture par 
   assert.equal(o.envelope, envelope); assert.equal(o.dev, dev); assert.match(o.ticket, /^[0-9a-f]{48}$/);
   assert.equal((await s.j('DELETE', `/web-access/${w}`)).status, 200);
   assert.equal((await s.j('POST', `/web-access/${w}/open`)).status, 404, 'lien révoqué');
+});
+
+// ---------------------------------------------------------------- copie Google Drive : branchement OAuth (S-02)
+const SCOPE_FILE = 'https://www.googleapis.com/auth/drive.file';
+const CB_PATH = '/gdrive/callback';
+const noSecret = text => { for (const x of google.secrets()) assert.ok(!String(text).includes(x), 'secret du faux Google dans une réponse ou un journal'); };
+// POST /account/gdrive/connect (page Mon compte : clé seule) → { status, body, setCookie, cookie }
+async function gdConnect(s) {
+  const r = await fetch(U + '/account/gdrive/connect', { method: 'POST', headers: { ...s.H, 'content-type': 'application/json' }, body: '{}' });
+  const setCookie = r.headers.get('set-cookie') || '';
+  return { status: r.status, body: await r.json().catch(() => null), setCookie, cookie: /__Host-csm_gd=([^;]*)/.exec(setCookie)?.[1] };
+}
+// le navigateur suit l'adresse Google (faux Google : consentement réglé par le test) → adresse de retour vers le Worker
+async function gdAuthorize(url, consent) {
+  google.consent(consent);
+  const r = await fetch(url, { redirect: 'manual' });
+  assert.equal(r.status, 302, await r.text());
+  const loc = new URL(r.headers.get('location'));
+  assert.equal(loc.pathname, CB_PATH);
+  return U + loc.pathname + loc.search;
+}
+// retour Google, sans Authorization (cookie seulement)
+async function gdCallback(url, cookie) {
+  const r = await fetch(url, { headers: cookie ? { cookie: '__Host-csm_gd=' + cookie } : {}, redirect: 'manual' });
+  return { status: r.status, text: await r.text(), headers: r.headers };
+}
+async function gdBranch(s, account = google.addAccount(), consent = {}) {
+  const c = await gdConnect(s);
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  const r = await gdCallback(await gdAuthorize(c.body.url, { account, ...consent }), c.cookie);
+  return { ...r, account };
+}
+const grow = sp => sql(`SELECT tok, acct, folder, state, since, at FROM csm_gdrive WHERE space = '${sp}'`)[0];
+const folderCount = () => [...google.files.values()].filter(f => f.name === 'CSM Sync').length;
+
+test('copie Drive : sans GDRIVE_* configurés, 404 partout et rien dans Mon compte', { skip: GDRIVE }, async () => {
+  const s = await space();
+  assert.equal((await gdConnect(s)).status, 404);
+  assert.equal((await fetch(U + CB_PATH + '?state=x&code=y')).status, 404);
+  assert.equal((await fetch(U + '/account/gdrive/connect', { method: 'POST' })).status, 404, 'même sans clé');
+  const a = await s.j('GET', '/account');
+  assert.equal(a.status, 200);
+  assert.equal('mirror' in a.body, false);
+});
+
+test('copie Drive : connect — adresse Google (PKCE S256, drive.file, offline, consent), cookie, empreintes, 5 au plus, refus', T, async () => {
+  const s = await space(), sp = sha(s.key), g0 = google.calls.length;
+  assert.equal((await fetch(U + '/account/gdrive/connect', { method: 'POST' })).status, 401, 'clé exigée');
+  assert.equal((await s.j('GET', '/account/gdrive/connect')).status, 405);
+  const c = await gdConnect(s);
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  const u = new URL(c.body.url), q = u.searchParams;
+  assert.equal(u.origin + u.pathname, google.base + '/o/oauth2/v2/auth');
+  assert.deepEqual([q.get('client_id'), q.get('redirect_uri'), q.get('response_type'), q.get('scope'), q.get('access_type'), q.get('prompt'), q.get('code_challenge_method')],
+    [GDRIVE_CLIENT.clientId, U + CB_PATH, 'code', SCOPE_FILE, 'offline', 'consent', 'S256']);
+  assert.match(q.get('code_challenge'), /^[A-Za-z0-9_-]{43}$/);
+  assert.match(q.get('state'), /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(!q.has('include_granted_scopes'), 'aucune portée héritée');
+  assert.match(c.setCookie, /^__Host-csm_gd=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=600$/);
+  // seules les empreintes de l'état et du cookie sont gardées
+  const rows = sql(`SELECT h, ck, exp FROM csm_gdrive_states WHERE space = '${sp}'`);
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].h, rows[0].ck], [sha(q.get('state')), sha(c.cookie)]);
+  assert.ok(rows[0].exp > Date.now() + 500e3 && rows[0].exp <= Date.now() + 600e3);
+  const all = JSON.stringify(sql('SELECT * FROM csm_gdrive_states'));
+  assert.ok(!all.includes(q.get('state')) && !all.includes(c.cookie));
+  // 5 autorisations en cours au plus par espace ; les expirées sont purgées
+  for (let i = 0; i < 4; i++) assert.equal((await gdConnect(s)).status, 200);
+  const sixth = await gdConnect(s);
+  assert.equal(sixth.status, 429);
+  assert.equal(sixth.cookie, undefined);
+  assert.equal((await gdConnect(await space())).status, 200, 'un autre espace n’est pas compté');
+  sql(`UPDATE csm_gdrive_states SET exp = 1 WHERE space = '${sp}'`);
+  assert.equal((await gdConnect(s)).status, 200);
+  assert.equal(sql(`SELECT COUNT(*) c FROM csm_gdrive_states WHERE space = '${sp}'`)[0].c, 1, 'expirées purgées');
+  // espace bloqué : refusé
+  assert.equal((await s.j('POST', '/account/block', { blocked: true })).status, 200);
+  const b = await gdConnect(s);
+  assert.equal(b.status, 403);
+  assert.equal(b.cookie, undefined);
+  assert.equal((await s.j('POST', '/account/block', { blocked: false })).status, 200);
+  // aucun contrôle de version d'app : une machine ancienne ne bloque pas la copie
+  assert.equal((await fetch(U + '/sessions', { headers: { ...s.H, 'x-csm-dev': 'a0a0a0a0a0a0', 'x-csm-version': '3.0.0', 'x-csm-machine': 'Vieux' } })).status, 200);
+  await new Promise(r => setTimeout(r, 300));
+  sql(`DELETE FROM csm_gdrive_states WHERE space = '${sp}'`);
+  assert.equal((await gdConnect(s)).status, 200, 'pas de contrôle de version');
+  assert.equal(google.calls.length, g0, 'aucun appel Google');
+  assert.equal(grow(sp), undefined, 'rien de branché avant le retour');
+  assert.deepEqual((await s.j('GET', '/account')).body.mirror, { on: false, since: 0 });
+});
+
+test('copie Drive : retour Google — copie activée (dossier, jeton chiffré, acct HMAC), page sans script, alerte machines (SEC-C1)', T, async () => {
+  const s = await space(), sp = sha(s.key);
+  assert.equal((await fetch(U + '/sessions', { headers: { ...s.H, 'x-csm-user': encodeURIComponent('<b>Khalil & "Co"</b>') } })).status, 200);
+  await new Promise(r => setTimeout(r, 300)); // nom noté après la réponse
+  const live = await wsOpen('/live', s.H);
+  const account = google.addAccount({ email: 'alice<i>@example.test' }), f0 = folderCount();
+  const r = await gdBranch(s, account);
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.headers.get('content-type'), /^text\/html/);
+  const csp = r.headers.get('content-security-policy');
+  assert.match(csp, /default-src 'none'/);
+  assert.doesNotMatch(csp, /script-src/);
+  assert.deepEqual([r.headers.get('referrer-policy'), r.headers.get('cache-control'), r.headers.get('x-content-type-options'), r.headers.get('x-frame-options')], ['no-referrer', 'no-store', 'nosniff', 'DENY']);
+  assert.match(r.headers.get('set-cookie'), /^__Host-csm_gd=; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=0$/, 'cookie effacé');
+  assert.doesNotMatch(r.text, /<script|<link|<img|<iframe|src=|url\(|https?:\/\//i, 'ni script ni ressource externe');
+  assert.match(r.text, /Copie activée/);
+  assert.ok(r.text.includes('&lt;b&gt;Khalil &amp; &quot;Co&quot;&lt;/b&gt;'), 'nom de l’espace échappé');
+  assert.ok(r.text.includes('alice&lt;i&gt;@example.test'), 'adresse Google échappée');
+  assert.ok(r.text.includes('href="/compte"'));
+  noSecret(r.text);
+  const row = grow(sp);
+  assert.equal(row.state, 'ok');
+  assert.match(String(row.tok), /^v1\./);
+  noSecret(String(row.tok));
+  assert.equal(row.acct, acctOf(account), 'empreinte HMAC du permissionId');
+  assert.notEqual(row.acct, sha(account));
+  assert.equal(google.files.get(row.folder)?.name, 'CSM Sync');
+  assert.equal(google.files.get(row.folder).owner, account);
+  assert.equal(folderCount(), f0 + 1);
+  assert.ok(row.since > 0 && row.at >= row.since);
+  assert.equal(sql(`SELECT COUNT(*) c FROM csm_gdrive_states WHERE space = '${sp}'`)[0].c, 0, 'état consommé');
+  // Mon compte : seulement { on, since } (ni jeton, ni compte, ni dossier)
+  const a = await s.j('GET', '/account');
+  assert.deepEqual(a.body.mirror, { on: true, since: row.since });
+  const aj = JSON.stringify(a.body);
+  noSecret(aj);
+  for (const x of [row.folder, row.acct, String(row.tok), 'example.test']) assert.ok(!aj.includes(x), x);
+  // SEC-C1 : premier branchement annoncé aux machines connectées, comme une nouvelle machine
+  await until(() => live.got.some(m => m.startsWith('newdev:') && /Google Drive/.test(m)));
+  live.ws.close();
+  // l'adresse Google n'est gardée nulle part (journal compris) ; branchement journalisé
+  assert.equal(sql("SELECT COUNT(*) c FROM csm_audit WHERE detail LIKE '%example.test%' OR action LIKE '%example.test%'")[0].c, 0);
+  assert.ok(sql(`SELECT action FROM csm_audit WHERE space = '${sp}'`).some(x => /copie Google Drive activée/.test(x.action)), 'journalisé');
+  await new Promise(res => setTimeout(res, 300));
+  noSecret(devLog.join(''));
+});
+
+test('copie Drive : retour Google refusé sans rien changer (rejeu, expiré, sans cookie, autre navigateur, autre espace, refus, portée élargie, sans refresh)', T, async () => {
+  const s = await space(), sp = sha(s.key), other = await space(), account = google.addAccount(), f0 = folderCount();
+  const unchanged = () => { assert.equal(grow(sp), undefined, 'espace inchangé'); assert.equal(folderCount(), f0, 'aucun dossier créé'); };
+  const flow = async (consent = {}) => { const c = await gdConnect(s); return { c, cb: await gdAuthorize(c.body.url, { account, ...consent }) }; };
+  const texts = [];
+  const cbk = async (url, cookie, status, msg) => { const r = await gdCallback(url, cookie); assert.equal(r.status, status, msg); texts.push(r.text); unchanged(); return r; };
+  let { c, cb } = await flow();
+  await cbk(cb, undefined, 403, 'sans cookie');
+  await cbk(cb, c.cookie, 400, 'état déjà consommé');
+  ({ c, cb } = await flow());
+  await cbk(cb, (await gdConnect(s)).cookie, 403, 'cookie d’un autre navigateur');
+  ({ c, cb } = await flow());
+  sql(`UPDATE csm_gdrive_states SET exp = 1 WHERE h = '${sha(new URL(cb).searchParams.get('state'))}'`);
+  await cbk(cb, c.cookie, 400, 'expiré');
+  // état obtenu par un autre espace, présenté avec le cookie de la victime
+  const co = await gdConnect(other), cbo = await gdAuthorize(co.body.url, { account });
+  ({ c } = await flow());
+  await cbk(cbo, c.cookie, 403, 'état d’un autre espace');
+  assert.equal(grow(sha(other.key)), undefined);
+  ({ c, cb } = await flow({ denied: true }));
+  await cbk(cb, c.cookie, 400, 'refusé par l’utilisateur');
+  // portée élargie, puis sans jeton de rafraîchissement : refusés, sans révocation (elle couperait un autre espace
+  // branché sur le même compte Google)
+  const n0 = google.grantsOf(account).length;
+  ({ c, cb } = await flow({ scope: SCOPE_FILE + ' https://www.googleapis.com/auth/drive' }));
+  await cbk(cb, c.cookie, 400, 'portée élargie');
+  ({ c, cb } = await flow({ noRefresh: true }));
+  await cbk(cb, c.cookie, 400, 'sans jeton de rafraîchissement');
+  const gr = google.grantsOf(account).slice(n0);
+  assert.equal(gr.length, 2);
+  assert.ok(gr.every(x => !x.revoked), 'autorisations refusées non révoquées');
+  // échange refusé par Google : 502
+  ({ c, cb } = await flow());
+  google.inject({ op: 'token', status: 500, reason: 'server_error' });
+  await cbk(cb, c.cookie, 502, 'échange en échec');
+  google.clearInjections();
+  // état mal formé, méthode
+  await cbk(U + CB_PATH + '?state=court&code=x', c.cookie, 400, 'état mal formé');
+  assert.equal((await fetch(U + CB_PATH, { method: 'POST' })).status, 405);
+  // rejeu d'un retour réussi
+  ({ c, cb } = await flow());
+  assert.equal((await gdCallback(cb, c.cookie)).status, 200);
+  const row = grow(sp);
+  const replay = await gdCallback(cb, c.cookie);
+  assert.equal(replay.status, 400, 'rejeu');
+  assert.deepEqual(grow(sp), row, 'rien ne change');
+  for (const t of [...texts, replay.text]) { noSecret(t); assert.doesNotMatch(t, /<script/i); }
+});
+
+test('copie Drive : rebranchement — même compte (même dossier, dernier branchement affiché), autre compte (nouveau dossier, ancien à la corbeille et révoqué), compte partagé', T, async () => {
+  const s = await space(), sp = sha(s.key), account = google.addAccount();
+  assert.equal((await gdBranch(s, account)).status, 200);
+  const r1 = grow(sp);
+  await new Promise(res => setTimeout(res, 20));
+  // même compte : seul le jeton change (même dossier, même date de début, aucune révocation)
+  const again = await gdBranch(s, account);
+  assert.equal(again.status, 200);
+  assert.match(again.text, /Dernier branchement/, 'dernier branchement affiché (SEC-C1)');
+  const r2 = grow(sp);
+  assert.deepEqual([r2.since, r2.folder, r2.acct, r2.state], [r1.since, r1.folder, r1.acct, 'ok']);
+  assert.notEqual(r2.tok, r1.tok);
+  assert.ok(r2.at > r1.at);
+  assert.ok(google.grantsOf(account).every(x => !x.revoked), 'pas de révocation au rebranchement');
+  assert.equal([...google.files.values()].filter(f => f.owner === account && f.name === 'CSM Sync').length, 1);
+  // dossier mis à la corbeille par l'utilisateur : nouveau dossier, même compte
+  google.trash(r1.folder);
+  assert.equal((await gdBranch(s, account)).status, 200);
+  const r3 = grow(sp);
+  assert.notEqual(r3.folder, r1.folder);
+  assert.equal(r3.acct, r1.acct);
+  assert.ok(google.grantsOf(account).every(x => !x.revoked));
+  // autre compte : nouveau dossier ; ancien dossier à la corbeille et ancien accès révoqué en arrière-plan
+  sql(`INSERT INTO csm_gdrive_files (space, k, fid, del) VALUES ('${sp}', '${sp}/sess-x/${V('a')}/0', 'fid-ancien-dossier', 0)`);
+  const acc2 = google.addAccount();
+  assert.equal((await gdBranch(s, acc2)).status, 200);
+  const r4 = grow(sp);
+  assert.equal(r4.acct, acctOf(acc2));
+  assert.notEqual(r4.folder, r3.folder);
+  assert.ok(r4.since > r3.since);
+  assert.equal(google.files.get(r4.folder).owner, acc2);
+  await until(() => google.files.get(r3.folder)?.trashed && google.grantsOf(account).at(-1).revoked);
+  assert.equal(sql(`SELECT COUNT(*) c FROM csm_gdrive_files WHERE space = '${sp}'`)[0].c, 0, 'copies de l’ancien dossier oubliées');
+  // compte partagé : B quitte le compte C (aussi utilisé par D) → ancien dossier à la corbeille, sans révocation
+  const b = await space(), d = await space(), shared = google.addAccount();
+  assert.equal((await gdBranch(b, shared)).status, 200);
+  assert.equal((await gdBranch(d, shared)).status, 200);
+  const rb = grow(sha(b.key));
+  assert.equal((await gdBranch(b, google.addAccount())).status, 200);
+  await until(() => google.files.get(rb.folder)?.trashed);
+  await new Promise(res => setTimeout(res, 300));
+  assert.ok(google.grantsOf(shared).every(x => !x.revoked), 'compte partagé : pas de révocation');
+});
+
+test('copie Drive : espace disparu (SEC-C3) — avant le retour : refus sans appel Google ; pendant : dossier à la corbeille, accès révoqué, rien écrit', T, async () => {
+  // supprimé avant le retour
+  const s = await space(), sp = sha(s.key), account = google.addAccount();
+  const c = await gdConnect(s), cb = await gdAuthorize(c.body.url, { account });
+  assert.equal((await s.j('POST', '/account/delete-space', { confirm: 'SUPPRIMER' })).status, 200);
+  const g0 = google.calls.length;
+  const r = await gdCallback(cb, c.cookie);
+  assert.equal(r.status, 410, r.text);
+  assert.equal(google.calls.length, g0, 'aucun appel Google');
+  assert.equal(grow(sp), undefined);
+  // supprimé pendant le retour (après la création du dossier) : rien écrit, dossier à la corbeille, accès révoqué
+  const s2 = await space(), sp2 = sha(s2.key), acc2 = google.addAccount();
+  const c2 = await gdConnect(s2), cb2 = await gdAuthorize(c2.body.url, { account: acc2 });
+  google.onCall('create', () => sql(`DELETE FROM csm_spaces WHERE space = '${sp2}'`));
+  const r2 = await gdCallback(cb2, c2.cookie);
+  assert.equal(r2.status, 410, r2.text);
+  assert.equal(grow(sp2), undefined, 'rien écrit');
+  const f = [...google.files.values()].filter(x => x.owner === acc2 && x.name === 'CSM Sync');
+  assert.equal(f.length, 1);
+  assert.equal(f[0].trashed, true, 'dossier à la corbeille');
+  assert.ok(google.grantsOf(acc2).every(x => x.revoked), 'accès révoqué');
+  noSecret(r2.text);
+});
+
+test('copie Drive : écritures gardées sur since (MIS-3) — un branchement concurrent n’est pas écrasé', T, async () => {
+  const s = await space(), sp = sha(s.key), account = google.addAccount();
+  assert.equal((await gdBranch(s, account)).status, 200);
+  const r1 = grow(sp);
+  // pendant un rebranchement sur un autre compte, un autre branchement a changé la ligne (since nouveau)
+  const acc2 = google.addAccount();
+  const c = await gdConnect(s), cb = await gdAuthorize(c.body.url, { account: acc2 });
+  google.onCall('create', () => sql(`UPDATE csm_gdrive SET since = since + 1000, folder = 'dossier-concurrent' WHERE space = '${sp}'`));
+  const r = await gdCallback(cb, c.cookie);
+  assert.equal(r.status, 409, r.text);
+  const row = grow(sp);
+  assert.deepEqual([row.since, row.folder, row.acct, row.tok], [r1.since + 1000, 'dossier-concurrent', r1.acct, r1.tok], 'ligne concurrente intacte');
+  const mine = [...google.files.values()].filter(x => x.owner === acc2 && x.name === 'CSM Sync');
+  assert.ok(mine.every(x => x.trashed), 'dossier créé pour rien à la corbeille');
+  assert.ok(google.grantsOf(acc2).every(x => x.revoked), 'accès inutilisé révoqué');
 });
