@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ### Modifié
 - Synchro : progression enregistrée au fil du renvoi, pause entre conversations, envoi des morceaux 2 par 2.
 ### Corrigé
+- Serveur de synchro : page d'accueil, icône sur toutes les pages, vraie page 404 dans le navigateur ; `/admina…` n'est plus pris pour l'administration.
 - Administration de la synchro : page de nouveau lisible (une variable locale masquait les métadonnées).
 
 ## [3.126.2] — 2026-12-21
