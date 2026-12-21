@@ -2,7 +2,7 @@
 
 Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.claude.com/claude-code) au lieu d'une pile d'onglets de terminal. **Windows et macOS · libre (MIT).**
 
-**Site et guide : https://vantaflow.github.io/claude-sessions-manager/** · [Guide détaillé en ligne](https://vantaflow.github.io/claude-sessions-manager/guide.html) · [Journal des versions](CHANGELOG.md)
+**Site et guide : https://csm.kalyxo.cc/** · [Guide détaillé en ligne](https://csm.kalyxo.cc/guide.html) · [Journal des versions](CHANGELOG.md)
 
 ![Claude Sessions : sessions par groupe avec leur état, terminal de la session active, quotas en bas de la barre latérale](docs/img/app-dark.png)
 
