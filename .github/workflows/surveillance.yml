@@ -14,8 +14,9 @@ jobs:
     steps:
       - name: sync.ipitivi.com répond
         run: |
-          for i in 1 2 3; do
-            if curl -fsS -m 20 https://sync.ipitivi.com/health | grep -q '"ok":true'; then echo "OK"; exit 0; fi
+          for _ in 1 2 3; do
+            r=$(curl -fsS -m 20 https://sync.ipitivi.com/health || true)
+            if [[ "$r" == *'"ok":true'* ]]; then echo "OK"; exit 0; fi
             sleep 30
           done
           echo "::error::Le serveur de synchro https://sync.ipitivi.com ne répond pas (3 essais)"
