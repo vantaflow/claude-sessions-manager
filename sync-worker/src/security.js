@@ -372,7 +372,7 @@ const LAST_ACTIVITY = `MAX(s.createdAt,
 const SALONS_SHOWN = 40; // une requête à chaque salon (limite de sous-requêtes d'un Worker gratuit : 50)
 
 export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit, ctx } = {}) {
-  if (!url.pathname.startsWith('/admin')) return null;
+  if (url.pathname !== '/admin' && !url.pathname.startsWith('/admin/')) return null; // /admina… : page inexistante (404)
   const configured = !!env.ADMIN_TOTP, withPassword = !!env.ADMIN_PASSWORD_HASH;
   const sec = { 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
   if (url.pathname === '/admin' || url.pathname === '/admin/') {
