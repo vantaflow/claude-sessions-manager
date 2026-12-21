@@ -376,7 +376,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   const configured = !!env.ADMIN_TOTP, withPassword = !!env.ADMIN_PASSWORD_HASH;
   const sec = { 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
   if (url.pathname === '/admin' || url.pathname === '/admin/') {
-    return new Response(ADMIN_PAGE(configured, withPassword), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
+    return new Response(ADMIN_PAGE(configured, withPassword), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
   }
   if (!configured) return json({ error: 'backoffice non configuré (secret ADMIN_TOTP)' }, 503, sec);
   if (url.pathname === '/admin/api/login') {
