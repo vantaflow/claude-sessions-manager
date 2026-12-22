@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## 3.127.4
+
+### Corrigé
+- Windows : fin des redémarrages en boucle quand la mémoire manque. La pénurie tient compte de la mémoire engagée (RAM + fichier d'échange), pas seulement de la RAM libre.
+- Remote Control (réglage « pour toutes les sessions » compris) n'empêche plus la veille : au redémarrage de CSM, ces sessions repartent en veille ; au repos elles restent éveillées, mais s'endorment quand la mémoire manque.
+- Au redémarrage, chaque session attend qu'il reste de la mémoire avant d'être relancée ; sinon elle reste en veille. « Ne jamais mettre en veille » : relance différée, jamais ignorée.
+
 ## [3.127.3] — 2026-12-22
 ### Corrigé
 - Extensions : activer ou désactiver une extension met aussitôt à jour ses sessions (badge et affichage), sans recharger la fenêtre.
