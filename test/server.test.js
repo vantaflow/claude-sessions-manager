@@ -1311,6 +1311,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const relayMute = { on: false }; // relais muet (connexion morte en silence : plus de « pong », socket jamais fermée)
   const salons = new Map(); // salons entre utilisateurs : id → { auth, msgs, socks, seq }
   const invites = new Map(); // codes de contact courts (3.96) : empreinte → invitation chiffrée
+  const drive = { mirror: null, stopped: null };
   const devices = new Map(), users = new Map(), wipes = new Set(), wipesDone = new Set(); // machines vues, ordres d'effacement
   const srv = http.createServer((q, r) => {
     const key = (q.headers.authorization || '').replace(/^Bearer /, '');
@@ -1319,6 +1320,8 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
     const send = (code, v) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(v)); };
     const parts = []; q.on('data', c => parts.push(c)); q.on('end', () => {
       const raw = Buffer.concat(parts), b = raw.toString('utf8');
+      if (q.url === '/account' && drive.mirror) return send(200, { user: '', mirror: drive.mirror }); // page Mon compte : copie Google Drive
+      if (q.url === '/account/gdrive/disconnect') { drive.stopped = JSON.parse(b); drive.mirror = { on: false }; return send(200, { ok: true }); }
       if (q.method === 'POST' && q.url === '/spaces') {
         const { auth } = JSON.parse(b || '{}');
         if (!/^[0-9a-f]{64}$/.test(auth || '')) return send(400, {});
@@ -1474,7 +1477,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   srv.close = cb => { for (const l of lives) { try { l.ws.on?.('error', () => { }); l.ws.terminate(); } catch { } } wss.close(); for (const s of socks) s.destroy(); return close(cb); };
   const { openJson } = require('../lib/sync');
   const rowsOf = k => spaces.get(idOf(k)) || new Map();
-  return new Promise(res => srv.listen(0, '127.0.0.1', () => res({
+  return new Promise(res => srv.listen(0, '127.0.0.1', () => res({ drive,
     srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons, devices, users, wipes, wipesDone,
     // contenu en clair d'une ligne (déchiffré avec le code, comme sur une autre machine)
     plain: (k, uid) => { const x = rowsOf(k).get(uid); return x && (x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data); },
@@ -1484,6 +1487,25 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
 }
 // Ligne chiffrée comme par une autre machine
 const sealed = (k, uid, updatedAt, obj) => require('../lib/sync').sealJson(k, obj, `s|${uid}|${updatedAt}`);
+
+test('copie Google Drive : état, lien vers la bonne carte et arrêt depuis l’app ; serveur sans l’option : masquée', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = '8'.repeat(32), fake = await fakeSyncServer([KEY]);
+  try {
+    assert.deepEqual(await api('GET', '/api/sync/drive'), { available: false }, 'synchro coupée');
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-drive' });
+    fake.drive.mirror = { on: true, state: 'late', late: 12, since: 1766000000000 };
+    assert.deepEqual(await api('GET', '/api/sync/drive'), { available: true, on: true, state: 'late', late: 12, since: 1766000000000 });
+    assert.match((await api('GET', '/api/sync/account-link?drive=1')).url, /\/compte\?drive=1#code=/);
+    assert.match((await api('GET', '/api/sync/account-link')).url, /\/compte#code=/);
+    await api('POST', '/api/sync/drive/stop', { trash: true });
+    assert.deepEqual(fake.drive.stopped, { trash: true });
+    assert.equal((await api('GET', '/api/sync/drive')).on, false);
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' });
+    fake.srv.close();
+  }
+});
 
 test('synchro : connexion temps réel au serveur, synchro dès qu’une autre machine écrit', async () => {
   const { encodeCode, authKey } = require('../lib/sync');

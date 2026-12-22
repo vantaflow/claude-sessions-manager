@@ -827,6 +827,19 @@
           <button type="button" id="machAdd" class="machAdd"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><b>Ajouter une machine</b><small>Saisir ce code sur l'autre machine</small></button>
           <p class="hint">« Retirer » enlève une machine de la liste, mais elle garde le code : pour lui couper vraiment l'accès, change de code. L'ancien espace est alors effacé du serveur, et tu saisis le nouveau code sur tes autres machines.</p>
         </fieldset>
+        <fieldset class="syncWhat" id="driveBox" hidden>
+          <legend>Copie dans ton Google Drive</legend>
+          <p id="driveState" role="status"></p>
+          <p class="hint">En plus du serveur de synchro, une copie de tes données est gardée dans le dossier « CSM Sync » de ton Google Drive. Elle est chiffrée par tes machines : Google ne peut pas la lire.</p>
+          <div id="driveOff">
+            <button type="button" id="driveStart" class="primary">Copier aussi dans mon Google Drive</button>
+            <p class="hint">Ton navigateur s'ouvre sur ton compte : clique sur « Copier aussi dans mon Google Drive », puis donne ton accord à Google. S'il affiche « Application non vérifiée » : Paramètres avancés › Continuer. CSM n'a accès qu'aux fichiers qu'il crée.</p>
+          </div>
+          <div id="driveOn" hidden>
+            <label class="check" id="driveTrashRow" hidden><input type="checkbox" id="driveTrash"> <span>Mettre aussi le dossier « CSM Sync » à la corbeille de Google Drive</span></label>
+            <div class="row"><button type="button" id="driveStop" class="danger">Arrêter la copie</button><button type="button" id="driveKeep" hidden>Annuler</button></div>
+          </div>
+        </fieldset>
         <fieldset class="syncWhat">
           <legend>Quoi synchroniser</legend>
           <label class="sw"><input type="checkbox" role="switch" checked disabled><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Sessions</b><small>Nom, dossier, modèle, groupe de chaque session, épinglage, couleur</small></span></label>

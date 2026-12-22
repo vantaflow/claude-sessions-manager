@@ -233,6 +233,8 @@ $('#loginForm').addEventListener('submit', async function (e) {
     try { if ($('#remember').checked) { var prev = JSON.parse(localStorage.getItem('csm_compte') || 'null'); until = prev && prev.c === code && prev.exp > Date.now() ? prev.exp : Date.now() + 30 * 864e5; localStorage.setItem('csm_compte', JSON.stringify({ c: code, exp: until })); } } catch (e) { }
     tick();
     $('#code').value = ''; $('#login').hidden = true; $('#app').hidden = false; render();
+    // ouverte depuis CSM pour la copie Drive : la carte est montrée, l'accord reste un clic de l'utilisateur
+    if (toDrive && data.mirror) { toDrive = false; $('#storageBox').scrollIntoView({ block: 'center' }); var gb = $('#storage [data-a=gdconnect]'); if (gb) gb.focus(); }
   } catch (x) {
     key = '';
     err.textContent = x.status === 401 ? 'Code inconnu de ce serveur. Vérifie-le dans CSM › Réglages › Synchronisation.' : x.status === 410 ? 'Cet espace est en cours d’effacement.' : 'Ouverture impossible : ' + x.message;
@@ -443,6 +445,7 @@ document.addEventListener('click', async function (e) {
 });
 // ouverte depuis CSM (« Mon compte ») : le code arrive dans le fragment #code=… (jamais envoyé au serveur), effacé
 // aussitôt de l'adresse et de l'historique, puis l'espace s'ouvre tout seul
+var toDrive = /[?&]drive=1(&|$)/.test(location.search);
 var fromApp = (/^#code=([^&]+)$/.exec(location.hash) || [])[1];
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 if (fromApp) { try { $('#code').value = decodeURIComponent(fromApp); } catch (e) { } $('#loginForm').requestSubmit(); }

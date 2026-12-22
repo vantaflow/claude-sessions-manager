@@ -290,7 +290,8 @@
     if (!st) return;
     renderEngine(st);
     $('#machinesBox').hidden = !st.enabled;
-    if (st.enabled && !dlg.querySelector('section[data-st=sync]').hidden) renderMachines().catch(() => { });
+    if (st.enabled && !dlg.querySelector('section[data-st=sync]').hidden) { renderMachines().catch(() => { }); renderDrive().catch(() => { }); }
+    if (!st.enabled) { $('#driveBox').hidden = true; driveAt = 0; }
     $('#cfWarning').hidden = !st.cfWarning;
     $('#cfWarning').textContent = st.cfWarning ? t('{n} fichiers de Claude ont disparu d’un coup : leur suppression n’est pas envoyée aux autres machines. Vérifie ~/.claude.').replace('{n}', st.cfWarning) : '';
     $('#cfPendingCount').textContent = st.cfPending ? `(${st.cfPending} ${t('à valider')})` : '';
@@ -442,6 +443,47 @@
     schF.name.value = ''; schF.text.value = '';
   };
   window.addEventListener('csm:schedules', () => { if (dlg.open && !dlg.querySelector('section[data-st=schedules]').hidden) renderSchedules().catch(() => { }); });
+
+  // ---------------------------------------------------------------- copie dans le Google Drive de l'utilisateur
+  let driveAt = 0;
+  function askDriveStop(on) { // arrêt en deux temps : la question de la corbeille n'apparaît qu'au premier clic
+    $('#driveTrashRow').hidden = $('#driveKeep').hidden = !on;
+    $('#driveStop').textContent = t(on ? 'Confirmer l’arrêt' : 'Arrêter la copie');
+    if (!on) $('#driveTrash').checked = false;
+  }
+  function driveText(d) {
+    if (!d.on) return t('Pas de copie pour le moment.');
+    if (d.state === 'broken') return '✗ ' + t('Google Drive déconnecté : la copie n’avance plus. Rebranche-le.');
+    const since = d.since ? ` · ${t('depuis le')} ${new Date(d.since).toLocaleDateString()}` : '';
+    return (d.state === 'late' ? `${t('Copie en cours')} · ${d.late} ${t('en attente')}` : '✓ ' + t('Copie à jour')) + since;
+  }
+  async function renderDrive(force) {
+    if (!force && Date.now() - driveAt < 30000) return;
+    driveAt = Date.now();
+    let d; try { d = await api('GET', '/api/sync/drive'); } catch { return; } // hors ligne : dernier état gardé
+    $('#driveBox').hidden = !d.available;
+    if (!d.available) return;
+    const broken = d.on && d.state === 'broken';
+    $('#driveState').textContent = driveText(d);
+    $('#driveState').classList.toggle('bad', broken);
+    $('#driveOff').hidden = d.on && !broken;
+    $('#driveOn').hidden = !d.on;
+    $('#driveStart').textContent = t(broken ? 'Rebrancher Google Drive' : 'Copier aussi dans mon Google Drive');
+    if (!d.on) askDriveStop(false);
+  }
+  $('#driveStart').onclick = () => api('GET', '/api/sync/account-link?drive=1').then(r => window.open(r.url, '_blank', 'noopener')).catch(e => toast(t(e.message), true));
+  $('#driveKeep').onclick = () => askDriveStop(false);
+  $('#driveStop').onclick = async () => {
+    if ($('#driveTrashRow').hidden) return askDriveStop(true);
+    const b = $('#driveStop'); b.disabled = true;
+    try { await api('POST', '/api/sync/drive/stop', { trash: $('#driveTrash').checked }); toast(t('Copie Google Drive arrêtée')); askDriveStop(false); }
+    catch (e) { toast(t(e.message), true); }
+    b.disabled = false; renderDrive(true).catch(() => { });
+  };
+  // retour du navigateur après l'accord de Google : état relu
+  window.addEventListener('focus', () => { if (dlg.open && !dlg.querySelector('section[data-st=sync]').hidden) renderDrive(true).catch(() => { }); });
+  // copie déconnectée : dite au lancement, personne n'irait la chercher dans les réglages
+  window.addEventListener('csm:ready', () => api('GET', '/api/sync/drive').then(d => { if (d.on && d.state === 'broken') toast(t('Copie Google Drive déconnectée : Réglages › Synchronisation'), true); }).catch(() => { }));
 
   // ---------------------------------------------------------------- machines de l'espace de synchro
   const OS = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' };

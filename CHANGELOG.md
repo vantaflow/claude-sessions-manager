@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.127.7] — 2026-12-22
+### Ajouté
+- Réglages › Synchronisation : « Copie dans ton Google Drive ». L'option, jusqu'ici cachée dans la page Mon compte, se voit et se gère dans CSM : état de la copie, activation (le navigateur s'ouvre au bon endroit, déjà connecté), arrêt sans quitter l'app. Une copie déconnectée est signalée au lancement.
+
 ## [3.127.6] — 2026-12-22
 ### Corrigé
 - Claude pose une question au lancement (réglages illisibles, dossier à approuver…) : la session passe à « attend une réponse », avec la notification habituelle, au lieu de rester « démarrage ».
