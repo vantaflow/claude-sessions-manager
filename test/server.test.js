@@ -3036,9 +3036,17 @@ test('extensions : import d’un fichier, modèles, session typée avec sa vue e
   assert.equal(refresh(), 1, 'pas de relance inutile');
   assert.equal((await req('POST', `/api/sessions/${s.id}/view-action`, { action: 'inexistante' })).status, 404);
 
-  // désactivée : plus de modèles ; supprimée : retirée
+  // désactivée : plus de modèles, et la fiche de la session typée est renvoyée à l'écran sans type
+  // (badge et affichage disparaissent sans recharger) ; réactivée : renvoyée avec son type
+  const seen = [];
+  c.ws.on('message', raw => { const m = JSON.parse(raw); if (m.t === 'session' && m.s.id === s.id) seen.push(m.s); });
   await api('POST', '/api/extensions/revue-test/enabled', { on: false });
   assert.equal((await api('GET', '/api/extensions/templates')).length, 0);
+  await waitFor(() => seen.some(x => x.typeInfo === null), 5000, 'session renvoyée sans type après désactivation');
+  seen.length = 0;
+  await api('POST', '/api/extensions/revue-test/enabled', { on: true });
+  await waitFor(() => seen.some(x => x.typeInfo?.name === 'Revue'), 5000, 'session renvoyée avec son type après activation');
+  await api('POST', '/api/extensions/revue-test/enabled', { on: false });
   await api('DELETE', '/api/extensions/revue-test');
   assert.ok(!(await api('GET', '/api/extensions')).some(e => e.id === 'revue-test'));
   c.ws.close();
