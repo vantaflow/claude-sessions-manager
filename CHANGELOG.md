@@ -2,7 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## 3.127.4
+## [3.127.5] — 2026-12-22
+### Corrigé
+- Une session ne reste plus affichée « démarrage » alors que Claude est prêt. Si le signal de démarrage se perd (PC à court de mémoire), CSM regarde le terminal au bout d'une minute et la passe à « prêt » ; sa file d'attente et sa mise en veille repartent.
+
+## [3.127.4] — 2026-12-22
 
 ### Corrigé
 - Windows : fin des redémarrages en boucle quand la mémoire manque. La pénurie tient compte de la mémoire engagée (RAM + fichier d'échange), pas seulement de la RAM libre.
