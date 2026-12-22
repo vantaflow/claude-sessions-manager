@@ -17,7 +17,10 @@ test('code de synchro : aller-retour et refus', () => {
 test('anciennes adresses du serveur public (Cloudflare, ipitivi) : redirigées vers le serveur par défaut', () => {
   const { DEFAULT_SERVER } = require('../lib/sync');
   const want = DEFAULT_SERVER.replace(/\/+$/, '');
-  for (const old of ['https://csm-sync.ancien-compte.workers.dev', 'https://sync.ipitivi.com']) {
+  const { OLD_SERVER_HASHES } = require('../lib/sync');
+  assert.ok(OLD_SERVER_HASHES.has('de09003892dce25171c849c29911d269bd7d9a24e0ebf2e056b228a5bdd58d0e'), 'ancienne adresse Cloudflare');
+  OLD_SERVER_HASHES.add(require('node:crypto').createHash('sha256').update('https://ancienne.test').digest('hex'));
+  for (const old of ['https://ancienne.test', 'https://sync.ipitivi.com']) {
     assert.equal(decodeCode('ABCD-EFGH-JKMN-PQRS-TVWX', old + '/').url, want, 'réglage enregistré : ' + old);
     assert.equal(decodeCode(encodeCode(old, 'a'.repeat(32))).url, want, 'code csm1 qui contient ' + old);
   }
