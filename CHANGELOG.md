@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.127.6] — 2026-12-22
+### Corrigé
+- Claude pose une question au lancement (réglages illisibles, dossier à approuver…) : la session passe à « attend une réponse », avec la notification habituelle, au lieu de rester « démarrage ».
+- macOS : la mémoire libre indiquée dans l'environnement de la machine compte la mémoire récupérable, comme le système (elle affichait quelques centaines de Mo sur une machine qui en avait 6 Go).
+- Administration de la synchro : quand un effacement d'espaces inactifs se fait en plusieurs fois, la page le dit.
+
 ## [3.127.5] — 2026-12-22
 ### Corrigé
 - Une session ne reste plus affichée « démarrage » alors que Claude est prêt. Si le signal de démarrage se perd (PC à court de mémoire), CSM regarde le terminal au bout d'une minute et la passe à « prêt » ; sa file d'attente et sa mise en veille repartent.

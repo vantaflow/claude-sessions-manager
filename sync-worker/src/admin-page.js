@@ -368,7 +368,7 @@ $('#purge').onclick = async function () {
   var pick = Array.prototype.map.call(document.querySelectorAll('#inactive input:checked'), function (c) { return inactive[+c.dataset.k].space; });
   var r = await ask({ title: 'Effacer ' + pick.length + ' espace(s) ?', text: 'Données en ligne et accès supprimés. <b>Irréversible.</b>', input: { label: 'Tape EFFACER pour confirmer', placeholder: 'EFFACER', must: 'EFFACER' }, ok: 'Effacer', danger: true });
   if (!r) return;
-  try { var j = await api('purge', { spaces: pick, days: Number($('#days').value) }); toast(j.deleted + ' espace(s) effacé(s)'); $('#find').onclick(); load(); } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
+  try { var j = await api('purge', { spaces: pick, days: Number($('#days').value) }); toast(j.deleted + ' espace(s) effacé(s)' + (j.more ? ' · il en reste : clique encore sur Effacer' : '')); $('#find').onclick(); load(); } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
 };
 
 /* ---- démarrage ---- */
