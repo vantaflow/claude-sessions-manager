@@ -1060,27 +1060,36 @@ function restoreSessions() {
     if (r.waited > 1000 || !r.ok) console.error(`réseau : ${r.ok ? 'prêt' : `toujours injoignable (${r.missing.join(', ')})`} après ${Math.round(r.waited / 1000)} s`);
     return r;
   }).catch(() => NET_OK) : Promise.resolve(NET_OK);
-  Promise.all([Promise.race([checkNameFlag(), new Promise(r => setTimeout(r, 9000))]).catch(() => { }), netReady]).then(([, netState]) => toRestore.forEach((s, i) => setTimeout(() => {
-    if (!sessions.has(s.id) || s.pty || s.sleeping) return;
-    if (ctx.sleepOnRestore?.(s)) return; // au repos et pas affichée : en veille, relancée à l'affichage (lib/sleep.js)
-    // rien d'enregistré (première fois, ou conversation venue d'une autre machine) : discussion d'avant la compaction
-    // d'abord la dernière version de la conversation (synchro, au plus 30 s) : relancée avec une copie ancienne,
-    // la session aurait ensuite renvoyé cette copie par-dessus le travail fait sur une autre machine
-    // mémoire presque pleine : relance différée jusqu'à ce qu'il en reste (« ne jamais mettre en veille » : attend
-    // le temps qu'il faut) ; sinon la session reste en veille au lieu de faire tomber la machine (lib/sleep.js)
-    Promise.resolve(ctx.memoryRoom ? ctx.memoryRoom(s.noSleep ? Infinity : undefined) : true).then(room => {
-      if (room || !sessions.has(s.id) || s.pty) return room;
-      s.sleeping = true; s.wantRun = false; s.message = 'en veille'; persist();
-      appendOut(s, `\x1b[90m[csm] Mémoire presque pleine : session laissée en veille, elle se réveille quand tu l’affiches.\x1b[0m\r\n`);
-      broadcast({ t: 'session', s: publicView(s) });
-      return false;
-    }).then(room => room && Promise.race([ctx.prepareResume?.(s), new Promise(r => setTimeout(r, 30000))]).catch(() => { }).then(() => showCompacted(s)).finally(() => {
-      if (!sessions.has(s.id) || s.pty || s.sleeping) return;
-      appendOut(s, `\x1b[90m[csm] Session restaurée.\x1b[0m\r\n`);
-      if (!netState.ok) appendOut(s, `\x1b[33m[csm] Réseau pas encore prêt (${netState.missing.join(', ')}) : des serveurs MCP peuvent manquer, tape /mcp pour les reconnecter.\x1b[0m\r\n`);
-      spawnSession(s, { resume: s.claudeSessionId || undefined });
-    })).catch(() => { });
-  }, i * 1200))).catch(() => { }); // échelonné : évite de lancer N claude + hooks en même temps
+  Promise.all([Promise.race([checkNameFlag(), new Promise(r => setTimeout(r, 9000))]).catch(() => { }), netReady])
+    .then(([, netState]) => toRestore.forEach((s, i) => setTimeout(() => { restoreOne(s, netState).catch(() => { }); }, i * 1200)))
+    .catch(() => { }); // échelonné : évite de lancer N claude + hooks en même temps
+}
+
+// mémoire presque pleine : relance différée jusqu'à ce qu'il en reste (« ne jamais mettre en veille » : attend le
+// temps qu'il faut) ; sinon la session reste en veille au lieu de faire tomber la machine (lib/sleep.js)
+async function memoryRoomFor(s) {
+  if (!ctx.memoryRoom) return true;
+  if (await ctx.memoryRoom(s.noSleep ? Infinity : undefined)) return true;
+  if (!sessions.has(s.id) || s.pty) return false;
+  s.sleeping = true; s.wantRun = false; s.message = 'en veille'; persist();
+  appendOut(s, `\x1b[90m[csm] Mémoire presque pleine : session laissée en veille, elle se réveille quand tu l’affiches.\x1b[0m\r\n`);
+  broadcast({ t: 'session', s: publicView(s) });
+  return false;
+}
+
+async function restoreOne(s, netState) {
+  if (!sessions.has(s.id) || s.pty || s.sleeping) return;
+  if (ctx.sleepOnRestore?.(s)) return; // au repos et pas affichée : en veille, relancée à l'affichage (lib/sleep.js)
+  if (!(await memoryRoomFor(s))) return;
+  // rien d'enregistré (première fois, ou conversation venue d'une autre machine) : discussion d'avant la compaction
+  // d'abord la dernière version de la conversation (synchro, au plus 30 s) : relancée avec une copie ancienne,
+  // la session aurait ensuite renvoyé cette copie par-dessus le travail fait sur une autre machine
+  try { await Promise.race([ctx.prepareResume?.(s), new Promise(r => setTimeout(r, 30000))]); } catch { }
+  try { await showCompacted(s); } catch { }
+  if (!sessions.has(s.id) || s.pty || s.sleeping) return;
+  appendOut(s, `\x1b[90m[csm] Session restaurée.\x1b[0m\r\n`);
+  if (!netState.ok) appendOut(s, `\x1b[33m[csm] Réseau pas encore prêt (${netState.missing.join(', ')}) : des serveurs MCP peuvent manquer, tape /mcp pour les reconnecter.\x1b[0m\r\n`);
+  spawnSession(s, { resume: s.claudeSessionId || undefined });
 }
 
 // ---------------------------------------------------------------- historique (~/.claude/projects)
