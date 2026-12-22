@@ -307,7 +307,7 @@
     const badge = $('#curType'), btn = $('#btnView');
     const ti = s?.typeInfo;
     badge.hidden = btn.hidden = !ti;
-    if (!ti) return;
+    if (!ti) { if (s) renderView(s.id); return; } // extension désactivée : son affichage se ferme aussi
     badge.textContent = ti.badge || ti.name;
     badge.style.setProperty('--tc', ti.color || 'var(--accent)');
     btn.querySelector('.lbl').textContent = modeOf(s.id) === 'view' ? t('Terminal') : t('Affichage');
