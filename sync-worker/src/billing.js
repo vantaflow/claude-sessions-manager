@@ -218,7 +218,8 @@ const creem = async (env, path) => {
   return fetch(api + path, { headers: { 'x-api-key': key }, redirect: 'manual', signal: AbortSignal.timeout(8000) });
 };
 async function subscriptionOf(env, ctx, sub) {
-  const r = await creem(env, '/v1/subscriptions/' + sub);
+  // adresse vérifiée le 23/12/2026 sur l'API réelle : « /v1/subscriptions/{id} », donnée par une page de la documentation, n'existe pas
+  const r = await creem(env, '/v1/subscriptions?subscription_id=' + sub);
   if ((r.status === 401 || r.status === 403) && await count(env, 'creem-droit', DAY) === 1) void alert(env, ctx, 'la clé Creem ne peut pas lire les abonnements : un paiement dont l’événement se perd ne serait pas rattrapé. Donner ce droit à la clé dans Creem');
   if (!r.ok) throw new Error('Creem répond ' + r.status);
   const o = await r.json();

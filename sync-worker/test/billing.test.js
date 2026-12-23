@@ -25,7 +25,7 @@ function shop(vars = {}) {
   const pay = (sub, end, { product = P.solo, name = 'Camille', email = 'camille@exemple.test' } = {}) => event('subscription.paid', { id: sub, object: 'subscription', product: { id: product }, customer: { id: 'cust_1', name, email }, status: 'active', current_period_end_date: new Date(end).toISOString() });
   // faux Creem : un paiement par abonnement, « ch_ » + son numéro
   const asked = [], state = { status: 'completed', http: 200, subs: {} };
-  globalThis.fetch = async (u, o) => { asked.push([String(u), o]); const s = /\/v1\/subscriptions\/(\w+)$/.exec(String(u)); if (s) return state.subs[s[1]] ? Response.json(state.subs[s[1]]) : new Response('{}', { status: 404 }); const id = new URL(u).searchParams.get('checkout_id'), sub = id.replace(/^ch_/, 'sub_'); return state.http !== 200 ? new Response('{}', { status: state.http }) : /inexistant/.test(id) ? new Response('{}', { status: 404 }) : Response.json({ id, status: state.status, subscription: { id: sub } }); };
+  globalThis.fetch = async (u, o) => { asked.push([String(u), o]); const s = /\/v1\/subscriptions\?subscription_id=(\w+)$/.exec(String(u)); if (state.forbidden && s) return new Response('{}', { status: 403 }); if (/\/v1\/subscriptions\//.test(String(u))) return new Response('{}', { status: 404 }); if (s) return state.subs[s[1]] ? Response.json(state.subs[s[1]]) : new Response('{}', { status: 404 }); const id = new URL(u).searchParams.get('checkout_id'), sub = id.replace(/^ch_/, 'sub_'); return state.http !== 200 ? new Response('{}', { status: state.http }) : /inexistant/.test(id) ? new Response('{}', { status: 404 }) : Response.json({ id, status: state.status, subscription: { id: sub } }); };
   const back = sub => `/merci?${new URLSearchParams({ checkout_id: sub.replace(/^sub_/, 'ch_'), subscription_id: 'sub_mensonge000001', signature: 'x' })}`;
   const code = async sub => /<b id="k">([A-Z0-9-]+)<\/b>/.exec((await send('GET', back(sub))).text)?.[1];
   const join = (invite, key = hex(32)) => send('POST', '/spaces', { 'x-csm-fp': hex(32) }, { auth: sha(key), invite }).then(r => ({ ...r, key, space: sha(key) }));
@@ -113,6 +113,10 @@ test('événement perdu : premier paiement rattrapé au retour, renouvellement p
   x.env.DB.raw.exec("DELETE FROM csm_rate"); x.state.subs[SUB] = sub(SUB, end); await cron(x); assert.ok(near(until(), end + 3 * DAY), 'renouvellement rattrapé');
   const n = x.asked.length; await cron(x); assert.equal(x.asked.length, n, 'à jour : Creem n’est plus appelé');
   const y = shop(); y.state.subs[SUB] = sub(SUB, end, { status: 'unpaid' }); assert.match((await y.send('GET', y.back(SUB) + '&n=9')).text, /se prépare/);
+});
+test('clé Creem sans droit de lecture : le client attend toujours l’événement, une seule alerte par jour', async () => {
+  const x = shop(); x.state.forbidden = true; for (let i = 0; i < 3; i++) assert.match((await x.send('GET', x.back(SUB) + '&n=6')).text, /se prépare/);
+  assert.equal(x.one("SELECT n FROM csm_rate WHERE k = 'creem-droit'").n, 3); await x.pay(SUB, Date.now() + 30 * DAY); assert.ok(await x.code(SUB), 'événement arrivé : code donné comme avant');
 });
 test('page de retour : rechargée de moins en moins souvent ; client sans nom dans l’événement suivant : nom gardé', async () => {
   const x = shop(), r = async n => (await x.send('GET', x.back(SUB) + '&n=' + n)).headers.get('refresh').split(';')[0]; assert.deepEqual([await r(0), await r(20), await r(500)], ['5', '15', '60']);

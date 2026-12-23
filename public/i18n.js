@@ -768,6 +768,7 @@ const EN = {
   "XXXX-XXXX": "XXXX-XXXX",
   "ex. Ton avis sur le nouveau format des événements ?": "e.g. What do you think of the new event format?",
   "À valider": "To approve",
+  "Mode d’emploi pas à pas ↗": "Step-by-step guide (in French) ↗",
   "Des fichiers du dossier partagé ont disparu : décide quoi en faire dans Réglages › Synchronisation.": "Files from the shared folder have vanished: decide what to do in Settings › Sync.",
   "(créé sur une autre machine). C’est le cas dès ta 2ᵉ machine : l’invitation, elle, n’a servi qu’à créer le compte :": "(created on another computer). That is the case from your 2nd computer on: the invitation was only used to create the account:",
   "Le code enregistré ici n’est plus accepté. S’il a été changé sur une autre de tes machines, saisis le nouveau ci-dessous : il est affiché là-bas, dans Réglages › Synchronisation.": "The code saved here is no longer accepted. If it was changed on another of your computers, enter the new one below: it is shown there, in Settings › Sync.",

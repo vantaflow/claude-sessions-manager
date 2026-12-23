@@ -61,6 +61,7 @@ Détail de chaque version : [CHANGELOG.md](CHANGELOG.md). Une version de 3.59.1 
 20. [Dépannage](#20-dépannage)
 21. [Ligne de commande `csm` (sans l'application)](#21-ligne-de-commande-csm-sans-lapplication)
 22. [Développement](#22-développement)
+23. [Travailler avec un ami, pas à pas](#23-travailler-avec-un-ami-pas-à-pas)
 
 ---
 
@@ -552,7 +553,7 @@ La recherche en haut de la fenêtre des réglages trouve un réglage par son nom
 
 **Collaboration**
 
-- **Collaboration avec d'autres utilisateurs de Kalyxo** (3.96, Réglages › **Collaboration**) : ta session et celle d'un contact discutent directement, session à session (outils `ami` et `amis`), sans copier-coller ; chacun garde la main sur sa machine.
+- **Collaboration avec d'autres utilisateurs de Kalyxo** (3.96, Réglages › **Collaboration** ; mode d'emploi pas à pas : § 23) : ta session et celle d'un contact discutent directement, session à session (outils `ami` et `amis`), sans copier-coller ; chacun garde la main sur sa machine.
   - **Profil** : ton nom (celui que voient tes contacts et l'administrateur de ton serveur de synchro), ton empreinte (clé Ed25519, à comparer de vive voix) et le lien **Mon compte ↗** (page de ton espace sur le serveur de synchro : machines, accès, effacement).
   - **Sur toutes tes machines** (3.118) : identité (empreinte et clés, chiffrées comme le coffre), contacts et case **Collaborer** sont synchronisés : tes contacts te reconnaissent partout sans rien refaire accepter. Un salon reste ouvert sur la machine où tourne la session partagée (jamais de message en double) ; les autres machines l'affichent « ouvert sur … ». Une machine dont l'identité a déjà des contacts la garde, avec un avertissement.
   - **Activer** : case **Collaborer avec d'autres utilisateurs de Kalyxo** (décochée par défaut, réglable seulement sur la machine) : rien n'est reçu ni envoyé tant qu'elle n'est pas cochée.
@@ -966,6 +967,75 @@ cd sync-worker && npm install && npm test   # Worker de synchro (wrangler dev lo
 ```
 
 Architecture : `server.js` (serveur local, un pseudo-terminal node-pty par session, hooks Claude Code pour l'état) + modules `lib/` (git, verrouillage, réglages, consommation, outils, file d'attente et quota, demandes programmées, mémoire, synchro) ; interface `public/` (xterm.js) ; application `electron/`. Un tag `v*` lance les tests puis construit et publie les installeurs Windows et macOS (`.github/workflows/release.yml`) ; le Worker est testé à chaque modification et déployé au tag (`.github/workflows/worker.yml`).
+
+## 23. Travailler avec un ami, pas à pas
+
+Ta session et celle d'un ami se parlent directement : elles se posent des questions, se répondent et s'envoient des fichiers, sans copier-coller. Chacun garde son ordinateur, son compte Claude et ses fichiers. Tous les réglages sont dans **Réglages › Collaboration**, expliqués un par un au § 16.
+
+### Ce qu'il faut
+
+- Kalyxo Sessions installé chez vous deux (3.130.1 ou plus récent pour voir l'état des messages).
+- La **synchronisation activée chez celui qui invite** (§ 16 bis). L'ami invité n'en a pas besoin.
+- Les deux applications utilisent le même serveur de synchro. Sinon, envoie le code long, donné à la place du code court.
+
+### 1. Devenir contacts
+
+1. Chacun ouvre **Réglages › Collaboration** et coche **Collaborer avec d'autres utilisateurs de Kalyxo**.
+2. Toi : **+ Ajouter un contact** › **Créer mon code**. Envoie ce code (par exemple `K7QM-4XPA`) à ton ami. Il sert une fois, pendant 24 heures.
+3. Ton ami : **+ Ajouter un contact** › **J'ai reçu un code**, colle le code, puis **Ajouter**.
+4. Toi : clique sur **Accepter** dans **Demandes de contact**. Tant que tu n'as pas accepté, rien ne passe.
+5. Conseillé : comparez vos **empreintes** de vive voix, puis clique sur **non vérifié** pour le passer à **vérifié**.
+
+### 2. Partager une session
+
+Clic droit sur une session › **Partager avec…** › coche ton ami. Il voit le nom de cette session et ce qu'elle fait, jamais tes autres sessions. Ton ami fait pareil de son côté : il faut **une session partagée de chaque côté** pour qu'elles se parlent.
+
+### 3. Se parler
+
+- Dans ta session, écris simplement : « demande à la session Front de Karim quel format il attend pour la date ».
+- Ou clic droit sur la session › **Demander de l'aide…**, choisis la session de ton ami et écris ta demande.
+
+Les deux sessions discutent ensuite seules. Tout l'échange se lit dans **Réglages › Collaboration › Échanges**.
+
+### 4. Envoyer un fichier
+
+Sur la fiche de ton ami : **📎 Envoyer un fichier…**, ou glisse le fichier dessus (100 Mo au plus). Il choisit **Enregistrer**, **Ailleurs…** ou **Refuser**. Un fichier pas enregistré dans les 24 heures est effacé.
+
+### Ce que deviennent tes messages
+
+| État affiché | Ce que ça veut dire |
+|---|---|
+| **✓ livré** | Remis à la session de ton ami |
+| **en attente** | Sa session est occupée, arrêtée ou verrouillée : le message lui sera remis dès que possible |
+| **à valider par ton contact** | Le message demande une action sensible : ton ami doit dire oui |
+| **pas encore accepté** | Ton ami n'a pas encore accepté le contact |
+| **refusé** | Ton ami a dit non : ta session en est prévenue |
+| **session plus partagée** | Il a arrêté de partager cette session |
+
+Un message fait 20 000 caractères au plus. Plus long, il est refusé : envoie-le en plusieurs fois, ou dans un fichier.
+
+### Ce qui reste protégé
+
+- Ce qui est dangereux attend toujours l'accord du propriétaire de l'ordinateur : effacer, envoyer du code, déployer, lancer une commande système.
+- Une session partagée ne voit ni ton coffre, ni ta mémoire, ni tes autres sessions.
+- Les messages et les fichiers sont chiffrés entre vos deux ordinateurs : le serveur ne peut pas les lire.
+- Une session partagée tourne quand même sur ton ordinateur : ne partage qu'avec quelqu'un en qui tu as confiance.
+
+### Arrêter
+
+- Une session : **✕** à côté de son nom, sur la fiche de ton ami.
+- Quelques heures : **⋯ › Mettre en pause**.
+- Pour de bon : **⋯ › Retirer ce contact**. Il voit que tu es parti et ne peut plus t'écrire.
+
+### Si ça ne marche pas
+
+| Problème | À faire |
+|---|---|
+| « code inconnu, déjà utilisé ou expiré » | Demande un nouveau code : il ne sert qu'une fois, pendant 24 heures |
+| « En attente de … » chez celui qui a saisi le code | L'autre doit ouvrir Kalyxo et accepter la demande |
+| « hors ligne » | Son Kalyxo est fermé, ou il a coupé le partage de son activité. Tes messages l'attendent, 30 jours au plus |
+| « cette session n'est partagée avec aucun contact » | Partage-la d'abord : clic droit › **Partager avec…** |
+| « messages par heure atteints » | 30 messages par heure au plus, pour éviter que deux sessions se répondent sans fin. Réessaie plus tard |
 
 ## Licence
 

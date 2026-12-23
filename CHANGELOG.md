@@ -3,6 +3,8 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Auto-hébergement
+- Paiements Creem : bonne adresse pour relire un abonnement (la clé a besoin du droit de lecture des abonnements).
 
 ## [3.130.2] — 2026-12-23
 ### Corrigé
