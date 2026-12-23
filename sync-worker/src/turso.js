@@ -31,6 +31,8 @@ const toD1 = r => {
   const last = r.last_insert_rowid == null ? 0 : Number(r.last_insert_rowid);
   return { results, success: true, meta: { changes: r.affected_row_count || 0, last_row_id: last, rows_read: r.rows_read || 0, rows_written: r.rows_written || 0 } };
 };
+// instructions d'un fichier SQL ; commentaires « -- » retirés d'abord : un « ; » en fin de commentaire n'en termine pas une
+export const statements = sql => sql.replace(/'(?:[^']|'')*'|--[^\n]*/g, s => (s[0] === '-' ? '' : s)).split(/;\s*(?:\n|$)/).map(s => s.trim()).filter(Boolean);
 const fail = e => Object.assign(new Error(`TURSO_ERROR: ${e?.message || 'erreur'}`), { code: e?.code });
 
 export function tursoDb(env, fetchImpl = fetch) {
@@ -84,7 +86,7 @@ export function tursoDb(env, fetchImpl = fetch) {
       return out.slice(1, n + 1).map(toD1);
     },
     async exec(sql) {
-      const parts = sql.split(/;\s*(?:\n|$)/).map(s => s.trim()).filter(Boolean);
+      const parts = statements(sql);
       const res = await pipeline(parts.map(p => ({ type: 'execute', stmt: { sql: p } })));
       const bad = res.find(x => x.type !== 'ok');
       if (bad) throw fail(bad.error);
