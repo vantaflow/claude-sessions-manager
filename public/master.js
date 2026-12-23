@@ -23,7 +23,7 @@
     if (shown) return; shown = true;
     const ov = document.createElement('form');
     ov.id = 'masterLock';
-    ov.innerHTML = `<div class="lockbox"><div class="lockic">🔒</div><h3>Kalyxo Sessions</h3><p class="hint">${tr('CSM est verrouillé. Les sessions continuent de tourner.')}</p>
+    ov.innerHTML = `<div class="lockbox"><div class="lockic">🔒</div><h3>Kalyxo Sessions</h3><p class="hint">${tr('Kalyxo est verrouillé. Les sessions continuent de tourner.')}</p>
       <input type="password" autocomplete="current-password" placeholder="${tr('Mot de passe maître')}"><p class="lockhint hint"></p><p class="lockerr err"></p><button class="primary">${tr('Déverrouiller')}</button></div>`;
     document.body.appendChild(ov);
     const inp = ov.querySelector('input'), btn = ov.querySelector('button');

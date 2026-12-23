@@ -22,7 +22,7 @@
   ];
   const STOP = { tours: 'tours prévus faits', budget: 'budget atteint', 'sans apport': 'sans apport', utilisateur: 'arrêté par toi',
     'aucun agent': 'plus aucun agent', preparation: 'préparation impossible', erreur: 'erreur' };
-  const PAUSE = { utilisateur: 'par toi', quota: 'quota Claude atteint', redemarrage: 'après un redémarrage', arret: 'arrêt de CSM' };
+  const PAUSE = { utilisateur: 'par toi', quota: 'quota Claude atteint', redemarrage: 'après un redémarrage', arret: 'arrêt de Kalyxo' };
   const REASON = { absent: 'CLI absente', auth: 'non connectée', timeout: 'délai dépassé', exit: 'erreur de la CLI' };
 
   // petit constructeur d'éléments : le texte passe toujours par textContent
@@ -105,7 +105,7 @@
       const [cls, msg] = checkMessage(v);
       box.append(el('div', { class: 'ptConnect' }, [
         el('h4', { text: t('Se connecter à Mistral') }),
-        el('p', { class: 'hint', text: t('Ouvre un terminal, colle cette commande et suis les étapes (clé d\'API Mistral), puis clique « Vérifier ». CSM vérifie par un vrai appel gratuit (--max-price 0).') }),
+        el('p', { class: 'hint', text: t('Ouvre un terminal, colle cette commande et suis les étapes (clé d\'API Mistral), puis clique « Vérifier ». Kalyxo vérifie par un vrai appel gratuit (--max-price 0).') }),
         el('div', { class: 'ptCmd' }, [el('code', { id: 'ptSetupCmd', text: cmd }), el('button', { type: 'button', text: t('Copier'), onclick: () => { void clip.copy(cmd); toast(t('Commande copiée')); } })]),
         el('div', { class: 'row' }, [el('button', { type: 'button', id: 'ptCheck', text: t('Vérifier'), onclick: e => check(e.currentTarget) }), el('small', { id: 'ptCheckMsg', class: cls, text: msg })]),
       ]));
@@ -478,7 +478,7 @@
     $('#ptSendList').replaceChildren(...(list.length ? list.map(s => el('li', {}, [el('label', { class: 'check' }, [
       el('input', { type: 'radio', name: 'ptTo', value: s.id }), ' ', el('span', { class: `dot ${s.status}` }), ' ', el('span', { text: s.name }), ' ', el('small', { class: 'hint', text: s.cwd }),
     ])])) : [el('li', { class: 'empty', text: t('Aucune session.') })]));
-    $('#ptSendText').value = `${t('Synthèse d\'un débat du party mode de CSM, sur')} « ${cur.d.topic} ». ${t('Relis-la avec moi avant d\'agir : rien n\'est décidé.')}\n\n${e.text}`;
+    $('#ptSendText').value = `${t('Synthèse d\'un débat du party mode de Kalyxo, sur')} « ${cur.d.topic} ». ${t('Relis-la avec moi avant d\'agir : rien n\'est décidé.')}\n\n${e.text}`;
     $('#ptSendGo').disabled = true;
     sendDlg.returnValue = '';
     sendDlg.showModal();

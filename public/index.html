@@ -312,7 +312,7 @@
 </dialog>
 <dialog id="dlgExtPub" class="wide extDlg" aria-labelledby="extPubTitle">
   <h3 id="extPubTitle"></h3>
-  <p class="hint">CSM prépare un fichier signé, que tu déposes toi-même sur ton serveur. Tes collègues reçoivent ensuite les nouvelles versions tout seuls. La clé de signature reste dans ton coffre.</p>
+  <p class="hint">Kalyxo prépare un fichier signé, que tu déposes toi-même sur ton serveur. Tes collègues reçoivent ensuite les nouvelles versions tout seuls. La clé de signature reste dans ton coffre.</p>
   <label id="extPubUrlRow">Adresse du dossier où tu le déposeras<input type="url" id="extPubUrl" placeholder="https://exemple.org/dossier/" spellcheck="false" autocomplete="off"></label>
   <label class="check"><input type="checkbox" id="extPubEnc"> Chiffrer : illisible sans la clé donnée à tes collègues</label>
   <label class="check" id="extPubNewRow"><input type="checkbox" id="extPubNew"> Nouvelle clé (départ d’un collègue) : à redonner aux autres ; ce qu’il a déjà reçu lui reste lisible</label>
@@ -441,7 +441,7 @@
     <button id="skillNew" title="Créer un skill ou un agent">＋ Créer</button>
     <button id="skillClose" class="icon" title="Fermer">✕</button>
   </div>
-  <p class="hint skIntro">Tous les skills que Claude Code peut lancer dans CSM : les tiens, ceux des plugins activés et ceux du dossier de la session active. <b>Lancer</b> écrit <code>/nom</code> dans la session active (pour un agent : « Utilise l'agent… ») : ajoute ta demande puis Entrée. <b>＋ Créer</b> ajoute un skill ou un agent. <b>⌨</b> le range sur <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.</p>
+  <p class="hint skIntro">Tous les skills que Claude Code peut lancer dans Kalyxo : les tiens, ceux des plugins activés et ceux du dossier de la session active. <b>Lancer</b> écrit <code>/nom</code> dans la session active (pour un agent : « Utilise l'agent… ») : ajoute ta demande puis Entrée. <b>＋ Créer</b> ajoute un skill ou un agent. <b>⌨</b> le range sur <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>1</kbd>…<kbd>9</kbd>.</p>
   <div id="skillForm" class="skForm" hidden>
     <div class="skRow">
       <label>Type <select id="skKind"><option value="skill">Skill (/nom)</option><option value="agent">Agent (sous-agent)</option></select></label>
@@ -533,8 +533,8 @@
         </div>
         <div class="setCard" id="winPerf" hidden>
           <h3>Windows : plus fluide</h3>
-          <p class="hint">L’antivirus Defender examine chaque programme que lancent CSM et Claude Code, et chaque fichier qu’ils lisent ou écrivent : c’est ce qui ralentit le plus sous Windows. Exclure leurs dossiers et programmes de l’examen en temps réel rend l’app nettement plus fluide. Windows demande ton autorisation (administrateur).</p>
-          <div class="row setRowBtn"><button type="button" id="winDefBtn">Exclure CSM et Claude Code de l’examen de l’antivirus…</button></div>
+          <p class="hint">L’antivirus Defender examine chaque programme que lancent Kalyxo et Claude Code, et chaque fichier qu’ils lisent ou écrivent : c’est ce qui ralentit le plus sous Windows. Exclure leurs dossiers et programmes de l’examen en temps réel rend l’app nettement plus fluide. Windows demande ton autorisation (administrateur).</p>
+          <div class="row setRowBtn"><button type="button" id="winDefBtn">Exclure Kalyxo et Claude Code de l’examen de l’antivirus…</button></div>
           <p class="hint" id="winDefState"></p>
         </div>
       </section>
@@ -568,7 +568,7 @@
           <label>Compactage automatique <select data-set="autoCompactWindow"><option value="model">Fenêtre complète du modèle (recommandé)</option><option value="400000">Vers 400 000 tokens</option><option value="200000">Vers 200 000 tokens</option><option value="claude">Réglage de Claude Code</option></select></label>
           <p class="hint">Si Claude compacte la conversation en boucle, c'est souvent une fenêtre trop petite imposée par CLAUDE_CODE_AUTO_COMPACT_WINDOW : « Fenêtre complète » la remplace pour les sessions de l'app.</p>
           <label class="check"><input type="checkbox" data-set="chromeAll"> <span>Claude in Chrome dans toutes les sessions</span></label>
-          <label class="check"><input type="checkbox" data-set="csmTools"> <span>Skills et agents de CSM dans toutes les sessions (<code>/csm:relire</code>, <code>/csm:commit</code>, <code>/csm:pr</code>, <code>/csm:tests</code>…)</span></label>
+          <label class="check"><input type="checkbox" data-set="csmTools"> <span>Skills et agents de Kalyxo dans toutes les sessions (<code>/csm:relire</code>, <code>/csm:commit</code>, <code>/csm:pr</code>, <code>/csm:tests</code>…)</span></label>
           <p class="hint">Lance chaque session avec <code>--chrome</code> : Claude peut piloter Chrome (extension Claude in Chrome requise). Vaut aussi pour les sessions déjà créées, à leur prochain lancement ou reprise. <code>--no-chrome</code> dans les arguments d'une session l'exclut.</p>
           <label class="check"><input type="checkbox" data-set="remoteAll"> <span>Rendre toutes les sessions joignables (Remote Control)</span></label>
           <p class="hint">Remote Control de Claude Code : chaque session apparaît dans l'app Claude (onglet Code) et sur claude.ai/code, et reçoit les messages des sessions de tes autres machines. Connexion sortante via Anthropic, aucun port ouvert ; le code reste sur ce PC. Nécessite un abonnement Pro, Max, Team ou Enterprise connecté avec /login (sans compte claude.ai, rien n'est ajouté). Une session peut s'en retirer (clic droit). La veille reste possible : endormie, la session reçoit le message à son réveil.</p>
@@ -581,7 +581,7 @@
             <label data-sub="1" class="check"><input type="checkbox" data-set="peerMachines"> <span>Aussi avec les sessions de mes autres machines</span></label>
             <label data-sub="1" class="check"><input type="checkbox" data-set="peerUserInput"> <span>Recevoir mes demandes tapées sur mes autres machines (<code>&gt;&gt;MACHINE texte</code> dans la palette) : la session les traite comme si je les tapais ici</span></label>
             <p class="hint">Avec la synchronisation, une session peut écrire à une session d'une autre machine, ou la réveiller, pour lui demander ce que seule cette machine peut faire (une clé, un accès, son réseau). Les messages passent par le relais chiffré du pilotage à distance, limité à ces messages : la machine n'est pas pilotable pour autant. Réglable seulement sur la machine elle-même.</p>
-            <label class="check"><input type="checkbox" data-set="csmContext"> <span><b>Dire à chaque session qu'elle tourne dans CSM</b>, avec ses règles : autres sessions en parallèle, ne jamais arrêter CSM, veille et reprise, mémoire, coffre, commits sans signature, analyse Sonar… Donné à Claude au démarrage, à la reprise et après un compactage.</span></label>
+            <label class="check"><input type="checkbox" data-set="csmContext"> <span><b>Dire à chaque session qu'elle tourne dans Kalyxo</b>, avec ses règles : autres sessions en parallèle, ne jamais arrêter Kalyxo, veille et reprise, mémoire, coffre, commits sans signature, analyse Sonar… Donné à Claude au démarrage, à la reprise et après un compactage.</span></label>
             <label class="check"><input type="checkbox" data-set="rtk"> <span>RTK : moins de tokens sur les commandes de Claude</span></label>
             <p class="hint">RTK (Rust Token Killer, rtk-ai/rtk, Apache-2.0) filtre la sortie des commandes que lance Claude (git, tests, ls, grep…) avant qu'elle n'arrive dans le contexte : jusqu'à 90 % de tokens en moins. Installé et mis à jour par l'app, actif dans toutes les sessions, anciennes comprises (à leur relance).</p>
             <p class="hint" id="rtkState"></p>
@@ -624,7 +624,7 @@
         <p class="setLead">Faire débattre des agents Claude et Mistral Vibe sur une question, en lecture seule ; c’est toi qui tranches.</p>
         <div class="setCard">
           <h3>Party mode</h3>
-          <label class="check"><input type="checkbox" id="partyOn"> <span><b>Activer le party mode</b><small class="setHint">Vérifie les IA disponibles ; Mistral Vibe absent, CSM propose de l’installer (rien sans ton accord). Désactiver n’enlève pas Vibe.</small></span></label>
+          <label class="check"><input type="checkbox" id="partyOn"> <span><b>Activer le party mode</b><small class="setHint">Vérifie les IA disponibles ; Mistral Vibe absent, Kalyxo propose de l’installer (rien sans ton accord). Désactiver n’enlève pas Vibe.</small></span></label>
           <p class="hint" id="partyState"></p>
           <div class="row setRowBtn"><button type="button" id="partyOpenBtn">Ouvrir le party mode…</button></div>
         </div>
@@ -663,14 +663,14 @@
         <div class="setCard" id="masterCard"></div>
         <div class="setCard">
           <h3>Ordinateur perdu ou volé</h3>
-          <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de CSM et conversations de ses sessions), les autres ne sont pas touchées. Nécessite la synchronisation.</p>
+          <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de Kalyxo et conversations de ses sessions), les autres ne sont pas touchées. Nécessite la synchronisation.</p>
           <ul id="wipeMachines" class="results"></ul>
           <p class="hint" id="accountHint" hidden><span>Plus aucune machine sous la main ? Depuis n'importe quel navigateur, avec ton code de synchro : coupe l'accès d'une machine ou bloque tout ton espace.</span> <a id="accountLink" target="_blank" rel="noopener">Ouvrir la page Mon compte</a></p>
         </div>
         <details class="setAdv danger">
           <summary>Tout effacer sur cette machine</summary>
           <div class="setCard">
-            <p class="hint">Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que CSM a rangés dans le trousseau ou les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de <code>~/.claude</code> ne sont pas touchés. Irréversible.</p>
+            <p class="hint">Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que Kalyxo a rangés dans le trousseau ou les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de <code>~/.claude</code> ne sont pas touchés. Irréversible.</p>
             <label class="check"><input type="checkbox" id="wipeOnline"> <span>Effacer aussi mes données en ligne (toutes mes machines perdent alors la synchronisation de ces données)</span></label>
             <div class="row"><input id="wipeConfirm" aria-label="Confirmation : tape EFFACER" placeholder="Tape EFFACER" autocomplete="off"> <button id="wipeGo" class="danger" disabled>Tout effacer sur cette machine</button></div>
           </div>
@@ -704,7 +704,7 @@
           <a id="coAccount" class="coAccount" target="_blank" rel="noopener" hidden>Mon compte ↗</a>
           <a id="coAdmin" class="coAccount" href="#" hidden title="Ouvre le back-office avec le code à 6 chiffres déjà saisi (secret TOTP rangé dans le Coffre) ; le mot de passe reste à taper">Back-office ↗</a>
         </div>
-        <label class="check"><input type="checkbox" data-set="friendMessages"> <span>Collaborer avec d'autres utilisateurs de CSM</span></label>
+        <label class="check"><input type="checkbox" data-set="friendMessages"> <span>Collaborer avec d'autres utilisateurs de Kalyxo</span></label>
         <p class="hint" id="coOffHint">Coché, tu peux ajouter des contacts et partager des sessions avec eux. Personne ne peut t'écrire sans que vous vous soyez acceptés tous les deux.</p>
         <p class="hint coSync" id="coSync" hidden></p>
         <div id="coReview"></div>
@@ -733,7 +733,7 @@
             <li><b>Ajoutez-vous</b> : l'un donne son code, l'autre le saisit, puis le premier accepte la demande. Personne ne peut écrire à quelqu'un qu'il n'a pas accepté.</li>
             <li><b>Partagez une session</b> avec un contact : clic droit sur la session › <i>Partager avec…</i>. Il ne voit que les sessions que tu lui partages, et tes contacts ne se voient pas entre eux.</li>
             <li><b>Demandez de l'aide</b> : clic droit › <i>Demander de l'aide…</i>, ou dans la session : « demande à la session Front de Karim son avis sur… ». Les sessions discutent seules.</li>
-            <li><b>Tu restes maître de ta machine</b> : ce qui est dangereux (effacer, pousser, déployer, secrets, tes autres projets) attend ton accord ; le coffre, la mémoire de CSM et tes autres sessions restent inaccessibles à une session partagée.</li>
+            <li><b>Tu restes maître de ta machine</b> : ce qui est dangereux (effacer, pousser, déployer, secrets, tes autres projets) attend ton accord ; le coffre, la mémoire de Kalyxo et tes autres sessions restent inaccessibles à une session partagée.</li>
           </ol>
         </details>
       </section>
@@ -854,7 +854,7 @@
           <p class="hint">En plus du serveur de synchro, une copie de tes données est gardée dans le dossier « CSM Sync » de ton Google Drive. Elle est chiffrée par tes machines : Google ne peut pas la lire.</p>
           <div id="driveOff">
             <button type="button" id="driveStart" class="primary">Copier aussi dans mon Google Drive</button>
-            <p class="hint">Ton navigateur s'ouvre sur ton compte : clique sur « Copier aussi dans mon Google Drive », puis donne ton accord à Google. S'il affiche « Application non vérifiée » : Paramètres avancés › Continuer. CSM n'a accès qu'aux fichiers qu'il crée.</p>
+            <p class="hint">Ton navigateur s'ouvre sur ton compte : clique sur « Copier aussi dans mon Google Drive », puis donne ton accord à Google. S'il affiche « Application non vérifiée » : Paramètres avancés › Continuer. Kalyxo n'a accès qu'aux fichiers qu'il crée.</p>
           </div>
           <div id="driveOn" hidden>
             <label class="check" id="driveTrashRow" hidden><input type="checkbox" id="driveTrash"> <span>Mettre aussi le dossier « CSM Sync » à la corbeille de Google Drive</span></label>
@@ -908,10 +908,10 @@
           </div>
           <fieldset class="syncWhat" id="remoteBox">
             <legend>Pilotage à distance</legend>
-            <label class="check"><input type="checkbox" data-set="remoteControl"> <span>Autoriser le contrôle à distance de cette machine : depuis CSM sur tes autres machines (bouton en haut de la barre latérale), elles affichent et pilotent tout CSM d'ici, en direct. Chiffré de bout en bout, aucun port ouvert. Seulement modifiable ici.</span></label>
+            <label class="check"><input type="checkbox" data-set="remoteControl"> <span>Autoriser le contrôle à distance de cette machine : depuis Kalyxo sur tes autres machines (bouton en haut de la barre latérale), elles affichent et pilotent tout Kalyxo d'ici, en direct. Chiffré de bout en bout, aucun port ouvert. Seulement modifiable ici.</span></label>
             <p class="hint" id="remoteState"></p>
             <div id="remoteWeb">
-              <p class="hint">Depuis un navigateur sans CSM : choisis un mot de passe (12 caractères au moins), puis garde le lien dans tes favoris.</p>
+              <p class="hint">Depuis un navigateur sans Kalyxo : choisis un mot de passe (12 caractères au moins), puis garde le lien dans tes favoris.</p>
               <div class="row"><input id="remotePw" aria-label="Mot de passe d’accès web" type="password" autocomplete="new-password" placeholder="Mot de passe d'accès web" spellcheck="false"><button type="button" id="remotePwSet">Enregistrer</button><button type="button" id="remotePwOff" class="danger">Couper l'accès web</button></div>
               <div class="row" id="remoteLinkRow" hidden><input id="remoteLink" aria-label="Lien d’accès web" readonly><button type="button" id="remoteLinkCopy">Copier le lien</button></div>
             </div>
@@ -1073,8 +1073,8 @@
     <p><b>Ce qui sera installé :</b> <span>la ligne de commande Mistral Vibe (mistral-vibe), avec uv s’il manque, dans ton dossier d’utilisateur, sans droits administrateur. L’installeur officiel de uv ajoute aussi son dossier à ton PATH (fichiers de démarrage de ton shell).</span></p>
     <p><b>Les limites :</b></p>
     <ul class="ptLimits">
-      <li>L’usage de Vibe dépend du plan de ton compte Mistral : CSM ne promet pas la gratuité, il l’impose seulement de son côté (coût 0 $ avec --max-price 0).</li>
-      <li>Plafonds posés par CSM sur chaque débat : temps par appel et par débat, nombre d’appels et de tours.</li>
+      <li>L’usage de Vibe dépend du plan de ton compte Mistral : Kalyxo ne promet pas la gratuité, il l’impose seulement de son côté (coût 0 $ avec --max-price 0).</li>
+      <li>Plafonds posés par Kalyxo sur chaque débat : temps par appel et par débat, nombre d’appels et de tours.</li>
       <li>Lecture seule : les agents ne modifient aucun fichier et n’ont pas de terminal.</li>
       <li>Les fichiers que Vibe lit partent chez Mistral.</li>
     </ul>

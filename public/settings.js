@@ -442,7 +442,7 @@
     if (memAsked || dlg.open) return;
     memAsked = true;
     const body = t('Mémoire commune activée dans Mon compte : pour l’activer aussi ici, coche la case dans Réglages › Mémoire.');
-    if (window.csmNative?.notify) window.csmNative.notify('CSM', body, ''); else toast(body);
+    if (window.csmNative?.notify) window.csmNative.notify('Kalyxo', body, ''); else toast(body);
   }
   window.addEventListener('csm:ready', () => api('GET', '/api/sync').then(st => { F.syncMachine = st.machine; render(); }).catch(() => { }));
 
@@ -875,7 +875,7 @@
     btn.disabled = true; st.textContent = t('Autorise la demande de Windows (fenêtre administrateur)…');
     try {
       const r = await api('POST', '/api/win/defender');
-      if (r.ok) { toast(t('Exclusions ajoutées : CSM et Claude Code ne sont plus ralentis par l’antivirus')); load().catch(() => { }); }
+      if (r.ok) { toast(t('Exclusions ajoutées : Kalyxo et Claude Code ne sont plus ralentis par l’antivirus')); load().catch(() => { }); }
       else st.textContent = `${t('Non fait')} : ${t(r.error || '')}`;
     } catch (e) { st.textContent = e.message; }
     finally { btn.disabled = false; }

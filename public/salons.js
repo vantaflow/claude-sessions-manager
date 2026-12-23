@@ -146,7 +146,7 @@
     const waiting = d.list.filter(isWaiting).map(s => `<li class="coCard wait" data-id="${esc(s.id)}"><div class="coTop"><b>${t('Code en attente')}</b>
         ${s.short ? `<span class="coCode">${esc(s.short)}</span><button type="button" data-copy="${esc(s.short)}">${t('Copier')}</button>` : `<button type="button" data-copy="${esc(s.code)}">${t('Copier le code long')}</button>`}
         <span class="grow"></span><button type="button" data-a="del" class="danger">${t('Annuler')}</button></div><small class="hint">${t('Ton contact le saisit dans « J\'ai reçu un code ».')}</small></li>`);
-    $('#coList').innerHTML = cards.length || waiting.length ? [...cards, ...waiting].join('') : `<li class="empty"><small>${d.on ? t('Aucun contact pour l\'instant : « + Ajouter un contact ».') : t('Coche « Collaborer avec d\'autres utilisateurs de CSM » pour commencer.')}</small></li>`;
+    $('#coList').innerHTML = cards.length || waiting.length ? [...cards, ...waiting].join('') : `<li class="empty"><small>${d.on ? t('Aucun contact pour l\'instant : « + Ajouter un contact ».') : t('Coche « Collaborer avec d\'autres utilisateurs de Kalyxo » pour commencer.')}</small></li>`;
     $('#coList').querySelectorAll('[data-copy]').forEach(b => { b.onclick = () => { void navigator.clipboard.writeText(b.dataset.copy); toast(t('Code copié')); }; });
     $('#coList').querySelectorAll('.coCard').forEach(li => {
       const id = li.dataset.id, s = d.list.find(x => x.id === id);

@@ -1776,7 +1776,7 @@ test('party mode : envoyer la synthèse à une session demande un clic', async (
   try {
     await win.click('#ptSendTo');
     await win.waitForSelector('#dlgPartySend[open]');
-    assert.match(await win.inputValue('#ptSendText'), /Synthèse d'un débat du party mode de CSM, sur « Choisir une file de messages »/);
+    assert.match(await win.inputValue('#ptSendText'), /Synthèse d'un débat du party mode de Kalyxo, sur « Choisir une file de messages »/);
     assert.equal(await win.isDisabled('#ptSendGo'), true, 'aucune session choisie d’avance');
     await win.check(`#ptSendList input[value="${sid}"]`);
     await new Promise(r => setTimeout(r, 500));

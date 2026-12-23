@@ -585,7 +585,7 @@ ${c.h.slice(0, 10)}">
       const words = promptQ.toLowerCase().split(/\s+/).filter(Boolean);
       const shown = list.map((p, i) => ({ ...p, i })).filter(p => words.every(w => p.text.toLowerCase().includes(w))).reverse();
       $('#promptList').innerHTML = shown.length ? shown.map(p => `<li data-i="${p.i}"><div class="pmeta"><span>#${p.i + 1} · ${esc(fmt(p.t))}</span>
-          <span class="acts">${cpOf(p) ? `<button data-a="back" title="${t('Remettre les fichiers comme juste avant cette demande (copie faite par CSM ; le retour se défait de la même façon)')}">↶ ${t('Revenir avant')}</button>` : ''}<button data-a="copy" title="${t('Copier')}">${t('Copier')}</button><button data-a="use" title="${t('Insérer dans la saisie')}">${t('Réutiliser')}</button></span></div>
+          <span class="acts">${cpOf(p) ? `<button data-a="back" title="${t('Remettre les fichiers comme juste avant cette demande (copie faite par Kalyxo ; le retour se défait de la même façon)')}">↶ ${t('Revenir avant')}</button>` : ''}<button data-a="copy" title="${t('Copier')}">${t('Copier')}</button><button data-a="use" title="${t('Insérer dans la saisie')}">${t('Réutiliser')}</button></span></div>
           <div class="ptext">${esc(p.text)}</div></li>`).join('')
         : `<li class="hint">${list.length ? t('Aucun prompt ne correspond.') : t('Aucun prompt dans cette session pour l’instant.')}</li>`;
       $('#promptList').querySelectorAll('li[data-i]').forEach(li => {
