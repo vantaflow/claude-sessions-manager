@@ -63,7 +63,7 @@ test('page anglaise : à jour, mêmes prix et liens de paiement que la français
   assert.equal(en, build(idx, read('scripts/site-en.html')), 'npm run site');
   const plans = h => [...h.matchAll(/class="amount"><b>[€ ]*(\d+)[ €]*<\/b>.*?<p>(\d+) (?:ordinateurs|computers).*?(?:€(\d+) for new|(\d+) € pour les nouveaux).*?product\/(prod_\w+)"/g)].map(m => [m[1], m[2], m[3] || m[4], m[5]].join(' '));
   assert.equal(plans(en).length, 3); assert.deepEqual(plans(en), plans(idx));
-  const text = en.slice(en.indexOf('<header>'), en.indexOf('</footer>')).replace(/<a [^>]*lang="fr"[^>]*>Français<\/a>/, '');
+  const text = en.slice(en.indexOf('<header>'), en.indexOf('</footer>')).replace(/<a [^>]*lang="fr"[^>]*>Français<\/a>/g, '');
   assert.doesNotMatch(text, /[àâéèêëîïôùûç]|\b(vos|votre|pour|avec|une)\b/i); assert.match(text, /not affiliated with Anthropic/);
   for (const [, src] of en.matchAll(/<img[^>]+src="([^"]+)"/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', src)), src);
   for (const [, id] of text.matchAll(/href="#([\w-]+)"/g)) assert.ok(en.includes(`id="${id}"`), id);
