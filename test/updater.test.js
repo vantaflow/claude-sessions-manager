@@ -31,7 +31,7 @@ test('mises à jour : le module démarre sans la section build de package.json e
     const up = require('../electron/updater')({ enabled: async () => true, onState: () => { }, log: m => logs.push(m) });
     await up.check();
     assert.equal(up.state.status, 'uptodate', logs.join('\n'));
-    assert.match(asked[0], /api\.github\.com\/repos\/vantaflow\/claude-sessions-manager\/releases\/latest/);
+    assert.match(asked[0], /api\.github\.com\/repos\/vantaflow\/kalyxo-sessions\/releases\/latest/);
   } finally {
     Module._load = realLoad;
     Object.defineProperty(process, 'platform', plat);

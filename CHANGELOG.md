@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Modifié
+- Le dépôt GitHub s'appelle `kalyxo-sessions`. L'ancienne adresse continue de fonctionner : mises à jour et liens sont redirigés.
+
 ## [3.129.4] — 2026-12-23
 ### Modifié
 - L'application s'appelle maintenant **Kalyxo Sessions** : fenêtre, icône, notifications, installeur. Sessions, réglages et mises à jour sont gardés.

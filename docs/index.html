@@ -225,7 +225,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
       <a class="opt" href="#reglages">Réglages</a>
       <a href="#offres">Tarifs</a>
       <a href="guide.html">Guide</a>
-      <a class="opt" href="https://github.com/vantaflow/claude-sessions-manager">GitHub</a>
+      <a class="opt" href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a>
       <button class="themeBtn" id="themeBtn" type="button" aria-label="Changer de thème" title="Thème clair ou sombre"><svg class="i"><use href="#i-sun"/></svg></button>
       <a class="navDl" href="#telecharger">Télécharger</a>
     </nav>
@@ -238,9 +238,9 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
     <h1>Toutes vos sessions Claude Code,<br><span>une seule fenêtre.</span></h1>
     <p class="lead">Kalyxo Sessions réunit vos sessions Claude Code dans une application indépendante : vous voyez d'un coup d'œil celles qui travaillent, celles qui vous attendent, et vous répondez sans changer de fenêtre. Elles reviennent seules après un redémarrage, et vous suivent d'une machine à l'autre.</p>
     <div class="cta" id="cta">
-      <a class="btn primary" id="dl-main" href="https://github.com/vantaflow/claude-sessions-manager/releases/latest"><svg class="i"><use href="#i-download"/></svg>Télécharger <small id="dl-main-os"></small></a>
+      <a class="btn primary" id="dl-main" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><svg class="i"><use href="#i-download"/></svg>Télécharger <small id="dl-main-os"></small></a>
       <a class="btn" href="guide.html">Lire le guide</a>
-      <a class="btn" href="https://github.com/vantaflow/claude-sessions-manager">Code source</a>
+      <a class="btn" href="https://github.com/vantaflow/kalyxo-sessions">Code source</a>
     </div>
     <div class="meta"><span id="ver">Windows 10/11 · macOS (Apple Silicon et Intel)</span> · libre, licence MIT</div>
     <div class="states" aria-label="Les états d'une session">
@@ -270,7 +270,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
       <article class="rel"><h3>3.127.7 <time datetime="2026-12-22">22 décembre 2026</time></h3><ul><li>Réglages › Synchronisation : « Copie dans ton Google Drive ».</li></ul></article>
       <article class="rel"><h3>3.127.6 <time datetime="2026-12-22">22 décembre 2026</time></h3><ul><li>Claude pose une question au lancement (réglages illisibles, dossier à approuver…) : la session passe à « attend une réponse », avec la notification habituelle, au lieu de rester « démarrage ».</li><li>macOS : la mémoire libre indiquée dans l'environnement de la machine compte la mémoire récupérable, comme le système (elle affichait quelques centaines de Mo sur une machine qui en avait 6 Go).</li><li>Administration de la synchro : quand un effacement d'espaces inactifs se fait en plusieurs fois, la page le dit.</li></ul></article>
       <!-- quoi de neuf : fin --></div>
-    <p class="more"><a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/CHANGELOG.md">Toutes les versions</a> · <a href="https://sync.kalyxo.cc/roadmap">Ce qui arrive ensuite</a></p>
+    <p class="more"><a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/CHANGELOG.md">Toutes les versions</a> · <a href="https://sync.kalyxo.cc/roadmap">Ce qui arrive ensuite</a></p>
   </section>
 
   <section id="tout">
@@ -384,7 +384,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
           <li>Synchronisée avec vos autres machines si vous le souhaitez</li>
           <li>Peut déclarer des experts que la méthode Chantier appelle au bon moment (bloc engineering)</li>
         </ul>
-        <p class="kbds"><a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/docs/extensions.md">Le format des extensions</a> · <a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/extensions/revue-de-code.csm.json">un exemple : Revue de code</a></p>
+        <p class="kbds"><a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/docs/extensions.md">Le format des extensions</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/extensions/revue-de-code.csm.json">un exemple : Revue de code</a></p>
       </div>
       <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>Revue de code</span></div><img class="dark" src="img/extension.png" width="1440" height="900" loading="lazy" alt="Session de type Revue de code : résumé, tableau des problèmes, liste à vérifier et boutons d'action"><img class="light" src="img/extension-light.png" width="1440" height="900" loading="lazy" alt="Session de type Revue de code : résumé, tableau des problèmes, liste à vérifier et boutons d'action"></div>
     </div>
@@ -564,9 +564,9 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
     <h2>Installez en une minute</h2>
     <p class="sub">Seul prérequis : <a href="https://docs.claude.com/claude-code">Claude Code</a> installé (la commande <code>claude</code>). Node.js n'est pas nécessaire.</p>
     <div class="dlGrid">
-      <a class="dl" data-asset="Setup" href="https://github.com/vantaflow/claude-sessions-manager/releases/latest"><b>Windows 10 / 11</b><span>Installation en un clic, sans droits administrateur.</span><code data-name>Kalyxo-Sessions-Setup.exe</code></a>
-      <a class="dl" data-asset="arm64.dmg" href="https://github.com/vantaflow/claude-sessions-manager/releases/latest"><b>Mac Apple Silicon</b><span>M1 à M4 : ouvrir, glisser dans Applications.</span><code data-name>Kalyxo-Sessions-arm64.dmg</code></a>
-      <a class="dl" data-asset="x64.dmg" href="https://github.com/vantaflow/claude-sessions-manager/releases/latest"><b>Mac Intel</b><span>Ouvrir, glisser dans Applications.</span><code data-name>Kalyxo-Sessions-x64.dmg</code></a>
+      <a class="dl" data-asset="Setup" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Windows 10 / 11</b><span>Installation en un clic, sans droits administrateur.</span><code data-name>Kalyxo-Sessions-Setup.exe</code></a>
+      <a class="dl" data-asset="arm64.dmg" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Mac Apple Silicon</b><span>M1 à M4 : ouvrir, glisser dans Applications.</span><code data-name>Kalyxo-Sessions-arm64.dmg</code></a>
+      <a class="dl" data-asset="x64.dmg" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Mac Intel</b><span>Ouvrir, glisser dans Applications.</span><code data-name>Kalyxo-Sessions-x64.dmg</code></a>
     </div>
     <div class="note">
       <b>Premier lancement.</b> L'application n'est pas encore signée par un certificat éditeur :<br>
@@ -577,8 +577,8 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
     </div>
     <details class="more">
       <summary>Ou en ligne de commande</summary>
-<pre class="cli">git clone https://github.com/vantaflow/claude-sessions-manager.git
-cd claude-sessions-manager
+<pre class="cli">git clone https://github.com/vantaflow/kalyxo-sessions.git
+cd kalyxo-sessions
 npm ci && npm install -g .
 csm install        # démarrage automatique + raccourci
 csm                # ouvre la fenêtre</pre>
@@ -616,8 +616,8 @@ csm                # ouvre la fenêtre</pre>
 <footer>
   <div class="wrap">
     <span>Kalyxo Sessions est un logiciel indépendant, compatible avec Claude Code, sans lien avec Anthropic. Claude et Claude Code sont des marques d’Anthropic.</span>
-    <span>© 2026 Kalyxo · <a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/LICENSE">Licence MIT</a> · polices IBM Plex Sans et JetBrains Mono (OFL)</span>
-    <span><a href="tarifs.html">Tarifs</a> · <a href="conditions.html">Conditions de vente</a> · <a href="mailto:hello@kalyxo.cc">Contact</a> · <a href="guide.html">Guide</a> · <a href="https://github.com/vantaflow/claude-sessions-manager">GitHub</a> · <a href="https://github.com/vantaflow/claude-sessions-manager/releases">Versions</a> · <a href="https://github.com/vantaflow/claude-sessions-manager/issues">Signaler un problème</a> · <a href="privacy.html">Confidentialité</a></span>
+    <span>© 2026 Kalyxo · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">Licence MIT</a> · polices IBM Plex Sans et JetBrains Mono (OFL)</span>
+    <span><a href="tarifs.html">Tarifs</a> · <a href="conditions.html">Conditions de vente</a> · <a href="mailto:hello@kalyxo.cc">Contact</a> · <a href="guide.html">Guide</a> · <a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/releases">Versions</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Signaler un problème</a> · <a href="privacy.html">Confidentialité</a></span>
   </div>
 </footer>
 
@@ -639,7 +639,7 @@ csm                # ouvre la fenêtre</pre>
   if (mac && !navigator.userAgentData) arm = true; // Safari ne l'indique pas : la plupart des Mac récents sont Apple Silicon
   document.getElementById('dl-main-os').textContent = win ? 'pour Windows' : mac ? 'pour macOS' : '';
   try {
-    const r = await fetch('https://api.github.com/repos/vantaflow/claude-sessions-manager/releases/latest');
+    const r = await fetch('https://api.github.com/repos/vantaflow/kalyxo-sessions/releases/latest');
     if (!r.ok) return;
     const rel = await r.json();
     const find = key => rel.assets.find(a => a.name.includes(key) && !a.name.endsWith('.blockmap'));

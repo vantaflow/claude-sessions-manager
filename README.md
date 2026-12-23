@@ -48,7 +48,7 @@ Détail de chaque version : [CHANGELOG.md](CHANGELOG.md). Une version de 3.59.1 
 
 Seul prérequis : **Claude Code** installé (la commande `claude` fonctionne dans un terminal). Node.js n'est pas nécessaire.
 
-| Système | Fichier ([dernière version](https://github.com/vantaflow/claude-sessions-manager/releases/latest)) | Installation |
+| Système | Fichier ([dernière version](https://github.com/vantaflow/kalyxo-sessions/releases/latest)) | Installation |
 |---|---|---|
 | Windows 10 / 11 | `Kalyxo-Sessions-Setup-x.y.z.exe` | double-clic ; installation en un clic, sans droits administrateur |
 | Mac Apple Silicon (M1…M4) | `Kalyxo-Sessions-x.y.z-arm64.dmg` | ouvrir, glisser **Kalyxo Sessions** dans Applications |
@@ -840,14 +840,14 @@ Sans synchronisation, un **fichier** suffit pour retrouver toutes tes sessions s
 
 ## 17. Mises à jour
 
-> **Bloquée sur « Recherche de mises à jour… » ?** De la 3.59.1 à la 3.64.3, le module des mises à jour plantait au lancement : l'app ne trouvait plus rien. Télécharge la dernière version sur la [page des versions](https://github.com/vantaflow/claude-sessions-manager/releases/latest) (`.dmg` de ton Mac, `-arm64` pour une puce Apple ; `Setup-….exe` sous Windows), quitte l'app (menu de l'icône › *Quitter*) et installe par-dessus : sessions et réglages sont gardés. Ensuite, les mises à jour reviennent seules.
+> **Bloquée sur « Recherche de mises à jour… » ?** De la 3.59.1 à la 3.64.3, le module des mises à jour plantait au lancement : l'app ne trouvait plus rien. Télécharge la dernière version sur la [page des versions](https://github.com/vantaflow/kalyxo-sessions/releases/latest) (`.dmg` de ton Mac, `-arm64` pour une puce Apple ; `Setup-….exe` sous Windows), quitte l'app (menu de l'icône › *Quitter*) et installe par-dessus : sessions et réglages sont gardés. Ensuite, les mises à jour reviennent seules.
 
 - **Signées** : chaque version publiée est signée par la clé du projet (ed25519, sur les fichiers `latest*.yml` qui donnent l'empreinte de chaque installeur) ; l'app vérifie cette signature avant de télécharger (Windows) ou d'installer (macOS). Une version sans cette signature, même publiée sur la page du projet, n'est jamais installée.
 - **Windows** : l'app vérifie les nouvelles versions (au lancement puis toutes les 30 minutes, même fenêtre cachée), les télécharge en arrière-plan et affiche un bandeau **Redémarrer pour mettre à jour** (aussi dans le menu de l'icône). Le serveur est relancé avec le nouveau code et **tes sessions reviennent toutes seules**.
 - **macOS** : même principe. L'app télécharge le `.dmg` de ton processeur (téléchargement coupé par le réseau, Wi-Fi ou VPN qui change : jusqu'à 3 nouveaux essais dans la minute, 3.72.2) (Apple Silicon ou Intel), vérifie son empreinte (sha512 de `latest-mac.yml`), prépare la nouvelle version puis affiche **Redémarrer pour mettre à jour** : l'app se ferme, est remplacée dans son dossier (sans mot de passe ; si l'app a été installée par un autre compte, le mot de passe administrateur est demandé **une seule fois** et l'app t'est ensuite attribuée, les mises à jour suivantes passent sans) et se relance avec tes sessions. La nouvelle version est d'abord copiée à côté de l'ancienne, puis échangée en deux renommages : un Mac éteint ou redémarré pendant l'installation garde l'ancienne version, qui démarre (3.87.2). En cas d'échec, elle revient au lien vers la page de téléchargement.
 - **Installation et redémarrage automatiques** (Windows et macOS, activés par défaut) : une fois la version prête, l'app l'installe et redémarre **toute seule** dès que la fenêtre est réduite ou cachée en arrière-plan (elle revient alors cachée, sans te déranger) ou que l'ordinateur est inactif depuis 5 minutes, et jamais pendant qu'une session travaille ; les sessions reviennent. Tu peux aussi cliquer **Redémarrer pour mettre à jour** sans attendre, ou **Plus tard** pour fermer le bandeau : cette version ne s'installe alors plus seule jusqu'au prochain lancement de l'app, et tu l'appliques quand tu veux (Réglages › À propos ou menu de l'icône) ; une version plus récente est reproposée.
 - **En quittant ou en relançant l'app** : quitter l'app avec une version prête l'installe au passage, sans rien demander (menu de l'icône : *Quitter et installer la version…* ; aussi <kbd>⌘</kbd>+<kbd>Q</kbd> et la fermeture de la fenêtre quand elle quitte l'app). Les sessions reprennent au prochain lancement, sur la nouvelle version. Et une version déjà téléchargée trouvée au lancement de l'app s'installe tout de suite (l'app redémarre une fois, quelques secondes), même après *Plus tard*.
-- **App disparue du dossier Applications après la mise à jour vers la 3.71.3 (macOS)** : deux installations partaient en même temps et se détruisaient l'une l'autre ; corrigé en 3.71.4. Réinstalle le `.dmg` depuis la [page des versions](https://github.com/vantaflow/claude-sessions-manager/releases/latest) (sessions et réglages sont gardés), puis lance une fois dans le Terminal `xattr -cr "/Applications/Kalyxo Sessions.app"` : sans cela, macOS bloque l'app téléchargée par le navigateur (« Apple n'a pas pu confirmer… »). Les mises à jour suivantes, faites par l'app, ne déclenchent pas ce blocage.
+- **App disparue du dossier Applications après la mise à jour vers la 3.71.3 (macOS)** : deux installations partaient en même temps et se détruisaient l'une l'autre ; corrigé en 3.71.4. Réinstalle le `.dmg` depuis la [page des versions](https://github.com/vantaflow/kalyxo-sessions/releases/latest) (sessions et réglages sont gardés), puis lance une fois dans le Terminal `xattr -cr "/Applications/Kalyxo Sessions.app"` : sans cela, macOS bloque l'app téléchargée par le navigateur (« Apple n'a pas pu confirmer… »). Les mises à jour suivantes, faites par l'app, ne déclenchent pas ce blocage.
 - Réglages › Général › décocher **Installer la mise à jour et redémarrer tout seul** pour garder la main (installation en arrière-plan) ; décocher **Mises à jour automatiques** pour ne rien installer du tout. Sur macOS, si le dossier de l'app demande un mot de passe administrateur, l'installation reste manuelle. Le journal `update.log` (dossier de données de l'app) indique chaque étape et pourquoi une installation attend (fenêtre au premier plan, session au travail…).
 - Réglages › À propos › **Rechercher des mises à jour** pour vérifier tout de suite. Quand une version est prête, le bouton **Redémarrer pour mettre à jour** y apparaît aussi.
 - Bandeau jaune **« le serveur tourne une ancienne version »** : clique **Redémarrer le serveur** ; les fonctions récentes (dépôt d'images, verrouillage…) en dépendent.
@@ -881,7 +881,7 @@ Sur Mac, <kbd>Ctrl</kbd>+<kbd>Alt</kbd> = <kbd>Ctrl</kbd>+<kbd>Option</kbd>. Dan
 
 ## 19. Données, sécurité, confidentialité
 
-- **Tout reste sur ta machine.** Le serveur de l'app écoute uniquement sur `127.0.0.1` (inaccessible depuis le réseau), exige un jeton aléatoire et vérifie l'en-tête Host. Aucune télémétrie : seules tes sessions Claude Code parlent à l'API d'Anthropic, comme d'habitude. Seule exception, si tu l'actives : la synchronisation (§ 16 bis) envoie la liste des sessions (noms, dossiers, groupes, options) et, sauf si tu le désactives, leurs conversations chiffrées de bout en bout, au serveur de synchro (celui du projet ou le tien). [Politique de confidentialité](https://vantaflow.github.io/claude-sessions-manager/privacy.html).
+- **Tout reste sur ta machine.** Le serveur de l'app écoute uniquement sur `127.0.0.1` (inaccessible depuis le réseau), exige un jeton aléatoire et vérifie l'en-tête Host. Aucune télémétrie : seules tes sessions Claude Code parlent à l'API d'Anthropic, comme d'habitude. Seule exception, si tu l'actives : la synchronisation (§ 16 bis) envoie la liste des sessions (noms, dossiers, groupes, options) et, sauf si tu le désactives, leurs conversations chiffrées de bout en bout, au serveur de synchro (celui du projet ou le tien). [Politique de confidentialité](https://csm.kalyxo.cc/privacy.html).
 - **Fenêtre isolée** : pas d'accès système depuis la page, navigation limitée au serveur local, liens externes ouverts dans ton navigateur, permissions limitées aux notifications et au presse-papiers, aucun script extérieur (CSP).
 - **Données de l'app** : `%APPDATA%\claude-sessions` (Windows), `~/Library/Application Support/claude-sessions` (macOS) — sessions, réglages, modèles, prompts, demandes programmées, jeton, journal, copies et journal de la synchro de `~/.claude`. Désinstaller l'app ne les supprime pas.
 - **Mémoire des sessions** : `memory/` dans les données de l'app (§ 16 ter). Elle reste locale, sauf si la synchro et son option *Mémoire des sessions* sont actives ; elle est alors envoyée chiffrée.
@@ -901,7 +901,7 @@ Sur Mac, <kbd>Ctrl</kbd>+<kbd>Alt</kbd> = <kbd>Ctrl</kbd>+<kbd>Option</kbd>. Dan
 | macOS : l'app ne s'ouvre pas (« développeur non vérifié », « endommagée ») | Réglages Système › Confidentialité et sécurité › **Ouvrir quand même** ; ou `xattr -cr "/Applications/Kalyxo Sessions.app"` puis relancer. |
 | « Your login expires in N days » / « Please run /login » | bandeau 🔑 **Renouveler** (§ 14 ter) : le navigateur s'ouvre sur la page de connexion de Claude. |
 | Mot de passe de verrouillage oublié | non récupérable : fermer la session ; la conversation reste dans les fichiers de Claude Code. |
-| Autre souci | Réglages › Maintenance › Diagnostic › **Copier le rapport**, puis [ouvrir une issue](https://github.com/vantaflow/claude-sessions-manager/issues). |
+| Autre souci | Réglages › Maintenance › Diagnostic › **Copier le rapport**, puis [ouvrir une issue](https://github.com/vantaflow/kalyxo-sessions/issues). |
 
 <a id="installation-en-ligne-de-commande-sans-application"></a><a id="commandes"></a><a id="options"></a>
 ## 21. Ligne de commande `csm` (sans l'application)
@@ -909,8 +909,8 @@ Sur Mac, <kbd>Ctrl</kbd>+<kbd>Alt</kbd> = <kbd>Ctrl</kbd>+<kbd>Option</kbd>. Dan
 Pour utiliser Kalyxo Sessions dans un navigateur, sans l'application de bureau (prérequis : [Node.js](https://nodejs.org) 18+) :
 
 ```sh
-git clone https://github.com/vantaflow/claude-sessions-manager.git ~/claude-sessions-manager
-cd ~/claude-sessions-manager
+git clone https://github.com/vantaflow/kalyxo-sessions.git ~/kalyxo-sessions
+cd ~/kalyxo-sessions
 npm ci && npm install -g .   # commande « csm »
 csm install                  # démarrage automatique + raccourci (tâche planifiée / LaunchAgent)
 csm                          # ouvre la fenêtre
@@ -948,6 +948,6 @@ Windows builds are intended to be signed through the [SignPath Foundation](https
 
 ## Privacy policy
 
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Full policy: https://vantaflow.github.io/claude-sessions-manager/privacy.html
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Full policy: https://csm.kalyxo.cc/privacy.html
 
 Kalyxo Sessions runs a server bound to `127.0.0.1` only (not reachable from the network) and stores its data locally (`%APPDATA%\claude-sessions`, `~/Library/Application Support/claude-sessions`). It collects no telemetry. Network traffic comes only from the Claude Code sessions the user starts, which talk to Anthropic's API as Claude Code normally does.

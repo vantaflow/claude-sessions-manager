@@ -141,7 +141,7 @@
       {
         "provider": "github",
         "owner": "vantaflow",
-        "repo": "claude-sessions-manager",
+        "repo": "kalyxo-sessions",
         "releaseType": "release"
       }
     ],
@@ -160,12 +160,12 @@
       "artifactName": "Kalyxo-Sessions-${version}-store.${ext}"
     }
   },
-  "homepage": "https://vantaflow.github.io/claude-sessions-manager/",
+  "homepage": "https://csm.kalyxo.cc/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/vantaflow/claude-sessions-manager.git"
+    "url": "https://github.com/vantaflow/kalyxo-sessions.git"
   },
   "bugs": {
-    "url": "https://github.com/vantaflow/claude-sessions-manager/issues"
+    "url": "https://github.com/vantaflow/kalyxo-sessions/issues"
   }
 }

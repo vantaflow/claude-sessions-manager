@@ -20,7 +20,7 @@ const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const { signedByProject, sha512Of } = require('./update-verify');
 
-const REPO = 'vantaflow/claude-sessions-manager';
+const REPO = 'vantaflow/kalyxo-sessions';
 const EVERY = 30 * 60e3;
 const NET_RETRY = Number(process.env.CSM_UPDATE_RETRY_MS) || 15e3; // délai avant un nouvel essai de téléchargement (×1, ×2, ×3) // assez souvent pour qu'une app laissée ouverte en arrière-plan trouve la nouvelle version le jour même
 
