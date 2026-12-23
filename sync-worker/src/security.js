@@ -23,6 +23,7 @@ import { ADMIN_PAGE } from './admin-page.js';
 import { mirrorStatus } from './mirror.js';
 import { ipOf, jsonBody, count, plain } from './limits.js';
 import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs } from './devices.js';
+import { listBilling, billingCode } from './billing.js';
 import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf } from './signup.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -585,7 +586,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
       const { results } = await env.DB.prepare('SELECT id, at, actor, ip, action, space, dev, detail FROM csm_audit WHERE id < ? ORDER BY id DESC LIMIT 200').bind(before).all();
       return json({ items: results }, 200, sec);
     }
-    if (url.pathname === '/admin/api/invitations') return json({ items: await listInvitations(env), gone: await goneAccounts(env), signup: await signupState(env) }, 200, sec);
+    if (url.pathname === '/admin/api/invitations') return json({ items: await listInvitations(env), gone: await goneAccounts(env), signup: await signupState(env), billing: await listBilling(env) }, 200, sec);
     if (url.pathname === '/admin/api/salons') {
       if (!env.SALON) return json({ salons: [], total: 0 }, 200, sec);
       const { results } = await env.DB.prepare(`SELECT c.id, c.space, c.at, (SELECT label FROM csm_admin_labels l WHERE l.space = c.space) AS label,
@@ -634,6 +635,11 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
       done++;
     }
     return json({ ok: true, deleted: done, more }, 200, sec);
+  }
+  if (url.pathname === '/admin/api/billing-code') {
+    const code = await billingCode(env, b.sub);
+    if (code) void log('code d’abonnement affiché', {});
+    return code ? json({ code }, 200, sec) : json({ error: 'code déjà utilisé, ou abonnement terminé' }, 409, sec);
   }
   const did = await adminSignup(env, url.pathname.slice('/admin/api/'.length), b, log, sec); // invitations, fin d'accès, nombre de machines
   if (did) return did;

@@ -62,6 +62,7 @@ import { purgeOauth } from './oauth-store.js';
 import { dropSpaceRows, retryPurges, purgeRates, memoryLeft } from './memory-purge.js';
 export { Salon } from './salon.js';
 import { withDb } from './turso.js';
+import { billingRoutes } from './billing.js';
 import { managed, modeOf, signupInfo, needInvite, inviteTries, joinWithInvite, succeed, removable, confirmNext, accountGone, accessSweep, ACCOUNT_TABLES } from './signup.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -684,6 +685,8 @@ export default {
     if (url.pathname === '/web' || url.pathname === '/web/') return webPage(LOADER, 'text/html; charset=utf-8', url);
     if (url.pathname === '/web/remote-crypto.js') return webPage(REMOTE_CRYPTO, 'text/javascript; charset=utf-8', url);
     if (url.pathname.startsWith('/web/')) return webPublic(req, env, url);
+    // abonnements payés chez Creem (src/billing.js) : événements signés, page de retour ; 404 sans CREEM_*
+    if (url.pathname === '/billing/creem' || url.pathname === '/merci') return billingRoutes(req, env, url, ctx);
     // copie Google Drive (src/gdrive-routes.js) : retour de Google avant le contrôle d'accès (cookie et état à usage
     // unique, pas de clé) ; sans GDRIVE_* configurés, 404 partout. _url : hôte servi (adresses de test en local seulement)
     if (url.pathname === '/gdrive/callback') return gdriveCallback(req, { ...env, _url: url }, url, ctx);

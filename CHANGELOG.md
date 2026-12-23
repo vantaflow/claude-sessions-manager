@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Auto-hébergement
+- Abonnements facultatifs avec Creem : le paiement affiche le code d'invitation, chaque mois payé prolonge l'accès, un remboursement y met fin. Migration `2026-12-24-abonnements.sql` à appliquer avant le Worker.
+
 ## [3.129.5] — 2026-12-23
 ### Modifié
 - Les textes de l'application disent « Kalyxo » au lieu de « CSM », en français et en anglais. Le dossier « CSM Partage » et les commandes `/csm:…` gardent leur nom.

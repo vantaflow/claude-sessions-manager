@@ -201,9 +201,10 @@ const DROPPED = 'demande de machine retirée';
 
 // ---------------------------------------------------------------- codes d'invitation
 const CODE = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // ni 0, 1, I ni O : 32 signes, 80 bits pour 16
-const freshCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => CODE[x & 31]).join('');
+export const codeFrom = bytes => [...bytes.slice(0, 16)].map(x => CODE[x & 31]).join('');
+const freshCode = () => codeFrom(crypto.getRandomValues(new Uint8Array(16)));
 export const cleanCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 40);
-const hashCode = v => sha256('csm-invitation|' + cleanCode(v));
+export const hashCode = v => sha256('csm-invitation|' + cleanCode(v));
 const TRIES_IP = 10, TRIES_ALL = 500;
 export const PRIVATE = 'Ce serveur est privé : demande un code d’invitation à son propriétaire';
 const text = (v, n) => String(v ?? '').replace(/\p{C}/gu, ' ').trim().slice(0, n);
@@ -251,7 +252,7 @@ export async function joinWithInvite(req, env, ctx, auth, code, ipHash) {
 // préparé et jamais utilisé : gardé une heure ; trente jours une fois une machine approuvée, ou l'ancien compte supprimé
 const HOLD_MS = HOUR; export const HELD_MS = 30 * DAY;
 // lignée du compte R (expression SQL) et compte actif d'une lignée K : un seul à la fois
-const LINE = R => `COALESCE((SELECT NULLIF(l.line, '') FROM csm_accounts l WHERE l.space = ${R}), ${R})`;
+export const LINE = R => `COALESCE((SELECT NULLIF(l.line, '') FROM csm_accounts l WHERE l.space = ${R}), ${R})`;
 const ACTIVE_IN = K => `SELECT c.space FROM csm_accounts c WHERE (c.line = ${K} OR c.space = ${K}) AND c.prev = '' AND c.replaced IS NULL AND c.gone IS NULL`;
 // machines d'un compte : à clé, ou vues depuis 30 jours (les autres ne sont pas des places)
 const LIVE = sp => `FROM csm_device_keys k LEFT JOIN csm_machines m ON m.space = k.space AND m.dev = k.dev WHERE k.space = ${sp} AND k.state = 'ok' AND k.h <> '' AND ${NOT_OUT}`;

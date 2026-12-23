@@ -134,6 +134,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
           <div class="field"><label for="invNote">Note pour toi</label><input class="inp" id="invNote" maxlength="200" autocomplete="off"></div></div></details>
       </form></section>
       <section class="box"><h2>Invitations créées</h2><div id="invites"></div></section>
+      <section class="box" id="billBox" hidden><h2>Abonnements</h2><div id="bills"></div></section>
       <section class="box" id="goneBox" hidden><h2>Comptes supprimés</h2><p class="muted small pad" style="margin:0">Leurs données en ligne sont effacées, mais leur droit au compte est gardé. Le rendre crée un code d’invitation, aux mêmes conditions.</p><div id="gone"></div></section>
     </div>
     <div class="view" data-view="salons" hidden><p class="lead" id="salonsNote"></p><section class="box" id="salons"></section></div>
@@ -461,6 +462,12 @@ async function loadInvites() {
     $('#signupTag').innerHTML = g.mode === 'open' ? '<span class="tag warn">Tout le monde</span>' : g.mode === 'invite' ? '<span class="tag ok">Sur invitation</span>' : '<span class="tag bad">Personne</span>';
     $('#signupNote').innerHTML = '<p style="margin:0">' + (g.mode === 'open' ? 'N’importe qui peut créer un compte sur ce serveur. Une invitation ne sert qu’une fois l’inscription réservée : règle <span class="code">SIGNUP=invite</span> sur le serveur.' : g.mode === 'invite' ? 'Il faut un code d’invitation pour créer un compte.' : 'Aucun nouveau compte n’est accepté, même avec un code.') + (g.grace > Date.now() ? ' Les versions 3.127 et plus anciennes sont acceptées jusqu’au ' + day(g.grace) + '.' : '') + '</p>'
       + (g.owner ? '' : '<p class="muted" style="margin:10px 0 0">Ton compte n’est pas déclaré propriétaire : il suit les mêmes règles que les autres. Ouvre-le dans Comptes, copie son empreinte, puis règle <span class="code">OWNER_SPACE</span> sur le serveur.</p>');
+    $('#billBox').hidden = !j.billing;
+    $('#bills').innerHTML = (j.billing || []).map(function (v) {
+      var live = v.status === 'actif', acc = v.space && data.find(function (s) { return s.space === v.space; });
+      return '<div class="dev"><div class="grow"><b>' + esc(v.person) + '</b> <span class="tag ' + (live ? 'ok' : v.status === 'résilié' ? '' : 'warn') + '">' + esc(live ? 'Actif' : v.status.charAt(0).toUpperCase() + v.status.slice(1)) + '</span><div class="muted small">' + esc(offerName('payant', v.machines)) + ' · payé jusqu’au ' + day(v.until - 3 * DAY) + (v.email ? ' · ' + esc(v.email) : '') + (v.used ? '' : ' · code pas encore utilisé') + '</div></div>'
+        + (acc ? '<button class="btn sm" data-open="' + esc(v.space) + '">Voir le compte</button>' : v.used || v.status === 'remboursement' || v.status === 'litige' ? '' : '<button class="btn sm" data-bill="' + esc(v.sub) + '">Afficher le code</button>') + '</div>';
+    }).join('') || '<div class="empty">Aucun abonnement pour l’instant.</div>';
     $('#goneBox').hidden = !(j.gone || []).length;
     $('#gone').innerHTML = (j.gone || []).map(function (v) { return '<div class="r"><time>' + esc(day(v.gone)) + '</time><div class="grow"><b>' + esc(v.person || v.space.slice(0, 12) + '…') + '</b><div class="muted small">' + esc(KIND[v.kind] || v.kind) + (v.until ? ' · accès jusqu’au ' + day(v.until) : '') + '</div></div><button class="btn sm" data-restore="' + esc(v.space) + '">Rendre le compte</button></div>'; }).join('');
     $('#invites').innerHTML = j.items.length ? j.items.map(function (v) {
@@ -482,6 +489,10 @@ $('#invForm').onsubmit = async function (e) {
     await ask({ title: 'Code d’invitation', text: 'Affiché une seule fois : copie-le maintenant et donne-le à la personne.' + ($('#invKind').value === 'ami' ? '' : ' Offre payante : attends d’avoir reçu le paiement.'), input: { label: 'Code', value: j.code }, ok: 'C’est noté' });
     $('#invForm').reset();
   } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
+};
+$('#bills').onclick = async function (e) {
+  var b = e.target.closest('[data-bill]'); if (!b) return;
+  try { var j = await api('billing-code', { sub: b.dataset.bill }); await ask({ title: 'Code de ce client', text: 'À lui renvoyer s’il l’a perdu. Il sert une seule fois.', input: { label: 'Code', value: j.code }, ok: 'C’est noté' }); } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
 };
 $('#gone').onclick = async function (e) {
   var b = e.target.closest('[data-restore]'); if (!b) return;
