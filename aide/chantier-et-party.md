@@ -29,6 +29,16 @@ Un chantier consomme beaucoup de quota. Pour une petite correction, une demande 
 
 Claude suffit pour débattre. Pour inviter aussi Mistral, une autre IA, clique sur **IA**, puis sur **Installer Mistral Vibe…**. Il te faudra un compte Mistral.
 
+## Inviter Codex ou Antigravity
+
+**Codex** vient d'OpenAI, **Antigravity** vient de Google. Kalyxo utilise ton compte et tes quotas chez eux. Cette partie est encore expérimentale.
+
+1. Installe le programme depuis son site, puis connecte-toi dans un terminal.
+2. Dans le party mode, clique sur **IA**.
+3. À côté de son nom, clique sur **Vérifier**.
+
+Kalyxo essaie alors de le faire sortir du dossier. S'il y arrive, il est refusé et ne reçoit rien.
+
 ## Lancer un débat
 
 1. Clique sur **+ Nouveau débat**.
@@ -41,12 +51,14 @@ Les IA proposent, se critiquent, puis donnent leur position finale. Une synthès
 
 Pendant le débat, tu peux écrire un message ou cliquer sur **Pause**. À la fin, choisis **Copier**, **Enregistrer en .md** ou **Envoyer à une session…**.
 
-Les fichiers lus partent chez le fournisseur de chaque IA : Anthropic pour Claude, Mistral pour Vibe.
+Les fichiers lus partent chez le fournisseur de chaque IA : Anthropic pour Claude, Mistral pour Vibe, OpenAI pour Codex, Google pour Antigravity. Antigravity peut aussi faire une recherche Google : sa réponse porte alors la mention « a cherché sur le web ».
 
 ## Si ça ne marche pas
 
 - **« dossier trop gros »** : choisis un sous-dossier. La limite est de 200 Mo.
 - **Mistral n'est pas connecté** : clique sur **IA** et suis les étapes affichées, puis sur **Vérifier**.
+- **Codex ou Antigravity est « à vérifier »** : clique sur **Vérifier**. La vérification est refaite après chaque nouvelle version du programme.
+- **Antigravity est « refusée » à cause de tes réglages** : ils lui permettent déjà de lire d'autres dossiers. Retire ces règles `read_file` dans les réglages d'Antigravity.
 - **« Consensus mou »** : personne n'a contredit personne. Clique sur **Un tour de plus**.
 
 ## Pour aller plus loin

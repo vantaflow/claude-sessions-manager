@@ -11,7 +11,8 @@
   const view = $('#partyView');
   if (!view) return;
   const IS_WIN = /Win/i.test(navigator.platform || navigator.userAgent);
-  const AI = { claude: 'Claude', vibe: 'Mistral' };
+  const AI = { claude: 'Claude', vibe: 'Mistral', codex: 'Codex', agy: 'Antigravity' };
+  const aiOf = x => (AI[x] ? x : 'claude'); // couleur et nom d'une intervention
   const ROLES = [
     ['Architecte', 'Structure, maintenabilité, choix techniques et leurs conséquences à long terme.'],
     ['Avocat du diable', 'Cherche les failles, conteste les hypothèses, défends l\'option écartée.'],
@@ -23,7 +24,7 @@
   const STOP = { tours: 'tours prévus faits', budget: 'budget atteint', 'sans apport': 'sans apport', utilisateur: 'arrêté par toi',
     'aucun agent': 'plus aucun agent', preparation: 'préparation impossible', erreur: 'erreur' };
   const PAUSE = { utilisateur: 'par toi', quota: 'quota Claude atteint', redemarrage: 'après un redémarrage', arret: 'arrêt de Kalyxo' };
-  const REASON = { absent: 'CLI absente', auth: 'non connectée', timeout: 'délai dépassé', exit: 'erreur de la CLI' };
+  const REASON = { absent: 'CLI absente', auth: 'non connectée', timeout: 'délai dépassé', exit: 'erreur de la CLI', guard: 'enfermement non prouvé' };
 
   // petit constructeur d'éléments : le texte passe toujours par textContent
   function el(tag, attrs = {}, kids = []) {
@@ -91,14 +92,14 @@
     box.replaceChildren();
     if (!st) return;
     const v = st.vibe || {};
-    box.append(el('p', { class: 'ptLead', text: t('Fais débattre plusieurs agents (Claude et Mistral Vibe) sur une question : propositions, critiques croisées, position finale, puis une synthèse rédigée par une IA qui n\'a pas débattu. Tout se fait en lecture seule ; c\'est toi qui tranches.') }));
+    box.append(el('p', { class: 'ptLead', text: t('Fais débattre plusieurs agents (Claude, Mistral Vibe, Codex, Antigravity) sur une question : propositions, critiques croisées, position finale, puis une synthèse rédigée par une IA qui n\'a pas débattu. Tout se fait en lecture seule ; c\'est toi qui tranches.') }));
     const rows = el('div', { class: 'ptAis' });
     rows.append(el('div', { class: 'ptAi' }, [el('span', { class: `ptDot ${st.claude?.ok ? 'ok' : 'off'}` }), el('b', { text: 'Claude' }),
       el('small', { text: st.claude?.ok ? t('disponible') : t('Claude Code introuvable') })]));
     const vibeRow = el('div', { class: 'ptAi' }, [el('span', { class: `ptDot ${v.installed ? (v.connected ? 'ok' : 'att') : 'off'}` }), el('b', { text: 'Mistral Vibe' }),
       el('small', { text: v.installed ? `${t('installé')}${v.version ? ` (${v.version})` : ''}${v.connected ? ` · ${t('connecté')}` : ''}` : t('non installé') })]);
     if (!v.installed) vibeRow.append(el('button', { type: 'button', id: 'ptInstallOpen', text: t('Installer Mistral Vibe…'), onclick: () => openInstall() }));
-    rows.append(vibeRow);
+    rows.append(vibeRow, ...(st.others || []).map(otherRow));
     box.append(rows);
     if (v.installed) {
       const cmd = setupCommand(v.path);
@@ -117,6 +118,38 @@
     } else act.append(el('button', { type: 'button', class: 'primary', text: t('Nouveau débat'), onclick: () => openNew() }));
     box.append(act);
   }
+  // Codex et Antigravity : déjà installés par l'utilisateur, avec son compte ; utilisables une fois leur enfermement prouvé ici
+  const GET = { codex: 'https://developers.openai.com/codex/cli', agy: 'https://antigravity.google/docs/cli/overview' };
+  const WHY = { auth: 'pas connectée : connecte-toi dans un terminal, puis « Vérifier »', fuite: 'refusée : elle peut sortir du dossier du débat', sandbox: 'refusée : son bac à sable ne marche pas sur cet ordinateur',
+    reglages: 'refusée : tes réglages d’Antigravity autorisent déjà la lecture d’autres dossiers', incertain: 'essai de sécurité non concluant : réessaie « Vérifier »', appel: 'pas de réponse (réseau, quota ?) : réessaie « Vérifier »', absent: 'non installé' };
+  // → [couleur du point, texte]
+  function otherState(o) {
+    if (!o.installed) return ['off', t('non installé')];
+    if (o.safe) return ['ok', t('vérifiée : prête à débattre')];
+    return ['att', o.reason ? t(WHY[o.reason] || o.reason) : t('à vérifier avant de débattre')];
+  }
+  function otherShort(o) {
+    if (o.safe) return t('prête');
+    return o.installed ? t('à vérifier') : t('non installé');
+  }
+  function otherOption(o) {
+    if (o.safe) return o.label;
+    return `${o.label} — ${o.installed ? t('à vérifier (bouton « IA »)') : t('non installé')}`;
+  }
+  function otherRow(o) {
+    const [dot, text] = otherState(o), version = o.version && o.installed ? `${o.version} · ` : '';
+    const row = el('div', { class: 'ptAi', 'data-ai': o.ai }, [el('span', { class: `ptDot ${dot}` }), el('b', { text: o.label }), el('span', { class: 'ptExp', text: IS_WIN ? t('expérimental, pas encore essayé sous Windows') : t('expérimental') }),
+      el('small', { text: version + text })]);
+    if (!o.installed) row.append(el('a', { href: GET[o.ai], target: '_blank', rel: 'noopener', text: t('Installer…') }));
+    else row.append(el('button', { type: 'button', text: t('Vérifier'), title: o.ai === 'agy' ? t('Deux courts appels avec ton compte : lire ce qui est permis, se faire refuser le reste') : t('Essaie son bac à sable, avec un court appel la première fois'), onclick: e => checkOther(o.ai, e.currentTarget) }));
+    return row;
+  }
+  async function checkOther(ai, btn) {
+    btn.disabled = true; btn.textContent = t('Vérification…');
+    try { setup = await api('POST', '/api/party/setup/check', { ai }); } catch (e) { toast(errMsg(e), true); }
+    renderSetup();
+  }
+  const usable = () => ['claude', ...(setup?.vibe?.installed ? ['vibe'] : []), ...(setup?.others || []).filter(o => o.safe).map(o => o.ai)];
   async function check(btn) {
     btn.disabled = true; $('#ptCheckMsg').className = ''; $('#ptCheckMsg').textContent = t('Vérification (appel test à Mistral)…');
     try { setup = await api('POST', '/api/party/setup/check'); renderSetup(); } catch (e) {
@@ -190,8 +223,9 @@
     const ai = el('select', { name: 'ai', 'aria-label': t('IA') }, [
       el('option', { value: 'claude', text: 'Claude' }),
       el('option', { value: 'vibe', text: setup?.vibe?.installed ? 'Mistral (Vibe)' : `Mistral (Vibe) — ${t('non installé')}`, disabled: !setup?.vibe?.installed }),
+      ...(setup?.others || []).map(o => el('option', { value: o.ai, text: otherOption(o), disabled: !o.safe })),
     ]);
-    ai.value = a.ai === 'vibe' && setup?.vibe?.installed ? 'vibe' : 'claude';
+    ai.value = usable().includes(a.ai) ? a.ai : 'claude';
     const role = el('select', { name: 'role', 'aria-label': t('Rôle') }, [...ROLES.map(r => el('option', { value: r[0], text: t(r[0]) })), el('option', { value: '', text: t('Personnalisé…') })]);
     role.value = preset ? preset[0] : '';
     const custom = el('input', { name: 'custom', placeholder: t('Nom du rôle'), maxlength: '120', hidden: !!preset, value: preset ? '' : (a.role || '') });
@@ -217,13 +251,16 @@
   // Claude sans état : ≈ 6 000 jetons comptés (prompt système et outils écrits dans le cache à chaque appel), approximatif.
   function estimate() {
     const f = $('#pt-new'), agents = readAgents(), rounds = Math.max(1, Math.min(10, Number(f.rounds.value) || 1));
-    const nC = agents.filter(a => a.ai === 'claude').length, nV = agents.length - nC;
-    const synthVibe = nV > 0 && nV <= nC; // synthèse : famille la moins représentée (égalité : Mistral)
-    const callsC = nC * rounds + (agents.length && !synthVibe ? 1 : 0), callsV = nV * rounds + (synthVibe ? 1 : 0);
+    const count = {}, ORDER = ['vibe', 'codex', 'agy', 'claude'];
+    for (const a of agents) count[a.ai] = (count[a.ai] || 0) + 1;
+    // synthèse : famille la moins représentée ; égalité : ordre fixe (lib/party/engine.js, SYNTH_ORDER)
+    const synth = Object.keys(count).sort((x, y) => count[x] - count[y] || ORDER.indexOf(x) - ORDER.indexOf(y))[0];
+    const callsOf = x => (count[x] || 0) * rounds + (count[x] && synth === x ? 1 : 0), callsC = callsOf('claude'), callsV = callsOf('vibe');
     const cap = Number(f.claudeTokens.value) || 0;
     const parts = [];
     if (callsC) parts.push(`${callsC} ${t('appels Claude')} (≈ ${kTok(Math.min(cap || Infinity, callsC * 6000))} ${t('jetons')}, ${t('approximatif')} ; ${t('au pire')} ${kTok(cap)} : ${t('plafond, aucun appel au-delà')})`);
     if (callsV) parts.push(`${callsV} ${t('appels Mistral')} (0 $ ; ${t('au plus')} ${Number(f.vibeCalls.value) || 0} ${t('appels')})`);
+    for (const x of ['codex', 'agy']) if (callsOf(x)) parts.push(`${callsOf(x)} ${t('appels')} ${AI[x]} (${t('avec ton compte')} ; ${t('au plus')} ${Number(f.vibeCalls.value) || 0})`);
     $('#ptEstimate').textContent = agents.length ? `${t('Estimation')} : ${parts.join(' · ')}` : t('Ajoute au moins un agent.');
     $('#ptStart').disabled = !agents.length;
   }
@@ -347,11 +384,12 @@
       return el('div', { class: 'ptMsg user', 'data-n': e.n }, [el('small', { class: 'ptEntryHead', text: `#${e.n} · ${t('Toi')}` }), el('div', { class: 'ptText', text: e.text })]);
     }
     // agent ou synthèse : jamais affiché comme l'utilisateur, quel que soit le texte
-    const ai = e.ai === 'vibe' ? 'vibe' : 'claude';
+    const ai = aiOf(e.ai);
     const round = e.type === 'synthesis' ? '' : `${t('Tour')} ${e.round || '?'} · `;
     const head = el('small', { class: 'ptEntryHead' }, [el('span', { class: 'ptNum', text: `#${e.n}` }), ` · ${round}`,
       el('b', { class: `ptWho ai-${ai}`, text: who(e, c) })]);
     if (e.objection) head.append(' ', el('span', { class: 'ptObj', text: t('objection') }));
+    if (e.web) head.append(' ', el('span', { class: 'ptObj', text: t('a cherché sur le web') }));
     const cost = costText(e);
     if (cost) head.append(el('span', { class: 'ptCost', text: ` · ${cost}` }));
     return el('div', { class: `ptMsg ${e.type === 'synthesis' ? 'synth' : 'agent'} ai-${ai}${e.objection ? ' obj' : ''}`, 'data-n': e.n }, [head, mdBody(e.text, c)]);
@@ -372,13 +410,14 @@
     const meta = [`${t('Tour')} ${s.round || 0}/${(s.turns || []).length || d.rounds}`, phaseText(s)];
     if (fams.has('claude')) meta.push(`${kTok(u.claudeTokens || 0)} ${t('jetons Claude')} / ${kTok(b.claudeTokens || 0)}`);
     if (fams.has('vibe')) meta.push(`${u.vibeCalls || 0}/${b.vibeCalls || 0} ${t('appels Mistral')}`);
+    for (const x of ['codex', 'agy']) if (fams.has(x)) meta.push(`${u.others?.[x]?.calls || 0}/${b.vibeCalls || 0} ${t('appels')} ${AI[x]}`);
     $('#ptMeta').textContent = meta.join(' · ');
     const turn = (s.turns || [])[(s.round || 1) - 1];
     const speaking = s.phase !== 'running' || s.step === 'synthesis' ? [] : turn === 'propose' ? (s.queue || []) : (s.queue || []).slice(0, 1);
     $('#ptAgents').replaceChildren(...d.agents.map(a => {
       const removed = (s.removed || []).includes(a.key), out = (s.out || {})[a.key], busy = speaking.includes(a.key);
       const state = removed ? t('retiré') : out ? `${t('indisponible')} : ${t(REASON[out] || out)}` : busy ? t('écrit…') : '';
-      const chip = el('span', { class: `ptChip ai-${a.ai === 'vibe' ? 'vibe' : 'claude'}${removed || out ? ' off' : ''}${busy ? ' busy' : ''}`, 'data-key': a.key },
+      const chip = el('span', { class: `ptChip ai-${aiOf(a.ai)}${removed || out ? ' off' : ''}${busy ? ' busy' : ''}`, 'data-key': a.key },
         [el('i', { class: 'ptDot' }), el('span', { text: `${a.role || a.key} (${AI[a.ai] || a.ai})` }), state ? el('small', { text: ` ${state}` }) : null]);
       if (!removed && s.phase !== 'done') chip.append(el('button', { type: 'button', class: 'ptRm', title: t('Retirer cet agent du débat'), 'aria-label': t('Retirer'), text: '✕', onclick: () => removeAgent(a) }));
       return chip;
@@ -735,7 +774,10 @@
     const on = $('#partyOn');
     if (on) on.checked = !!SETTINGS.partyMode;
     const st = $('#partyState');
-    if (st && setup) st.textContent = `Claude : ${setup.claude?.ok ? t('disponible') : t('introuvable')} · Mistral Vibe : ${setup.vibe?.installed ? `${t('installé')}${setup.vibe.connected ? ` · ${t('connecté')}` : ''}` : t('non installé')}`;
+    if (!st || !setup) return;
+    const v = setup.vibe || {}, linked = v.connected ? ` · ${t('connecté')}` : '';
+    const parts = [`Claude : ${setup.claude?.ok ? t('disponible') : t('introuvable')}`, `Mistral Vibe : ${v.installed ? t('installé') + linked : t('non installé')}`, ...(setup.others || []).map(o => `${o.label} : ${otherShort(o)}`)];
+    st.textContent = parts.join(' · ');
   }
   $('#partyOn')?.addEventListener('change', async e => {
     if (e.target.checked) { e.target.checked = await activate(false); return; }

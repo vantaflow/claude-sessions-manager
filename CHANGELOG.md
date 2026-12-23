@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.132.0] — 2026-12-23
+### Ajouté
+- Party mode : Codex (OpenAI) et Antigravity (Google) peuvent débattre avec Claude et Mistral, avec ton propre compte. Expérimental : Kalyxo vérifie d'abord, sur ton ordinateur, qu'ils ne peuvent ni sortir du dossier, ni écrire, ni lancer une commande qui agisse.
+
+### Corrigé
+- Réglages › Sécurité : le bloc « Code de secours » n'est plus collé au bord du cadre.
+
 ## [3.131.0] — 2026-12-23
 ### Ajouté
 - Aide simple en ligne : une page courte par besoin (csm.kalyxo.cc/aide), avec une recherche.

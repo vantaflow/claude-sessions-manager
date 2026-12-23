@@ -2238,6 +2238,28 @@ test('bulle de mise à jour : « Plus tard » la ferme', async () => {
   await win.click('#btnUpdateLater');
 });
 
+// presque en dernier : force l'affichage des parties cachées
+test('Réglages : rien de collé au bord d’un cadre, parties cachées comprises', async () => {
+  const bad = await win.evaluate(() => {
+    const d = document.querySelector('#dlgSettings'), open = d.open, out = [];
+    if (!open) d.showModal();
+    const pages = [...d.querySelectorAll('section[data-st]')];
+    for (const s of pages) {
+      for (const x of pages) x.hidden = x !== s;
+      for (const x of s.querySelectorAll('[hidden]')) x.hidden = false;
+      for (const x of s.querySelectorAll('details')) x.open = true;
+      for (const x of s.querySelectorAll('button,p,b')) if (!x.textContent) x.textContent = 'exemple';
+      for (const c of s.querySelectorAll('.setCard')) for (const e of c.querySelectorAll('p,h4,button,input,select,label,li,summary,b')) {
+        const r = e.getBoundingClientRect(), pad = /^(BUTTON|INPUT|SELECT)$/.test(e.tagName) ? 0 : parseFloat(getComputedStyle(e).paddingLeft) || 0;
+        if (r.width && r.height && r.left - c.getBoundingClientRect().left + pad < 9) out.push(`${s.dataset.st} : ${e.tagName} ${e.id} ${e.textContent.trim().slice(0, 40)}`);
+      }
+    }
+    if (!open) d.close();
+    return out;
+  });
+  assert.deepEqual(bad, []);
+});
+
 test('fermer la fenêtre ne coupe pas les sessions', async () => {
   await win.evaluate(() => window.close());
   await new Promise(r => setTimeout(r, 800));

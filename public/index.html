@@ -136,7 +136,7 @@
   </section>
   <section id="partyView" class="partyView" aria-label="Party mode" hidden>
     <header><div class="ptTitle"><b>Party mode</b> <span id="ptHeadTopic"></span></div>
-      <span class="acts"><button type="button" id="ptBtnList">Débats</button><button type="button" id="ptBtnNew" class="primary">+ Nouveau débat</button><button type="button" id="ptBtnSetup" title="Claude et Mistral Vibe : installation, connexion">IA</button><button type="button" id="ptClose" aria-label="Revenir au terminal" title="Revenir au terminal">✕</button></span></header>
+      <span class="acts"><button type="button" id="ptBtnList">Débats</button><button type="button" id="ptBtnNew" class="primary">+ Nouveau débat</button><button type="button" id="ptBtnSetup" title="Claude, Mistral Vibe, Codex, Antigravity : installation, connexion, vérification">IA</button><button type="button" id="ptClose" aria-label="Revenir au terminal" title="Revenir au terminal">✕</button></span></header>
     <div id="pt-setup" class="ptPane" hidden></div>
     <div id="pt-list" class="ptPane" hidden><ul id="ptPast" class="ptPast"></ul></div>
     <form id="pt-new" class="ptPane ptNew" hidden autocomplete="off">
@@ -149,11 +149,11 @@
       <div class="ptNums">
         <label>Tours <input type="number" name="rounds" min="1" max="10" required></label>
         <label>Jetons Claude au plus <input type="number" name="claudeTokens" min="1000" max="2000000" step="1000" required></label>
-        <label>Appels Mistral au plus <input type="number" name="vibeCalls" min="1" max="500" required></label>
-        <label>Durée Mistral (s) <input type="number" name="vibeSeconds" min="30" max="36000" required></label>
+        <label>Appels au plus, pour chaque autre IA <input type="number" name="vibeCalls" min="1" max="500" required></label>
+        <label>Durée au plus, pour chaque autre IA (s) <input type="number" name="vibeSeconds" min="30" max="36000" required></label>
       </div>
       <p class="hint" id="ptEstimate"></p>
-      <p class="hint">Les fichiers lus par une IA partent chez son fournisseur (Anthropic pour Claude, Mistral pour Vibe).</p>
+      <p class="hint">Les fichiers lus par une IA partent chez son fournisseur (Anthropic pour Claude, Mistral pour Vibe, OpenAI pour Codex, Google pour Antigravity). Codex et Antigravity utilisent ton propre compte et ses quotas ; avec un compte Google gratuit, Google peut se servir des échanges. Antigravity peut faire une recherche Google pendant le débat : n’y mets pas un dossier confidentiel.</p>
       <p class="err" id="ptNewErr" role="alert"></p>
       <menu><button type="submit" class="primary" id="ptStart">Lancer le débat</button></menu>
     </form>
@@ -637,7 +637,7 @@
         </div>
       </section>
       <section data-st="party" hidden>
-        <p class="setLead">Faire débattre des agents Claude et Mistral Vibe sur une question, en lecture seule ; c’est toi qui tranches.</p>
+        <p class="setLead">Faire débattre des agents Claude, Mistral Vibe, Codex et Antigravity sur une question, en lecture seule ; c’est toi qui tranches.</p>
         <div class="setCard">
           <h3>Party mode</h3>
           <label class="check"><input type="checkbox" id="partyOn"> <span><b>Activer le party mode</b><small class="setHint">Vérifie les IA disponibles ; Mistral Vibe absent, Kalyxo propose de l’installer (rien sans ton accord). Désactiver n’enlève pas Vibe.</small></span></label>
@@ -648,8 +648,8 @@
           <h3>Plafonds par défaut d’un débat</h3>
           <label>Nombre de tours <input type="number" min="1" max="10" data-set="partyRounds"></label>
           <label>Jetons Claude par débat, au plus <input type="number" min="1000" max="2000000" step="1000" data-set="partyClaudeTokens"></label>
-          <label>Appels à Mistral Vibe par débat, au plus <input type="number" min="1" max="500" data-set="partyVibeCalls"></label>
-          <label>Durée cumulée des appels à Mistral Vibe par débat (s) <input type="number" min="30" max="36000" data-set="partyVibeSeconds"></label>
+          <label>Appels par débat, au plus, pour chaque autre IA <input type="number" min="1" max="500" data-set="partyVibeCalls"></label>
+          <label>Durée cumulée par débat (s), pour chaque autre IA <input type="number" min="30" max="36000" data-set="partyVibeSeconds"></label>
           <label>Délai d’un appel d’agent (s) <input type="number" min="30" max="1800" data-set="partyCallTimeoutS"></label>
           <p class="hint">Plafond atteint : aucun nouvel appel, le débat s’arrête. Mistral Vibe est toujours appelé avec --max-price 0.</p>
         </div>
@@ -681,7 +681,7 @@
           <h3>Ordinateur perdu ou volé</h3>
           <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : à sa prochaine connexion, elle efface ses données Kalyxo, son dossier Kalyxo Drive et <code>~/.claude</code>, déconnecte le compte Claude, retire Claude Code et désinstalle Kalyxo (3.130 ou plus récent ; avant, ses données Kalyxo seulement). Les autres ne sont pas touchées. Nécessite la synchronisation.</p>
           <ul id="wipeMachines" class="results"></ul>
-          <div id="rescueBox" hidden>
+          <div id="rescueBox" class="setSub" hidden>
             <h4>Code de secours</h4>
             <p class="hint">Pour effacer un ordinateur perdu quand tu n'en as plus aucun autre : depuis n'importe quel navigateur, sur la page Mon compte, avec ton code de synchro <b>et</b> ce code. Il n'est montré qu'une fois. Garde-le hors de tes ordinateurs : sur papier, ou dans le gestionnaire de mots de passe de ton téléphone.</p>
             <p class="hint">Après un vol, sers-toi du code que tu avais déjà : n'en crée pas un nouveau avant.</p>
