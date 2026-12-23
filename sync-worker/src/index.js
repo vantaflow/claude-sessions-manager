@@ -62,7 +62,7 @@ import { purgeOauth } from './oauth-store.js';
 import { dropSpaceRows, retryPurges, purgeRates, memoryLeft } from './memory-purge.js';
 export { Salon } from './salon.js';
 import { withDb } from './turso.js';
-import { billingRoutes } from './billing.js';
+import { billingRoutes, mailCodes } from './billing.js';
 import { managed, modeOf, signupInfo, needInvite, inviteTries, joinWithInvite, succeed, removable, confirmNext, accountGone, accessSweep, ACCOUNT_TABLES } from './signup.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -837,17 +837,19 @@ export default {
   // Ménage quotidien : conversations dont la session n'existe plus, morceaux jamais validés (envoi interrompu)
   // ou d'une version qui n'est plus celle en vigueur (plus d'une heure), suppressions de plus de 90 jours, puis
   // recalcul de la place occupée. Par lots (suppressions groupées) pour rester sous la limite d'appels d'une exécution.
-  async scheduled(event, env) {
+  async scheduled(event, env, ctx) {
     env = withDb(env);
     // serveur auto-hébergé (VPS) : rattrapage de la copie Google Drive et des effacements de la mémoire IA, toutes les quelques minutes, sans les
     // limites d'un Worker Cloudflare (minuterie systemd → /__scheduled?cron=*/5+*+*+*+*) ; jamais déclenché sur Cloudflare
     if (event?.cron === '*/5 * * * *') {
       try { await retryPurges(env); } catch { } // effacements de la mémoire IA pas encore confirmés par le service
       await endAccess(env);
+      await mailCodes(env, ctx); // codes d'accès pas encore partis par e-mail (src/billing.js)
       try { await mirrorCatchUp(env, { spaces: 10, calls: 200, subs: 400 }); } catch { }
       return;
     }
     await endAccess(env);
+    await mailCodes(env, ctx); // sans la minuterie des 5 minutes : au moins une reprise ou une alerte par jour
     const hourAgo = Date.now() - 3600e3;
     // conversation sans ligne de session (cf- configuration, nm-, ob- et mem- mémoires, sec- coffre, fs- dossier partagé : jamais de session)
     await env.DB.prepare(

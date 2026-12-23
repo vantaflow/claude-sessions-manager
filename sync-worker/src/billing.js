@@ -9,6 +9,9 @@
 // GET /merci           retour après paiement : le numéro de paiement reçu est vérifié chez Creem (clé limitée à la lecture des
 //   paiements), puis le code d'invitation est affiché tant qu'il n'a pas servi.
 //
+// Code envoyé aussi par e-mail si RESEND_API_KEY et MAIL_FROM sont réglés (Resend), avec reprise ; échec : alerte, et l'administration
+// le redonne. Le paiement, lui, n'en dépend jamais.
+//
 // Le code n'est jamais gardé : il se recalcule (HMAC du numéro d'abonnement), la base n'en a que l'empreinte.
 import { audit, alert, sha256 } from './security.js';
 import { count, ipOf, plain } from './limits.js';
@@ -43,19 +46,96 @@ async function paid(env, ctx, req, o) {
   const sub = String(o.id || ''), product = String(o.product?.id || o.product || ''), machines = productsOf(env).get(product), end = Date.parse(o.current_period_end_date || '');
   if (!SUB.test(sub) || !Number.isFinite(end)) return json({ error: 'abonnement illisible' }, 400);
   if (!machines) { void alert(env, ctx, `paiement Creem pour un produit inconnu de ce serveur (${plain(product)}) : rien n'a été créé`); return json({ ok: true, ignored: 'produit' }); }
-  const now = Date.now(), who = text(o.customer?.name, 80) || text(o.customer?.email, 80) || 'Client Creem', email = text(o.customer?.email, 200), until = end + GRACE;
+  const now = Date.now(), who = text(o.customer?.name, 80) || text(o.customer?.email, 80) || 'Client Creem', mail = String(o.customer?.email ?? '').trim(), email = mail.length <= 200 ? text(mail, 200) : '', until = end + GRACE;
   const id = (await sha256('csm-abonnement|' + sub)).slice(0, 16), h = await hashCode(await codeOf(env, sub));
   const before = await env.DB.prepare('SELECT until FROM csm_billing WHERE sub = ?').bind(sub).first();
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO csm_billing (sub, customer, product, machines, person, email, status, until, stop, invite, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'actif', ?7, 0, ?8, ?9)
-      ON CONFLICT(sub) DO UPDATE SET product = excluded.product, machines = excluded.machines, person = excluded.person, email = excluded.email, status = 'actif', until = excluded.until WHERE excluded.until >= csm_billing.until AND excluded.until > csm_billing.stop`)
+      ON CONFLICT(sub) DO UPDATE SET product = excluded.product, machines = excluded.machines, person = excluded.person, email = CASE WHEN excluded.email <> '' THEN excluded.email ELSE csm_billing.email END, status = 'actif', until = excluded.until WHERE excluded.until >= csm_billing.until AND excluded.until > csm_billing.stop`)
       .bind(sub, text(o.customer?.id || o.customer, 80), product, machines, who, email, until, id, now),
     env.DB.prepare(`INSERT INTO csm_invitations (id, h, person, kind, months, note, machines, until, created, exp) SELECT ?2, ?3, person, 'payant', 0, 'abonnement Creem', machines, until, ?4, ?5 FROM csm_billing WHERE sub = ?1 ON CONFLICT DO NOTHING`).bind(sub, id, h, now, now + 365 * DAY),
     ...applied(env, sub),
     env.DB.prepare('DELETE FROM csm_billing WHERE until < ?').bind(now - KEEP),
   ]);
+  ctx.waitUntil(mailCodes(env, ctx, sub));
   if (!before) { void audit(env, ctx, req, 'serveur', 'abonnement payé', { detail: `${who} · ${offerOf(machines)}` }); void alert(env, ctx, `nouvel abonnement ${offerOf(machines)} : ${plain(who)}`); }
   return json({ ok: true });
+}
+const MAIL = /^[^\s@<>",;]{1,64}@[^\s@<>",;]{1,190}\.[^\s@<>",;.]{2,}$/;
+export const mailOn = env => !!env.RESEND_API_KEY && /@/.test(String(env.MAIL_FROM || ''));
+// texte seul, sans rien qui vienne du client : ni nom, ni lien autre que ceux du produit
+export function codeMail(code, machines, contact) {
+  const offer = offerOf(machines);
+  return { subject: 'Votre code d’accès Kalyxo Sync / Your Kalyxo Sync access code', text: `Merci pour votre abonnement ${offer} (${machines} ordinateurs).
+
+Votre code d’accès :
+
+${code}
+
+1. Installez Kalyxo Sessions : https://csm.kalyxo.cc/#telecharger
+2. Ouvrez Réglages › Synchronisation et créez votre code de synchro.
+3. Collez le code d’accès ci-dessus quand il est demandé.
+
+Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.
+
+Pour gérer ou arrêter l’abonnement, utilisez le lien reçu de Creem.
+
+----------
+
+Thank you for your ${offer === 'Équipe' ? 'Team' : offer} subscription (${machines} computers). Your access code is above.
+
+1. Install Kalyxo Sessions: https://csm.kalyxo.cc/en.html#download
+2. Open Settings › Sync and create your sync code.
+3. Paste the access code when asked.
+
+It works once. Your sync code cannot be recovered, so keep it somewhere safe.
+To manage or cancel your subscription, use the link you received from Creem.
+${contact ? `\nUne question ? / Need help? ${contact}\n` : ''}` };
+}
+// Envoi avec reprise : la liste à servir se déduit des abonnements récents dont le code n'a pas servi ; csm_billing_mail n'en garde
+// que l'avancement. Chaque essai est réservé (due) avant l'appel : deux événements ensemble n'envoient qu'une fois, et un arrêt en
+// plein envoi est repris par la minuterie (scheduled, toutes les 5 minutes) après la réservation. Au-delà : une alerte, une seule.
+const WAIT = [2, 5, 15, 60, 5].map(m => m * 60e3), TRIES = WAIT.length, FRESH = 20 * HOUR; // moins de 24 h : au-delà, Resend oublie la clé de reprise
+const LIVE = `i.used IS NULL AND i.revoked IS NULL AND b.status NOT IN ('remboursement', 'litige')`;
+export async function mailCodes(env, ctx, sub = '') {
+  if (!billingOn(env) || !mailOn(env)) return;
+  try {
+    const now = Date.now();
+    const list = (await env.DB.prepare(`SELECT b.sub FROM csm_billing b JOIN csm_invitations i ON i.id = b.invite LEFT JOIN csm_billing_mail m ON m.sub = b.sub
+      WHERE ${LIVE} AND i.exp > ?1 AND b.at > ?2 AND (?3 = '' OR b.sub = ?3) AND (m.sub IS NULL OR (m.sent = 0 AND m.tries < ?4 AND m.due <= ?1)) ORDER BY b.at LIMIT 20`).bind(now, now - FRESH, sub, TRIES).all()).results;
+    for (const b of list) await mailOne(env, ctx, b.sub);
+    // essais épuisés (dernier arrêté en plein vol compris), ou minuterie arrêtée trop longtemps : prévenir une fois
+    const lost = (await env.DB.prepare(`SELECT b.sub, b.person FROM csm_billing_mail m JOIN csm_billing b ON b.sub = m.sub JOIN csm_invitations i ON i.id = b.invite WHERE ${LIVE} AND m.sent = 0 AND m.due <= ?1 AND (m.tries >= ?2 OR b.at <= ?3)`).bind(now, TRIES, now - FRESH).all()).results;
+    for (const b of lost) {
+      if (!(await env.DB.prepare('UPDATE csm_billing_mail SET sent = -1 WHERE sub = ? AND sent = 0').bind(b.sub).run()).meta.changes) continue;
+      void audit(env, ctx, null, 'serveur', 'code non envoyé par e-mail', { detail: b.person });
+      void alert(env, ctx, `code d'accès non envoyé par e-mail à ${plain(b.person)} : le redonner depuis l'administration, Abonnements`);
+    }
+    await env.DB.prepare('DELETE FROM csm_billing_mail WHERE sub NOT IN (SELECT sub FROM csm_billing)').run();
+  } catch (e) { console.error('e-mail du code :', e.message); }
+}
+async function mailOne(env, ctx, sub) {
+  const now = Date.now(), wait = `CASE csm_billing_mail.tries ${WAIT.slice(1).map((ms, n) => `WHEN ${n + 1} THEN ${ms}`).join(' ')} ELSE ${WAIT[0]} END`;
+  const mine = await env.DB.prepare(`INSERT INTO csm_billing_mail (sub, due, tries, sent) VALUES (?1, ?2, 1, 0) ON CONFLICT(sub) DO UPDATE SET due = ?3 + ${wait}, tries = tries + 1 WHERE sent = 0 AND tries < ?4 AND due <= ?3`).bind(sub, now + WAIT[0], now, TRIES).run();
+  if (!mine.meta.changes) return;
+  // relu après la réservation : un remboursement ou un changement d'offre a pu passer entre-temps
+  const b = await env.DB.prepare(`SELECT b.sub, b.email, b.person, b.machines FROM csm_billing b JOIN csm_invitations i ON i.id = b.invite WHERE b.sub = ? AND ${LIVE}`).bind(sub).first();
+  if (!b) return;
+  // abandon immédiat : l'alerte part dans la foulée (mailCodes)
+  const stop = why => { console.error(`e-mail du code, abonnement ${b.sub} :`, why); return env.DB.prepare('UPDATE csm_billing_mail SET tries = ?, due = 0 WHERE sub = ? AND sent = 0').bind(TRIES, b.sub).run(); };
+  if (!MAIL.test(b.email)) return stop('adresse absente ou invalide');
+  const contact = text(env.SIGNUP_CONTACT, 200), body = JSON.stringify({ from: String(env.MAIL_FROM), to: [b.email], ...(MAIL.test(contact) ? { reply_to: contact } : {}), ...codeMail(await showCode(env, b.sub), b.machines, contact) });
+  // même message, même clé : repris après une coupure, Resend ne l'envoie pas deux fois
+  const key = 'kalyxo-code-' + (await sha256('csm-mail|' + b.sub + '|' + body)).slice(0, 32);
+  let status = 0;
+  try { status = (await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json', 'idempotency-key': key }, body, redirect: 'manual', signal: AbortSignal.timeout(15000) })).status; }
+  catch (e) { return void console.error(`e-mail du code, abonnement ${b.sub} :`, e.name); }
+  if (status >= 200 && status < 300) {
+    await env.DB.prepare('UPDATE csm_billing_mail SET sent = ? WHERE sub = ?').bind(Date.now(), b.sub).run();
+    return void audit(env, ctx, null, 'serveur', 'code envoyé par e-mail', { detail: b.person });
+  }
+  if (status === 409 || status === 429 || status >= 500) return void console.error(`e-mail du code, abonnement ${b.sub} : réponse`, status); // en cours ou passager : repris plus tard
+  return stop('réponse ' + status);
 }
 // remboursement ou litige : l'accès s'arrête. Un remboursement partiel ne fait que prévenir
 async function stopped(env, ctx, req, o, why) {
@@ -124,14 +204,14 @@ async function thanks(req, env, url) {
   if (!paid) return page('Lien non reconnu', `<p>Ce lien ne vient pas d’un paiement terminé. / This link does not come from a completed payment.</p>${help(env)}`, { status: 403 });
   if (!paid.done || !paid.sub) return wait;
   const sub = paid.sub;
-  const b = await env.DB.prepare('SELECT b.machines, b.status, i.id, i.used, i.revoked, i.exp FROM csm_billing b JOIN csm_invitations i ON i.id = b.invite WHERE b.sub = ?').bind(sub).first();
+  const b = await env.DB.prepare('SELECT b.machines, b.status, b.email, i.id, i.used, i.revoked, i.exp FROM csm_billing b JOIN csm_invitations i ON i.id = b.invite WHERE b.sub = ?').bind(sub).first();
   if (!b) return wait;
   if (b.used) return page('Ce code a déjà servi', `<p>Ton compte est créé. Pour ajouter une machine, saisis ton <b>code de synchro</b> dans Kalyxo Sessions. / Your account exists. To add a computer, enter your <b>sync code</b> in the app.</p>${help(env)}`);
   if (b.revoked || b.exp < Date.now() || ['remboursement', 'litige'].includes(b.status)) return page('Ce code n’est plus valable', `<p>Cet abonnement est terminé. / This subscription has ended.</p>${help(env)}`);
   const code = await showCode(env, sub);
   return page('Merci, voici ton code', `<p>Offre ${esc(offerOf(b.machines))} : ${b.machines} ordinateurs.</p><div class="code"><b id="k">${code}</b><button type="button" id="c">Copier</button></div>
 <ol><li>Installe <a href="https://csm.kalyxo.cc/#telecharger" rel="noreferrer">Kalyxo Sessions</a> (3.129 ou plus récent).</li><li>Ouvre Réglages › Synchronisation, puis crée ton code de synchro.</li><li>Colle ce code d’invitation quand il est demandé.</li></ol>
-<p class="mut">Garde cette page jusque-là : ce code sert une seule fois. Ton code de synchro, lui, ne se récupère pas : note-le en lieu sûr.</p><p class="mut" lang="en">Install the app, open Settings › Sync, create your sync code and paste this invitation code. It works once. Keep your sync code safe: it cannot be recovered.</p>${help(env)}`, { script: COPY });
+${mailOn(env) && MAIL.test(b.email) ? '<p class="mut">Nous te l’envoyons aussi par e-mail. / We also email it to you.</p>' : ''}<p class="mut">Garde cette page jusque-là : ce code sert une seule fois. Ton code de synchro, lui, ne se récupère pas : note-le en lieu sûr.</p><p class="mut" lang="en">Install the app, open Settings › Sync, create your sync code and paste this invitation code. It works once. Keep your sync code safe: it cannot be recovered.</p>${help(env)}`, { script: COPY });
 }
 // code en clair d'un abonnement pas encore utilisé ; son empreinte est refaite si le secret a changé depuis
 async function showCode(env, sub) {

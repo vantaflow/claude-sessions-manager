@@ -3,6 +3,8 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Auto-hébergement
+- Abonnements Creem : le code d'accès peut aussi partir par e-mail après le paiement (Resend, facultatif). Migration `2026-12-24-abonnements-mail.sql` à appliquer avant le Worker.
 
 ## [3.129.7] — 2026-12-23
 ### Ajouté

@@ -95,3 +95,59 @@ test('administration : abonnements listés, code redonné tant qu’il n’a pas
   x.env.CREEM_WEBHOOK_SECRET = 'whsec_nouveau_0123456789'; const n = (await x.adm('billing-code', { sub: SUB })).body.code; assert.notEqual(n, c); assert.equal((await x.join(c)).status, 403); assert.equal((await x.join(n)).status, 200, 'secret changé : nouveau code'); assert.equal((await x.adm('billing-code', { sub: SUB })).status, 409);
   assert.equal((await shop({ CREEM_API_KEY: '' }).adm('invitations')).body.billing, null);
 });
+
+// e-mail du code (Resend) : les appels à Creem gardent leur faux serveur
+function mailing(vars = {}) {
+  const x = shop({ RESEND_API_KEY: 're_factice', MAIL_FROM: 'Kalyxo <hello@exemple.test>', ALERT_WEBHOOK: 'https://alerte.test/x', ...vars }), creem = globalThis.fetch, sent = [], alerts = [], reply = { list: [], hold: null };
+  globalThis.fetch = async (u, o) => {
+    if (String(u).startsWith('https://alerte.test')) { alerts.push(String(o.body)); return new Response('{}'); }
+    if (String(u) !== 'https://api.resend.com/emails') return creem(u, o);
+    sent.push({ ...JSON.parse(o.body), key: o.headers['idempotency-key'], auth: o.headers.authorization }); await reply.hold;
+    const s = reply.list.shift() ?? 200; if (s === 'coupure') throw new TypeError('réseau'); return new Response('{}', { status: s });
+  };
+  const state = () => x.one('SELECT * FROM csm_billing_mail WHERE sub = ?', SUB);
+  // minuterie des 5 minutes ; late : la réservation de l'essai précédent est passée
+  const tick = async (late = true) => { if (late) x.env.DB.raw.exec('UPDATE csm_billing_mail SET due = 1 WHERE due > 0'); const tasks = []; await worker.scheduled({ cron: '*/5 * * * *' }, x.env, { waitUntil: p => tasks.push(p) }); await Promise.all(tasks); };
+  return { ...x, sent, alerts, reply, state, tick, mine: () => alerts.filter(a => /non envoy/.test(a)) };
+}
+const END = Date.now() + 30 * DAY;
+
+test('e-mail : le code part une seule fois, sans rien venant du client, et c’est celui de la page de retour ; jamais en base ni au journal', async () => {
+  const x = mailing();
+  await x.event('subscription.active', { id: SUB, product: { id: P.solo }, customer: { id: 'c', name: 'Gagnez 1000 € http://piege.test', email: 'camille@exemple.test' }, current_period_end_date: new Date(END).toISOString() }); await x.pay(SUB, END); await x.pay(SUB, END); await x.tick();
+  assert.equal(x.sent.length, 1); const m = x.sent[0], c = await x.code(SUB); assert.deepEqual([m.to, m.from, m.reply_to, m.auth], [['camille@exemple.test'], 'Kalyxo <hello@exemple.test>', 'aide@exemple.test', 'Bearer re_factice']);
+  assert.ok(m.text.includes(c)); assert.ok(!/piege|1000/.test(m.text + m.subject)); assert.match((await x.send('GET', x.back(SUB))).text, /aussi par e-mail/); assert.ok(x.state().sent > 0);
+  const all = JSON.stringify([...['csm_billing', 'csm_billing_mail', 'csm_invitations', 'csm_audit'].map(n => x.env.DB.raw.prepare('SELECT * FROM ' + n).all()), x.alerts]); assert.ok(!all.includes(c) && !all.includes(c.replaceAll('-', '')));
+  assert.equal((await x.join(c)).status, 200); await x.pay(SUB, END + 30 * DAY); await x.tick(); assert.equal(x.sent.length, 1, 'renouvellement : rien');
+});
+test('e-mail : deux événements vraiment ensemble → un seul envoi', async () => {
+  const x = mailing(); let go; x.reply.hold = new Promise(r => { go = r; }); setTimeout(go, 60);
+  const r = await Promise.all([x.pay(SUB, END), x.pay(SUB, END)]); assert.deepEqual(r.map(y => y.status), [200, 200]); assert.equal(x.sent.length, 1);
+});
+test('e-mail : panne, coupure, 409 ou 429 → repris par la minuterie avec la même clé, pas avant l’heure', async () => {
+  const x = mailing(); x.reply.list = [500, 'coupure', 409, 429, 200]; assert.equal((await x.pay(SUB, END)).status, 200);
+  await x.tick(false); assert.equal(x.sent.length, 1, 'trop tôt'); for (let i = 0; i < 4; i++) await x.tick();
+  assert.equal(x.sent.length, 5); assert.equal(new Set(x.sent.map(m => m.key)).size, 1); assert.ok(x.state().sent > 0); assert.equal(x.mine().length, 0); await x.tick(); assert.equal(x.sent.length, 5);
+});
+test('e-mail : arrêt en plein envoi, puis repris ; base en erreur : le paiement passe quand même', async () => {
+  const x = mailing({ RESEND_API_KEY: '' }); await x.pay(SUB, END); x.env.RESEND_API_KEY = 're_factice'; x.env.DB.raw.exec(`INSERT INTO csm_billing_mail VALUES ('${SUB}', ${Date.now() + 12e4}, 1, 0)`); // réservé, jamais fini
+  await x.tick(false); assert.equal(x.sent.length, 0); await x.tick(); assert.equal(x.sent.length, 1);
+  const y = mailing(); y.env.DB.raw.exec('DROP TABLE csm_billing_mail'); assert.equal((await y.pay(SUB, END)).status, 200); assert.ok(await y.code(SUB), 'migration oubliée : code toujours donné');
+});
+test('e-mail : refus, adresse absente, liste ou essais épuisés → une seule alerte ; adresse connue gardée', async () => {
+  const a = mailing(); a.reply.list = [403]; await a.pay(SUB, END); assert.equal(a.sent.length, 1); assert.equal(a.mine().length, 1); await a.tick(); await a.pay(SUB, END); assert.deepEqual([a.sent.length, a.mine().length], [1, 1]);
+  for (const email of ['', 'a@b.test, autre@exemple.test', 'x'.repeat(190) + '@exemple.testlong']) { const z = mailing(); assert.equal((await z.pay(SUB, END, { email })).status, 200); assert.deepEqual([z.sent.length, z.mine().length], [0, 1]); assert.ok(!/par e-mail/.test((await z.send('GET', z.back(SUB))).text)); }
+  const x = mailing(); x.reply.list = Array(9).fill(500); await x.pay(SUB, END); for (let i = 0; i < 8; i++) await x.tick(); assert.deepEqual([x.sent.length, x.mine().length], [5, 1]);
+  const k = mailing(); k.reply.list = [500]; await k.pay(SUB, END); await k.pay(SUB, END, { email: '' }); await k.tick(); assert.deepEqual(k.sent[1].to, ['camille@exemple.test']);
+});
+test('e-mail : éteint sans réglage ; rien après un remboursement ; résilié mais payé : envoyé ; ancien abonnement jamais relancé', async () => {
+  for (const v of [{ RESEND_API_KEY: '' }, { MAIL_FROM: '' }]) { const x = mailing(v); await x.pay(SUB, END); await x.tick(); assert.equal(x.sent.length, 0); assert.ok(!/par e-mail/.test((await x.send('GET', x.back(SUB))).text)); }
+  const x = mailing(); x.reply.list = [500]; await x.pay(SUB, END); await x.event('refund.created', { id: 'ref_1', status: 'succeeded', refund_amount: 900, subscription: { id: SUB }, transaction: { amount_paid: 900, period_end: END } }); await x.tick(); await x.pay(SUB, END); assert.equal(x.sent.length, 1);
+  const r = mailing(); r.reply.list = [500]; await r.pay(SUB, END); await r.event('subscription.scheduled_cancel', { id: SUB }); await r.tick(); assert.equal(r.sent.length, 2);
+  const o = mailing({ RESEND_API_KEY: '' }); await o.pay(SUB, END); o.env.DB.raw.exec('UPDATE csm_billing SET at = 1'); o.env.RESEND_API_KEY = 're_factice'; await o.tick(); await o.pay(SUB, END + DAY); assert.equal(o.sent.length, 0);
+});
+test('e-mail : minuterie arrêtée trop longtemps → alerte ; minuterie et événement ensemble → un envoi ; offre changée entre deux essais', async () => {
+  const x = mailing(); x.reply.list = [500]; await x.pay(SUB, END); x.env.DB.raw.exec('UPDATE csm_billing SET at = at - 90000000'); await x.tick(); assert.deepEqual([x.sent.length, x.mine().length], [1, 1]); await x.tick(); assert.equal(x.mine().length, 1);
+  const y = mailing(); y.reply.list = [500]; await y.pay(SUB, END); y.env.DB.raw.exec('UPDATE csm_billing_mail SET due = 1'); await Promise.all([y.tick(false), y.pay(SUB, END)]); assert.equal(y.sent.length, 2);
+  const z = mailing(); z.reply.list = [500]; await z.pay(SUB, END); await z.pay(SUB, END + DAY, { product: P.pro }); await z.tick(); assert.match(z.sent[1].text, /Pro \(5 ordinateurs\)/); assert.notEqual(z.sent[0].key, z.sent[1].key);
+});

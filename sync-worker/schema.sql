@@ -468,3 +468,10 @@ CREATE TABLE IF NOT EXISTS csm_billing (
   at       INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS csm_billing_invite ON csm_billing(invite);
+-- Code d'accès envoyé par e-mail après un paiement (src/billing.js) : avancement de l'envoi, par abonnement.
+CREATE TABLE IF NOT EXISTS csm_billing_mail (
+  sub   TEXT PRIMARY KEY,
+  due   INTEGER NOT NULL,            -- pas de nouvel essai avant
+  tries INTEGER NOT NULL,
+  sent  INTEGER NOT NULL DEFAULT 0   -- envoyé à ; -1 : abandonné, alerte donnée
+);
