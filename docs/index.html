@@ -97,6 +97,7 @@ h2 { font-size: clamp(26px, 3.6vw, 38px); line-height: 1.15; margin: 0 0 10px; l
 @media (max-width: 1080px) { .slide { grid-auto-columns: calc((100% - 2 * 14px) / 3); } }
 @media (max-width: 820px) { .slide, .rels.slide { grid-auto-columns: calc((100% - 14px) / 1.6); } }
 @media (max-width: 560px) { .slide, .rels.slide { grid-auto-columns: 84%; } }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; } .plan { display: flex; flex-direction: column; gap: 8px; } .plan .amount b { font-size: 28px; } .planBtn { margin-top: auto; text-align: center; padding: 10px 16px; border-radius: 10px; background: #a8481f; color: #fff; font-weight: 650; text-decoration: none; } .planBtn:hover { background: #8f3c19; } .planNote { font-size: 14px; margin-top: 14px; }
 .arrows { display: flex; gap: 8px; justify-content: flex-end; margin: 0 0 10px; } .theme + .arrows { margin-top: -46px; height: 46px; align-items: center; } .arrows[hidden] { display: none; }
 .arrows button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font-size: 17px; line-height: 1; } .arrows button:hover:not(:disabled) { border-color: var(--accent); } .arrows button:disabled { opacity: .35; cursor: default; }
 .rel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
@@ -222,7 +223,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
       <a href="#synchro">Synchro</a>
       <a class="opt" href="#extensions">Extensions</a>
       <a class="opt" href="#reglages">Réglages</a>
-      <a href="tarifs.html">Tarifs</a>
+      <a href="#offres">Tarifs</a>
       <a href="guide.html">Guide</a>
       <a class="opt" href="https://github.com/vantaflow/claude-sessions-manager">GitHub</a>
       <button class="themeBtn" id="themeBtn" type="button" aria-label="Changer de thème" title="Thème clair ou sombre"><svg class="i"><use href="#i-sun"/></svg></button>
@@ -457,6 +458,14 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
         <div class="rule"><b><svg class="i"><use href="#i-shield"/></svg>Chiffré de bout en bout</b><p>AES-256-GCM, clés dérivées de votre code. Seule exception, si vous l'activez : la mémoire commune, lisible par votre serveur. Un ordinateur perdu ? Changez de code : l'ancien espace est effacé du serveur.</p></div>
       </div>
     </div>
+    <h3 class="theme" id="offres"><svg class="i"><use href="#i-sync"/></svg>Synchro hébergée : les offres</h3>
+    <p class="sub">L’application est gratuite. Vous pouvez héberger la synchro vous-même, ou nous la confier avec un abonnement mensuel.</p>
+    <div class="plans">
+      <div class="card plan"><h4>Solo</h4><p class="amount"><b>9 €</b> par mois</p><p>2 ordinateurs, facturé chaque mois, sans engagement.</p><a class="planBtn" href="https://www.creem.io/product/prod_6BLRR5cHMFIxVbPhF1Jmfh">S’abonner</a></div>
+      <div class="card plan"><h4>Pro</h4><p class="amount"><b>19 €</b> par mois</p><p>5 ordinateurs, facturé chaque mois, sans engagement.</p><a class="planBtn" href="https://www.creem.io/product/prod_14JmbJKE1msPmwKPVcWW9F">S’abonner</a></div>
+      <div class="card plan"><h4>Équipe</h4><p class="amount"><b>45 €</b> par mois</p><p>10 ordinateurs, facturé chaque mois, sans engagement.</p><a class="planBtn" href="https://www.creem.io/product/prod_3vuukBjsnZpZX0bt85Hii3">S’abonner</a></div>
+    </div>
+    <p class="planNote">Prix tout compris, TVA incluse. Abonnement Claude non compris. <a href="tarifs.html">Détail des offres</a> · <a href="conditions.html">Conditions de vente</a> · <a href="mailto:hello@kalyxo.cc">hello@kalyxo.cc</a></p>
   </section>
 
   <section id="fonctions">
