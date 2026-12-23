@@ -47,7 +47,7 @@ test('« CSM » : plus jamais le nom du produit sur le site, seulement des noms 
 
 test('chaque page secondaire a un retour visible vers l’accueil', () => {
   for (const f of ['tarifs', 'conditions', 'privacy']) assert.match(read(`docs/${f}.html`), /<a class="back" href="\.\/">← Retour à l’accueil<\/a>/, f);
-  assert.match(read('docs/guide.html'), /<a class="keep" href="\.\/">Accueil<\/a>/);
+  assert.match(read('docs/guide.html'), /<a class="keep" href="\.\/">← Accueil<\/a><a class="keep" href="aide\/">Aide simple<\/a>/); assert.match(read('docs/guide.html'), /<details class="mtoc">[\s\S]*?<\/details>/);
 });
 
 test('offre de lancement : vraie hausse datée, la même partout, jamais un ancien prix barré', () => {

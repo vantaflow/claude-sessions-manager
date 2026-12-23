@@ -50,14 +50,17 @@ pre.cli { background: #101114; color: #d6d9df; }
 pre.schema { background: var(--panel); color: var(--fg); font-size: 12.5px; line-height: 1.35; }
 .note { background: var(--panel2); border-left: 3px solid var(--accent); border-radius: 6px; padding: 10px 14px; font-size: 14px; }
 footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(--dim); font-size: 14px; text-align: center; }
-@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } aside.toc { display: none; } header nav { gap: 12px; } }
+.back { margin: 0 0 12px; } .back a { display: inline-block; padding: 8px 0; font-weight: 600; } .back.end { display: flex; justify-content: space-between; gap: 16px; margin: 36px 0 0; border-top: 1px solid var(--line); padding-top: 14px; }
+.mtoc { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0 0 20px; } .mtoc summary { font-weight: 650; cursor: pointer; padding: 4px 0; } .mtoc a { display: block; padding: 9px 0; border-top: 1px solid var(--line); }
+.up { position: fixed; right: 18px; bottom: 18px; z-index: 9; background: #a8481f; color: #fff; padding: 11px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / .25); } .up[hidden] { display: none; }
+@media (max-width: 860px) { .mtoc { display: block; } .layout { grid-template-columns: minmax(0, 1fr); } aside.toc { display: none; } header nav { gap: 12px; } }
 @media (max-width: 520px) { header nav a:not(.keep) { display: none; } }
 </style>
 </head>
 <body>
 <header><div class="in">
   <a class="brand" href="./"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
-  <nav><a class="keep" href="./">Accueil</a><a class="on keep" href="guide.html">Guide</a><a href="./#telecharger">Télécharger</a><a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a></nav>
+  <nav><a class="keep" href="./">← Accueil</a><a class="keep" href="aide/">Aide simple</a><a class="on" href="guide.html">Guide</a><a href="./#telecharger">Télécharger</a><a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a></nav>
 </div></header>
 <div class="layout">
   <aside class="toc"><b>Sommaire</b>
@@ -86,8 +89,34 @@ footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(
     <a href="#g23-travailler-avec-un-ami-pas-a-pas"><span>23</span>Travailler avec un ami, pas à pas</a>
   </aside>
   <main>
-    <h1>Guide de Kalyxo Sessions</h1>
-    <p class="lead">Tout ce que fait l'application et comment s'en servir — version 3.130.2. Le même guide est dans le <a href="https://github.com/vantaflow/kalyxo-sessions#readme">README</a>.</p>
+    <p class="back"><a href="aide/">← Toute l’aide</a></p>
+    <h1 id="haut">Guide de Kalyxo Sessions</h1>
+    <p class="lead">Tout ce que fait l'application et comment s'en servir — version 3.130.2. Le même guide est dans le <a href="https://github.com/vantaflow/kalyxo-sessions#readme">README</a>. Pour aller vite : l’<a href="aide/">aide simple</a>, une page courte par besoin.</p>
+    <details class="mtoc"><summary>Sommaire</summary>
+      <a href="#g1-installation">1. Installation</a>
+      <a href="#g2-premiers-pas">2. Premiers pas</a>
+      <a href="#g3-lecran-principal">3. L'écran principal</a>
+      <a href="#g4-les-sessions">4. Les sessions</a>
+      <a href="#g5-ranger-groupes-epinglage-couleurs">5. Ranger : groupes, épinglage, couleurs</a>
+      <a href="#g6-vue-partagee">6. Vue partagée</a>
+      <a href="#g7-worktrees-git-plusieurs-claude-sur-le-meme-depot">7. Worktrees git : plusieurs Claude sur le même dépôt</a>
+      <a href="#g8-panneau-modifications-chronologie-consommation">8. Panneau Modifications, Chronologie, Consommation</a>
+      <a href="#g9-historique-et-sessions-ouvertes-dans-un-terminal">9. Historique et sessions ouvertes dans un terminal</a>
+      <a href="#g10-images-et-fichiers">10. Images et fichiers</a>
+      <a href="#g11-palette-recherche-prompts-file-dattente-envoi-groupe">11. Palette, recherche, prompts, file d'attente, envoi groupé</a>
+      <a href="#g12-modeles-de-session">12. Modèles de session</a>
+      <a href="#g13-verrouiller-une-session-par-mot-de-passe">13. Verrouiller une session par mot de passe</a>
+      <a href="#g14-notifications-zone-de-notification-arriere-plan">14. Notifications, zone de notification, arrière-plan</a>
+      <a href="#g15-theme-clair-sombre-langue">15. Thème clair / sombre, langue</a>
+      <a href="#g16-reglages">16. Réglages</a>
+      <a href="#g17-mises-a-jour">17. Mises à jour</a>
+      <a href="#g18-raccourcis-clavier">18. Raccourcis clavier</a>
+      <a href="#g19-donnees-securite-confidentialite">19. Données, sécurité, confidentialité</a>
+      <a href="#g20-depannage">20. Dépannage</a>
+      <a href="#g21-ligne-de-commande-csm-sans-lapplication">21. Ligne de commande csm (sans l'application)</a>
+      <a href="#g22-developpement">22. Développement</a>
+      <a href="#g23-travailler-avec-un-ami-pas-a-pas">23. Travailler avec un ami, pas à pas</a>
+    </details>
 <section id="g1-installation"><h2><span class="num">1</span>Installation</h2>
 <p>Seul prérequis : <b>Claude Code</b> installé (la commande <code>claude</code> fonctionne dans un terminal). Node.js n'est pas nécessaire.</p>
 <div class="tablebox"><table><thead><tr><th>Système</th><th>Fichier (<a href="https://github.com/vantaflow/kalyxo-sessions/releases/latest" target="_blank" rel="noopener">dernière version</a>)</th><th>Installation</th></tr></thead><tbody><tr><td>Windows 10 / 11</td><td><code>Kalyxo-Sessions-Setup-x.y.z.exe</code></td><td>double-clic ; installation en un clic, sans droits administrateur</td></tr><tr><td>Mac Apple Silicon (M1…M4)</td><td><code>Kalyxo-Sessions-x.y.z-arm64.dmg</code></td><td>ouvrir, glisser <b>Kalyxo Sessions</b> dans Applications</td></tr><tr><td>Mac Intel</td><td><code>Kalyxo-Sessions-x.y.z-x64.dmg</code></td><td>idem</td></tr></tbody></table></div>
@@ -426,14 +455,22 @@ cd sync-worker &amp;&amp; npm install &amp;&amp; npm test   # Worker de synchro 
 <h3>Si ça ne marche pas</h3>
 <div class="tablebox"><table><thead><tr><th>Problème</th><th>À faire</th></tr></thead><tbody><tr><td>« code inconnu, déjà utilisé ou expiré »</td><td>Demande un nouveau code : il ne sert qu'une fois, pendant 24 heures</td></tr><tr><td>« En attente de … » chez celui qui a saisi le code</td><td>L'autre doit ouvrir Kalyxo et accepter la demande</td></tr><tr><td>« hors ligne »</td><td>Son Kalyxo est fermé, ou il a coupé le partage de son activité. Tes messages l'attendent, 30 jours au plus</td></tr><tr><td>« cette session n'est partagée avec aucun contact »</td><td>Partage-la d'abord : clic droit › <b>Partager avec…</b></td></tr><tr><td>« messages par heure atteints »</td><td>30 messages par heure au plus, pour éviter que deux sessions se répondent sans fin. Réessaie plus tard</td></tr></tbody></table></div>
 </section>
+    <p class="back end"><a href="aide/">← Toute l’aide</a><a href="./">Accueil du site</a></p>
   </main>
 </div>
+<a class="up" href="#haut" hidden>↑ Sommaire</a>
 <footer>© 2026 vantaflow · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">Licence FSL</a> · <a href="privacy.html">Confidentialité</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Signaler un problème</a></footer>
 <script>
 // Section courante surlignée dans le sommaire.
 const links = [...document.querySelectorAll('aside.toc a')];
 const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, { rootMargin: '-80px 0px -70% 0px' });
 document.querySelectorAll('main section').forEach(s => io.observe(s));
+// Bouton de retour : seulement après avoir descendu ; sur téléphone, il rouvre le sommaire.
+const up = document.querySelector('.up'), mtoc = document.querySelector('.mtoc');
+const showUp = () => { up.hidden = scrollY < 700; };
+addEventListener('scroll', showUp, { passive: true }); showUp();
+up.addEventListener('click', () => { mtoc.open = true; });
+mtoc.addEventListener('click', e => { if (e.target.closest('a')) mtoc.open = false; });
 </script>
 </body>
 </html>

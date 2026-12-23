@@ -132,31 +132,46 @@ pre.cli { background: #101114; color: #d6d9df; }
 pre.schema { background: var(--panel); color: var(--fg); font-size: 12.5px; line-height: 1.35; }
 .note { background: var(--panel2); border-left: 3px solid var(--accent); border-radius: 6px; padding: 10px 14px; font-size: 14px; }
 footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(--dim); font-size: 14px; text-align: center; }
-@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } aside.toc { display: none; } header nav { gap: 12px; } }
+.back { margin: 0 0 12px; } .back a { display: inline-block; padding: 8px 0; font-weight: 600; } .back.end { display: flex; justify-content: space-between; gap: 16px; margin: 36px 0 0; border-top: 1px solid var(--line); padding-top: 14px; }
+.mtoc { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0 0 20px; } .mtoc summary { font-weight: 650; cursor: pointer; padding: 4px 0; } .mtoc a { display: block; padding: 9px 0; border-top: 1px solid var(--line); }
+.up { position: fixed; right: 18px; bottom: 18px; z-index: 9; background: #a8481f; color: #fff; padding: 11px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / .25); } .up[hidden] { display: none; }
+@media (max-width: 860px) { .mtoc { display: block; } .layout { grid-template-columns: minmax(0, 1fr); } aside.toc { display: none; } header nav { gap: 12px; } }
 @media (max-width: 520px) { header nav a:not(.keep) { display: none; } }
 </style>
 </head>
 <body>
 <header><div class="in">
   <a class="brand" href="./"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
-  <nav><a class="keep" href="./">Accueil</a><a class="on keep" href="guide.html">Guide</a><a href="./#telecharger">Télécharger</a><a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a></nav>
+  <nav><a class="keep" href="./">← Accueil</a><a class="keep" href="aide/">Aide simple</a><a class="on" href="guide.html">Guide</a><a href="./#telecharger">Télécharger</a><a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a></nav>
 </div></header>
 <div class="layout">
   <aside class="toc"><b>Sommaire</b>
 ${toc.map(x => `    <a href="#${x.id}"><span>${x.n}</span>${esc(x.t.replace(/`/g, ''))}</a>`).join('\n')}
   </aside>
   <main>
-    <h1>Guide de Kalyxo Sessions</h1>
-    <p class="lead">Tout ce que fait l'application et comment s'en servir — version ${version}. Le même guide est dans le <a href="https://github.com/vantaflow/kalyxo-sessions#readme">README</a>.</p>
+    <p class="back"><a href="aide/">← Toute l’aide</a></p>
+    <h1 id="haut">Guide de Kalyxo Sessions</h1>
+    <p class="lead">Tout ce que fait l'application et comment s'en servir — version ${version}. Le même guide est dans le <a href="https://github.com/vantaflow/kalyxo-sessions#readme">README</a>. Pour aller vite : l’<a href="aide/">aide simple</a>, une page courte par besoin.</p>
+    <details class="mtoc"><summary>Sommaire</summary>
+${toc.map(x => `      <a href="#${x.id}">${x.n}. ${esc(x.t.replace(/`/g, ''))}</a>`).join('\n')}
+    </details>
 ${out.join('\n')}
+    <p class="back end"><a href="aide/">← Toute l’aide</a><a href="./">Accueil du site</a></p>
   </main>
 </div>
+<a class="up" href="#haut" hidden>↑ Sommaire</a>
 <footer>© 2026 vantaflow · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">Licence FSL</a> · <a href="privacy.html">Confidentialité</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Signaler un problème</a></footer>
 <script>
 // Section courante surlignée dans le sommaire.
 const links = [...document.querySelectorAll('aside.toc a')];
 const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, { rootMargin: '-80px 0px -70% 0px' });
 document.querySelectorAll('main section').forEach(s => io.observe(s));
+// Bouton de retour : seulement après avoir descendu ; sur téléphone, il rouvre le sommaire.
+const up = document.querySelector('.up'), mtoc = document.querySelector('.mtoc');
+const showUp = () => { up.hidden = scrollY < 700; };
+addEventListener('scroll', showUp, { passive: true }); showUp();
+up.addEventListener('click', () => { mtoc.open = true; });
+mtoc.addEventListener('click', e => { if (e.target.closest('a')) mtoc.open = false; });
 </script>
 </body>
 </html>
