@@ -4,7 +4,22 @@ resume: Donner à Claude des savoir-faire prêts à l'emploi et ajouter des écr
 groupe: Travailler
 ordre: 7
 ---
-Un **skill** est un savoir-faire que Claude applique quand tu l'appelles, comme « relis mon travail ». Une **extension** est un fichier qui ajoute à Kalyxo des modèles, des prompts et des écrans dédiés.
+Un **skill** est un savoir-faire que Claude applique quand tu l'appelles, comme « relis mon travail ». Un **agent** est un assistant spécialisé que Claude fait travailler à part. Une **extension** ajoute à Kalyxo des modèles, des prompts et des écrans dédiés.
+
+## D'où viennent les skills de ta liste ?
+
+| Groupe dans la fenêtre Skills | D'où ça vient |
+|---|---|
+| **Fournis par Kalyxo** | Livrés avec l'application : la méthode Chantier et les skills `/csm:…` |
+| **Ajoutés par l'extension…** | Arrivés avec une extension que tu as installée |
+| **Personnels** | Créés ou installés par toi |
+| **Ajoutés par le plugin Claude Code…** | Arrivés avec un plugin de Claude Code |
+
+Avant la version 3.130.3, les groupes s'appellent simplement « Plugin… ».
+
+Une extension peut donc ajouter des skills et des agents. Pour cela, elle doit être livrée dans un plugin de Claude Code. Un simple fichier `.csm.json` n'en ajoute pas.
+
+Pour les retirer, tape `/plugin` dans une session, puis enlève le plugin.
 
 ## Utiliser un skill
 

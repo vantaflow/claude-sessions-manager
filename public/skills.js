@@ -46,11 +46,17 @@
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const shown = list.filter(x => words.every(w => `${x.command} ${x.description} ${x.plugin}`.toLowerCase().includes(w)));
     const s = sessions.get(active);
-    // ordre : personnels, plugins (par nom), puis ceux du dossier de la session active
+    // ordre : fournis par Kalyxo, ajoutés par une extension, personnels, autres plugins (par nom), dossier de la session active
     const groups = new Map();
     const add = (g, x) => { if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); };
+    const notes = new Map(); // titre de groupe → explication
+    const from = (origin, title, note) => {
+      for (const x of shown.filter(x => x.source === 'plugin' && (x.origin || 'plugin') === origin).sort((a, b) => a.plugin.localeCompare(b.plugin))) { const g = title(x); add(g, x); notes.set(g, note); }
+    };
+    from('kalyxo', x => `${t('Fournis par Kalyxo')} · ${x.plugin}`, '');
+    from('extension', x => `${t('Ajoutés par l’extension')} ${x.plugin}`, t('Installés avec cette extension. Ils disparaissent si tu retires son plugin dans Claude Code (/plugin).'));
     for (const x of shown.filter(x => x.source === 'user')) add(t('Personnels'), x);
-    for (const x of shown.filter(x => x.source === 'plugin').sort((a, b) => a.plugin.localeCompare(b.plugin))) add(`${t('Plugin')} ${x.plugin}`, x);
+    from('plugin', x => `${t('Ajoutés par le plugin Claude Code')} ${x.plugin}`, '');
     for (const x of shown.filter(x => x.source === 'project')) add(`${t('Dossier de la session active')}${s ? ' · ' + s.name : ''}`, x);
     const item = x => {
       const k = slotOf(x.command);
@@ -61,7 +67,7 @@
     const fav = Object.keys(keys).sort((a, b) => a.localeCompare(b)).map(k => ({ k, cmd: keys[k] }));
     const favHtml = fav.length && !words.length
       ? `<li class="skHead">${t('Raccourcis')}</li><li class="skFav">${fav.map(f => `<button data-f="${esc(f.cmd)}" title="Ctrl+Maj+${f.k}"><kbd>${f.k}</kbd> ${esc(f.cmd)}</button>`).join('')}</li>` : '';
-    const body = [...groups].map(([g, l]) => `<li class="skHead">${esc(g)} <small>${l.length}</small></li>${l.map(item).join('')}`).join('');
+    const body = [...groups].map(([g, l]) => `<li class="skHead">${esc(g)} <small>${l.length}</small>${notes.get(g) ? `<span class="skNote">${esc(notes.get(g))}</span>` : ''}</li>${l.map(item).join('')}`).join('');
     const ul = $('#skillList');
     ul.innerHTML = favHtml + (body || `<li class="hint">${list.length ? t('Aucun skill ne correspond.') : t('Aucun skill installé.')}</li>`);
     ul.querySelectorAll('li[data-c]').forEach(li => {

@@ -71,3 +71,13 @@ test('sans dossier, et plugin réactivé par les réglages du dossier', () => {
 });
 
 test.after(() => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch { } });
+
+test('origine des skills de plugin : Kalyxo, extension (dossier csm/ avec une extension) ou plugin simple', () => {
+  const { countsOf } = require('../lib/skills'), root = path.join(TMP, 'livre');
+  put(path.join(root, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'livre' })); skill(root, 'aide', 'name: aide\ndescription: Aide');
+  const origin = c => listSkills('', {}, [{ name: 'livre', root }]).find(x => x.command === c)?.origin;
+  assert.equal(origin('/livre:aide'), 'kalyxo'); assert.equal(origin('/outils:mesure'), 'plugin'); assert.equal(origin('/revue'), undefined);
+  fs.mkdirSync(path.join(P1, 'csm'), { recursive: true }); assert.equal(origin('/outils:mesure'), 'plugin', 'dossier csm/ vide : pas une extension');
+  put(path.join(P1, 'csm', 'x.csm.json'), '{}'); assert.equal(origin('/outils:mesure'), 'extension');
+  assert.equal(countsOf(P1).skills, 1); assert.deepEqual(countsOf(path.join(TMP, 'absent')), { skills: 0, agents: 0 });
+});

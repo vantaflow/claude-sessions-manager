@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ### Modifié
 - Réglages › Synchronisation : le champ s'appelle « Code d'accès », comme dans l'e-mail et sur la page des tarifs.
+- Fenêtre Skills : les skills et agents sont rangés selon leur origine (fournis par Kalyxo, ajoutés par une extension, personnels, plugin Claude Code), avec une explication. La liste des extensions dit combien de skills et d'agents chacune apporte.
 - Collaboration : après avoir saisi un code, Kalyxo dit que l'autre doit encore accepter la demande.
 
 ### Auto-hébergement

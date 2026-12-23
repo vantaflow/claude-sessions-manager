@@ -37,6 +37,7 @@
             el('b', { text: `${x.name} ` }), el('span', { class: 'hint', text: `${x.version || ''} · ${x.from ? `${t('reçue de')} ${x.from}` : x.url ? t('importée par lien') : t(x.source)}${x.toEnable ? ` · ${t('désactivée : coche pour l’activer ici')}` : ''}` }),
             el('div', { class: 'hint', text: x.error ? `${t('Invalide')} : ${x.error}` : (x.description || parts.join(' · ')) }),
             x.description && parts.length ? el('div', { class: 'hint', text: parts.join(' · ') }) : null,
+            x.adds?.skills || x.adds?.agents ? el('div', { class: 'hint', text: `${t('Apporte aussi')} ${[x.adds.skills ? `${x.adds.skills} ${t('skill(s)')}` : '', x.adds.agents ? `${x.adds.agents} ${t('agent(s)')}` : ''].filter(Boolean).join(', ')} (${t('visibles dans la fenêtre Skills')})` }) : null,
             x.copy ? el('div', { class: 'hint', text: `${t('Version du plugin, plus récente que ta copie importée')} (${x.copy.version})` }) : null,
             x.signerChanged ? el('div', { class: 'extPending', text: t(SIGNERS[x.signerChanged]) }) : null,
             x.stateLost ? el('div', { class: 'extPending', text: t('Réglages illisibles : désactivée par prudence, coche pour l’activer.') }) : null,
