@@ -333,7 +333,7 @@
     if (!st) return;
     renderEngine(st);
     renderAccess(st);
-    if (dlg.open) loadSignup(st.server);
+    if (dlg.open) loadSignup(st.server).catch(() => { signupFor = null; }); // nouvel essai au prochain état
     $('#machinesBox').hidden = !st.enabled;
     if (st.enabled && !dlg.querySelector('section[data-st=sync]').hidden) { renderMachines().catch(() => { }); renderDrive().catch(() => { }); }
     if (!st.enabled) { $('#driveBox').hidden = true; driveAt = 0; }
@@ -369,7 +369,7 @@
     signupFor = srv;
     let s; try { s = await api('GET', '/api/sync/signup'); } catch { signupFor = null; return; }
     const priv = s.mode !== 'open';
-    $('#syncInvite').hidden = s.mode !== 'invite';
+    for (const el of [$('#syncInvite'), dlg.querySelector('label[for=syncInvite]')]) el.hidden = s.mode !== 'invite';
     $('#syncNew').disabled = s.mode === 'closed';
     $('#syncPrivate').hidden = !priv;
     $('#syncPrivate').textContent = priv ? t(s.mode === 'invite' ? 'Ce serveur est privé : demande un code à son propriétaire' : 'Ce serveur n’accepte pas de nouveau compte') + (s.contact ? ` : ${s.contact}` : '') + '.' : '';

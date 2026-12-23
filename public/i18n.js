@@ -526,7 +526,6 @@ const EN = {
   "Pour changer d’ordinateur sans synchronisation : un fichier avec toutes les sessions de cette machine (noms, dossiers, groupes, options), leurs conversations, les groupes, les modèles, les extensions importées et la mémoire des sessions. Copie-le sur le nouvel ordinateur (clé USB, cloud…) et importe-le ici. Rien n’est envoyé sur internet.": "To move to another computer without sync: one file with every session on this machine (names, folders, groups, options), their conversations, groups, templates, imported extensions and session memory. Copy it to the new computer (USB stick, cloud…) and import it there. Nothing is sent over the internet.",
   "Avec les conversations (reprises avec « Reprendre » sur l’autre ordinateur)": "Include conversations (continued with “Resume” on the other computer)",
   "Mot de passe conseillé : le fichier contient tes conversations. Il sera demandé à l’import.": "Password recommended: the file contains your conversations. It will be asked for on import.",
-  "Confirmer": "Confirm",
   "Exporter les sessions…": "Export sessions…",
   "Choisir un fichier .csmx…": "Choose a .csmx file…",
   "Mot de passe du fichier": "File password",
