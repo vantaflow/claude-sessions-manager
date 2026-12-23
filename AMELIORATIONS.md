@@ -1,7 +1,8 @@
 # CSM (Electron et page web) : ce qui peut se faire
 
-Liste de la version Electron (branche `main`) et de la page web, serveur et synchro compris. Le natif Windows et
-Tauri ont chacun leur propre liste (`native/AMELIORATIONS.md`, `tauri/AMELIORATIONS.md` sur la branche `feat/tauri`).
+Liste de la version Electron (branche `main`) et de la page web, serveur et synchro compris. Tauri a sa
+propre liste (`tauri/AMELIORATIONS.md` sur la branche `feat/tauri`). L'app native Windows est arrêtée depuis le 23/12/2026 :
+code gardé sous l'étiquette `archive/native-windows`.
 Tenue à jour à chaque idée de l'utilisateur et à chaque version.
 
 💡 idée de l'utilisateur (à faire quand il le demande) · ⏳ en cours · 🔎 à vérifier · ✅ fait

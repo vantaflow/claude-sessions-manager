@@ -2,6 +2,10 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Retiré
+- Application Windows native (aperçu) : arrêtée, elle n'est plus publiée. L'application Windows habituelle la remplace ; `CSM-natif` ne reçoit plus de mises à jour.
+
 ## [3.129.0] — 2026-12-23
 ### Ajouté
 - Extensions : mise à jour automatique depuis leur lien (GitHub, gist, Azure DevOps, https), à l'ouverture puis chaque heure. Fichier importé : champ `updateUrl`, ou « Ajouter un lien de mise à jour » dans Réglages › Extensions.
