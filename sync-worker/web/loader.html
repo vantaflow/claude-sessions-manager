@@ -35,7 +35,7 @@
 <iframe id="app" title="Kalyxo Sessions" sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 <script>
 'use strict';
-// Chargeur du pilotage à distance dans un navigateur sans CSM (servi par le Worker) : mot de passe → clé web
+// Chargeur du pilotage à distance dans un navigateur sans Kalyxo (servi par le Worker) : mot de passe → clé web
 // (déchiffrée ici) → tunnel chiffré vers la machine pilotée (relais /web/relay) → son interface, chargée par le
 // tunnel et assemblée dans un cadre fermé, sans accès à cette page ni au réseau ; fetch et WebSocket du cadre passent par un
 // pont (MessageChannel) vers le tunnel. Les clés restent dans cette fermeture : rien n'est posé sur window.
@@ -68,8 +68,8 @@
     return j.ticket;
   }
 
-  // fermeture du relais : 4404 = la machine n'est pas connectée (CSM fermé, en veille, en train de redémarrer)
-  const closeText = code => code === 4404 ? 'La machine pilotée est hors ligne : CSM fermé, ordinateur en veille ou en train de redémarrer (mise à jour).'
+  // fermeture du relais : 4404 = la machine n'est pas connectée (Kalyxo fermé, en veille, en train de redémarrer)
+  const closeText = code => code === 4404 ? 'La machine pilotée est hors ligne : Kalyxo fermé, ordinateur en veille ou en train de redémarrer (mise à jour).'
     : code === 4401 || code === 4403 ? 'Accès refusé : saisis à nouveau le mot de passe.' : 'Connexion interrompue (réseau).';
   function tunnel() {
     const t = { pending: new Map(), socks: new Map(), parts: new Map(), seq: 0, conn: null, ws: null, ready: null, retry: 2000 };

@@ -92,7 +92,7 @@ ${notice}
 <li>Tu peux couper cet accès à tout moment dans Mon compte, carte «&nbsp;Mémoire IA&nbsp;».</li>
 <li>${OAUTH.grants} applications au plus&nbsp;: au-delà, la moins récemment utilisée de la même application${local ? '' : ' ou du même site'} est remplacée.</li></ul>
 <form id="f" autocomplete="off" novalidate><label for="code">Code de synchro</label><input id="code" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" aria-describedby="hint">
-<p class="mut" id="hint">CSM › Réglages › Synchronisation. Il reste dans ce navigateur&nbsp;: il n’est ni envoyé ni gardé.</p></form>
+<p class="mut" id="hint">Kalyxo › Réglages › Synchronisation. Il reste dans ce navigateur&nbsp;: il n’est ni envoyé ni gardé.</p></form>
 <p id="err" role="alert"></p>
 <div class="act"><button class="pri" id="ok" type="submit" form="f">Autoriser</button><button id="no" type="button">Refuser</button></div>
 </div>

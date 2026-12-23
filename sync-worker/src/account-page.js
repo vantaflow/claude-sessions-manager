@@ -99,7 +99,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <label class="check" style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="remember"> Rester connecté 30 jours sur cet appareil <span class="muted small">(pas sur un ordinateur partagé)</span></label><button class="btn pri" id="go" type="submit" style="justify-content:center">Ouvrir mon espace</button>
     </div>
     <div class="err" id="err" role="alert"></div>
-    <p class="note">Ton code ne quitte pas ce navigateur : la page en tire la clé d'accès, comme l'app, et l'oublie quand tu fermes l'onglet (sauf « Rester connecté » : gardé ici chiffré, illisible sans le serveur). Tu le trouves dans CSM › Réglages › Synchronisation.</p>
+    <p class="note">Ton code ne quitte pas ce navigateur : la page en tire la clé d'accès, comme l'app, et l'oublie quand tu fermes l'onglet (sauf « Rester connecté » : gardé ici chiffré, illisible sans le serveur). Tu le trouves dans Kalyxo › Réglages › Synchronisation.</p>
   </form>
 </section>
 
@@ -121,9 +121,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <section class="box"><h2><span class="grow">Dernière activité</span><button class="btn ghost sm" data-go="securite">Tout voir</button></h2><ul class="log" id="logShort"></ul></section>
     </div>
     <div class="view" data-view="machines" hidden>
-      <p class="lead">« Ouvrir » affiche le CSM d’une machine dans un nouvel onglet : ses sessions et ses terminaux, chiffrés de bout en bout.</p>
+      <p class="lead">« Ouvrir » affiche le Kalyxo d’une machine dans un nouvel onglet : ses sessions et ses terminaux, chiffrés de bout en bout.</p>
       <section class="box"><div id="devs"></div></section>
-      <details class="help"><summary>Une machine ne s’ouvre pas ?</summary><p>Elle doit être allumée, avec CSM ouvert et « Autoriser le contrôle à distance » coché (Réglages › Synchronisation › Avancé). « Créer l’accès web » choisit ici son mot de passe : il ne quitte pas ce navigateur, et le serveur ne peut pas le lire.</p></details>
+      <details class="help"><summary>Une machine ne s’ouvre pas ?</summary><p>Elle doit être allumée, avec Kalyxo ouvert et « Autoriser le contrôle à distance » coché (Réglages › Synchronisation › Avancé). « Créer l’accès web » choisit ici son mot de passe : il ne quitte pas ce navigateur, et le serveur ne peut pas le lire.</p></details>
     </div>
     <div class="view" data-view="memoire" hidden>
       <p class="lead" id="memNone" hidden>Ce serveur ne propose pas la mémoire commune.</p>
@@ -141,7 +141,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     </div>
     <div class="view" data-view="securite" hidden>
       <section class="box"><h2><span class="grow">Machine perdue ou volée ?</span></h2><div class="pad stack">
-        <ol class="steps"><li><b>Coupe son accès</b> dans « Mes machines » : elle ne reçoit plus rien, tout de suite. C’est réversible.</li><li><b>Efface-la</b> : elle supprime les données de CSM à sa prochaine connexion.</li><li><b>Change ton code</b> : CSM › Réglages › Synchronisation › Changer de code. Elle connaît l’ancien.</li></ol>
+        <ol class="steps"><li><b>Coupe son accès</b> dans « Mes machines » : elle ne reçoit plus rien, tout de suite. C’est réversible.</li><li><b>Efface-la</b> : elle supprime les données de Kalyxo à sa prochaine connexion.</li><li><b>Change ton code</b> : Kalyxo › Réglages › Synchronisation › Changer de code. Elle connaît l’ancien.</li></ol>
         <div><button class="btn pri" data-go="machines">Aller à mes machines</button></div></div></section>
       <section class="box" id="browsersBox" hidden><h2><span class="grow">Navigateurs restés connectés</span></h2><div id="browsers"></div></section>
       <section class="box"><h2><span class="grow">Activité</span><button class="btn sm" id="export">Exporter (CSV)</button></h2><ul class="log" id="log"></ul></section>
@@ -235,7 +235,7 @@ async function createWeb(dev, name) {
   var box = new Uint8Array(iv.length + ct.length); box.set(iv); box.set(ct, iv.length);
   await wapi('POST', { dev: dev, box: R.b64(box) });
   webreqs[dev] = { dev: dev, state: 'pending', at: Date.now() }; render();
-  toast('Demande envoyée à « ' + name + ' » : elle l’installe dès que CSM y est ouvert.');
+  toast('Demande envoyée à « ' + name + ' » : elle l’installe dès que Kalyxo y est ouvert.');
   watchReq(dev, name, Date.now());
 }
 function watchReq(dev, name, since) {
@@ -271,11 +271,11 @@ $('#loginForm').addEventListener('submit', async function (e) {
     kept = null;
     tick();
     $('#code').value = ''; $('#login').hidden = true; $('#app').hidden = false; render();
-    // ouverte depuis CSM pour la copie Drive : la carte est montrée, l'accord reste un clic de l'utilisateur
+    // ouverte depuis Kalyxo pour la copie Drive : la carte est montrée, l'accord reste un clic de l'utilisateur
     if (toDrive && data.mirror) { toDrive = false; $('#storageBox').scrollIntoView({ block: 'center' }); var gb = $('#storage [data-a=gdconnect]'); if (gb) gb.focus(); }
   } catch (x) {
     key = '';
-    err.textContent = x.status === 401 ? 'Code inconnu de ce serveur. Vérifie-le dans CSM › Réglages › Synchronisation.' : x.status === 410 ? 'Cet espace est en cours d’effacement.' : 'Ouverture impossible : ' + x.message;
+    err.textContent = x.status === 401 ? 'Code inconnu de ce serveur. Vérifie-le dans Kalyxo › Réglages › Synchronisation.' : x.status === 410 ? 'Cet espace est en cours d’effacement.' : 'Ouverture impossible : ' + x.message;
     err.classList.add('on');
   } finally { go.disabled = false; go.textContent = 'Ouvrir mon espace'; }
 });
@@ -473,12 +473,12 @@ function render() {
   $('#memoryBox').hidden = !d.memory; $('#memNone').hidden = !!d.memory; $('#cardsBox').hidden = !(d.memory && d.memory.on === true && !d.memory.suspended);
   $('#memory').innerHTML = d.memory ? memoryHtml(d.memory, { host: location.host, token: memToken }) : '';
   document.querySelectorAll('#memory details').forEach(function (x, n) { x.open = !!open[n]; });
-  var REQ = { pending: 'Accès web demandé : la machine l’installe dès que CSM y est ouvert', refused: 'Accès web refusé par la machine', done: 'Accès web créé' };
+  var REQ = { pending: 'Accès web demandé : la machine l’installe dès que Kalyxo y est ouvert', refused: 'Accès web refusé par la machine', done: 'Accès web créé' };
   $('#devs').innerHTML = d.devices.length ? d.devices.map(function (x) {
     var online = x.seen && Date.now() - x.seen < ONLINE, b = blocks[x.dev], w = wipes[x.dev], at = ' data-dev="' + esc(x.dev) + '"';
     var l = d.web.find(function (y) { return y.dev === x.dev; }), q = webreqs[x.dev], wait = q && q.state === 'pending';
     var tags = (b ? '<span class="tag bad">Accès coupé' + (b.origin === 'admin' ? ' (administrateur)' : '') + '</span>' : '') + (w && !w.done ? '<span class="tag warn">Effacement en attente</span>' : '') + (x.ver && d.latest && older(x.ver, d.latest) ? '<span class="tag warn">À mettre à jour</span>' : '');
-    var info = (online ? 'En ligne' : 'Vue ' + ago(x.seen)) + (x.ver ? ' · CSM ' + esc(x.ver) : '') + (x.label && x.name && x.label !== x.name ? ' · nom d’origine : ' + esc(x.name) : '')
+    var info = (online ? 'En ligne' : 'Vue ' + ago(x.seen)) + (x.ver ? ' · Kalyxo ' + esc(x.ver) : '') + (x.label && x.name && x.label !== x.name ? ' · nom d’origine : ' + esc(x.name) : '')
       + (l && l.failsRecent ? ' · <b>' + l.failsRecent + ' mauvais mot(s) de passe dans l’heure</b>' : '');
     var st = q && q.state !== 'done' ? '<div class="muted small">' + esc(REQ[q.state] || q.state) + (q.error ? ' : ' + esc(q.error) : '') + ' · ' + ago(q.at) + '</div>' : '';
     var main = b ? (b.origin === 'admin' ? '' : '<button class="btn pri sm" data-a="restore"' + at + '>Rétablir l’accès</button>')
@@ -495,7 +495,7 @@ function render() {
   // machines qui attendent un accord, machines effacées gardées à l'écart, navigateurs restés connectés
   var here = d.devices.map(function (x) { return x.dev; });
   $('#devs').innerHTML += (d.pending || []).map(function (x) {
-    return '<div class="dev"><span class="dot"></span><div class="grow"><b>' + esc(x.name || 'Machine') + '</b> <span class="tag warn">' + (x.joined ? 'Ajoutée : à confirmer dans CSM' : 'À approuver') + '</span><div class="muted small">Demande ' + ago(x.at) + ' · <span class="code">' + esc(x.dev) + '</span>. ' + (x.admin ? 'Nombre de machines atteint : elle attend l’accord du propriétaire du serveur.</div></div></div>' : 'N’approuve que si cette machine affiche le code <b class="code">' + esc(x.code || '?') + '</b> (Réglages › Synchronisation) ; sinon refuse-la et change de code.</div></div>'
+    return '<div class="dev"><span class="dot"></span><div class="grow"><b>' + esc(x.name || 'Machine') + '</b> <span class="tag warn">' + (x.joined ? 'Ajoutée : à confirmer dans Kalyxo' : 'À approuver') + '</span><div class="muted small">Demande ' + ago(x.at) + ' · <span class="code">' + esc(x.dev) + '</span>. ' + (x.admin ? 'Nombre de machines atteint : elle attend l’accord du propriétaire du serveur.</div></div></div>' : 'N’approuve que si cette machine affiche le code <b class="code">' + esc(x.code || '?') + '</b> (Réglages › Synchronisation) ; sinon refuse-la et change de code.</div></div>'
       + '<button class="btn pri sm" data-a="approve" data-dev="' + esc(x.dev) + '">Approuver</button><button class="btn bad sm" data-a="cut" data-dev="' + esc(x.dev) + '">Refuser</button></div>');
   }).join('') + d.wipes.filter(function (w) { return w.done && here.indexOf(w.dev) < 0; }).map(function (w) {
     return '<div class="dev"><span class="dot"></span><div class="grow"><b>Machine effacée</b> <span class="code">' + esc(w.dev) + '</span><div class="muted small">Effacement déclaré par la machine le ' + esc(when(w.done)) + '. Elle reste refusée ; perdue ou volée : change aussi de code.</div></div><button class="btn sm" data-a="readmit" data-dev="' + esc(w.dev) + '">Oublier</button></div>';
@@ -506,7 +506,7 @@ function render() {
   // accueil : seulement ce qui demande une action
   var todo = [], add = function (kind, title, text, go, act) { todo.push('<div class="row"><span class="tag ' + kind + '">' + (kind === 'bad' ? 'Important' : 'À faire') + '</span><div class="grow"><b>' + title + '</b><div class="muted small">' + text + '</div></div><button class="btn sm" data-go="' + go + '">' + act + '</button></div>'); };
   (d.pending || []).forEach(function (x) { add('bad', esc(x.name || 'Une machine') + ' demande l’accès', 'Vérifie que c’est bien la tienne avant d’approuver.', 'machines', 'Voir'); });
-  d.devices.forEach(function (x) { if (x.ver && d.latest && older(x.ver, d.latest) && x.seen && Date.now() - x.seen < 14 * 864e5) add('warn', esc(label(x)) + ' n’est pas à jour', 'CSM ' + esc(x.ver) + ' ; dernière version : ' + esc(d.latest) + '. La mise à jour se fait dans CSM, sur cette machine.', 'machines', 'Voir'); });
+  d.devices.forEach(function (x) { if (x.ver && d.latest && older(x.ver, d.latest) && x.seen && Date.now() - x.seen < 14 * 864e5) add('warn', esc(label(x)) + ' n’est pas à jour', 'Kalyxo ' + esc(x.ver) + ' ; dernière version : ' + esc(d.latest) + '. La mise à jour se fait dans Kalyxo, sur cette machine.', 'machines', 'Voir'); });
   if (pct >= 85) add('bad', 'Stockage bientôt plein', pct + ' % utilisés.', 'stockage', 'Voir');
   if (d.mirror && d.mirror.on && d.mirror.state === 'broken') add('warn', 'La copie Google Drive a besoin de toi', 'Elle ne se met plus à jour.', 'stockage', 'Voir');
   $('#todoTitle').textContent = todo.length ? 'À traiter' : 'État de ton espace';
@@ -688,11 +688,11 @@ document.addEventListener('click', async function (e) {
     if (a === 'readmit') { await api('/forget', { dev: dev }); toast('Machine oubliée'); }
     if (a === 'browsers') { await api('/browsers-close', {}); forgetStore(); until = 0; toast('Navigateurs déconnectés'); }
     if (a === 'restore') { await api('/device', { dev: dev, blocked: false }); toast('Accès rétabli pour ' + name); }
-    if (a === 'wipe') { if (!(await ask({ title: 'Effacer « ' + name + ' » ?', text: 'À sa prochaine connexion, cette machine efface toutes les données de CSM et les conversations de ses sessions, puis repart vierge. <b>Irréversible.</b> Tes autres machines ne sont pas touchées. Perdue ou volée : change aussi de code, dans CSM (elle le connaît).', must: 'EFFACER', ok: 'Effacer la machine', danger: true }))) return; await api('/wipe', { dev: dev }); toast('Effacement demandé pour ' + name); }
+    if (a === 'wipe') { if (!(await ask({ title: 'Effacer « ' + name + ' » ?', text: 'À sa prochaine connexion, cette machine efface toutes les données de Kalyxo et les conversations de ses sessions, puis repart vierge. <b>Irréversible.</b> Tes autres machines ne sont pas touchées. Perdue ou volée : change aussi de code, dans Kalyxo (elle le connaît).', must: 'EFFACER', ok: 'Effacer la machine', danger: true }))) return; await api('/wipe', { dev: dev }); toast('Effacement demandé pour ' + name); }
     if (a === 'cancel') { await api('/wipe', { dev: dev, cancel: true }); toast('Effacement annulé'); }
     if (a === 'block') { if (!(await ask({ title: 'Bloquer tout ton espace ?', text: 'Toutes tes machines perdent aussitôt l’accès au serveur (synchro, salons). Rien n’est effacé ; tu pourras débloquer ici avec ton code.', ok: 'Bloquer', danger: true }))) return; await api('/block', { blocked: true }); toast('Espace bloqué'); }
     if (a === 'unblock') { await api('/block', { blocked: false }); toast('Espace débloqué'); }
-    if (a === 'rename') { var nn = await askText('Renommer « ' + name + ' »', 'Visible ici, dans CSM (Réglages › Sécurité) et pour l’administrateur. Vide : nom d’origine.', (x && x.label) || ''); if (nn === null) return; await api('/device-name', { dev: dev, name: nn }); toast('Machine renommée'); }
+    if (a === 'rename') { var nn = await askText('Renommer « ' + name + ' »', 'Visible ici, dans Kalyxo (Réglages › Sécurité) et pour l’administrateur. Vide : nom d’origine.', (x && x.label) || ''); if (nn === null) return; await api('/device-name', { dev: dev, name: nn }); toast('Machine renommée'); }
     if (a === 'gdconnect') { await storageBusy(mirrorConnect); return; }
     if (a === 'gdstop') { var o = $('#gdopt'); if (o && o.hidden) { o.hidden = false; b.textContent = 'Confirmer l’arrêt'; return; } await mirrorStop(); return; }
     if (a === 'memon') { if (!(await ask({ title: 'Rendre la mémoire IA lisible par le serveur ?', text: 'L’administrateur de <b>' + esc(location.host) + '</b> pourra lire la mémoire de ce compte. Rien ne part tant que tu n’as pas confirmé dans l’app, sur chaque machine (Réglages › Mémoire).', ok: 'Activer' }))) return; await api('/memory', { on: true }); toast('Mémoire IA activée : confirme dans l’app, sur chaque machine'); }
@@ -705,18 +705,18 @@ document.addEventListener('click', async function (e) {
     if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour une machine qui n’existe plus. Si elle se reconnecte, elle réapparaît (et tu seras prévenu) ; pour l’en empêcher, coupe plutôt son accès.', ok: 'Retirer' }))) return; await api('/forget', { dev: dev }); toast('Machine retirée'); }
     if (a === 'webnew') { await createWeb(dev, name); return; }
     if (a === 'webopen') { openWeb(b.dataset.w); return; }
-    if (a === 'revoke') { if (!(await ask({ title: 'Révoquer ce lien ?', text: 'Plus personne ne pourra piloter cette machine par ce lien, même avec le mot de passe ; ceux qui l’utilisent sont déconnectés. Tu pourras en recréer un depuis CSM.', ok: 'Révoquer', danger: true }))) return; await api('/web', { w: b.dataset.w }); toast('Lien révoqué'); }
+    if (a === 'revoke') { if (!(await ask({ title: 'Révoquer ce lien ?', text: 'Plus personne ne pourra piloter cette machine par ce lien, même avec le mot de passe ; ceux qui l’utilisent sont déconnectés. Tu pourras en recréer un depuis Kalyxo.', ok: 'Révoquer', danger: true }))) return; await api('/web', { w: b.dataset.w }); toast('Lien révoqué'); }
     if (a === 'closesalon') { if (!(await ask({ title: 'Fermer ce salon ?', text: 'Ses messages sont effacés et les deux personnes sont déconnectées. Irréversible.', ok: 'Fermer', danger: true }))) return; await api('/salon-close', { id: b.dataset.id }); toast('Salon fermé'); loadSalons(); }
     if (a === 'delspace') {
       if (!(await ask({ title: 'Supprimer tout ton espace ?', text: 'Données en ligne effacées et code de synchro désactivé pour toutes tes machines. <b>Irréversible.</b>', must: 'SUPPRIMER', ok: 'Supprimer mon espace', danger: true }))) return;
       await api('/delete-space', { confirm: 'SUPPRIMER' });
       resetSession();
-      var er = $('#err'); er.textContent = 'Espace supprimé. Crée un nouveau code dans CSM pour repartir.'; er.classList.add('on'); return;
+      var er = $('#err'); er.textContent = 'Espace supprimé. Crée un nouveau code dans Kalyxo pour repartir.'; er.classList.add('on'); return;
     }
     await load();
   } catch (x2) { toast(x2.message, 'bad'); }
 });
-// ouverte depuis CSM (« Mon compte ») : le code arrive dans le fragment #code=… (jamais envoyé au serveur), effacé
+// ouverte depuis Kalyxo (« Mon compte ») : le code arrive dans le fragment #code=… (jamais envoyé au serveur), effacé
 // aussitôt de l'adresse et de l'historique, puis l'espace s'ouvre tout seul
 // l'utilisateur tape ou colle un code : ne pas le remplacer. Un champ rempli par le gestionnaire de mots de passe ne compte pas
 var typing = false;

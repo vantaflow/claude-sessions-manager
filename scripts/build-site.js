@@ -12,6 +12,8 @@ const esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('
 // texte d'une ligne du journal : code et gras seulement
 const inline = s => esc(s).split('`').map((x, i) => (i % 2 ? `<code>${x}</code>` : x)).join('').split('**').map((x, i) => (i % 2 ? `<b>${x}</b>` : x)).join('');
 
+// le journal dit souvent « CSM » : sur le site, le nom du produit (dossier « CSM Partage », commandes /csm: et variables gardés)
+const brand = s => s.replace(/(?<![\w/.:#-])CSM(?! Partage| Sync|[\w/-])/g, 'Kalyxo');
 // première phrase seulement : le détail est dans le journal complet
 const first = s => { const i = s.search(/[.] [A-ZÀ-Ý«]/); return i > 0 ? s.slice(0, i + 1) : s; };
 
@@ -25,7 +27,7 @@ function versions(md) {
     if (h) { cur = { v: h[1], date: h[2], parts: {} }; out.push(cur); part = ''; }
     else if (l.startsWith('## ')) cur = null;
     else if (l.startsWith('### ')) part = l.slice(4).trim();
-    else if (cur && l.startsWith('- ') && !/^- (Auto-hébergement|Tests?)\b/.test(l)) (cur.parts[part] ||= []).push(first(l.slice(2).trim()));
+    else if (cur && l.startsWith('- ') && !/^- (Auto-hébergement|Tests?)\b/.test(l)) (cur.parts[part] ||= []).push(brand(first(l.slice(2).trim())));
   }
   return out.map(x => ({ v: x.v, date: x.date, lines: ['Ajouté', 'Modifié', 'Corrigé', 'Sécurité', 'Retiré'].flatMap(k => x.parts[k] || []).slice(0, LINES) })).filter(x => x.lines.length);
 }

@@ -130,7 +130,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <button class="btn pri" type="submit" style="justify-content:center">Créer l’invitation</button>
         <details><summary>Plus d’options</summary><div>
           <div class="field"><label for="invDays">Code valable (jours)</label><input class="inp" id="invDays" type="number" min="1" max="365" value="30"></div>
-          <div class="field"><label for="invMachine">Réservée à une machine</label><input class="inp" id="invMachine" autocomplete="off" placeholder="Identifiant affiché par CSM"></div>
+          <div class="field"><label for="invMachine">Réservée à une machine</label><input class="inp" id="invMachine" autocomplete="off" placeholder="Identifiant affiché par Kalyxo"></div>
           <div class="field"><label for="invNote">Note pour toi</label><input class="inp" id="invNote" maxlength="200" autocomplete="off"></div></div></details>
       </form></section>
       <section class="box"><h2>Invitations créées</h2><div id="invites"></div></section>
@@ -263,7 +263,7 @@ var FILTERS = {
   wipes: { label: 'Effacement en attente', test: function (s) { return pending(s).length > 0; } },
   end: { label: 'Fin d’accès proche', test: function (s) { return !!endSoon(s); } },
 };
-// titre : ton libellé, sinon le nom choisi dans CSM, sinon les noms des machines
+// titre : ton libellé, sinon le nom choisi dans Kalyxo, sinon les noms des machines
 function titleOf(s) { return s.label || s.user || s.devices.map(function (d) { return d.name; }).filter(Boolean).slice(0, 3).join(', ') || 'Compte sans nom'; }
 function plural(n, one, many) { return n + ' ' + (n > 1 ? many : one); }
 function chips(set, on, rows, attr) { return Object.keys(set).map(function (k) { var n = rows.filter(function (x) { return set[k].test(x[0], x[1]); }).length; return n || k === 'all' || k === on ? '<button type="button" class="chip" ' + attr + '="' + k + '" aria-pressed="' + (k === on) + '">' + set[k].label + ' · ' + n + '</button>' : ''; }).join(''); }
@@ -284,7 +284,7 @@ function waitHtml(s, w, i, who) {
 function devHtml(s, d, i, who) {
   var w = s.wipes.find(function (x) { return x.dev === d.dev; }), cut = cutOf(s, d);
   var tags = (cut ? '<span class="tag bad">Accès coupé' + (cut.origin === 'compte' ? ' par son utilisateur' : '') + '</span> ' : '') + (w ? w.done ? '<span class="tag">Effacée ' + ago(w.done) + '</span> ' : '<span class="tag warn">Effacement en attente</span> ' : '') + (isOld(d) ? '<span class="tag warn">À mettre à jour</span>' : '');
-  return '<div class="dev"><span class="dot' + (online(d) ? ' on' : '') + '"></span><div class="grow"><b>' + esc(d.name || 'Machine') + '</b> ' + tags + '<div class="muted small">' + (who ? 'Compte ' + esc(who) + ' · ' : '') + (online(d) ? 'En ligne' : 'Vue ' + ago(d.seen)) + (d.ver ? ' · CSM ' + esc(d.ver) : '') + (who ? '' : hard(s, d.dev) + ' · ' + esc(d.dev)) + '</div></div>'
+  return '<div class="dev"><span class="dot' + (online(d) ? ' on' : '') + '"></span><div class="grow"><b>' + esc(d.name || 'Machine') + '</b> ' + tags + '<div class="muted small">' + (who ? 'Compte ' + esc(who) + ' · ' : '') + (online(d) ? 'En ligne' : 'Vue ' + ago(d.seen)) + (d.ver ? ' · Kalyxo ' + esc(d.ver) : '') + (who ? '' : hard(s, d.dev) + ' · ' + esc(d.dev)) + '</div></div>'
     + menu([cut ? act('restore', i, 'Rétablir l’accès', 0, d.dev) : act('cut', i, 'Couper l’accès', 0, d.dev)].concat(w ? [] : ['<hr>', act('wipe', i, 'Effacer cette machine', 1, d.dev)])) + '</div>';
 }
 function use(s) { var max = s.quota || meta.defaultMax || 0; return { max: max, pct: max ? Math.min(100, Math.round((s.bytes || 0) / max * 100)) : 0 }; }
@@ -296,7 +296,7 @@ function detailHtml(s) {
   items.push('<hr>', s.blocked !== null ? act('unblock', i, 'Débloquer le compte') : act('block', i, 'Bloquer le compte', 1)); if (s.devices.length) items.push(act('wipeall', i, 'Effacer toutes ses machines', 1));
   return '<div style="display:grid;gap:16px"><div><button type="button" class="btn ghost sm" data-back>← Tous les comptes</button></div>'
     + '<section class="box"><h2><span>' + esc(titleOf(s)) + '</span>' + tagsOf(s) + '<span class="grow"></span>' + menu(items) + '</h2><dl class="facts">'
-    + (s.blocked ? fact('Raison du blocage', esc(s.blocked), 1) : '') + (s.user && s.label && s.user !== s.label ? fact('Nom choisi dans CSM', esc(s.user)) : '')
+    + (s.blocked ? fact('Raison du blocage', esc(s.blocked), 1) : '') + (s.user && s.label && s.user !== s.label ? fact('Nom choisi dans Kalyxo', esc(s.user)) : '')
     + fact('Dernière activité', ago(s.seen)) + fact('Créé le', day(s.createdAt)) + fact('Stockage', size(s.bytes) + ' sur ' + size(u.max) + '<div class="gauge"><i style="width:' + u.pct + '%"></i></div>') + fact('Éléments synchronisés', Number(s.sessions || 0).toLocaleString('fr-FR'))
     + (priv ? fact('Accès', a.owner ? 'Sans limite' : offerName(a.kind, a.machines) + ', ' + (a.until ? 'jusqu’au ' + day(a.until) : 'illimité')) + (a.owner || (a.kind === 'existant' && !a.machines) ? '' : fact('Machines prévues', a.machines)) : '')
     + fact('Empreinte du compte', '<div class="finger"><span class="code">' + esc(s.space) + '</span><button type="button" class="btn sm" data-copy="' + esc(s.space) + '">Copier</button></div>', 1) + '</dl></section>'
@@ -315,7 +315,7 @@ function todoHtml() {
     pending(s).length && out.push(row('', 'En cours', n + ' : ' + plural(pending(s).length, 'effacement', 'effacements') + ' en attente', 'Fait à la prochaine connexion de la machine.', see(s)));
   });
   var old = 0; data.forEach(function (s) { old += s.devices.filter(isOld).length; });
-  if (old) out.push(row('', 'Conseil', plural(old, 'machine a', 'machines ont') + ' une ancienne version de CSM', 'Version la plus récente vue ici : ' + esc(meta.latest) + '.', '<button class="btn sm" data-mf="old">Voir</button>'));
+  if (old) out.push(row('', 'Conseil', plural(old, 'machine a', 'machines ont') + ' une ancienne version de Kalyxo', 'Version la plus récente vue ici : ' + esc(meta.latest) + '.', '<button class="btn sm" data-mf="old">Voir</button>'));
   return out.join('') || '<div class="pad" style="display:flex;gap:10px;align-items:center"><span class="dot on"></span><b>Rien à traiter.</b></div>';
 }
 function render() {
@@ -402,7 +402,7 @@ document.querySelector('main').addEventListener('click', async function (e) {
     }
     if (a === 'wipe') {
       var dev = s.devices.find(function (d) { return d.dev === b.dataset.dev; }), dn = (dev && dev.name) || b.dataset.dev;
-      var r4 = await ask({ title: 'Effacer « ' + dn + ' » ?', text: 'À sa prochaine connexion, cette machine efface toutes les données de CSM et les conversations de ses sessions, puis repart vierge. <b>Irréversible.</b> Les autres machines ne sont pas touchées.', input: { label: 'Tape EFFACER pour confirmer', placeholder: 'EFFACER', must: 'EFFACER' }, ok: 'Effacer la machine', danger: true });
+      var r4 = await ask({ title: 'Effacer « ' + dn + ' » ?', text: 'À sa prochaine connexion, cette machine efface toutes les données de Kalyxo et les conversations de ses sessions, puis repart vierge. <b>Irréversible.</b> Les autres machines ne sont pas touchées.', input: { label: 'Tape EFFACER pour confirmer', placeholder: 'EFFACER', must: 'EFFACER' }, ok: 'Effacer la machine', danger: true });
       if (!r4) return; await api('wipe', { space: s.space, dev: b.dataset.dev }); toast('Effacement demandé pour ' + dn);
     }
     if (a === 'cut') {
@@ -413,7 +413,7 @@ document.querySelector('main').addEventListener('click', async function (e) {
     if (a === 'restore') { await api('device', { space: s.space, dev: b.dataset.dev, blocked: false }); toast('Accès rétabli'); }
     if (a === 'approve') {
       var w1 = s.waiting.find(function (x) { return x.dev === b.dataset.dev; }) || {};
-      if (!(await ask({ title: 'Approuver « ' + (w1.name || b.dataset.dev) + ' » ?', text: 'Demande à la personne le code affiché par CSM sur cette machine (Réglages › Synchronisation). Il doit être exactement <b class="code">' + esc(b.dataset.code) + '</b>. Sinon, refuse.', ok: 'Le code est le même : approuver' }))) return;
+      if (!(await ask({ title: 'Approuver « ' + (w1.name || b.dataset.dev) + ' » ?', text: 'Demande à la personne le code affiché par Kalyxo sur cette machine (Réglages › Synchronisation). Il doit être exactement <b class="code">' + esc(b.dataset.code) + '</b>. Sinon, refuse.', ok: 'Le code est le même : approuver' }))) return;
       await api('device', { space: s.space, dev: b.dataset.dev, approve: true, code: b.dataset.code }); toast('Machine approuvée');
     }
     if (a === 'refuse') { await api('device', { space: s.space, dev: b.dataset.dev, refuse: true }); toast('Machine refusée'); }
@@ -426,7 +426,7 @@ document.querySelector('main').addEventListener('click', async function (e) {
       if (!r8) return; await api('machines', { space: s.space, machines: Number(r8.value) }); toast('Nombre de machines enregistré');
     }
     if (a === 'allow') {
-      var r9 = await ask({ title: 'Admettre une machine d’avance', text: 'Elle entrera sans attendre, en plus du nombre prévu. Son identifiant est dans CSM : Réglages › Synchronisation › « Identifiant de cette machine ».', input: { label: 'Identifiant de la machine', placeholder: 'XXXX-XXXX-XXXX-XXXX' }, ok: 'Admettre' });
+      var r9 = await ask({ title: 'Admettre une machine d’avance', text: 'Elle entrera sans attendre, en plus du nombre prévu. Son identifiant est dans Kalyxo : Réglages › Synchronisation › « Identifiant de cette machine ».', input: { label: 'Identifiant de la machine', placeholder: 'XXXX-XXXX-XXXX-XXXX' }, ok: 'Admettre' });
       if (!r9) return; await api('machine-allow', { space: s.space, machine: r9.value }); toast('Machine admise d’avance');
     }
     if (a === 'renew') {
@@ -517,7 +517,7 @@ var salons = [];
 async function loadSalons() {
   try {
     var j = await api('salons'); salons = j.salons;
-    $('#salonsNote').textContent = 'Les conversations entre utilisateurs de CSM. Leurs messages sont chiffrés : le serveur ne peut pas les lire.' + (j.total > salons.length ? ' Les ' + salons.length + ' plus récents sur ' + j.total + '.' : '');
+    $('#salonsNote').textContent = 'Les conversations entre utilisateurs de Kalyxo. Leurs messages sont chiffrés : le serveur ne peut pas les lire.' + (j.total > salons.length ? ' Les ' + salons.length + ' plus récents sur ' + j.total + '.' : '');
     $('#salons').innerHTML = salons.length ? salons.map(function (r, i) {
       var who = r.label || r.user || (r.space || '').slice(0, 12) + '…';
       return '<div class="r"><time>' + esc(when(r.at)) + '</time><div class="grow"><b>Créé par ' + esc(who) + '</b> <span class="code">' + esc(r.id.slice(0, 12)) + '…</span><div class="muted small">' + (r.closed ? 'Fermé' : plural(r.messages || 0, 'message', 'messages') + (r.last ? ', dernier ' + ago(r.last) : '') + ' · ' + plural(r.sockets || 0, 'connecté', 'connectés')) + '</div></div>'

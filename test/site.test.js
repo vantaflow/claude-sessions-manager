@@ -40,3 +40,7 @@ test('nom du produit : Kalyxo Sessions partout, l’ancien seulement pour dire d
   for (const p of ['index', 'guide', 'tarifs', 'conditions', 'privacy']) { const h = read(`docs/${p}.html`); assert.ok(!h.replace(old, '').includes('Claude Sessions'), p); assert.match(h, /Kalyxo Sessions/); }
   for (const p of ['index', 'tarifs', 'conditions']) assert.match(read(`docs/${p}.html`), /sans lien avec Anthropic|aucun lien avec Anthropic/);
 });
+
+test('« CSM » : plus jamais le nom du produit sur le site, seulement des noms de dossiers, commandes ou variables', () => {
+  for (const p of ['index', 'guide', 'tarifs', 'conditions', 'privacy']) assert.deepEqual([...read(`docs/${p}.html`).matchAll(/(?<![\w/.:#-])CSM(?! Partage| Sync|[\w/-])(?!\))/g)].map(m => m.input.slice(m.index - 30, m.index + 30)).filter(x => !/saisie directe dans CSM/.test(x)), [], p);
+});
