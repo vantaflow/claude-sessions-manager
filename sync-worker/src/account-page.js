@@ -113,7 +113,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <button class="btn sm" id="logout">Fermer</button>
   </header>
   <div class="shell">
-  <nav class="side" aria-label="Rubriques"><button type="button" class="nv" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i id="nb-accueil" hidden></i></button><button type="button" class="nv" data-v="machines"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Mes machines</span><i id="nb-machines" hidden></i></button><button type="button" class="nv" data-v="memoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Mémoire</span><i id="nb-memoire" hidden></i></button><button type="button" class="nv" data-v="stockage"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span>Stockage</span><i id="nb-stockage" hidden></i></button><button type="button" class="nv" data-v="salons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Salons</span><i id="nb-salons" hidden></i></button><button type="button" class="nv" data-v="securite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.300-7-4.500-7-9V6z"/></svg><span>Sécurité</span><i id="nb-securite" hidden></i></button></nav>
+  <nav class="side" aria-label="Rubriques"><button type="button" class="nv" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i id="nb-accueil" hidden></i></button><button type="button" class="nv" data-v="machines"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Mes machines</span><i id="nb-machines" hidden></i></button><button type="button" class="nv" data-v="offre" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Mon offre</span></button><button type="button" class="nv" data-v="memoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Mémoire</span><i id="nb-memoire" hidden></i></button><button type="button" class="nv" data-v="stockage"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span>Stockage</span><i id="nb-stockage" hidden></i></button><button type="button" class="nv" data-v="salons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Salons</span><i id="nb-salons" hidden></i></button><button type="button" class="nv" data-v="securite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.300-7-4.500-7-9V6z"/></svg><span>Sécurité</span><i id="nb-securite" hidden></i></button></nav>
   <main>
     <div id="banner"></div>
     <div class="view" data-view="accueil">
@@ -126,6 +126,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <p id="places" class="muted small" hidden></p>
       <section class="box"><div id="devs"></div></section>
       <details class="help"><summary>Une machine ne s’ouvre pas ?</summary><p>Elle doit être allumée, avec Kalyxo ouvert et « Autoriser le contrôle à distance » coché (Réglages › Synchronisation › Avancé). « Créer l’accès web » choisit ici son mot de passe : il ne quitte pas ce navigateur, et le serveur ne peut pas le lire.</p></details>
+    </div>
+    <div class="view" data-view="offre" hidden>
+      <section class="box" id="offerBox"><h2><span class="grow">Mon offre</span></h2><div class="pad stack" id="offer"></div></section>
+      <section class="box" id="attachBox" hidden><h2><span class="grow">J’ai un nouveau code d’accès</span></h2><form class="pad stack" id="attachForm">
+        <p class="muted small" style="margin:0">Tu viens de te réabonner ou de prendre une autre offre ? Colle ici le code reçu par e-mail : il s’ajoute à ce compte, avec tes sessions et tes ordinateurs.</p>
+        <div class="find"><input class="inp code" id="attachCode" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" aria-label="Nouveau code d’accès"><button class="btn pri" id="attachGo">Ajouter</button></div></form></section>
     </div>
     <div class="view" data-view="memoire" hidden>
       <p class="lead" id="memNone" hidden>Ce serveur ne propose pas la mémoire commune.</p>
@@ -274,7 +280,7 @@ function askRescue(name, inUse) {
     var dl = $('#dlg'), f = $('#dlgForm'), must = inUse ? 'EFFACER ' + name.trim().toUpperCase() : 'EFFACER';
     f.innerHTML = '<h2>Effacer « ' + esc(name) + ' » ?</h2>' + (inUse ? '<p><b>Cette machine est allumée en ce moment : vérifie que ce n’est pas celle que tu utilises.</b></p>' : '')
       + '<p class="muted">À sa prochaine connexion à internet, elle s’efface. Ses sessions en cours s’arrêtent. <b>Irréversible.</b> Tes dossiers de code et tes autres machines ne sont pas touchés.</p>'
-      + '<div class="field"><label><input type="radio" name="scope" value="all" checked> <b>Tout</b> : données de Kalyxo, dossier CSM Partage, <span class="code">~/.claude</span>, compte Claude, Claude Code et l’application</label></div>'
+      + '<div class="field"><label><input type="radio" name="scope" value="all" checked> <b>Tout</b> : données de Kalyxo, dossier Kalyxo Drive, <span class="code">~/.claude</span>, compte Claude, Claude Code et l’application</label></div>'
       + '<div class="field"><label><input type="radio" name="scope" value="csm"> <b>Données de Kalyxo seulement</b></label></div>'
       + '<div class="field"><label for="rsc">Code de secours</label><input class="inp" id="rsc" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></div>'
       + '<div class="field"><label for="dlgIn">Tape ' + esc(must) + ' pour confirmer</label><input class="inp" id="dlgIn" autocomplete="off"></div>'
@@ -544,7 +550,7 @@ function render() {
   $('#who').textContent = d.user ? 'Espace de ' + d.user : 'Mon espace';
   $('#banner').innerHTML = d.blocked ? '<div class="banner"><div class="grow"><b>Espace bloqué</b> ' + (d.blocked.by === 'admin' ? 'par l’administrateur du serveur' : 'depuis cette page') + ' le ' + esc(when(d.blocked.at)) + '. Aucune de tes machines ne se synchronise.' + (d.blocked.by === 'admin' ? ' Contacte l’administrateur pour le lever.' : '') + '</div>'
     + (d.blocked.by === 'admin' ? '' : '<button class="btn pri sm" data-a="unblock">Débloquer</button>') + '</div>' : '';
-  if (d.access) $('#banner').innerHTML += '<div class="banner"><div class="grow"><b>' + (d.access.readonly ? 'Accès terminé' : 'Accès à durée') + '</b> ' + (Date.now() > d.access.closes ? 'depuis le ' + esc(when(d.access.until)) + ' : synchro fermée' : d.access.readonly ? 'lecture seule jusqu’au ' + esc(when(d.access.closes)) : 'jusqu’au ' + esc(when(d.access.until))) + '. Pour prolonger, demande au propriétaire du serveur. Rien n’est effacé.</div></div>';
+  if (d.access) $('#banner').innerHTML += '<div class="banner"><div class="grow"><b>' + (d.access.readonly ? 'Accès terminé' : 'Accès à durée') + '</b> ' + (Date.now() > d.access.closes ? 'depuis le ' + esc(when(d.access.until)) + ' : synchro fermée' : d.access.readonly ? 'lecture seule jusqu’au ' + esc(when(d.access.closes)) : 'jusqu’au ' + esc(when(d.access.until))) + '. ' + (d.plan && d.plan.attach ? 'Pour continuer, ouvre « Mon offre ».' : 'Pour prolonger, demande au propriétaire du serveur.') + ' Rien n’est effacé.</div>' + (d.plan && d.plan.attach ? '<button type="button" class="btn pri sm" data-go="offre">Mon offre</button>' : '') + '</div>';
   var pct = d.max ? Math.min(100, Math.round((d.bytes + (d.rows || 0) + (d.files || 0)) / d.max * 100)) : 0, on = d.devices.filter(function (x) { return x.seen && Date.now() - x.seen < ONLINE; }).length;
   var used = size(d.bytes + (d.rows || 0) + (d.files || 0));
   $('#stats').innerHTML = '<button type="button" class="stat" data-go="machines"><b>' + d.devices.length + '</b><span>Machines · ' + on + ' en ligne</span></button>'
@@ -580,6 +586,7 @@ function render() {
   }).join('') : '<div class="empty">Aucune machine vue récemment.</div>';
   var pl = d.plan || {}; $('#places').hidden = !pl.max;
   $('#places').textContent = pl.max ? pl.used + ' ordinateur(s) sur ' + pl.max + ' dans ton offre.' + (pl.used >= pl.max ? ' Pour en ajouter un autre, retire celui qui ne sert plus (Gérer › Retirer de la liste)' + (pl.contact ? ', ou écris à ' + pl.contact : '') + '.' : '') : '';
+  $('.nv[data-v=offre]').hidden = !!pl.replaced || !(pl.max || pl.sub || pl.attach); $('#offer').innerHTML = offerHtml(pl); $('#attachBox').hidden = !pl.attach;
   // machines qui attendent un accord, machines effacées gardées à l'écart, navigateurs restés connectés
   var here = d.devices.map(function (x) { return x.dev; });
   $('#devs').innerHTML += (d.pending || []).map(function (x) {
@@ -596,6 +603,9 @@ function render() {
   (d.pending || []).forEach(function (x) { add('bad', esc(x.name || 'Une machine') + ' demande l’accès', 'Vérifie que c’est bien la tienne avant d’approuver.', 'machines', 'Voir'); });
   d.devices.forEach(function (x) { if (x.ver && d.latest && older(x.ver, d.latest) && x.seen && Date.now() - x.seen < 14 * 864e5) add('warn', esc(label(x)) + ' n’est pas à jour', 'Kalyxo ' + esc(x.ver) + ' ; dernière version : ' + esc(d.latest) + '. La mise à jour se fait dans Kalyxo, sur cette machine.', 'machines', 'Voir'); });
   if (pl.replaced) add('bad', 'Ce code de synchro a été remplacé', 'Il ne sert plus qu’à lire. Dans Kalyxo, saisis le nouveau code : Réglages › Synchronisation.', 'machines', 'Voir');
+  if (pl.max && pl.used > pl.max) add('bad', 'Trop d’ordinateurs pour ton offre', 'Ton offre en permet ' + pl.max + ', tu en as ' + pl.used + '. Retire ceux qui ne servent plus.', 'machines', 'Voir');
+  if (pl.sub && pl.sub.status === 'paiement refusé') add('bad', 'Ton paiement a été refusé', 'Mets ta carte à jour chez Creem pour garder la synchro.', 'offre', 'Voir');
+  if (pl.sub && pl.sub.twice) add('bad', 'Tu paies deux abonnements', 'Arrête celui qui ne te sert plus chez Creem.', 'offre', 'Voir');
   if (pct >= 85) add('bad', 'Stockage bientôt plein', pct + ' % utilisés.', 'stockage', 'Voir');
   if (d.mirror && d.mirror.on && d.mirror.state === 'broken') add('warn', 'La copie Google Drive a besoin de toi', 'Elle ne se met plus à jour.', 'stockage', 'Voir');
   $('#todoTitle').textContent = todo.length ? 'À traiter' : 'État de ton espace';
@@ -613,8 +623,36 @@ function render() {
   if (view === 'memoire') loadCards();
 }
 
+/* ---- mon offre ---- */
+var PAID = { actif: ['ok', 'Actif'], 'résilié': ['warn', 'Arrêt demandé'], 'paiement refusé': ['bad', 'Paiement refusé'], 'en pause': ['warn', 'En pause'], 'terminé': ['bad', 'Terminé'], remboursement: ['bad', 'Remboursé'], litige: ['bad', 'Terminé'] };
+function offerText(s) {
+  if (!s.live) return 'Accès terminé le ' + day(s.end) + '. Rien n’est effacé sur tes ordinateurs.';
+  if (s.status === 'résilié') return 'Ton accès reste ouvert jusqu’au ' + day(s.end) + '. Il n’y aura plus de paiement.';
+  if (s.status === 'paiement refusé') return 'Creem n’a pas pu encaisser. Mets ta carte à jour pour garder la synchro.';
+  if (s.status === 'en pause') return 'Abonnement en pause. Période payée jusqu’au ' + day(s.end) + '.';
+  return 'Prochain paiement le ' + day(s.end) + '.';
+}
+function offerHtml(pl) {
+  var s = pl.sub, places = pl.max ? '<div class="row"><div class="grow"><b>' + pl.used + ' ordinateur(s) sur ' + pl.max + '</b><div class="gauge" style="margin-top:8px"><i style="width:' + Math.min(100, Math.round(pl.used / pl.max * 100)) + '%"></i></div></div><button type="button" class="btn sm" data-go="machines">Mes machines</button></div>' : '';
+  if (!s) return '<p style="margin:0">' + (pl.until ? 'Accès offert jusqu’au <b>' + day(pl.until) + '</b>.' : 'Ce compte n’a pas de date de fin : rien à payer.') + '</p>' + places + (pl.attach ? '<p class="muted small" style="margin:0"><a href="https://csm.kalyxo.cc/tarifs.html" target="_blank" rel="noopener">Voir les offres</a></p>' : '');
+  var st = PAID[s.status] || ['', s.status];
+  return '<div class="memn">' + esc(s.offer) + ' <span class="tag ' + st[0] + '">' + esc(st[1]) + '</span></div><p style="margin:0">' + esc(offerText(s)) + '</p>'
+    + (pl.until > s.end + 4 * 864e5 ? '<p style="margin:0">Cadeau : ton accès est ouvert jusqu’au <b>' + day(pl.until) + '</b>.</p>' : '') + places
+    + '<div><a class="btn pri" href="https://creem.io/portal/login" target="_blank" rel="noopener noreferrer">Gérer mon abonnement</a></div>'
+    + '<p class="muted small" style="margin:0">Factures, carte bancaire et arrêt : tout se fait chez Creem, qui encaisse le paiement. Connecte-toi avec l’adresse du paiement' + (s.mail ? ' (<b>' + esc(s.mail) + '</b>)' : '') + '.' + (pl.contact ? ' Pour changer d’offre, écris à ' + esc(pl.contact) + '.' : '') + '</p>';
+}
+$('#attachForm').onsubmit = async function (e) {
+  e.preventDefault();
+  var i = $('#attachCode'), b = $('#attachGo'), code = i.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 16) { toast('Le code d’accès a 16 caractères. Le code de synchro, lui, en a 20.', 'bad'); i.focus(); return; }
+  b.disabled = true;
+  try { var r = await api('/plan-code', { code: code }); i.value = ''; toast(r.again ? 'Ce code est déjà sur ton compte' : 'Abonnement ajouté à ton compte'); await load(); }
+  catch (x) { toast(x.message, 'bad'); }
+  finally { b.disabled = false; }
+};
+
 /* ---- rubriques ---- */
-var VIEWS = ['accueil', 'machines', 'memoire', 'stockage', 'salons', 'securite'], view = 'accueil';
+var VIEWS = ['accueil', 'machines', 'offre', 'memoire', 'stockage', 'salons', 'securite'], view = 'accueil';
 function show(v, keep) {
   view = VIEWS.indexOf(v) < 0 ? 'accueil' : v;
   document.querySelectorAll('.view').forEach(function (x) { x.hidden = x.dataset.view !== view; });
@@ -782,7 +820,7 @@ document.addEventListener('click', async function (e) {
       if (data.rescue || data.rescueOld) { await wipeWithRescue(dev, name, inUse); await load(); return; }
       if (!(await ask({ title: 'Effacer « ' + name + ' » ?', text: (inUse ? '<b>Cette machine est allumée en ce moment : vérifie que ce n’est pas celle que tu utilises.</b><br><br>' : '')
         + 'À sa prochaine connexion, elle efface les données de Kalyxo (sessions, coffre, mémoire, code de synchro) et les conversations de ses sessions. Ses sessions en cours s’arrêtent : le travail non enregistré est perdu. <b>Irréversible.</b><br><br>'
-        + 'D’ici, son dossier CSM Partage, <span class="code">~/.claude</span>, le compte Claude et l’application restent : pour tout effacer, passe par Kalyxo Sessions sur une autre de tes machines (Réglages › Sécurité). Pas touchés non plus : tes dossiers de code et tes autres machines. Perdue ou volée : change aussi de code, dans Kalyxo (elle le connaît).', must: inUse ? 'EFFACER ' + name.toUpperCase() : 'EFFACER', ok: 'Effacer la machine', danger: true }))) return;
+        + 'D’ici, son dossier Kalyxo Drive, <span class="code">~/.claude</span>, le compte Claude et l’application restent : pour tout effacer, passe par Kalyxo Sessions sur une autre de tes machines (Réglages › Sécurité). Pas touchés non plus : tes dossiers de code et tes autres machines. Perdue ou volée : change aussi de code, dans Kalyxo (elle le connaît).', must: inUse ? 'EFFACER ' + name.toUpperCase() : 'EFFACER', ok: 'Effacer la machine', danger: true }))) return;
       await api('/wipe', { dev: dev }); toast('Effacement demandé pour ' + name);
     }
     if (a === 'cancel') {

@@ -51,7 +51,7 @@ Après un vol, sers-toi de ce code. N'en crée pas un nouveau avant.
 3. Dans **Mes machines**, clique sur **Gérer › Effacer cette machine…**.
 4. Tape ton code de secours, puis confirme.
 
-L'effacement a lieu dès que l'ordinateur se connecte à internet. Il retire les données de Kalyxo, CSM Partage, les données de Claude Code et l'application. Tes dossiers de code ne sont pas touchés.
+L'effacement a lieu dès que l'ordinateur se connecte à internet. Il retire les données de Kalyxo, Kalyxo Drive, les données de Claude Code et l'application. Tes dossiers de code ne sont pas touchés.
 
 ## Tout effacer avant de vendre un ordinateur
 

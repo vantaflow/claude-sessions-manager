@@ -17,7 +17,7 @@ import { layout, para, badge, steps, link, rule } from './mail.js';
 import { audit, alert, sha256 } from './security.js';
 import { count, ipOf, plain } from './limits.js';
 import { readBody } from './read-body.js';
-import { managed, codeFrom, hashCode, LINE } from './signup.js';
+import { managed, codeFrom, hashCode, LINE, inviteTries, contactOf, isOwner } from './signup.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const enc = new TextEncoder(), HOUR = 3600e3, DAY = 864e5, GRACE = 3 * DAY, KEEP = 400 * DAY; // GRACE : le temps que Creem retente un paiement refusé
@@ -36,15 +36,71 @@ export const billingOn = env => managed(env) && !!env.CREEM_API_KEY && String(en
 const codeOf = async (env, sub) => codeFrom(await hmac(env.CREEM_WEBHOOK_SECRET, 'csm-abonnement|' + sub));
 export const offerOf = n => NAMES[n] || `${n} machines`;
 
-// fin d'accès et machines d'un abonnement, reportées sur l'invitation pas encore utilisée et sur le compte en service
-const applied = (env, sub) => [
+// Droits d'une lignée K (expression SQL) d'après TOUS ses abonnements (changer d'offre peut en laisser deux un moment) et les gestes
+// de l'administrateur : la fin la plus lointaine, et le plus grand nombre de machines parmi ceux qui sont encore payés
+const OF = K => `FROM csm_billing b JOIN csm_invitations i ON i.id = b.invite WHERE i.space IS NOT NULL AND ${LINE('i.space')} = ${K}`;
+const GIFT = K => `FROM csm_gifts g WHERE g.line = ${K}`;
+// MAX avec NULL (geste « illimité ») donne NULL : illimité
+const untilOf = K => `MAX((SELECT MAX(b.until) ${OF(K)}), CASE WHEN EXISTS (SELECT 1 ${GIFT(K)}) THEN (SELECT g.until ${GIFT(K)}) ELSE 0 END)`;
+const machinesOf = K => `MAX(COALESCE((SELECT MAX(b.machines) ${OF(K)} AND b.until > ?2), (SELECT b.machines ${OF(K)} ORDER BY b.until DESC LIMIT 1)), COALESCE((SELECT g.machines ${GIFT(K)} AND (g.mend = 0 OR g.mend > ?2)), 0))`;
+const rights = K => `until = ${untilOf(K)}, machines = ${machinesOf(K)}`;
+// Sans événement de Creem : une offre ou un geste arrivé à sa fin rend ses places (jamais plus de places, jamais une autre date)
+export const placesStmt = (env, now) => env.DB.prepare(`UPDATE csm_accounts SET machines = MIN(machines, ${machinesOf(LINE('csm_accounts.space'))}) WHERE ?1 = ?1 AND kind = 'payant' AND replaced IS NULL AND prev = '' AND gone IS NULL AND EXISTS (SELECT 1 ${OF(LINE('csm_accounts.space'))})`).bind('', now);
+const lineOfSub = () => `(SELECT ${LINE('i.space')} FROM csm_invitations i JOIN csm_billing b ON b.invite = i.id WHERE b.sub = ?1 AND i.space IS NOT NULL)`;
+// compte remis en service par l'administrateur (replace-undo) : s'il a un abonnement, ses droits se relisent là, dans la même transaction
+export const resumeStmt = (env, space, now) => env.DB.prepare(`UPDATE csm_accounts SET kind = 'payant', ${rights(LINE('csm_accounts.space'))} WHERE space = ?1 AND replaced IS NULL AND gone IS NULL AND EXISTS (SELECT 1 ${OF(LINE('csm_accounts.space'))})`).bind(space, now);
+// abonnement reporté sur l'invitation pas encore utilisée, ou sur le compte en service
+const applied = (env, sub, now = Date.now()) => [
   env.DB.prepare(`UPDATE csm_invitations SET until = (SELECT until FROM csm_billing WHERE sub = ?1), machines = (SELECT machines FROM csm_billing WHERE sub = ?1) WHERE id = (SELECT invite FROM csm_billing WHERE sub = ?1) AND used IS NULL`).bind(sub),
-  env.DB.prepare(`UPDATE csm_accounts SET told = 0, until = (SELECT until FROM csm_billing WHERE sub = ?1), machines = (SELECT machines FROM csm_billing WHERE sub = ?1) WHERE kind = 'payant' AND replaced IS NULL
-    AND ${LINE('csm_accounts.space')} = (SELECT ${LINE('i.space')} FROM csm_invitations i JOIN csm_billing b ON b.invite = i.id WHERE b.sub = ?1 AND i.space IS NOT NULL)`).bind(sub),
+  env.DB.prepare(`UPDATE csm_accounts SET told = 0, ${rights(LINE('csm_accounts.space'))} WHERE kind = 'payant' AND replaced IS NULL AND ${LINE('csm_accounts.space')} = ${lineOfSub()}`).bind(sub, now),
   // compte supprimé puis « rendu » : son nouveau code, pas encore utilisé, suit aussi l'abonnement
-  env.DB.prepare(`UPDATE csm_invitations SET until = (SELECT until FROM csm_billing WHERE sub = ?1), machines = (SELECT machines FROM csm_billing WHERE sub = ?1) WHERE used IS NULL AND revoked IS NULL AND kind = 'payant' AND line <> ''
-    AND line = (SELECT ${LINE('i.space')} FROM csm_invitations i JOIN csm_billing b ON b.invite = i.id WHERE b.sub = ?1 AND i.space IS NOT NULL)`).bind(sub),
+  env.DB.prepare(`UPDATE csm_invitations SET ${rights('csm_invitations.line')} WHERE used IS NULL AND revoked IS NULL AND kind = 'payant' AND line <> '' AND line = ${lineOfSub()}`).bind(sub, now),
 ];
+// ---------------------------------------------------------------- « Mon offre » (page Mon compte)
+const LIVE_SUB = ['actif', 'paiement refusé', 'résilié', 'en pause'];
+const masked = m => (MAIL.test(m) ? m.replace(/^(.).*(@.).*(\.[^.]+)$/, '$1•••$2•••$3') : '');
+// abonnement montré : encore payé, et le plus grand ; sinon le dernier. twice : deux abonnements se renouvellent
+export async function offerInfo(env, space) {
+  if (!billingOn(env)) return null;
+  const now = Date.now(), { results } = await env.DB.prepare(`SELECT b.machines, b.status, b.until, b.email ${OF(LINE('?1'))} ORDER BY b.until > ?2 DESC, CASE WHEN b.until > ?2 THEN b.machines ELSE b.until END DESC LIMIT 20`).bind(space, now).all();
+  const b = results[0];
+  if (!b) return null;
+  const cut = ['remboursement', 'litige'].includes(b.status); // fin immédiate : pas de délai de grâce à retirer
+  return { offer: offerOf(b.machines), status: b.status, end: cut ? b.until : b.until - GRACE, live: b.until > now && LIVE_SUB.includes(b.status), mail: masked(b.email), twice: results.filter(x => ['actif', 'paiement refusé'].includes(x.status) && x.until > now).length > 1 };
+}
+// Code d'accès d'un nouvel abonnement, saisi sur un compte qui existe déjà (réabonnement, autre offre, ami qui s'abonne) : l'abonnement
+// s'y rattache. Le code est pris et les droits posés dans la même transaction. Même réponse pour tout code qui ne va pas.
+export async function attachCode(req, env, ctx, space, code) {
+  if (!billingOn(env)) return json({ error: 'not found' }, 404);
+  const slow = await inviteTries(req, env, ctx);
+  if (slow) return slow;
+  const now = Date.now(), h = await hashCode(code), a = await env.DB.prepare('SELECT until, prev, replaced, gone, owner FROM csm_accounts WHERE space = ?').bind(space).first();
+  const help = contactOf(env) ? ` (${contactOf(env)})` : '';
+  if (a?.replaced || a?.prev || a?.gone) return json({ error: 'ouvre Mon compte avec ton code de synchro actuel : celui-ci a été remplacé' }, 409);
+  if (await env.DB.prepare(`SELECT 1 AS x FROM csm_blocked WHERE space = ? AND origin = 'admin'`).bind(space).first()) return json({ error: `compte bloqué par l’administrateur : ton code n’a pas été utilisé${help}` }, 403);
+  if (!a || a.until === null || isOwner(env, space, a)) return json({ error: `ton compte n’a pas de date de fin : ce code ne lui apporterait rien. Garde-le et écris-nous${help}` }, 409);
+  const has = () => env.DB.prepare(`SELECT 1 AS x FROM csm_invitations WHERE h = ?1 AND space = ${LINE('?2')}`).bind(h, space).first(); // réponse perdue, ou code collé deux fois
+  if (await has()) return json({ ok: true, again: true });
+  const sub = (await env.DB.prepare(`SELECT b.sub FROM csm_billing b JOIN csm_invitations i ON i.id = b.invite WHERE i.h = ? AND i.used IS NULL AND b.status NOT IN ('remboursement', 'litige')`).bind(h).first())?.sub || '';
+  // rattaché à la racine de la lignée, comme un compte créé avec son code : l'espace courant, lui, disparaît au prochain changement de code
+  const mine = `EXISTS (SELECT 1 FROM csm_invitations n WHERE n.h = ?1 AND n.space = ${LINE('?2')} AND n.used = ?3)`;
+  const [took] = sub ? await env.DB.batch([
+    env.DB.prepare(`UPDATE csm_invitations SET used = ?3, space = ${LINE('?2')} WHERE h = ?1 AND used IS NULL AND revoked IS NULL AND exp > ?3 AND kind = 'payant' AND NOT EXISTS (SELECT 1 FROM csm_blocked k WHERE k.space = ?2 AND k.origin = 'admin') AND line = '' AND machine = ''
+      AND EXISTS (SELECT 1 FROM csm_billing b WHERE b.invite = csm_invitations.id AND b.status NOT IN ('remboursement', 'litige')) AND EXISTS (SELECT 1 FROM csm_accounts c WHERE c.space = ?2 AND c.until IS NOT NULL AND c.replaced IS NULL AND c.prev = '' AND c.gone IS NULL)`).bind(h, space, now),
+    // premier abonnement de ce compte : le temps gratuit qui lui restait est gardé
+    env.DB.prepare(`INSERT INTO csm_gifts (line, until, machines, mend) SELECT ${LINE('?2')}, c.until, c.machines, c.until FROM csm_accounts c WHERE c.space = ?2 AND ${mine} AND NOT EXISTS (SELECT 1 ${OF(LINE('?2'))} AND i.h <> ?1)
+      ON CONFLICT(line) DO UPDATE SET until = MAX(csm_gifts.until, excluded.until), machines = MAX(csm_gifts.machines, excluded.machines), mend = CASE WHEN csm_gifts.machines >= excluded.machines THEN csm_gifts.mend ELSE excluded.mend END`).bind(h, space, now),
+    env.DB.prepare(`UPDATE csm_accounts SET kind = 'payant' WHERE space = ?2 AND ${mine}`).bind(h, space, now),
+    ...applied(env, sub, now),
+  ]) : [null];
+  if (!took?.meta?.changes) {
+    if (await has()) return json({ ok: true, again: true }); // deux envois en même temps
+    return json({ error: `code refusé : inconnu, expiré ou déjà utilisé. Il doit venir d’un abonnement payé${help}` }, 403);
+  }
+  void audit(env, ctx, req, 'compte', 'abonnement ajouté au compte', { space, detail: sub.slice(0, 10) });
+  void alert(env, ctx, `un compte existant a ajouté un abonnement (${space.slice(0, 12)}…)`, space);
+  return json({ ok: true });
+}
 // une même alerte par abonnement et par heure (page de retour rechargée, événement renvoyé)
 const warn = async (env, ctx, sub, msg) => { if (await count(env, 'alerte-abo:' + text(sub, 70), HOUR) === 1) void alert(env, ctx, msg); };
 
@@ -89,10 +145,10 @@ export function codeMail(code, machines, contact) {
   const help = contact ? `\nUne question ? / Need help? ${contact}\n` : '';
   const inner = `${para(thanks)}${badge(code)}
 ${steps(['Installez ' + link('https://csm.kalyxo.cc/#telecharger', 'Kalyxo Sessions') + '.', 'Ouvrez <b>Réglages › Synchronisation</b> et collez le code d’accès ci-dessus.', 'Cliquez sur <b>Créer un code</b> : votre code de synchro s’affiche. Il servira pour vos autres ordinateurs.'])}
-${para('Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.')}${para('Pour gérer ou arrêter l’abonnement, utilisez le lien reçu de Creem.')}${rule}
+${para('Vous avez déjà un compte ? Collez plutôt ce code dans ' + link('https://sync.kalyxo.cc/compte#offre', 'Mon offre') + '.')}${para('Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.')}${para('Pour gérer ou arrêter l’abonnement, utilisez le lien reçu de Creem.')}${rule}
 <h2 style="margin:0 0 14px;font:700 17px/1.3 Arial,Helvetica,sans-serif;color:#1f1b18">In English</h2>${para(thanksEn)}
 ${steps(['Install ' + link('https://csm.kalyxo.cc/en.html#download', 'Kalyxo Sessions') + '.', 'Open <b>Settings › Sync</b> and paste the access code above.', 'Click <b>Create a code</b>: your sync code appears. You will need it on your other computers.'])}
-${para('It works once. Your sync code cannot be recovered, so keep it somewhere safe. To manage or cancel your subscription, use the link you received from Creem.')}`;
+${para('Already have an account? Paste this code under ' + link('https://sync.kalyxo.cc/compte#offre', 'Mon offre') + ' instead.')}${para('It works once. Your sync code cannot be recovered, so keep it somewhere safe. To manage or cancel your subscription, use the link you received from Creem.')}`;
   const foot = contact ? `Une question ? / Need help? ${esc(contact)}` : '';
   return { subject: 'Votre code d’accès Kalyxo Sync / Your Kalyxo Sync access code', text: `Merci pour votre abonnement ${offer} (${machines} ordinateurs).
 
@@ -103,6 +159,8 @@ ${code}
 1. Installez Kalyxo Sessions : https://csm.kalyxo.cc/#telecharger
 2. Ouvrez Réglages › Synchronisation et collez le code d’accès ci-dessus.
 3. Cliquez sur « Créer un code » : votre code de synchro s’affiche. Il servira pour vos autres ordinateurs.
+
+Vous avez déjà un compte ? Collez plutôt ce code dans « Mon offre » : https://sync.kalyxo.cc/compte#offre
 
 Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.
 
@@ -115,6 +173,8 @@ Thank you for your ${team} subscription (${machines} computers). Your access cod
 1. Install Kalyxo Sessions: https://csm.kalyxo.cc/en.html#download
 2. Open Settings › Sync and paste the access code above.
 3. Click “Create a code”: your sync code appears. You will need it on your other computers.
+
+Already have an account? Paste this code under “Mon offre” instead: https://sync.kalyxo.cc/compte#offre
 
 It works once. Your sync code cannot be recovered, so keep it somewhere safe.
 To manage or cancel your subscription, use the link you received from Creem.
@@ -322,6 +382,7 @@ async function thanks(req, env, url, ctx) {
   const code = await showCode(env, sub);
   return page('Merci, voici ton code', `<p>Offre ${esc(offerOf(b.machines))} : ${b.machines} ordinateurs.</p><div class="code"><b id="k">${code}</b><button type="button" id="c">Copier</button></div>
 <ol><li>Installe <a href="https://csm.kalyxo.cc/#telecharger" rel="noreferrer">Kalyxo Sessions</a> (3.129 ou plus récent).</li><li>Ouvre Réglages › Synchronisation et colle ce code d’accès.</li><li>Clique sur « Créer un code » : ton code de synchro s’affiche. Il servira pour tes autres ordinateurs.</li></ol>
+<p>Tu as déjà un compte ? Colle plutôt ce code dans <a href="/compte#offre">Mon compte › Mon offre</a>. / Already have an account? Paste it there instead.</p>
 ${mailOn(env) && MAIL.test(b.email) ? '<p class="mut">Nous te l’envoyons aussi par e-mail. / We also email it to you.</p>' : ''}<p class="mut">Garde cette page jusque-là : ce code sert une seule fois. Ton code de synchro, lui, ne se récupère pas : note-le en lieu sûr.</p><p class="mut" lang="en">Install the app, open Settings › Sync, paste this access code, then click “Create a code”. It works once. Keep your sync code safe: it cannot be recovered.</p>${help(env)}`, { script: COPY });
 }
 // code en clair d'un abonnement pas encore utilisé ; son empreinte est refaite si le secret a changé depuis

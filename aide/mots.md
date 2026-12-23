@@ -13,14 +13,14 @@ Les mots sont classés par ordre alphabétique. Certains viennent de Claude Code
 | **Chiffré** | Rendu illisible pour toute personne qui n'a pas la clé |
 | **Claude** | L'IA d'Anthropic. Kalyxo est indépendant d'Anthropic |
 | **Claude Code** | Le programme qui fait travailler Claude sur les fichiers de ton ordinateur |
-| **Code d'accès** | Le code reçu après l'abonnement. Avant la 3.130.3, Kalyxo l'appelle « code d'invitation ». Il sert une fois |
+| **Code d'accès** | Le code reçu après l'abonnement. Avant la 3.131, Kalyxo l'appelle « code d'invitation ». Il sert une fois |
 | **Code de secours** | Un code à garder sur papier, pour effacer un ordinateur perdu |
 | **Code de synchro** | Le code secret de 20 caractères qui relie tes ordinateurs |
 | **Coffre** | L'endroit où Kalyxo garde tes jetons et autres secrets |
 | **Commit** | Une étape enregistrée dans l'historique d'un projet |
 | **Compactage** | Claude résume une conversation trop longue pour pouvoir la continuer |
 | **Contact** | Une personne avec qui tu partages une session, après accord des deux côtés |
-| **CSM** | L'ancien nom court de Kalyxo Sessions. On le voit encore dans le nom du dossier CSM Partage |
+| **CSM** | L'ancien nom court de Kalyxo Sessions. On le voit encore dans les fichiers d'extension `.csm.json` |
 | **Dépôt** | Un dossier de projet suivi par git |
 | **Empreinte** | Une suite de caractères propre à une personne, pour vérifier que c'est bien elle |
 | **Espace** | Tes données en ligne sur le serveur de synchro, partagées par tes ordinateurs |

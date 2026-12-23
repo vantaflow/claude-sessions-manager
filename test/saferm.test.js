@@ -39,15 +39,15 @@ test('refusé (contrôle seul) : vide, relatif, « .. », racine, dossier person
 test('refusé : dossiers personnels usuels (casse comprise), OneDrive, chemin réseau', async () => {
   for (const n of [...PERSONAL, 'documents', 'OneDrive', 'OneDrive - Exemple', 'OneDrive/Documents']) assert.equal(protectedDir(H(...n.split('/')), HOME), 'personnel', n);
   put(H('Documents', 'these.txt')); assert.equal((await del(on(H('Documents')), H('Documents'))).refused, 'personnel'); assert.ok(fs.existsSync(H('Documents', 'these.txt')));
-  assert.equal(protectedDir(H('Documents', 'CSM Partage'), HOME), '');
+  assert.equal(protectedDir(H('Documents', 'Kalyxo Drive'), HOME), '');
   assert.ok(protectedDir('//serveur/partage/x', HOME));
 });
 
 test('refusé : hors de la liste attendue, y compris un parent ou un enfant d’une cible attendue', async () => {
-  put(H('CSM Partage', 'sous', 'a.txt')); put(H('autre', 'b.txt'));
-  const r = on(H('CSM Partage', 'sous'));
-  for (const p of [H('autre'), H('CSM Partage'), H('CSM Partage', 'sous', 'a.txt')]) assert.equal((await del(r, p)).refused, 'inattendu');
-  assert.ok(fs.existsSync(H('CSM Partage', 'sous', 'a.txt')) && fs.existsSync(H('autre', 'b.txt')));
+  put(H('Kalyxo Drive', 'sous', 'a.txt')); put(H('autre', 'b.txt'));
+  const r = on(H('Kalyxo Drive', 'sous'));
+  for (const p of [H('autre'), H('Kalyxo Drive'), H('Kalyxo Drive', 'sous', 'a.txt')]) assert.equal((await del(r, p)).refused, 'inattendu');
+  assert.ok(fs.existsSync(H('Kalyxo Drive', 'sous', 'a.txt')) && fs.existsSync(H('autre', 'b.txt')));
 });
 
 test('refusé : dépôt git, et dossier à l’intérieur d’un dépôt ; accepté si l’entrée le dit', async () => {
@@ -84,14 +84,14 @@ test('enfants choisis par leur nom ; lecture seule ; cible absente = succès', a
 
 // ---------------------------------------------------------------- revues (sécurité et accidents)
 test('dossiers synchronisés par un autre service : rien effacé dedans (la suppression partirait sur les autres machines)', async () => {
-  for (const s of ['Library/Mobile Documents/com~apple~CloudDocs/CSM Partage', 'Library/CloudStorage/GoogleDrive-x@y/Mon Drive/CSM Partage', 'Dropbox/CSM Partage', 'Dropbox (Travail)/a', 'OneDrive - Exemple/CSM Partage', 'Google Drive/x', 'My Drive/x', 'Nextcloud/x', 'SynologyDrive/x']) {
+  for (const s of ['Library/Mobile Documents/com~apple~CloudDocs/Kalyxo Drive', 'Library/CloudStorage/GoogleDrive-x@y/Mon Drive/Kalyxo Drive', 'Dropbox/Kalyxo Drive', 'Dropbox (Travail)/a', 'OneDrive - Exemple/Kalyxo Drive', 'Google Drive/x', 'My Drive/x', 'Nextcloud/x', 'SynologyDrive/x']) {
     const p = H(...s.split('/')); put(path.join(p, 'a.txt'));
     assert.equal((await del(on(p), p)).refused, 'nuage', s); assert.ok(fs.existsSync(path.join(p, 'a.txt')), s);
   }
   // dossier d'un service reconnu à la marque qu'il y laisse, où qu'il soit
   for (const mark of ['.stfolder', '.dropbox', '.tmp.driveupload', '.sync_0a1b2c.db', '.nextcloudsync.log']) { put(H('svc' + mark, mark)); put(H('svc' + mark, 'sous', 'a')); const p = H('svc' + mark, 'sous'); assert.equal((await del(on(p), p)).refused, 'nuage', mark); }
   // « Bureau et Documents » d'iCloud
-  put(H('Documents', 'CSM Partage', 'a')); const d = H('Documents', 'CSM Partage'); assert.equal(on(d).check(d), '');
+  put(H('Documents', 'Kalyxo Drive', 'a')); const d = H('Documents', 'Kalyxo Drive'); assert.equal(on(d).check(d), '');
   link(H('Documents'), H('Library', 'Mobile Documents', 'com~apple~CloudDocs', 'Documents')); assert.equal(on(d).check(d), 'nuage');
   // emplacement choisi pour OneDrive ou Dropbox (Windows, macOS)
   put(H('ailleurs-od', 'part', 'a')); const o = H('ailleurs-od', 'part'); assert.equal(on(o).check(o), '');

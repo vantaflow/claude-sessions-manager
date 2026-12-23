@@ -110,6 +110,65 @@ for (let i = 0; i < lines.length; i++) {
 closeFold();
 out.push('</section>');
 
+// Guide anglais (docs/guide-en.html) : mêmes chapitres et mêmes ancres, l'essentiel de chacun (aide/en/_guide.md) et ses pages pas à
+// pas ; les détails complets restent dans la page française, un lien par chapitre y mène.
+const EN = ['Installation', 'First steps', 'The main screen', 'Sessions', 'Organising: groups and pins', 'Shared view', 'Git worktrees: several Claudes on one repository', 'Changes, timeline and usage', 'History and sessions open in a terminal', 'Images and files', 'Palette, search, prompts, queue', 'Session templates and extensions', 'Locks, lost or stolen computer', 'Notifications and background', 'Theme and language', 'Settings, memory, sync and vault', 'Updates', 'Keyboard shortcuts', 'Data, security and privacy', 'Troubleshooting', 'Command line (without the app)', 'Development', 'Working with a friend'];
+const KEYS = [['Alt+Enter (⌘+Enter on Mac)', 'New line without sending'], ['Ctrl+K (⌘K)', 'Command palette'], ['Ctrl+, (⌘,)', 'Settings'], ['Ctrl+F (⌘F)', 'Search in the open session'], ['Ctrl+Shift+F (⌘⇧F)', 'Search in every conversation'], ['Ctrl+Alt+N (⌃⌥N)', 'New session'], ['Ctrl+Alt+H (⌃⌥H)', 'History'], ['Ctrl+Alt+1…9 or ↑ ↓', 'Switch session'], ['Ctrl+Alt+← →', 'Switch pane in shared view'], ['Ctrl+Alt+A', 'Next session waiting for an answer'], ['Ctrl+Alt+G', 'Changes panel'], ['Ctrl+Alt+K', 'Available skills'], ['Ctrl+Shift+1…9', 'Type the skill stored on this shortcut'], ['Ctrl+Alt+E', 'Open the folder in the editor'], ['Ctrl+Alt+Q', 'Session queue'], ['Ctrl+Alt+B', 'Send to several sessions'], ['Ctrl+Alt+L', 'Lock the session'], ['Ctrl+Alt+F', 'Focus mode'], ['Ctrl+Alt+R / W', 'Rename / close the session']];
+function buildEnglish(fr) {
+  const src = path.join(AIDE, 'en', '_guide.md');
+  if (!fs.existsSync(src)) return;
+  const title = n => /^titre: (.*)$/m.exec(fs.readFileSync(path.join(AIDE, 'en', n + '.md'), 'utf8'))[1];
+  const parts = Object.fromEntries(fs.readFileSync(src, 'utf8').replaceAll('\r\n', '\n').split(/^## /m).slice(1).map(b => { const [n, ...rest] = b.trim().split('\n'); return [n.trim(), rest]; }));
+  const body = toc.map((x, i) => {
+    const from = fr.indexOf(`<section id="${x.id}">`), sec = fr.slice(from, fr.indexOf('</section>', from)), marks = [...sec.matchAll(/<span id="([^"]+)">/g)].map(m => `<span id="${m[1]}"></span>`).join('');
+    const rest = parts[x.n] || [], points = rest.filter(l => l.startsWith('- ')).map(l => `<li>${inline(l.slice(2))}</li>`).join(''), pages = rest.filter(l => l.startsWith('> ')).flatMap(l => l.slice(2).trim().split(/\s+/));
+    const steps = pages.length ? `<p>Step by step: ${pages.map(p => `<a href="aide/en/${p}.html">${esc(title(p))}</a>`).join(' · ')}</p>` : '';
+    const keys = x.n === '18' ? `<div class="tablebox"><table><thead><tr><th>Shortcut</th><th>Action</th></tr></thead><tbody>${KEYS.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="lead"><a href="guide.html#${x.id}" hreflang="fr">Full details (in French)</a></p>`;
+    return `<section id="${x.id}"><h2><span class="num">${x.n}</span>${esc(EN[i])}</h2>${marks}${points ? `<div class="brief"><ul>${points}</ul>${steps}</div>` : ''}${keys}</section>`;
+  }).join('\n');
+  const nav = dot => toc.map((x, i) => `    <a href="#${x.id}">${dot ? `${x.n}. ` : `<span>${x.n}</span>`}${esc(EN[i])}</a>`).join('\n');
+  const style = /<style>[\s\S]*?<\/style>/.exec(fr)[0];
+  const out = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide — Kalyxo Sessions</title>
+<meta name="description" content="Kalyxo Sessions guide: the essentials of every feature, with links to step-by-step pages.">
+<link rel="icon" href="icon.svg">
+<link rel="alternate" hreflang="fr" href="https://csm.kalyxo.cc/guide.html">
+<!-- Généré par scripts/build-guide.js : ne pas modifier à la main. -->
+${style}
+</head>
+<body>
+<header><div class="in">
+  <a class="brand" href="en.html"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
+  <nav><a class="keep" href="en.html">← Home</a><a class="keep" href="aide/en/">Help</a><a class="on" href="guide-en.html">Guide</a><a href="en.html#download">Download</a><a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a></nav>
+  <a class="lang" href="guide.html" lang="fr" hreflang="fr" title="Version française" aria-label="Version française">FR</a>
+</div></header>
+<div class="layout">
+  <aside class="toc"><b>Contents</b>
+${nav(false)}
+  </aside>
+  <main>
+    <p class="back"><a href="aide/en/">← All help</a></p>
+    <h1 id="haut">Kalyxo Sessions guide</h1>
+    <p class="lead">The essentials of every feature — version ${version}. For one task at a time, see the <a href="aide/en/">simple help</a>.</p>
+    <details class="mtoc"><summary>Contents</summary>
+${nav(true)}
+    </details>
+${body}
+    <p class="back end"><a href="aide/en/">← All help</a><a href="en.html">Website home</a></p>
+  </main>
+</div>
+<footer>© 2026 vantaflow · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">FSL license</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Report a problem</a></footer>
+</body>
+</html>
+`;
+  fs.writeFileSync(path.join(ROOT, 'docs', 'guide-en.html'), out);
+  console.log('docs/guide-en.html : page anglaise à jour');
+}
+
 const html = `<!doctype html>
 <html lang="fr">
 <head>
@@ -131,7 +190,7 @@ header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, v
 header .in { max-width: 1180px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 16px; height: 60px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; color: var(--fg); }
 .brand img { width: 28px; height: 28px; }
-header nav { margin-left: auto; display: flex; gap: 18px; font-size: 14px; }
+header nav { margin-left: auto; display: flex; gap: 18px; font-size: 14px; } header .lang { border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; font-size: 13px; font-weight: 650; color: var(--dim); }
 header nav a { color: var(--dim); } header nav a.on, header nav a:hover { color: var(--fg); text-decoration: none; }
 .layout { max-width: 1180px; margin: 0 auto; padding: 0 20px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 40px; overflow-x: clip; }
 aside.toc { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 90px); overflow-y: auto; padding: 24px 0; font-size: 14px; }
@@ -176,6 +235,7 @@ footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(
 <header><div class="in">
   <a class="brand" href="./"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
   <nav><a class="keep" href="./">← Accueil</a><a class="keep" href="aide/">Aide simple</a><a class="on" href="guide.html">Guide</a><a href="./#telecharger">Télécharger</a><a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a></nav>
+  <a class="lang" href="guide-en.html" lang="en" hreflang="en" title="English version" aria-label="English version">EN</a>
 </div></header>
 <div class="layout">
   <aside class="toc"><b>Sommaire</b>
@@ -228,5 +288,7 @@ mtoc.addEventListener('click', e => { if (e.target.closest('a')) mtoc.open = fal
 </body>
 </html>
 `;
-fs.writeFileSync(path.join(ROOT, 'docs', 'guide.html'), html.replaceAll(/<details class="more"><summary>[^<]*<\/summary><div>\s*<\/div><\/details>\n?/g, ''));
+const page = html.replaceAll(/<details class="more"><summary>[^<]*<\/summary><div>\s*<\/div><\/details>\n?/g, '');
+fs.writeFileSync(path.join(ROOT, 'docs', 'guide.html'), page);
+buildEnglish(page);
 console.log(`docs/guide.html : ${toc.length} sections`);

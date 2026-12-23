@@ -679,7 +679,7 @@
         <div class="setCard" id="masterCard"></div>
         <div class="setCard">
           <h3>Ordinateur perdu ou volé</h3>
-          <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : à sa prochaine connexion, elle efface ses données Kalyxo, son dossier CSM Partage et <code>~/.claude</code>, déconnecte le compte Claude, retire Claude Code et désinstalle Kalyxo (3.130 ou plus récent ; avant, ses données Kalyxo seulement). Les autres ne sont pas touchées. Nécessite la synchronisation.</p>
+          <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : à sa prochaine connexion, elle efface ses données Kalyxo, son dossier Kalyxo Drive et <code>~/.claude</code>, déconnecte le compte Claude, retire Claude Code et désinstalle Kalyxo (3.130 ou plus récent ; avant, ses données Kalyxo seulement). Les autres ne sont pas touchées. Nécessite la synchronisation.</p>
           <ul id="wipeMachines" class="results"></ul>
           <div id="rescueBox" hidden>
             <h4>Code de secours</h4>
@@ -695,7 +695,7 @@
           <summary>Tout effacer sur cette machine</summary>
           <div class="setCard">
             <p class="hint">Efface seulement cette machine (<b id="wipeHere"></b>) : sessions et leurs conversations, coffre et secrets posés par Kalyxo, mémoire, salons, identité, code de synchro, journaux. Les sessions en cours s'arrêtent : le travail non enregistré est perdu. Irréversible.</p>
-            <label class="check"><input type="checkbox" id="wipeShare" checked> <span><b>Dossier CSM Partage</b><small class="setHint" id="wipeShareDir"></small></span></label>
+            <label class="check"><input type="checkbox" id="wipeShare" checked> <span><b>Dossier Kalyxo Drive</b><small class="setHint" id="wipeShareDir"></small></span></label>
             <label class="check"><input type="checkbox" id="wipeClaude" checked> <span><b>Dossier de Claude Code</b><small class="setHint"><code id="wipeClaudeDir">~/.claude</code> <span>et ~/.claude.json : toutes les conversations, skills, règles, réglages, même hors Kalyxo</span> <span id="wipeClaudeWhy"></span></small></span></label>
             <label class="check"><input type="checkbox" id="wipeAccount" checked> <span><b>Déconnecter le compte Claude</b></span></label>
             <label class="check"><input type="checkbox" id="wipeUninstall"> <span><b>Désinstaller aussi Kalyxo</b><small class="setHint">Avec « Dossier de Claude Code » coché : le programme Claude Code est retiré aussi</small><small class="setHint" id="wipeAppHint"></small></span></label>
@@ -896,7 +896,7 @@
           <legend>Quoi synchroniser</legend>
           <label class="sw"><input type="checkbox" role="switch" checked disabled><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Sessions</b><small>Nom, dossier, modèle, groupe de chaque session, épinglage, couleur</small></span></label>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncTranscripts"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Conversations</b><small>Historique et contexte, chiffrés</small></span></label>
-          <label class="sw"><input type="checkbox" role="switch" data-set="syncShare"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Dossier partagé</b><small>Tout ce que tu mets dans « CSM Partage » (dossier personnel) se retrouve au même endroit sur tes autres machines, chiffré. <a href="#" id="shareOpen">Ouvrir le dossier</a></small></span></label>
+          <label class="sw"><input type="checkbox" role="switch" data-set="syncShare"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Dossier partagé</b><small>Tout ce que tu mets dans « Kalyxo Drive » (dossier personnel) se retrouve au même endroit sur tes autres machines, chiffré. <a href="#" id="shareOpen">Ouvrir le dossier</a></small></span></label>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncGroups"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Groupes</b><small>Groupes vides compris, dans l'ordre</small></span></label>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncTemplates"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Modèles de session</b><small>Chiffrés</small></span></label>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncPlugins"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Plugins Claude Code</b><small>Les mêmes sur toutes les machines ; validation demandée si « Me demander… » est coché</small></span></label>

@@ -32,7 +32,7 @@ C'est prêt quand les deux ordinateurs affichent « ✓ Synchronisé ». Les ses
 
 ## Le dossier partagé
 
-Le dossier **CSM Partage** se trouve dans ton dossier personnel. Ce que tu y mets arrive sur tes autres ordinateurs. La limite est de 30 Mo par fichier.
+Le dossier **Kalyxo Drive** se trouve dans ton dossier personnel. Ce que tu y mets arrive sur tes autres ordinateurs. Avant la version 3.131, il s'appelle « CSM Partage » : il change de nom tout seul. La limite est de 30 Mo par fichier.
 
 Supprimer un fichier ici le supprime aussi ailleurs. Pour l'ouvrir : **Réglages › Synchronisation › Ouvrir le dossier**.
 

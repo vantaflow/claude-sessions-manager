@@ -3252,12 +3252,12 @@ test('synchro : nouvel espace (code changé sur les deux machines) : sessions ga
   }
 });
 
-test('synchro : dossier partagé « CSM Partage » — fichier créé sur une machine retrouvé sur l’autre, modification et suppression suivies, chiffré', async () => {
+test('synchro : dossier partagé « Kalyxo Drive » — fichier créé sur une machine retrouvé sur l’autre, modification et suppression suivies, chiffré', async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 'p'.repeat(32);
   const fake = await fakeSyncServer([KEY]);
   const B = await secondServer();
-  const dirA = path.join(HOME, 'CSM Partage'), dirB = path.join(TMP, 'home-b', 'CSM Partage');
+  const dirA = path.join(HOME, 'Kalyxo Drive'), dirB = path.join(TMP, 'home-b', 'Kalyxo Drive');
   const both = async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); };
   try {
     await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-partage' });
@@ -3282,9 +3282,9 @@ test('synchro : dossier partagé « CSM Partage » — fichier créé sur une ma
     const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'partage-ctx' });
     try {
       const cx = (await api('POST', '/api/hook', { csm: S.id, event: 'start', data: { source: 'startup' } })).context || '';
-      assert.match(cx, /CSM Partage/); assert.match(cx, /de toi-même/, 'scripts rangés sans demande');
+      assert.match(cx, /Kalyxo Drive/); assert.match(cx, /de toi-même/, 'scripts rangés sans demande');
       // dans les 2 premiers Ko (ce que Claude Code montre quand le contexte déborde) et contexte sous 9 000 octets
-      assert.ok(Buffer.byteLength(cx.slice(0, cx.indexOf('CSM Partage'))) < 2000, 'consigne du partage en tête');
+      assert.ok(Buffer.byteLength(cx.slice(0, cx.indexOf('Kalyxo Drive'))) < 2000, 'consigne du partage en tête');
       assert.ok(Buffer.byteLength(cx) <= 9000, `contexte trop long : ${Buffer.byteLength(cx)} octets`);
     }
     finally { await api('DELETE', `/api/sessions/${S.id}`); }
@@ -3296,13 +3296,40 @@ test('synchro : dossier partagé « CSM Partage » — fichier créé sur une ma
   }
 });
 
+// 3.131 : « CSM Partage » devient « Kalyxo Drive » au redémarrage d'une seule des deux machines
+test('synchro : ancien dossier « CSM Partage » renommé au démarrage, rien d’effacé ni de renvoyé, les deux noms de dossier se parlent', { timeout: 90000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'd'.repeat(32), fake = await fakeSyncServer([KEY]);
+  const dirA = path.join(HOME, 'Kalyxo Drive'), homeB = path.join(TMP, 'home-b'), neu = path.join(homeB, 'Kalyxo Drive'), old = path.join(homeB, 'CSM Partage'), stateB = path.join(TMP, 'data-b', 'sync-state.json');
+  for (const d of [neu, old]) fs.rmSync(d, { recursive: true, force: true });
+  let B = await secondServer();
+  const both = async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); };
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-drive' }); await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-drive' });
+    fs.mkdirSync(path.join(dirA, 'notes'), { recursive: true }); for (const n of ['un', 'deux', 'trois']) fs.writeFileSync(path.join(dirA, 'notes', n + '.txt'), n);
+    await waitFor(async () => { await both(); return ['un', 'deux', 'trois'].every(n => fs.existsSync(path.join(neu, 'notes', n + '.txt'))); }, 20000, 'fichiers arrivés sur B');
+    await both(); await B.stop();
+    // B comme avant la 3.131 : l'ancien dossier, et un état qui le connaît sous ce nom
+    fs.renameSync(neu, old); const st = JSON.parse(fs.readFileSync(stateB, 'utf8')); assert.equal(st.fs.root, neu); st.fs.root = old; fs.writeFileSync(stateB, JSON.stringify(st));
+    const sent = () => JSON.stringify([...fake.tx(KEY).meta.entries()].filter(([k]) => String(k).startsWith('fs-')).map(([k, v]) => [k, v.ver]).sort()), before = sent();
+    B = await secondServer(); for (let i = 0; i < 3; i++) await both();
+    assert.equal(fs.readFileSync(path.join(neu, 'notes', 'un.txt'), 'utf8'), 'un'); assert.ok(fs.lstatSync(old).isSymbolicLink(), 'ancien chemin gardé'); assert.equal(sent(), before, 'rien de renvoyé');
+    for (const n of ['un', 'deux', 'trois']) assert.ok(fs.existsSync(path.join(dirA, 'notes', n + '.txt')), 'rien d’effacé sur A');
+    // écrit par l'ancien chemin sur B → arrive sur A ; effacé sur A → suit sur B
+    fs.writeFileSync(path.join(old, 'notes', 'quatre.txt'), 'quatre'); await waitFor(async () => { await both(); return fs.existsSync(path.join(dirA, 'notes', 'quatre.txt')); }, 20000, 'ancien chemin toujours suivi');
+    fs.rmSync(path.join(dirA, 'notes', 'deux.txt')); await waitFor(async () => { await both(); return !fs.existsSync(path.join(neu, 'notes', 'deux.txt')); }, 20000, 'suppression suivie');
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' }); await B.stop(); fake.srv.close();
+    try { fs.unlinkSync(old); } catch { /* pas de lien */ } for (const d of [dirA, neu, old]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
 // 3.130.2 : « absent ou illisible » n'est jamais pris pour « supprimé »
 test('synchro : fichier trop gros, dossier déplacé, casse changée, disparition en masse, sessions.json abîmé → rien d’effacé ailleurs', { timeout: 150000 }, async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 'q'.repeat(32);
   const fake = await fakeSyncServer([KEY]);
   const B = await secondServer();
-  const dirA = path.join(HOME, 'CSM Partage'), dirB = path.join(TMP, 'home-b', 'CSM Partage'), a = n => path.join(dirA, n), b = n => path.join(dirB, n);
+  const dirA = path.join(HOME, 'Kalyxo Drive'), dirB = path.join(TMP, 'home-b', 'Kalyxo Drive'), a = n => path.join(dirA, n), b = n => path.join(dirB, n);
   const both = async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); };
   const arrives = (f, what) => waitFor(async () => { await both(); return fs.existsSync(f); }, 25000, what);
   const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'survit-a-la-coupure' });
@@ -3363,7 +3390,7 @@ test('synchro : dossier partagé — un fichier introuvable sur le serveur (404)
   const KEY = 'q'.repeat(32);
   const fake = await fakeSyncServer([KEY]);
   const B = await secondServer();
-  const dirA = path.join(HOME, 'CSM Partage'), dirB = path.join(TMP, 'home-b', 'CSM Partage');
+  const dirA = path.join(HOME, 'Kalyxo Drive'), dirB = path.join(TMP, 'home-b', 'Kalyxo Drive');
   try {
     await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-404' });
     fs.mkdirSync(dirA, { recursive: true });
@@ -3390,7 +3417,7 @@ test('synchro fluide : un gros rattrapage avance par tranches, en tours enchaîn
   const fake = await fakeSyncServer([KEY]);
   // B : tranche minuscule (≈ un élément par étape et par tour), intervalle d'une heure : seul le rattrapage fait avancer
   const B = await secondServer({ CSM_SYNC_SLICE_MS: '1', CSM_SYNC_CATCHUP_MS: '50', CSM_SYNC_INTERVAL: '3600000' });
-  const dirA = path.join(HOME, 'CSM Partage'), dirB = path.join(TMP, 'home-b', 'CSM Partage');
+  const dirA = path.join(HOME, 'Kalyxo Drive'), dirB = path.join(TMP, 'home-b', 'Kalyxo Drive');
   try {
     await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-fluide' });
     fs.mkdirSync(dirA, { recursive: true });
@@ -7207,8 +7234,8 @@ test('synchro : session non chiffrée par le code refusée, celle d’ici renvoy
 });
 
 test('synchro : dossier partagé, une ancienne version remise par le serveur n’écrase pas la plus récente', { timeout: 90000 }, async () => {
-  const { encodeCode } = require('../lib/sync'), KEY = 'k6'.repeat(16), fake = await fakeSyncServer([KEY]), dir = path.join(HOME, 'CSM Partage'), f = path.join(dir, 'rejeu.txt');
-  const B = await secondServer(), fb = path.join(TMP, 'home-b', 'CSM Partage', 'rejeu.txt'), T = fake.tx(KEY), now = () => api('POST', '/api/sync/now');
+  const { encodeCode } = require('../lib/sync'), KEY = 'k6'.repeat(16), fake = await fakeSyncServer([KEY]), dir = path.join(HOME, 'Kalyxo Drive'), f = path.join(dir, 'rejeu.txt');
+  const B = await secondServer(), fb = path.join(TMP, 'home-b', 'Kalyxo Drive', 'rejeu.txt'), T = fake.tx(KEY), now = () => api('POST', '/api/sync/now');
   try {
     await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-rejeu' });
     fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, 'version 1');

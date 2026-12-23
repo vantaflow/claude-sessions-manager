@@ -718,7 +718,7 @@ export default {
     const adm = await adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit: spaceMax, ctx });
     // page Mon compte (3.94) : chaque utilisateur gère son espace avec son code de synchro (src/account-page.js)
     if (url.pathname === '/compte' || url.pathname === '/compte/') {
-      return new Response(ACCOUNT_PAGE.replace('/*REMOTE_CRYPTO*/', () => REMOTE_CRYPTO), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", 'cross-origin-opener-policy': 'same-origin' } }); // même politique que /web : l'onglet de pilotage ouvert d'ici garde le lien (clé remise sans mot de passe)
+      return new Response(ACCOUNT_PAGE.replace('/*REMOTE_CRYPTO*/', () => REMOTE_CRYPTO), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", 'cross-origin-opener-policy': 'same-origin' } }); // même politique que /web : l'onglet de pilotage ouvert d'ici garde le lien (clé remise sans mot de passe)
     }
     if (adm) return adm;
     // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
@@ -735,7 +735,7 @@ export default {
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32})(?:\/(code|open))?)?$/);
     const wr = /^\/web-request(\/done)?$/.test(url.pathname);
     const wp = /^\/wipe(\/([0-9a-f]{12}|done|rescue))?$/.test(url.pathname);
-    const acc = memAcc || /^\/account(\/(block|device|device-approve|browsers-close|wipe|wipe-card|web|device-name|forget|salons|salon-close|log|delete-space|gdrive\/connect|gdrive\/disconnect))?$/.test(url.pathname);
+    const acc = memAcc || /^\/account(\/(block|device|device-approve|browsers-close|plan-code|wipe|wipe-card|web|device-name|forget|salons|salon-close|log|delete-space|gdrive\/connect|gdrive\/disconnect))?$/.test(url.pathname);
     if (!['/sessions', '/usage', '/space', '/live', '/relay', '/device'].includes(url.pathname) && !tx && !wa && !wr && !wp && !acc && !mem) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
     if (!space) return await revokedRoute(req, env, url, ctx) || json({ error: 'unauthorized' }, 401);

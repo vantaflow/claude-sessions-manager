@@ -33,12 +33,12 @@ function machine() {
   const root = path.join(TMP, 'm' + ++n), home = path.join(root, 'home'), H = (...a) => path.join(home, ...a.flatMap(x => x.split('/'))), DATA = H('donnees', 'claude-sessions'), tmp = path.join(root, 'tmp');
   guard({ home, root: TMP, targets: [DATA, tmp] });
   for (const f of ['settings.json.tmp', 'settings.json.bad-1', 'vault.json', 'vault-values.json', 'secrets.env', 'sync-state.json', 'sessions.json', 'server.log', 'memory/f.json', 'bin/rtk', mark.FILE]) put(path.join(DATA, f), '{}');
-  put(path.join(DATA, 'settings.json'), JSON.stringify({ syncCode: 'CODE-SECRET', shareDir: H('CSM Partage'), userName: 'Alex' }));
-  for (const f of ['.claude/projects/-p/22222222-bbbb.jsonl', '.claude/skills/s/SKILL.md', '.claude/settings.json', '.claude.json', '.claude.json.backup', 'CSM Partage/a.txt', 'code/projet/a.js', '.autre/logiciel']) put(H(f));
+  put(path.join(DATA, 'settings.json'), JSON.stringify({ syncCode: 'CODE-SECRET', shareDir: H('Kalyxo Drive'), userName: 'Alex' }));
+  for (const f of ['.claude/projects/-p/22222222-bbbb.jsonl', '.claude/skills/s/SKILL.md', '.claude/settings.json', '.claude.json', '.claude.json.backup', 'Kalyxo Drive/a.txt', 'code/projet/a.js', '.autre/logiciel']) put(H(f));
   put(H('.claude/projects/-p/11111111-aaaa.jsonl'), JSONL); put(H('.claude/.credentials.json'), '{"claudeAiOauth":{"accessToken":"x"}}');
   put(path.join(tmp, 'csm-uploads', 'photo.png')); put(path.join(tmp, 'autre-logiciel', 'f'));
   const calls = [], deps = { stopChildren: async () => { calls.push('stop'); return true; }, logout: async () => { calls.push('logout'); }, keychain: { has: async () => false, purge: async s => { calls.push('trousseau ' + s); return true; } } };
-  const make = (parts, o = {}) => createEraser({ home, DATA, tmp, share: H('CSM Partage'), configDir: '', parts, deps, ...o });
+  const make = (parts, o = {}) => createEraser({ home, DATA, tmp, share: H('Kalyxo Drive'), configDir: '', parts, deps, ...o });
   const all = async (parts, o, d) => { const E = make(parts, o); await E.access(); await E.data(d); await E.again(); return E.failed(); };
   return { root, home, H, DATA, tmp, calls, deps, make, all };
 }
@@ -49,8 +49,8 @@ test('tout : données de Kalyxo, partage, ~/.claude et compte ; code, autres log
   await E.access();
   assert.deepEqual(m.calls, ['logout', 'trousseau Claude Code-credentials', 'trousseau Claude Code']);
   assert.ok(!has(m.H('.claude/.credentials.json')) && !has(path.join(m.DATA, 'vault-values.json')), 'les accès partent d’abord');
-  const left = ls(m.DATA).filter(f => f.startsWith('settings')).map(f => fs.readFileSync(path.join(m.DATA, f), 'utf8')); assert.ok(!left.join().includes('CODE-SECRET')); assert.equal(JSON.parse(left[0]).shareDir, m.H('CSM Partage'), 'dossier partagé réglé : gardé pour une reprise'); assert.deepEqual(Object.keys(JSON.parse(left[0])).sort(), ['shareDir', 'syncShare']); assert.equal(left.length, 1);
-  assert.ok(has(m.H('CSM Partage/a.txt')) && has(path.join(m.DATA, 'sessions.json')), 'les données ensuite');
+  const left = ls(m.DATA).filter(f => f.startsWith('settings')).map(f => fs.readFileSync(path.join(m.DATA, f), 'utf8')); assert.ok(!left.join().includes('CODE-SECRET')); assert.equal(JSON.parse(left[0]).shareDir, m.H('Kalyxo Drive'), 'dossier partagé réglé : gardé pour une reprise'); assert.deepEqual(Object.keys(JSON.parse(left[0])).sort(), ['shareDir', 'syncShare']); assert.equal(left.length, 1);
+  assert.ok(has(m.H('Kalyxo Drive/a.txt')) && has(path.join(m.DATA, 'sessions.json')), 'les données ensuite');
   await E.data(); await E.again();
   assert.deepEqual(E.failed(), []);
   assert.deepEqual(ls(m.home), ['.autre', 'code', 'donnees']); assert.deepEqual(ls(m.DATA), ['bin', 'settings.json', mark.FILE], 'réglages réduits gardés jusqu’à la fin'); await E.csm(true); assert.deepEqual(ls(m.DATA), ['bin', mark.FILE]); assert.deepEqual(ls(m.tmp), ['autre-logiciel']);
@@ -84,18 +84,25 @@ test('ordre de l’administrateur : données de Kalyxo et conversations de ses s
   const m = machine(), c = m.H('.claude/projects/-p/11111111-aaaa');
   assert.deepEqual(await m.all({}, {}, { conversations: [c + '.jsonl', c, m.H('code/projet/a.js'), m.H('.claude/projects')] }), ['conversations'], 'chemins hors des projets de Claude refusés');
   assert.deepEqual(m.calls, []); assert.deepEqual(ls(m.H('.claude/projects/-p')), ['22222222-bbbb.jsonl']);
-  assert.ok(has(m.H('CSM Partage/a.txt')) && has(m.H('.claude/.credentials.json')) && has(m.H('.claude.json')) && has(m.H('code/projet/a.js')));
+  assert.ok(has(m.H('Kalyxo Drive/a.txt')) && has(m.H('.claude/.credentials.json')) && has(m.H('.claude.json')) && has(m.H('code/projet/a.js')));
+});
+
+test('lien à l’ancien nom « CSM Partage » : retiré avec le dossier ; gardé s’il mène ailleurs, ou si le partage n’est pas effacé', async () => {
+  const a = machine(); link(a.H('Kalyxo Drive'), a.H('CSM Partage')); assert.deepEqual(await a.all({ share: true }), []); assert.ok(!has(a.H('CSM Partage')) && !has(a.H('Kalyxo Drive')));
+  assert.ok(!ls(a.home).includes('CSM Partage'), 'pas de lien mort laissé');
+  const b = machine(); put(b.H('ailleurs/garde.txt')); link(b.H('ailleurs'), b.H('CSM Partage')); await b.all({ share: true }); assert.ok(has(b.H('CSM Partage')) && has(b.H('ailleurs/garde.txt')));
+  const c = machine(); link(c.H('Kalyxo Drive'), c.H('CSM Partage')); await c.all({}); assert.ok(has(c.H('CSM Partage')) && has(c.H('Kalyxo Drive/a.txt')));
 });
 
 test('partage gardé et signalé : lien, dossier personnel, dépôt au-dessus ou dedans, dossier synchronisé ; absent alors que des fichiers y étaient', async () => {
   const m = machine(); put(m.H('ailleurs/garde.txt')); link(m.H('ailleurs'), m.H('lien')); put(m.H('Documents/these.txt')); put(m.H('depot/.git/HEAD')); put(m.H('depot/partage/a.txt')); put(m.H('dev/projet/.git/HEAD')); put(m.H('dev/projet/code.js'));
-  for (const s of ['Library/Mobile Documents/com~apple~CloudDocs', 'Library/CloudStorage/GoogleDrive-x@y/Mon Drive', 'Dropbox/CSM Partage']) put(m.H(s, 'a.txt')); link(m.H('Dropbox/CSM Partage'), m.H('lien-nuage'));
+  for (const s of ['Library/Mobile Documents/com~apple~CloudDocs', 'Library/CloudStorage/GoogleDrive-x@y/Mon Drive', 'Dropbox/Kalyxo Drive']) put(m.H(s, 'a.txt')); link(m.H('Dropbox/Kalyxo Drive'), m.H('lien-nuage'));
   for (const [dir, code, kept] of [['lien', ['share-link'], 'ailleurs/garde.txt'], ['Documents', ['share'], 'Documents/these.txt'], ['depot/partage', ['share-git'], 'depot/partage/a.txt'], ['dev', ['share-git'], 'dev/projet/code.js'], ['.', ['share'], 'code/projet/a.js'],
-    ['Library/Mobile Documents/com~apple~CloudDocs', ['share-cloud'], 'Library/Mobile Documents/com~apple~CloudDocs/a.txt'], ['Library/CloudStorage/GoogleDrive-x@y/Mon Drive', ['share-cloud'], 'Library/CloudStorage/GoogleDrive-x@y/Mon Drive/a.txt'], ['Dropbox/CSM Partage', ['share-cloud'], 'Dropbox/CSM Partage/a.txt'], ['lien-nuage', ['share-cloud'], 'Dropbox/CSM Partage/a.txt']]) {
+    ['Library/Mobile Documents/com~apple~CloudDocs', ['share-cloud'], 'Library/Mobile Documents/com~apple~CloudDocs/a.txt'], ['Library/CloudStorage/GoogleDrive-x@y/Mon Drive', ['share-cloud'], 'Library/CloudStorage/GoogleDrive-x@y/Mon Drive/a.txt'], ['Dropbox/Kalyxo Drive', ['share-cloud'], 'Dropbox/Kalyxo Drive/a.txt'], ['lien-nuage', ['share-cloud'], 'Dropbox/Kalyxo Drive/a.txt']]) {
     const E = m.make({ share: true }, { share: path.join(m.home, dir) }); await E.data(); assert.deepEqual(E.failed(), code, dir); assert.ok(has(m.H(kept)), dir);
   }
   assert.ok(!has(m.H('lien')) && !has(m.H('lien-nuage')), 'les liens partent');
-  for (const [share, known, want] of [[m.H('jamais'), false, []], [m.H('jamais'), true, ['share-missing']], ['/Volumes/CleUSB-absente/CSM Partage', false, ['share-missing']]]) { const E = m.make({ share: true }, { share }); await E.data({ shareKnown: known }); assert.deepEqual(E.failed(), want); }
+  for (const [share, known, want] of [[m.H('jamais'), false, []], [m.H('jamais'), true, ['share-missing']], ['/Volumes/CleUSB-absente/Kalyxo Drive', false, ['share-missing']]]) { const E = m.make({ share: true }, { share }); await E.data({ shareKnown: known }); assert.deepEqual(E.failed(), want); }
 });
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -114,7 +121,7 @@ test('~/.claude lié ou personnalisé : fichiers propres à Claude et conversati
 });
 test('quatre cas du relecteur : marque ou dossier illisible au fond ne gardent plus tout', { skip: IS_WIN }, async () => {
   const plug = machine(); put(plug.H('.claude/plugins/cache/x/.stignore')); put(plug.H('.claude/plugins/cache/y/a')); assert.deepEqual(await plug.all(ALL), ['claude-cloud']); assert.deepEqual(ls(plug.H('.claude')), ['plugins']); assert.deepEqual(ls(plug.H('.claude/plugins/cache')), ['x']);
-  const part = machine(); put(part.H('CSM Partage/projet/.stignore')); put(path.join(part.DATA, 'claude-sync-backup/partage/1/projet/.stignore')); put(path.join(part.DATA, 'claude-sync-backup/partage/1/secret.txt')); assert.deepEqual(await part.all(ALL), ['share-cloud']); assert.deepEqual(ls(part.H('CSM Partage')), ['projet']); assert.ok(!has(path.join(part.DATA, 'claude-sync-backup')), 'copies de secours : effacées');
+  const part = machine(); put(part.H('Kalyxo Drive/projet/.stignore')); put(path.join(part.DATA, 'claude-sync-backup/partage/1/projet/.stignore')); put(path.join(part.DATA, 'claude-sync-backup/partage/1/secret.txt')); assert.deepEqual(await part.all(ALL), ['share-cloud']); assert.deepEqual(ls(part.H('Kalyxo Drive')), ['projet']); assert.ok(!has(path.join(part.DATA, 'claude-sync-backup')), 'copies de secours : effacées');
   const c0 = machine(); put(c0.H('.claude/debug/a')); fs.chmodSync(c0.H('.claude/debug'), 0); assert.deepEqual(await c0.all(ALL), []); assert.ok(!has(c0.H('.claude')));
   const d0 = machine(); put(path.join(d0.DATA, 'memory/z/a')); fs.chmodSync(path.join(d0.DATA, 'memory/z'), 0); assert.deepEqual(await d0.all(ALL), []); assert.ok(!has(path.join(d0.DATA, 'memory')));
 });
@@ -153,7 +160,7 @@ test('échecs : trousseau refusé, déconnexion impossible, fichiers illisibles 
   const E = m.make({ account: true }); await E.access(); await E.step('vault', () => { throw new Error('/chemin/secret'); });
   assert.deepEqual(E.failed(), ['claude-logout', 'claude-account', 'vault']); assert.ok(!has(m.H('.claude/.credentials.json')));
   const o = machine(); fs.rmSync(o.H('.claude/.credentials.json')); o.deps.logout = m.deps.logout; assert.deepEqual(await o.all({ account: true }), [], 'pas connecté : rien à signaler');
-  const u = machine(), real = fs.lstatSync; t.mock.method(fs, 'lstatSync', (p, ...a) => { if (p === u.H('CSM Partage') || p === u.H('.claude')) throw Object.assign(new Error('x'), { code: 'EACCES' }); return real(p, ...a); });
+  const u = machine(), real = fs.lstatSync; t.mock.method(fs, 'lstatSync', (p, ...a) => { if (p === u.H('Kalyxo Drive') || p === u.H('.claude')) throw Object.assign(new Error('x'), { code: 'EACCES' }); return real(p, ...a); });
   assert.deepEqual((await u.all({ share: true, claude: true })).sort(), ['claude-data', 'share'], 'illisible n’est pas absent');
 });
 
@@ -358,7 +365,7 @@ function csm(name, { alias = false } = {}) {
     calls: () => { try { return fs.readFileSync(LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l)); } catch { return []; } },
     set: o => fs.writeFileSync(LOG + '.json', JSON.stringify(o)),
     join: async code => { await me.api('PUT', '/api/settings', { syncCode: code, syncMachine: name, claudeSyncReview: false }); await me.api('POST', '/api/sync/now'); },
-    sync: () => me.api('POST', '/api/sync/now'), share: (...a) => H('CSM Partage', ...a),
+    sync: () => me.api('POST', '/api/sync/now'), share: (...a) => H('Kalyxo Drive', ...a),
   };
   return me;
 }

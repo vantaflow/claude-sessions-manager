@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Généré par scripts/build-aide.js à partir de aide/*.md : ne pas modifier à la main. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>See and undo changes — Kalyxo Sessions help</title><meta name="description" content="Check what Claude changed, go back, and keep the work of each session separate."><link rel="canonical" href="https://csm.kalyxo.cc/aide/en/changements.html"><link rel="alternate" hreflang="fr" href="https://csm.kalyxo.cc/aide/changements.html"><link rel="icon" href="../../icon.svg"><style>:root{--bg:#16181c;--panel:#1d2026;--line:#2f343e;--fg:#e6e6e6;--dim:#9aa2b0;--accent:#e08a6b}@media(prefers-color-scheme:light){:root{--bg:#faf8f5;--panel:#fff;--line:#e3ddd4;--fg:#1f1b18;--dim:#6b6560;--accent:#a8481f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif}a{color:var(--accent)}.wrap{max-width:820px;margin:0 auto;padding:0 20px}header{border-bottom:1px solid var(--line)}header .wrap{display:flex;align-items:center;gap:16px;height:60px}header a{color:var(--fg);text-decoration:none;font-weight:650;display:flex;align-items:center;gap:10px}header img{width:28px;height:28px}header .lang{border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13px;font-weight:650;color:var(--dim)}header .r{margin-left:auto;font-weight:500;font-size:15px;color:var(--accent)}
+main.wrap{padding-top:36px;padding-bottom:64px}h1{font-size:32px;line-height:1.2;margin:0 0 6px}h2{font-size:22px;margin:36px 0 10px}h3{font-size:18px}.lead{color:var(--dim);margin:0 0 24px}li{margin:6px 0}ol,ul{padding-left:26px}code{font:.92em Consolas,Menlo,monospace;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px}.tb{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;width:100%;font-size:16px}th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:12px 0 0}.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--fg)}.card:hover{border-color:var(--accent)}.card b{display:block}.card small{color:var(--dim);line-height:1.45;display:block;margin-top:4px}input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.nav{display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--line);margin-top:44px;padding-top:18px}[hidden]{display:none!important}.back{margin:0 0 14px;font-size:16px;color:var(--dim)}.back a,.end a{display:inline-block;padding:8px 0;font-weight:600;text-decoration:none}.back a:hover,.end a:hover{text-decoration:underline}.end{display:flex;justify-content:space-between;gap:16px;margin:18px 0 0}@media(max-width:560px){header .r{font-size:14px;white-space:nowrap}.nav{flex-direction:column}}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style></head>
+<body><header><div class="wrap"><a href="../../en.html"><img src="../../icon.svg" alt="">Kalyxo Sessions</a><a class="r" href="../../en.html">← Back to home</a><a class="lang" href="../changements.html" title="Version française" aria-label="Version française">FR</a></div></header><main class="wrap">
+<p class="back"><a href="./">← All help</a> <span>› Working</span></p>
+<h1>See and undo changes</h1>
+<p class="lead">Check what Claude changed, go back, and keep the work of each session separate.</p>
+<p>Kalyxo shows you each file changed by Claude. You can check, save or go back. Your folder must be tracked by <b>git</b>, the tool that keeps the history of a project.</p>
+<h2 id="see-what-changed">See what changed</h2>
+<ol><li>Open the session.</li><li>Click the <b>Files changed by the session</b> icon, at the top. Shortcut: Ctrl+Alt+G, or Ctrl+Option+G on Mac.</li><li>Click a file. Added and removed lines appear in color.</li></ol>
+<p>The <b>Timeline</b> tab lists what Claude read, changed and ran, in order.</p>
+<h2 id="save-a-step">Save a step</h2>
+<p>A <b>commit</b> is a step saved in the history of the project.</p>
+<ol><li>Click <b>Review</b> so that Claude looks for mistakes. Nothing is changed.</li><li>Read the suggested message, or click <b>Suggest a message</b>.</li><li>Click <b>Commit all</b>.</li></ol>
+<p>The commit stays on your computer until you push it.</p>
+<h2 id="go-back">Go back</h2>
+<p><b>A single file</b>: click ↺ next to its name, then confirm. Its unsaved changes are lost.</p>
+<p><b>Everything that followed a request</b>:</p>
+<ol><li>Wait until Claude has finished.</li><li>Open the <b>Prompts</b> tab.</li><li>Next to the request, click <b>Go back before</b>.</li><li>Read the list of affected files, then confirm.</li></ol>
+<p>Changed your mind? Click <b>Undo the last go-back</b>.</p>
+<h2 id="have-two-sessions-work-on-the-same-project">Have two sessions work on the same project</h2>
+<p>Two sessions in one folder can get in each other's way. A <b>worktree</b> is a working copy of the project, reserved for one session.</p>
+<ol><li>Click <b>+ New</b> and choose the project folder.</li><li>Tick <b>Work in a dedicated git worktree</b>, then click <b>Launch session</b>.</li><li>When the work is ready, make a commit.</li><li>Click <b>Merge into…</b> to bring the work back into the project.</li></ol>
+<p>When you close the session, Kalyxo asks what to do with this copy. <b>Close and keep the worktree</b> is the safe choice.</p>
+<h2 id="if-it-does-not-work">If it does not work</h2>
+<ul><li><b>“is not a git repository”</b>: ask Claude “initialize git in this folder”.</li><li><b>No Go back before button</b>: you need git 2.40 or later. The last 40 requests are kept.</li><li><b>The merge is refused</b>: read the reason shown. Often, a commit is missing. If there is a conflict, nothing is changed.</li></ul>
+<h2 id="learn-more">Learn more</h2>
+<ul><li><a href="../../guide-en.html#g8-panneau-modifications-chronologie-consommation">Changes panel</a></li><li><a href="../../guide-en.html#g7-worktrees-git-plusieurs-claude-sur-le-meme-depot">Worktrees</a></li></ul>
+<nav class="nav" aria-label="Other pages"><a href="notifications.html">← Be told at the right time</a><a href="limites-claude.html">Follow your Claude limits →</a></nav>
+<p class="end"><a href="./">← Back to all help</a><a href="../../en.html">Website home</a></p>
+</main></body></html>

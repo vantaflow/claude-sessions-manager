@@ -27,7 +27,7 @@ import { mirrorStatus } from './mirror.js';
 import { ipOf, jsonBody, count, plain } from './limits.js';
 import { WIPE_FAILS } from './wipe-labels.js';
 import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs, full } from './devices.js';
-import { listBilling, billingCode } from './billing.js';
+import { listBilling, billingCode, offerInfo, attachCode, billingOn } from './billing.js';
 import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf, planOf, SLOT_USED, contactOf } from './signup.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -349,10 +349,11 @@ export async function wipeRoutes(req, env, url, space, ctx) {
 // offre du compte, pour la page Mon compte : ordinateurs pris et permis, ancien code remplacé, abonnement, à qui écrire
 async function planInfo(env, space) {
   if (modeOf(env) === 'open') return undefined;
-  const a = await env.DB.prepare(`SELECT kind, machines, owner, replaced, ${SLOT_USED} AS used FROM csm_accounts WHERE space = ?1`).bind(space).first();
+  const a = await env.DB.prepare(`SELECT kind, machines, owner, replaced, prev, until, ${SLOT_USED} AS used FROM csm_accounts WHERE space = ?1`).bind(space).first();
   if (!a) return { contact: contactOf(env) };
-  const p = a.kind === 'payant' ? await planOf(env, space) : null;
-  return { contact: contactOf(env), ...(a.owner ? {} : { used: a.used, max: a.machines }), ...(a.replaced ? { replaced: true } : {}), ...(p ? { paid: p.status } : {}) };
+  // ancien code, remplacé : plus rien de l'abonnement (il a peut-être été changé parce que quelqu'un le connaissait)
+  const mine = a.kind === 'payant' && !a.replaced, p = mine ? await planOf(env, space) : null, offer = mine ? await offerInfo(env, space) : null;
+  return { contact: contactOf(env), ...(a.owner ? {} : { used: a.used, max: a.machines }), ...(a.replaced ? { replaced: true } : {}), ...(p ? { paid: p.status } : {}), ...(offer ? { sub: offer } : {}), ...(billingOn(env) && a.until !== null && !a.replaced && !a.prev && !signupOwner(env, space, a) ? { attach: true, until: a.until } : {}) };
 }
 // machines qui attendent l'accord d'une machine autorisée (src/devices.js)
 // admin : hors du nombre de machines du compte, à approuver par l'administrateur (src/signup.js)
@@ -454,6 +455,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     void audit(env, ctx, req, 'compte', 'salon fermé', { space, detail: id.slice(0, 8) });
     return json({ ok: true }, 200, sec);
   }
+  if (url.pathname === '/account/plan-code') return attachCode(req, env, ctx, space, String(b.code || '').slice(0, 60)); // nouvel abonnement sur ce compte
   if (url.pathname === '/account/browsers-close') {
     await dropBrowsers(env, space);
     void audit(env, ctx, req, 'compte', 'navigateurs déconnectés', { space });

@@ -11,6 +11,7 @@
 // Comptes d'avant les invitations (sans ligne csm_accounts) : gardés ; leurs machines sont enregistrées à leur passage.
 import { audit, alert, sha256 } from './security.js';
 import { count, ipOf, plain } from './limits.js';
+import { placesStmt, resumeStmt } from './billing.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const HOUR = 3600e3;
@@ -265,6 +266,10 @@ export async function joinWithInvite(req, env, ctx, auth, code, ipHash) {
 const HOLD_MS = HOUR; export const HELD_MS = 30 * DAY;
 // lignée du compte R (expression SQL) et compte actif d'une lignée K : un seul à la fois
 export const LINE = R => `COALESCE((SELECT NULLIF(l.line, '') FROM csm_accounts l WHERE l.space = ${R}), ${R})`;
+// geste de l'administrateur sur un compte payant (relu à chaque paiement, src/billing.js) : { until } (null : illimité) ou { machines }
+const giftStmt = (env, space, g) => (g.machines === undefined
+  ? env.DB.prepare(`INSERT INTO csm_gifts (line, until) SELECT ${LINE('?1')}, ?2 FROM csm_accounts WHERE space = ?1 AND kind = 'payant' AND replaced IS NULL AND prev = '' AND gone IS NULL ON CONFLICT(line) DO UPDATE SET until = excluded.until`).bind(space, g.until)
+  : env.DB.prepare(`INSERT INTO csm_gifts (line, machines) SELECT ${LINE('?1')}, ?2 FROM csm_accounts WHERE space = ?1 AND kind = 'payant' AND replaced IS NULL AND prev = '' AND gone IS NULL ON CONFLICT(line) DO UPDATE SET machines = excluded.machines, mend = 0`).bind(space, g.machines));
 const ACTIVE_IN = K => `SELECT c.space FROM csm_accounts c WHERE (c.line = ${K} OR c.space = ${K}) AND c.prev = '' AND c.replaced IS NULL AND c.gone IS NULL`;
 // machines d'un compte : à clé, ou vues depuis 30 jours (les autres ne sont pas des places)
 const LIVE = sp => `FROM csm_device_keys k LEFT JOIN csm_machines m ON m.space = k.space AND m.dev = k.dev WHERE k.space = ${sp} AND k.state = 'ok' AND k.h <> '' AND ${NOT_OUT}`;
@@ -363,6 +368,8 @@ export async function accessSweep(env) {
   await env.DB.batch([env.DB.prepare(`DELETE FROM csm_device_keys WHERE state = 'pending' AND at < ? AND space IN (SELECT space FROM csm_accounts)`).bind(now - 7 * DAY),
     ...['csm_spaces', 'csm_devices', 'csm_device_keys', 'csm_machines', 'csm_machines_ok', 'csm_admin_labels', 'csm_accounts'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space IN (${idle})`))]);
   const { results } = await env.DB.prepare(`SELECT space, person, until, owner, told, replaced FROM csm_accounts WHERE until IS NOT NULL AND prev = '' AND replaced IS NULL AND gone IS NULL AND ((until < ?1 AND told < 1) OR (until < ?2 AND told < 2)) LIMIT 50`).bind(now, now - READ_MS).all();
+  await env.DB.prepare(`DELETE FROM csm_gifts WHERE NOT EXISTS (SELECT 1 FROM csm_accounts a WHERE a.space = csm_gifts.line OR a.line = csm_gifts.line) AND NOT EXISTS (SELECT 1 FROM csm_invitations i WHERE i.line = csm_gifts.line AND i.used IS NULL)`).run(); // comptes disparus
+  await placesStmt(env, now).run();
   const closed = [];
   for (const a of results) {
     if (isOwner(env, a.space, a)) continue;
@@ -434,10 +441,11 @@ export async function adminSignup(env, p, b, log, sec) {
     // un autre compte de la lignée, hors de cette suite, est en service : refus. Ce qui restait à rendre ne peut plus l'être
     const line = (await env.DB.prepare(`SELECT ${LINE('?1')} AS l`).bind(space).first()).l, list = JSON.stringify(chain), now = Date.now(), back = 'EXISTS (SELECT 1 FROM csm_accounts WHERE space = ?1 AND replaced IS NULL AND gone IS NULL)';
     const [done] = await env.DB.batch([
-      env.DB.prepare(`UPDATE csm_accounts SET replaced = NULL, next = '', until = CASE WHEN ?2 = 1 THEN ?3 ELSE until END, machines = CASE WHEN ?2 = 1 THEN ?4 ELSE machines END WHERE space = ?1 AND replaced IS NOT NULL AND NOT EXISTS (${ACTIVE_IN('?5')} AND c.space NOT IN (SELECT value FROM json_each(?6)))`).bind(space, last ? 1 : 0, last?.until ?? null, last?.machines ?? 0, line, list),
+      env.DB.prepare(`UPDATE csm_accounts SET replaced = NULL, next = '', kind = CASE WHEN ?2 = 1 THEN ?7 ELSE kind END, until = CASE WHEN ?2 = 1 THEN ?3 ELSE until END, machines = CASE WHEN ?2 = 1 THEN ?4 ELSE machines END WHERE space = ?1 AND replaced IS NOT NULL AND NOT EXISTS (${ACTIVE_IN('?5')} AND c.space NOT IN (SELECT value FROM json_each(?6)))`).bind(space, last ? 1 : 0, last?.until ?? null, last?.machines ?? 0, line, list, last?.kind ?? 'existant'),
       env.DB.prepare(`UPDATE csm_accounts SET replaced = ?2, next = '' WHERE space IN (SELECT value FROM json_each(?3)) AND gone IS NULL AND ${back}`).bind(space, now, list),
       env.DB.prepare(`DELETE FROM csm_accounts WHERE line = ?2 AND space <> ?1 AND gone IS NOT NULL AND ${back}`).bind(space, line),
       env.DB.prepare(`UPDATE csm_invitations SET revoked = ?3 WHERE line = ?2 AND used IS NULL AND ${back}`).bind(space, line, now),
+      resumeStmt(env, space, now),
     ]);
     if (!done.meta?.changes) return out({ error: 'ce compte n’a pas été remplacé, ou un autre code de ce compte est en service' }, 409);
     void log('remplacement de code annulé', { space });
@@ -448,7 +456,7 @@ export async function adminSignup(env, p, b, log, sec) {
     // date de fin d'un compte sur invitation : until (ms), ou null (illimité). Un compte d'avant n'en reçoit jamais
     const until = b.until === null ? null : whole(b.until, 1, 1e14);
     if (b.until !== null && until === null) return out({ error: 'date invalide' }, 400);
-    const r = await env.DB.prepare(`UPDATE csm_accounts SET until = ?, told = 0 WHERE space = ? AND kind <> 'existant'`).bind(until, space).run();
+    const [r] = await env.DB.batch([env.DB.prepare(`UPDATE csm_accounts SET until = ?, told = 0 WHERE space = ? AND kind <> 'existant'`).bind(until, space), giftStmt(env, space, { until })]); // compte payant : le prochain paiement ne l'efface pas
     if (!r.meta?.changes) return out({ error: 'compte d’avant les invitations : sans date de fin' }, 409);
     void log('fin d’accès', { space, detail: until ? day(until) : 'illimité' });
     return out({ ok: true });
@@ -456,7 +464,7 @@ export async function adminSignup(env, p, b, log, sec) {
   if (p === 'machines') {
     const n = whole(b.machines, 0, 50);
     if (n === null) return out({ error: 'nombre invalide (0 à 50)' }, 400);
-    await env.DB.prepare('INSERT INTO csm_accounts (space, machines, at) VALUES (?, ?, ?) ON CONFLICT(space) DO UPDATE SET machines = excluded.machines, base = 0, held = 0').bind(space, n, Date.now()).run();
+    await env.DB.batch([env.DB.prepare('INSERT INTO csm_accounts (space, machines, at) VALUES (?, ?, ?) ON CONFLICT(space) DO UPDATE SET machines = excluded.machines, base = 0, held = 0').bind(space, n, Date.now()), giftStmt(env, space, { machines: n })]);
     void log('nombre de machines', { space, detail: String(n) });
     return out({ ok: true });
   }

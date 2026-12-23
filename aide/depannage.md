@@ -61,7 +61,7 @@ Cherche ton problème dans les tableaux. Un message entre guillemets est celui a
 | « accès terminé » | L'abonnement est fini. Tes données restent sur tes ordinateurs |
 | « espace de synchro plein » | Décoche **Conversations** pour ne plus en envoyer, ou écris-nous |
 | « L'horloge de cet ordinateur… » | Remets l'ordinateur à l'heure |
-| Un fichier de CSM Partage n'arrive pas | Il dépasse 30 Mo, ou il est ouvert dans un autre programme |
+| Un fichier de Kalyxo Drive n'arrive pas | Il dépasse 30 Mo, ou il est ouvert dans un autre programme |
 | « fichiers du dossier partagé ont disparu » | Dans **Réglages › Synchronisation**, clique sur **Les faire revenir** |
 
 ## Mots de passe

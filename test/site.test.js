@@ -42,7 +42,7 @@ test('nom du produit : Kalyxo Sessions partout, l’ancien seulement pour dire d
 });
 
 test('« CSM » : plus jamais le nom du produit sur le site, seulement des noms de dossiers, commandes ou variables', () => {
-  for (const p of ['index', 'guide', 'tarifs', 'conditions', 'privacy']) assert.deepEqual([...read(`docs/${p}.html`).matchAll(/(?<![\w/.:#-])CSM(?! Partage| Sync|[\w/-])(?!\))/g)].map(m => m.input.slice(m.index - 30, m.index + 30)).filter(x => !/saisie directe dans CSM/.test(x)), [], p);
+  for (const p of ['index', 'guide', 'tarifs', 'conditions', 'privacy']) assert.deepEqual([...read(`docs/${p}.html`).matchAll(/(?<![\w/.:#-])CSM(?! Partage| Sync|[\w/-])(?!\))/g)].map(m => m.input.slice(m.index - 30, m.index + 30)).filter(x => !/saisie directe dans CSM|au lieu de « CSM »/.test(x)), [], p);
 });
 
 test('chaque page secondaire a un retour visible vers l’accueil', () => {
@@ -58,16 +58,24 @@ test('offre de lancement : vraie hausse datée, la même partout, jamais un anci
   for (const h of [tar, con, idx]) { assert.match(h, /31 janvier 2027/); assert.doesNotMatch(h, /<(s|del|strike)>|line-through|au lieu de \d+/); }
 });
 
-test('page anglaise : à jour, mêmes prix et liens de paiement que la française, sans français oublié', () => {
-  const { build } = require('../scripts/build-en'), en = read('docs/en.html'), idx = read('docs/index.html');
-  assert.equal(en, build(idx, read('scripts/site-en.html')), 'npm run site');
+test('page anglaise : à jour, même contenu que la française (parties, listes, images, liens, prix), sans français oublié', () => {
+  const { build, news } = require('../scripts/build-en'), en = read('docs/en.html'), idx = read('docs/index.html');
+  assert.equal(en, build(idx, news(read('scripts/site-en.html'), read('CHANGELOG.md'), JSON.parse(read('scripts/news-en.json')))), 'npm run site');
+  const body = h => h.slice(h.indexOf('<header>'), h.indexOf('</footer>')), tags = h => [...body(h).matchAll(/<(section|h[1-4]|li|img|tr|a|article|nav|button)\b/g)].reduce((o, m) => ({ ...o, [m[1]]: (o[m[1]] || 0) + 1 }), {});
+  assert.deepEqual(tags(en), tags(idx), 'rien ne manque');
   const plans = h => [...h.matchAll(/class="amount"><b>[€ ]*(\d+)[ €]*<\/b>.*?<p>(\d+) (?:ordinateurs|computers).*?(?:€(\d+) for new|(\d+) € pour les nouveaux).*?product\/(prod_\w+)"/g)].map(m => [m[1], m[2], m[3] || m[4], m[5]].join(' '));
   assert.equal(plans(en).length, 3); assert.deepEqual(plans(en), plans(idx));
-  const text = en.slice(en.indexOf('<header>'), en.indexOf('</footer>')).replace(/<a [^>]*lang="fr"[^>]*>Français<\/a>/g, '');
+  const text = body(en).replace(/<!--[\s\S]*?-->|<a [^>]*lang="fr"[^>]*>[^<]*<\/a>/g, '').replace(/href="[^"]*"/g, '');
   assert.doesNotMatch(text, /[àâéèêëîïôùûç]|\b(vos|votre|pour|avec|une)\b/i); assert.match(text, /not affiliated with Anthropic/);
   for (const [, src] of en.matchAll(/<img[^>]+src="([^"]+)"/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', src)), src);
-  for (const [, id] of text.matchAll(/href="#([\w-]+)"/g)) assert.ok(en.includes(`id="${id}"`), id);
-  for (const id of text.matchAll(/href="((?:tarifs|conditions)\.html)#en"/g)) assert.match(read(`docs/${id[1]}`), /id="en"/);
+  for (const [, id] of body(en).matchAll(/href="#([\w-]+)"/g)) assert.ok(en.includes(`id="${id}"`), id);
+  for (const id of body(en).matchAll(/href="((?:tarifs|conditions)\.html)#en"/g)) assert.match(read(`docs/${id[1]}`), /id="en"/);
+});
+
+test('choix de langue hors du menu, sur chaque page traduite', () => {
+  for (const [p, to] of [['index', 'en.html'], ['en', './'], ['guide', 'guide-en.html'], ['guide-en', 'guide.html'], ['aide/index', 'en/'], ['aide/en/index', '../']]) {
+    const h = read(`docs/${p}.html`); assert.ok(h.includes(`class="lang" href="${to}"`), p); for (const [nav] of h.matchAll(/<nav[\s\S]*?<\/nav>/g)) assert.doesNotMatch(nav, /English|Français|class="lang"/, p);
+  }
 });
 
 test('guide : chaque chapitre commence par l’essentiel, détails repliés, rien de perdu, anciens liens vivants', () => {
@@ -80,13 +88,26 @@ test('guide : chaque chapitre commence par l’essentiel, détails repliés, rie
   for (const h of body.slice(body.indexOf('## 1. '), body.indexOf('## Licence')).matchAll(/^### ([^`*\[&<\n]+)$/gm)) assert.ok(g.includes(h[1].trim()), h[1]);
 });
 
-test('aide simple : à jour, liens et ancres vivants, phrases courtes, rien d’interne', () => {
-  const { build } = require('../scripts/build-aide'), fs2 = require('fs'), path2 = require('path'), dir = path2.join(__dirname, '..', 'docs', 'aide'), files = build(), guide = read('docs/guide.html');
-  assert.deepEqual(fs2.readdirSync(dir).sort(), [...files.keys()].sort()); assert.ok(files.size > 15);
+for (const lang of ['fr', 'en']) test(`aide simple (${lang}) : à jour, liens et ancres vivants, phrases courtes, rien d’interne`, () => {
+  const { build } = require('../scripts/build-aide'), dir = path.join('docs', lang === 'en' ? 'aide/en' : 'aide'), files = build(lang), guide = read(lang === 'en' ? 'docs/guide-en.html' : 'docs/guide.html');
+  const [back, all, end] = lang === 'en' ? ['← Back to home', '← All help', '← Back to all help'] : ['← Retour à l’accueil', '← Toute l’aide', '← Retour à toute l’aide'];
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', dir)).filter(f => f.endsWith('.html')).sort(), [...files.keys()].sort()); assert.ok(files.size > 15);
   for (const [f, t] of files) {
-    assert.equal(read(`docs/aide/${f}`), t, `${f} : npm run guide`); assert.doesNotMatch(t, /open source|undefined/i, f);
-    assert.match(t, /<a class="r" href="\.\.\/">← Retour à l’accueil<\/a>/, f); if (f !== 'index.html') { assert.match(t, /← Toute l’aide<\/a>/, f); assert.match(t, /← Retour à toute l’aide<\/a>/, f); }
-    for (const [, a] of t.matchAll(/href="\.\.\/guide\.html#([^"]+)"/g)) assert.ok(guide.includes(`id="${a}"`) || read('README.md').includes(a), `${f} : ancre ${a}`);
+    assert.equal(read(`${dir}/${f}`), t, `${f} : npm run guide`); assert.doesNotMatch(t, /open source|undefined/i, f);
+    assert.ok(t.includes(back), f); if (f !== 'index.html') { assert.ok(t.includes(all), f); assert.ok(t.includes(end), f); }
+    for (const [, a] of t.matchAll(/href="(?:\.\.\/)+guide(?:-en)?\.html#([^"]+)"/g)) assert.ok(guide.includes(`id="${a}"`), `${f} : ancre ${a}`);
     for (const [, p] of t.matchAll(/<(?:li|p)>([\s\S]*?)<\/(?:li|p)>/g)) for (const s of p.replace(/<[^>]+>/g, '').split(/(?<=[.!?:])\s/)) assert.ok(s.split(/\s+/).length <= 26, `${f} : phrase trop longue : ${s}`);
   }
+});
+
+test('aide et guide anglais : autant de pages, de titres et d’étapes que les français', () => {
+  const { build } = require('../scripts/build-aide'), fr = build('fr'), en = build('en'), n = (t, re) => (t.match(re) || []).length;
+  assert.deepEqual([...en.keys()].sort(), [...fr.keys()].sort());
+  for (const [f, t] of fr) for (const re of [/<h2/g, /<li>/g, /<tr>/g]) assert.equal(n(en.get(f), re), n(t, re), `${f} ${re}`);
+  assert.equal(n(read('docs/guide-en.html'), /<section id=/g), n(read('docs/guide.html'), /<section id=/g));
+});
+
+test('dépôt : aucun lien symbolique ni node_modules envoyé par erreur', t => {
+  let list = ''; try { list = require('child_process').execFileSync('git', ['ls-files', '-s'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); } catch { return t.skip('hors dépôt git'); }
+  assert.deepEqual(list.split('\n').filter(l => l.startsWith('120000') || /(^|[\t/])node_modules(\/|$)/.test(l)), []);
 });

@@ -413,7 +413,7 @@ document.querySelector('main').addEventListener('click', async function (e) {
     }
     if (a === 'wipe') {
       var dev = s.devices.find(function (d) { return d.dev === b.dataset.dev; }), dn = (dev && dev.name) || b.dataset.dev;
-      var r4 = await ask({ title: 'Effacer « ' + dn + ' » ?', text: 'À sa prochaine connexion, cette machine efface toutes les données de Kalyxo et les conversations de ses sessions, puis repart vierge. Le dossier CSM Partage, <span class="code">~/.claude</span>, le compte Claude et l’application restent : seul le titulaire du compte peut les faire effacer. <b>Irréversible.</b> Les autres machines ne sont pas touchées.', input: { label: 'Tape EFFACER pour confirmer', placeholder: 'EFFACER', must: 'EFFACER' }, ok: 'Effacer la machine', danger: true });
+      var r4 = await ask({ title: 'Effacer « ' + dn + ' » ?', text: 'À sa prochaine connexion, cette machine efface toutes les données de Kalyxo et les conversations de ses sessions, puis repart vierge. Le dossier Kalyxo Drive, <span class="code">~/.claude</span>, le compte Claude et l’application restent : seul le titulaire du compte peut les faire effacer. <b>Irréversible.</b> Les autres machines ne sont pas touchées.', input: { label: 'Tape EFFACER pour confirmer', placeholder: 'EFFACER', must: 'EFFACER' }, ok: 'Effacer la machine', danger: true });
       if (!r4) return; await api('wipe', { space: s.space, dev: b.dataset.dev }); toast('Effacement demandé pour ' + dn);
     }
     if (a === 'cut') {

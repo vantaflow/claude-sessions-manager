@@ -12,8 +12,8 @@ const esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('
 // texte d'une ligne du journal : code et gras seulement
 const inline = s => esc(s).split('`').map((x, i) => (i % 2 ? `<code>${x}</code>` : x)).join('').split('**').map((x, i) => (i % 2 ? `<b>${x}</b>` : x)).join('');
 
-// le journal dit souvent « CSM » : sur le site, le nom du produit (dossier « CSM Partage », commandes /csm: et variables gardés)
-const brand = s => s.replace(/(?<![\w/.:#-])CSM(?! Partage| Sync|[\w/-])/g, 'Kalyxo');
+// le journal dit souvent « CSM » : sur le site, le nom du produit (dossier « Kalyxo Drive », commandes /csm: et variables gardés)
+const brand = s => s.replace(/(?<![\w/.:#-]|« )CSM(?! Partage| Sync|[\w/-])/g, 'Kalyxo');
 // première phrase seulement : le détail est dans le journal complet
 const first = s => { const i = s.search(/[.] [A-ZÀ-Ý«]/); return i > 0 ? s.slice(0, i + 1) : s; };
 
@@ -31,18 +31,19 @@ function versions(md) {
   }
   return out.map(x => ({ v: x.v, date: x.date, lines: ['Ajouté', 'Modifié', 'Corrigé', 'Sécurité', 'Retiré'].flatMap(k => x.parts[k] || []).slice(0, LINES) })).filter(x => x.lines.length);
 }
-const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const day = (d, lang) => new Date(d + 'T12:00:00Z').toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 function between(html, [a, b], body) {
   const i = html.indexOf(a), j = html.indexOf(b);
   if (i < 0 || j < i) throw new Error('repère absent de docs/index.html : ' + a);
   return html.slice(0, i + a.length) + body + html.slice(j);
 }
-function build(html, md) {
-  const list = versions(md).slice(0, VERSIONS);
-  const body = list.map((x, i) => `\n      <article class="rel${i ? '' : ' last'}"><h3>${x.v} <time datetime="${x.date}">${day(x.date)}</time></h3><ul>${x.lines.map(l => `<li>${inline(l)}</li>`).join('')}</ul></article>`).join('');
+// list posée entre les repères d'une page ; lang : dates
+function frame(html, list, lang) {
+  const body = list.map((x, i) => `\n      <article class="rel${i ? '' : ' last'}"><h3>${x.v} <time datetime="${x.date}">${day(x.date, lang)}</time></h3><ul>${x.lines.map(l => `<li>${inline(l)}</li>`).join('')}</ul></article>`).join('');
   return between(between(html, MARK, body + '\n      '), PILL, `Version ${list[0].v}`);
 }
-module.exports = { versions, build };
+const build = (html, md) => frame(html, versions(md).slice(0, VERSIONS), 'fr-FR');
+module.exports = { versions, build, frame, VERSIONS };
 
 if (require.main === module) {
   const file = path.join(ROOT, 'docs', 'index.html'), html = fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n');

@@ -49,6 +49,7 @@ header .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--fg); white-space: nowrap; }
 .brand img { width: 28px; height: 28px; } .brand:hover { text-decoration: none; }
 header nav { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 14px; }
+header .lang { flex: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; font-size: 13px; font-weight: 650; color: var(--dim); } header .lang:hover { color: var(--fg); border-color: var(--accent); text-decoration: none; }
 header nav a { color: var(--dim); } header nav a:hover { color: var(--fg); text-decoration: none; }
 .themeBtn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; }
 .themeBtn:hover { color: var(--fg); }
@@ -163,13 +164,15 @@ pre.cli { background: var(--panel2); border: 1px solid var(--line); border-radiu
 footer { margin-top: 88px; border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--dim); font-size: 14px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
 
-@media (max-width: 980px) { header nav a.opt { display: none; } }
+@media (min-width: 641px) and (max-width: 980px) { header nav a.opt { display: none; } }
 @media (max-width: 860px) {
   .feature, .feature.rev { grid-template-columns: 1fr; gap: 22px; } .feature.rev .txt { order: 0; }
   .syncBox { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  header nav a:not(.navDl) { display: none; }
+  /* téléphone : toutes les rubriques, sur une ligne qui défile */
+  header .wrap { flex-wrap: wrap; height: auto; gap: 0 12px; padding-top: 10px; } header .lang { margin-left: auto; }
+  header nav { order: 3; width: 100%; margin: 0; gap: 16px; overflow-x: auto; padding: 8px 0 10px; scrollbar-width: none; } header nav > * { flex: none; } html { scroll-padding-top: 116px; }
   .hero { padding-top: 48px; } section { padding-top: 64px; }
   table.stack thead { display: none; } table.stack tr, table.stack td { display: block; } table.stack td:first-child { white-space: normal; padding-bottom: 0; }
 }
@@ -228,11 +231,11 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
       <a href="#offres">Tarifs</a>
       <a href="aide/">Aide</a>
       <a href="guide.html">Guide</a>
-      <a href="en.html" lang="en" hreflang="en">English</a>
       <a class="opt" href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a>
       <button class="themeBtn" id="themeBtn" type="button" aria-label="Changer de thème" title="Thème clair ou sombre"><svg class="i"><use href="#i-sun"/></svg></button>
       <a class="navDl" href="#telecharger">Télécharger</a>
     </nav>
+    <a class="lang" href="en.html" lang="en" hreflang="en" title="English version" aria-label="English version">EN</a>
   </div>
 </header>
 
@@ -261,18 +264,18 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
   </div>
 
   <section id="nouveautes">
-    <p class="eyebrow"><!-- version : début -->Version 3.130.3<!-- version : fin --></p>
+    <p class="eyebrow"><!-- version : début -->Version 3.131.0<!-- version : fin --></p>
     <h2>Quoi de neuf</h2>
     <p class="sub">Les dernières versions, en bref. Mise à jour proposée et installée par l’application.</p>
     <div class="grid rels"><!-- quoi de neuf : début (npm run site) -->
-      <article class="rel last"><h3>3.130.3 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Aide simple en ligne : une page courte par besoin (csm.kalyxo.cc/aide), avec une recherche.</li><li>Guide en ligne : l'essentiel de chaque chapitre d'abord, les détails repliés, une recherche.</li><li>Les skills et agents fournis s'appellent <code>/kalyxo:relire</code>, <code>/kalyxo:commit</code>… (avant : <code>/csm:…</code>).</li><li>Réglages › Synchronisation : le champ s'appelle « Code d'accès », comme dans l'e-mail et sur la page des tarifs.</li></ul></article>
+      <article class="rel last"><h3>3.131.0 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Aide simple en ligne : une page courte par besoin (csm.kalyxo.cc/aide), avec une recherche.</li><li>Mon compte › Mon offre : offre, ordinateurs utilisés, prochain paiement, et ajout d'un nouveau code d'accès à un compte existant.</li><li>Site, aide et guide en anglais.</li><li>Guide en ligne : l'essentiel de chaque chapitre d'abord, les détails repliés, une recherche.</li></ul></article>
       <article class="rel"><h3>3.130.2 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Dossier partagé : si plus de la moitié des fichiers disparaît d'un coup, Kalyxo demande avant de les supprimer ailleurs.</li><li>Réglages › Synchronisation : fichiers trop gros ou bloqués, et horloge de l'ordinateur déréglée, signalés.</li><li>Mon compte : nombre d'ordinateurs pris et permis par l'offre.</li><li>Synchro : un fichier du dossier partagé devenu trop gros (30 Mo), illisible ou renommé avec d'autres majuscules n'est plus supprimé sur les autres machines.</li></ul></article>
       <article class="rel"><h3>3.130.1 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Collaboration : l'expéditeur voit ce que devient chaque message (livré, en attente, à valider, refusé).</li><li>Collaboration : présence réelle du contact (« en ligne », « hors ligne, vu le… »), contact parti ou fermé affiché, messages en attente comptés.</li><li>Abonnement : e-mail du code d'accès mis en page, avec le logo ; la version texte reste jointe.</li><li>Collaboration : connexion morte après une veille ou un changement de réseau, refaite toute seule ; les messages manqués sont rattrapés.</li></ul></article>
       <article class="rel"><h3>3.130.0 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>« Tout effacer » et effacement à distance : aussi le dossier CSM Partage, <code>~/.claude</code>, la connexion au compte Claude et, au choix sur place, Kalyxo lui-même et le programme Claude Code (toujours à distance).</li><li>Code de secours (Réglages › Sécurité) : efface un ordinateur perdu depuis la page Mon compte, même entièrement, quand tu n'as plus aucune autre machine.</li><li>Effacement : compte rendu (« terminé » ou ce qui reste) dans Réglages › Sécurité, Mon compte et l'administration ; reprise après une coupure de courant.</li><li>Dossier dans iCloud, Dropbox, OneDrive ou un autre service, sur un autre disque, ou avec un dépôt git : gardé, et signalé.</li></ul></article>
       <article class="rel"><h3>3.129.8 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Méthode Chantier 2.4 : <code>/chantier:documenter</code> écrit la documentation d'une application existante (architecture, données, parcours, règles métier, exploitation, dette).</li><li>Méthode Chantier : partir de documents ou d'une simple idée.</li></ul></article>
       <article class="rel"><h3>3.129.7 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Méthode Chantier 2.3 : chaque exigence a un numéro et une phrase vérifiable, et un contrôle sans IA la suit jusqu'à la story, au critère et au test qui la prouve.</li><li>Méthode Chantier : rétrospective en fin de chantier (ce qui a échoué, trois leçons au plus), relue au début du suivant.</li><li>Relecture adversariale en deux passes de plus : ce qui laisserait les tests au vert malgré un défaut, et chaque cas limite non traité.</li></ul></article>
       <article class="rel"><h3>3.129.6 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Licence : FSL-1.1-MIT à partir de cette version.</li><li>Windows : plus de page blanche à la place de l'icône après une mise à jour.</li><li>Windows : icône nette à toutes les tailles, avec un dessin simplifié pour les plus petites, près de l'horloge comprise.</li></ul></article>
-      <article class="rel"><h3>3.129.5 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Les textes de l'application disent « Kalyxo » au lieu de « Kalyxo », en français et en anglais.</li><li>Le dépôt GitHub s'appelle <code>kalyxo-sessions</code>.</li></ul></article>
+      <article class="rel"><h3>3.129.5 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Les textes de l'application disent « Kalyxo » au lieu de « CSM », en français et en anglais.</li><li>Le dépôt GitHub s'appelle <code>kalyxo-sessions</code>.</li></ul></article>
       <!-- quoi de neuf : fin --></div>
     <p class="more"><a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/CHANGELOG.md">Toutes les versions</a> · <a href="https://sync.kalyxo.cc/roadmap">Ce qui arrive ensuite</a></p>
   </section>
@@ -292,7 +295,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
     <h3 class="theme" id="t2"><svg class="i"><use href="#i-machine"/></svg>Machines et synchro</h3>
     <div class="grid">
       <div class="card"><h4>Votre compte, clair</h4><p>Machines, mémoire, stockage, salons et sécurité, chacun dans sa rubrique. L’accueil ne montre que ce qui demande une action. Ouvert avec votre seul code de synchro.</p></div>
-      <div class="card"><h4>Dossier partagé</h4><p>Ce que vous mettez dans « CSM Partage », ou qu’une session y range, se retrouve au même endroit sur toutes vos machines, chiffré avec votre code. <a href="guide.html#16-bis-synchroniser-la-liste-entre-machines">En savoir plus</a></p></div>
+      <div class="card"><h4>Dossier partagé</h4><p>Ce que vous mettez dans « Kalyxo Drive », ou qu’une session y range, se retrouve au même endroit sur toutes vos machines, chiffré avec votre code. <a href="guide.html#16-bis-synchroniser-la-liste-entre-machines">En savoir plus</a></p></div>
       <div class="card"><h4>Ordinateur perdu ou volé</h4><p>Effacez-le entièrement à distance : données, dossier partagé, compte Claude, application. Plus aucune autre machine ? Un code de secours créé à l’avance suffit, depuis un navigateur. <a href="guide.html#g13-verrouiller-une-session-par-mot-de-passe">En savoir plus</a></p></div>
       <div class="card"><h4>Synchro sans facture surprise</h4><p>Le serveur public tourne à prix fixe et ne lit pas vos conversations. Vous pouvez héberger le vôtre, et le réserver à vos invités : codes à usage unique, nombre de machines par compte. <a href="guide.html#16-bis-synchroniser-la-liste-entre-machines">En savoir plus</a></p></div>
       <div class="card"><h4>Vos sessions se parlent</h4><p>Une session peut en réveiller une autre, même sur une autre machine, pour lui demander ce que seule cette machine peut faire.</p></div>

@@ -16,7 +16,7 @@ const DATA = MAC ? H('Library', 'Application Support', 'claude-sessions') : path
 const APP = MAC ? '/Applications/Kalyxo Sessions.app' : path.join(LOCAL, 'Programs', 'claude-sessions-manager'), EXE = MAC ? path.join(APP, 'Contents', 'MacOS', 'Kalyxo Sessions') : path.join(APP, 'Claude Sessions.exe');
 const there = p => { try { fs.lstatSync(p); return true; } catch { return false; } };
 
-const why = refuseReal({ env: process.env, user: os.userInfo().username, platform: process.platform, exists: () => [APP, DATA, H('.claude'), H('.claude.json'), H('CSM Partage')].find(there) || '' });
+const why = refuseReal({ env: process.env, user: os.userInfo().username, platform: process.platform, exists: () => [APP, DATA, H('.claude'), H('.claude.json'), H('Kalyxo Drive')].find(there) || '' });
 if (why) { console.error('ESSAI RÉEL REFUSÉ : ' + why); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms)), step = t => console.log('\n=== ' + t);
@@ -39,7 +39,7 @@ if (MAC) console.log(run('/usr/bin/codesign', ['-dv', APP]).out.split('\n').filt
 step('fausses données Claude, témoins à garder');
 const ID = '11111111-1111-4111-8111-111111111111', CREDS = JSON.stringify({ claudeAiOauth: { accessToken: 'factice', refreshToken: 'factice', expiresAt: 1 } });
 put(H('.claude', '.credentials.json'), CREDS); put(H('.claude', 'projects', '-essai', ID + '.jsonl'), JSON.stringify({ type: 'user', sessionId: ID }) + '\n'); put(H('.claude', 'skills', 'essai', 'SKILL.md'), '# essai\n'); put(H('.claude.json'), '{"oauthAccount":{}}'); put(H('.claude.json.backup'), '{}');
-put(H('CSM Partage', 'notes', 'essai.txt'), 'partage\n');
+put(H('Kalyxo Drive', 'notes', 'essai.txt'), 'partage\n');
 const code = H('code-temoin'), neighbour = MAC ? H('Library', 'Application Support', 'Claude', 'temoin.txt') : path.join(APPDATA, 'Claude', 'temoin.txt');
 put(path.join(code, 'src', 'a.js'), '// témoin\n'); put(path.join(code, '.git', 'HEAD'), 'ref: x\n'); put(neighbour, 'autre logiciel\n'); put(H('Documents', 'temoin.txt'), 'document\n');
 const inTrust = s => run('/usr/bin/security', ['find-generic-password', '-s', s]).code;
@@ -84,7 +84,7 @@ await until('application et données retirées', 240e3, () => !there(APP) && !th
 
 // ---------------------------------------------------------------- ce qui reste
 step('ce qui reste');
-for (const [n, p] of [['application', APP], ['données', DATA], ['~/.claude', H('.claude')], ['~/.claude.json', H('.claude.json')], ['copie de ~/.claude.json', H('.claude.json.backup')], ['CSM Partage', H('CSM Partage')]]) check(n + ' supprimé', !there(p), there(p) && fs.statSync(p).isDirectory() ? fs.readdirSync(p).slice(0, 20).join(', ') : '');
+for (const [n, p] of [['application', APP], ['données', DATA], ['~/.claude', H('.claude')], ['~/.claude.json', H('.claude.json')], ['copie de ~/.claude.json', H('.claude.json.backup')], ['Kalyxo Drive', H('Kalyxo Drive')]]) check(n + ' supprimé', !there(p), there(p) && fs.statSync(p).isDirectory() ? fs.readdirSync(p).slice(0, 20).join(', ') : '');
 const NAME = /(claude|kalyxo).?sessions/i, deep = (d, n) => { let out = []; let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch { return out; } for (const e of l) { const p = path.join(d, e.name); if (NAME.test(e.name)) out.push(p); else if (n > 0 && e.isDirectory()) out = out.concat(deep(p, n - 1)); } return out; };
 const places = MAC ? [[H('Library'), 2], [H('Applications'), 0], ['/Applications', 0]] : [[APPDATA, 5], [LOCAL, 1], [H('Desktop'), 0]];
 const left = places.flatMap(([d, n]) => deep(d, n)); check('aucun fichier au nom de Kalyxo', !left.length, left.join(', '));

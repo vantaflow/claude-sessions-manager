@@ -6,7 +6,7 @@
   const F = window.csmFeatures;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const SKEYS = 'csm.skillKeys';
-  // raccourcis rangés avant la 3.130.3 : « /csm:… » s'appelle maintenant « /kalyxo:… »
+  // raccourcis rangés avant la 3.131 : « /csm:… » s'appelle maintenant « /kalyxo:… »
   const skillKeys = () => Object.fromEntries(Object.entries(LS.get(SKEYS, {})).map(([k, c]) => [k, String(c).replace(/^([/@])csm:/, '$1kalyxo:')]));
   const cache = new Map(); // dossier → liste
   let list = [], q = '';

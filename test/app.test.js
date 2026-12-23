@@ -385,7 +385,7 @@ test('skills : fenêtre Skills disponibles (Ctrl+Alt+K, barre latérale), Lancer
   await win.waitForSelector('#dlgSkills[open] li[data-c="/revue-e2e"]');
   assert.match(await win.textContent('#dlgSkills li[data-c="/revue-e2e"] .ptext'), /Relit le diff/);
   const heads = await win.$$eval('#dlgSkills li.skHead', l => l.map(x => x.textContent));
-  assert.ok(/Personnels/.test(heads[0]) && heads.some(h => /Dossier de la session active · e2e/.test(h)), heads.join('|'));
+  assert.ok(/Fournis par Kalyxo/.test(heads[0]) && heads.some(h => /Personnels/.test(h)) && heads.some(h => /Dossier de la session active · e2e/.test(h)), heads.join('|'));
   assert.ok(!(await win.$('#panel [data-tab=skills]')), 'plus d’onglet dans le panneau de la session');
   // Lancer : écrit /revue-e2e dans la saisie, Entrée l'envoie
   await win.click('#dlgSkills li[data-c="/revue-e2e"] [data-a=use]');

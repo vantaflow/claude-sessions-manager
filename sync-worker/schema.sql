@@ -503,6 +503,15 @@ CREATE TABLE IF NOT EXISTS csm_billing (
   at       INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS csm_billing_invite ON csm_billing(invite);
+-- Gestes de l'administrateur sur un compte payant, ou temps gratuit restant au moment de s'abonner (src/billing.js) : un paiement
+-- ne les efface plus. line : lignée du compte. until : accès au moins jusque-là (0 : aucun geste ; NULL : illimité) ; machines : au moins
+-- tant d'ordinateurs, jusqu'à mend (0 : sans fin).
+CREATE TABLE IF NOT EXISTS csm_gifts (
+  line     TEXT PRIMARY KEY,
+  until    INTEGER DEFAULT 0,
+  machines INTEGER NOT NULL DEFAULT 0,
+  mend     INTEGER NOT NULL DEFAULT 0
+);
 -- Code d'accès envoyé par e-mail après un paiement (src/billing.js) : avancement de l'envoi, par abonnement.
 CREATE TABLE IF NOT EXISTS csm_billing_mail (
   sub   TEXT PRIMARY KEY,

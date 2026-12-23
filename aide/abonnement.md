@@ -28,7 +28,7 @@ Ton abonnement Claude est à part. Kalyxo est indépendant d'Anthropic et ne rev
 ## Utiliser le code d'accès
 
 1. Dans Kalyxo, ouvre **Réglages › Synchronisation**.
-2. Colle le code dans le champ **Code d'accès** (« Code d'invitation » avant la 3.130.3).
+2. Colle le code dans le champ **Code d'accès** (« Code d'invitation » avant la 3.131).
 3. Clique sur **Créer un code**.
 4. Note bien le **code de synchro** qui apparaît. Il servira pour tes autres ordinateurs.
 

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide — Kalyxo Sessions</title>
+<meta name="description" content="Kalyxo Sessions guide: the essentials of every feature, with links to step-by-step pages.">
+<link rel="icon" href="icon.svg">
+<link rel="alternate" hreflang="fr" href="https://csm.kalyxo.cc/guide.html">
+<!-- Généré par scripts/build-guide.js : ne pas modifier à la main. -->
+<style>
+:root { --bg: #16181c; --panel: #1d2026; --panel2: #252932; --line: #2f343e; --fg: #e6e6e6; --dim: #8b93a1; --accent: #d97757; --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace; }
+@media (prefers-color-scheme: light) { :root { --bg: #faf8f5; --panel: #ffffff; --panel2: #f1ede7; --line: #e3ddd4; --fg: #1f1b18; --dim: #6b6560; } }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 -apple-system, "Segoe UI", system-ui, sans-serif; }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+header .in { max-width: 1180px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 16px; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; color: var(--fg); }
+.brand img { width: 28px; height: 28px; }
+header nav { margin-left: auto; display: flex; gap: 18px; font-size: 14px; } header .lang { border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; font-size: 13px; font-weight: 650; color: var(--dim); }
+header nav a { color: var(--dim); } header nav a.on, header nav a:hover { color: var(--fg); text-decoration: none; }
+.layout { max-width: 1180px; margin: 0 auto; padding: 0 20px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 40px; overflow-x: clip; }
+aside.toc { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 90px); overflow-y: auto; padding: 24px 0; font-size: 14px; }
+aside.toc b { display: block; color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+aside.toc a { display: flex; gap: 8px; padding: 4px 8px; border-radius: 6px; color: var(--dim); }
+aside.toc a span { min-width: 18px; text-align: right; opacity: .7; }
+aside.toc a:hover, aside.toc a.on { background: var(--panel2); color: var(--fg); text-decoration: none; }
+main { padding: 28px 0 80px; min-width: 0; }
+h1 { font-size: clamp(28px, 4vw, 38px); margin: 0 0 6px; letter-spacing: -.02em; }
+.lead { color: var(--dim); margin: 0 0 28px; }
+section { padding-top: 22px; border-top: 1px solid var(--line); margin-top: 26px; }
+section:first-of-type { border-top: none; margin-top: 0; }
+h2 { font-size: 24px; margin: 0 0 12px; display: flex; align-items: center; gap: 12px; }
+h2 .num { display: inline-grid; place-items: center; min-width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #1a120e; font-size: 15px; }
+h3 { font-size: 18px; margin: 22px 0 8px; }
+p, li { color: color-mix(in srgb, var(--fg) 88%, var(--dim)); overflow-wrap: anywhere; }
+td { overflow-wrap: anywhere; }
+ul, ol { padding-left: 22px; } li { margin: 4px 0; }
+code, kbd { font-family: var(--mono); font-size: .86em; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+kbd { border-bottom-width: 2px; }
+.tablebox { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; margin: 12px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+th { color: var(--dim); font-weight: 500; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+pre { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font: 13px/1.5 var(--mono); }
+pre.cli { background: #101114; color: #d6d9df; }
+pre.schema { background: var(--panel); color: var(--fg); font-size: 12.5px; line-height: 1.35; }
+.note { background: var(--panel2); border-left: 3px solid var(--accent); border-radius: 6px; padding: 10px 14px; font-size: 14px; }
+footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(--dim); font-size: 14px; text-align: center; }
+.back { margin: 0 0 12px; } .back a { display: inline-block; padding: 8px 0; font-weight: 600; } .back.end { display: flex; justify-content: space-between; gap: 16px; margin: 36px 0 0; border-top: 1px solid var(--line); padding-top: 14px; }
+.brief { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; } .brief ul { margin: 4px 0; } .brief p { margin: 8px 0 4px; font-weight: 600; }
+.more { margin: 10px 0; border: 1px solid var(--line); border-radius: 12px; } .more > summary { cursor: pointer; padding: 11px 16px; font-weight: 600; color: var(--dim); } .more > summary:hover, .more[open] > summary { color: var(--fg); } .more > div { padding: 0 18px 12px; }
+.find { display: flex; gap: 10px; margin: 0 0 20px; } .find input { flex: 1; min-width: 0; font: inherit; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); } .find button { font: inherit; font-size: 15px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); cursor: pointer; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } [hidden] { display: none !important; }
+.mtoc { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0 0 20px; } .mtoc summary { font-weight: 650; cursor: pointer; padding: 4px 0; } .mtoc a { display: block; padding: 9px 0; border-top: 1px solid var(--line); }
+.up { position: fixed; right: 18px; bottom: 18px; z-index: 9; background: #a8481f; color: #fff; padding: 11px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / .25); } .up[hidden] { display: none; }
+@media (max-width: 860px) { .mtoc { display: block; } .layout { grid-template-columns: minmax(0, 1fr); } aside.toc { display: none; } header nav { gap: 12px; } }
+@media (max-width: 520px) { header nav a:not(.keep) { display: none; } }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <a class="brand" href="en.html"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
+  <nav><a class="keep" href="en.html">← Home</a><a class="keep" href="aide/en/">Help</a><a class="on" href="guide-en.html">Guide</a><a href="en.html#download">Download</a><a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a></nav>
+  <a class="lang" href="guide.html" lang="fr" hreflang="fr" title="Version française" aria-label="Version française">FR</a>
+</div></header>
+<div class="layout">
+  <aside class="toc"><b>Contents</b>
+    <a href="#g1-installation"><span>1</span>Installation</a>
+    <a href="#g2-premiers-pas"><span>2</span>First steps</a>
+    <a href="#g3-lecran-principal"><span>3</span>The main screen</a>
+    <a href="#g4-les-sessions"><span>4</span>Sessions</a>
+    <a href="#g5-ranger-groupes-epinglage-couleurs"><span>5</span>Organising: groups and pins</a>
+    <a href="#g6-vue-partagee"><span>6</span>Shared view</a>
+    <a href="#g7-worktrees-git-plusieurs-claude-sur-le-meme-depot"><span>7</span>Git worktrees: several Claudes on one repository</a>
+    <a href="#g8-panneau-modifications-chronologie-consommation"><span>8</span>Changes, timeline and usage</a>
+    <a href="#g9-historique-et-sessions-ouvertes-dans-un-terminal"><span>9</span>History and sessions open in a terminal</a>
+    <a href="#g10-images-et-fichiers"><span>10</span>Images and files</a>
+    <a href="#g11-palette-recherche-prompts-file-dattente-envoi-groupe"><span>11</span>Palette, search, prompts, queue</a>
+    <a href="#g12-modeles-de-session"><span>12</span>Session templates and extensions</a>
+    <a href="#g13-verrouiller-une-session-par-mot-de-passe"><span>13</span>Locks, lost or stolen computer</a>
+    <a href="#g14-notifications-zone-de-notification-arriere-plan"><span>14</span>Notifications and background</a>
+    <a href="#g15-theme-clair-sombre-langue"><span>15</span>Theme and language</a>
+    <a href="#g16-reglages"><span>16</span>Settings, memory, sync and vault</a>
+    <a href="#g17-mises-a-jour"><span>17</span>Updates</a>
+    <a href="#g18-raccourcis-clavier"><span>18</span>Keyboard shortcuts</a>
+    <a href="#g19-donnees-securite-confidentialite"><span>19</span>Data, security and privacy</a>
+    <a href="#g20-depannage"><span>20</span>Troubleshooting</a>
+    <a href="#g21-ligne-de-commande-csm-sans-lapplication"><span>21</span>Command line (without the app)</a>
+    <a href="#g22-developpement"><span>22</span>Development</a>
+    <a href="#g23-travailler-avec-un-ami-pas-a-pas"><span>23</span>Working with a friend</a>
+  </aside>
+  <main>
+    <p class="back"><a href="aide/en/">← All help</a></p>
+    <h1 id="haut">Kalyxo Sessions guide</h1>
+    <p class="lead">The essentials of every feature — version 3.131.0. For one task at a time, see the <a href="aide/en/">simple help</a>.</p>
+    <details class="mtoc"><summary>Contents</summary>
+    <a href="#g1-installation">1. Installation</a>
+    <a href="#g2-premiers-pas">2. First steps</a>
+    <a href="#g3-lecran-principal">3. The main screen</a>
+    <a href="#g4-les-sessions">4. Sessions</a>
+    <a href="#g5-ranger-groupes-epinglage-couleurs">5. Organising: groups and pins</a>
+    <a href="#g6-vue-partagee">6. Shared view</a>
+    <a href="#g7-worktrees-git-plusieurs-claude-sur-le-meme-depot">7. Git worktrees: several Claudes on one repository</a>
+    <a href="#g8-panneau-modifications-chronologie-consommation">8. Changes, timeline and usage</a>
+    <a href="#g9-historique-et-sessions-ouvertes-dans-un-terminal">9. History and sessions open in a terminal</a>
+    <a href="#g10-images-et-fichiers">10. Images and files</a>
+    <a href="#g11-palette-recherche-prompts-file-dattente-envoi-groupe">11. Palette, search, prompts, queue</a>
+    <a href="#g12-modeles-de-session">12. Session templates and extensions</a>
+    <a href="#g13-verrouiller-une-session-par-mot-de-passe">13. Locks, lost or stolen computer</a>
+    <a href="#g14-notifications-zone-de-notification-arriere-plan">14. Notifications and background</a>
+    <a href="#g15-theme-clair-sombre-langue">15. Theme and language</a>
+    <a href="#g16-reglages">16. Settings, memory, sync and vault</a>
+    <a href="#g17-mises-a-jour">17. Updates</a>
+    <a href="#g18-raccourcis-clavier">18. Keyboard shortcuts</a>
+    <a href="#g19-donnees-securite-confidentialite">19. Data, security and privacy</a>
+    <a href="#g20-depannage">20. Troubleshooting</a>
+    <a href="#g21-ligne-de-commande-csm-sans-lapplication">21. Command line (without the app)</a>
+    <a href="#g22-developpement">22. Development</a>
+    <a href="#g23-travailler-avec-un-ami-pas-a-pas">23. Working with a friend</a>
+    </details>
+<section id="g1-installation"><h2><span class="num">1</span>Installation</h2><div class="brief"><ul><li>Download the application, install it, then follow the welcome window.</li><li>Windows and macOS show a warning the first time: this is normal.</li><li>You need Claude Code and your own Claude subscription.</li></ul><p>Step by step: <a href="aide/en/installer.html">Install Kalyxo Sessions</a></p></div><p class="lead"><a href="guide.html#g1-installation" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g2-premiers-pas"><h2><span class="num">2</span>First steps</h2><div class="brief"><ul><li>Click <b>+ New</b>, choose a folder, then <b>Launch session</b>.</li><li>Write your request and press Enter.</li></ul><p>Step by step: <a href="aide/en/premiere-session.html">Your first session</a></p></div><p class="lead"><a href="guide.html#g2-premiers-pas" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g3-lecran-principal"><h2><span class="num">3</span>The main screen</h2><span id="fonctionnement"></span><span id="persistance"></span><div class="brief"><ul><li>On the left, the list of your sessions. On the right, the open session.</li><li>Orange dot: Claude is working. Red: it is waiting for your answer. Green: it has finished.</li><li>The <b>To handle</b> button shows everything that needs you.</li></ul><p>Step by step: <a href="aide/en/ecran.html">Find your way around the screen</a></p></div><p class="lead"><a href="guide.html#g3-lecran-principal" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g4-les-sessions"><h2><span class="num">4</span>Sessions</h2><div class="brief"><ul><li><b>Pause</b> stops the session and keeps it in the list. <b>Close</b> removes it, without losing the conversation.</li><li><b>Resume</b> continues the conversation where it left off.</li><li>The <b>⋯</b> button opens all the actions of a session.</li></ul><p>Step by step: <a href="aide/en/premiere-session.html">Your first session</a></p></div><p class="lead"><a href="guide.html#g4-les-sessions" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g5-ranger-groupes-epinglage-couleurs"><h2><span class="num">5</span>Organising: groups and pins</h2><div class="brief"><ul><li>A group gathers the sessions of one project. Drag a session onto its title.</li><li><b>Pin to top</b> keeps a session at the top of the list.</li></ul><p>Step by step: <a href="aide/en/organiser.html">Organize and find your sessions</a></p></div><p class="lead"><a href="guide.html#g5-ranger-groupes-epinglage-couleurs" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g6-vue-partagee"><h2><span class="num">6</span>Shared view</h2><div class="brief"><ul><li>Show two or four sessions at the same time with <b>Panel layout</b>.</li><li>The bottom bar sends one message to all the sessions shown.</li></ul><p>Step by step: <a href="aide/en/organiser.html">Organize and find your sessions</a></p></div><p class="lead"><a href="guide.html#g6-vue-partagee" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g7-worktrees-git-plusieurs-claude-sur-le-meme-depot"><h2><span class="num">7</span>Git worktrees: several Claudes on one repository</h2><div class="brief"><ul><li>A worktree is a working copy reserved for one session. Two sessions no longer get in each other's way.</li><li>Tick <b>Work in a dedicated git worktree</b> when you create the session.</li></ul><p>Step by step: <a href="aide/en/changements.html">See and undo changes</a></p></div><p class="lead"><a href="guide.html#g7-worktrees-git-plusieurs-claude-sur-le-meme-depot" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g8-panneau-modifications-chronologie-consommation"><h2><span class="num">8</span>Changes, timeline and usage</h2><div class="brief"><ul><li>See each file changed by Claude, review it, save a step or go back.</li><li>Follow your Claude limits and what each session uses.</li><li>The <b>Chantier</b> method runs a development from start to finish. <b>Party mode</b> makes several AIs debate.</li></ul><p>Step by step: <a href="aide/en/changements.html">See and undo changes</a> · <a href="aide/en/limites-claude.html">Follow your Claude limits</a> · <a href="aide/en/chantier-et-party.html">Chantier method and party mode</a> · <a href="aide/en/extensions-et-skills.html">Extensions and skills</a></p></div><p class="lead"><a href="guide.html#g8-panneau-modifications-chronologie-consommation" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g9-historique-et-sessions-ouvertes-dans-un-terminal"><h2><span class="num">9</span>History and sessions open in a terminal</h2><div class="brief"><ul><li><b>History</b> finds all your old conversations on this computer.</li><li>A session open in a terminal can be brought here, without losing anything.</li></ul><p>Step by step: <a href="aide/en/organiser.html">Organize and find your sessions</a></p></div><p class="lead"><a href="guide.html#g9-historique-et-sessions-ouvertes-dans-un-terminal" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g10-images-et-fichiers"><h2><span class="num">10</span>Images and files</h2><div class="brief"><ul><li>Drag an image or a file onto the session, or paste a screenshot.</li></ul><p>Step by step: <a href="aide/en/premiere-session.html">Your first session</a></p></div><p class="lead"><a href="guide.html#g10-images-et-fichiers" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g11-palette-recherche-prompts-file-dattente-envoi-groupe"><h2><span class="num">11</span>Palette, search, prompts, queue</h2><div class="brief"><ul><li>Ctrl+K (⌘+K on Mac) finds a session or an action in a few letters.</li><li>The queue sends your requests one after the other.</li><li>A scheduled task starts at the time you choose.</li></ul><p>Step by step: <a href="aide/en/file-et-prompts.html">Prepare work in advance</a> · <a href="aide/en/organiser.html">Organize and find your sessions</a></p></div><p class="lead"><a href="guide.html#g11-palette-recherche-prompts-file-dattente-envoi-groupe" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g12-modeles-de-session"><h2><span class="num">12</span>Session templates and extensions</h2><div class="brief"><ul><li>A template keeps the folder and settings of a session, so you can start it again in one click.</li><li>An extension adds templates, prompts and screens suited to a trade.</li></ul><p>Step by step: <a href="aide/en/file-et-prompts.html">Prepare work in advance</a> · <a href="aide/en/extensions-et-skills.html">Extensions and skills</a></p></div><p class="lead"><a href="guide.html#g12-modeles-de-session" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g13-verrouiller-une-session-par-mot-de-passe"><h2><span class="num">13</span>Locks, lost or stolen computer</h2><div class="brief"><ul><li>A password hides a session, a group or the whole application. It cannot be recovered.</li><li>A lost computer can be erased remotely. Create your <b>recovery code</b> now.</li></ul><p>Step by step: <a href="aide/en/securite.html">Protect your sessions and computers</a></p></div><p class="lead"><a href="guide.html#g13-verrouiller-une-session-par-mot-de-passe" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g14-notifications-zone-de-notification-arriere-plan"><h2><span class="num">14</span>Notifications and background</h2><div class="brief"><ul><li>Kalyxo tells you when a session has finished or is waiting for your answer.</li><li>Closing the window stops nothing: your sessions continue.</li><li>You can follow your sessions from the Claude app, on your phone.</li></ul><p>Step by step: <a href="aide/en/notifications.html">Be told at the right time</a> · <a href="aide/en/pilotage.html">Control a computer remotely</a> · <a href="aide/en/limites-claude.html">Follow your Claude limits</a></p></div><p class="lead"><a href="guide.html#g14-notifications-zone-de-notification-arriere-plan" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g15-theme-clair-sombre-langue"><h2><span class="num">15</span>Theme and language</h2><div class="brief"><ul><li>Choose the language and the theme, light or dark, in <b>Settings › General</b>.</li></ul><p>Step by step: <a href="aide/en/ecran.html">Find your way around the screen</a></p></div><p class="lead"><a href="guide.html#g15-theme-clair-sombre-langue" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g16-reglages"><h2><span class="num">16</span>Settings, memory, sync and vault</h2><span id="mémoire-lisible-par-le-serveur"></span><span id="16-bis-synchroniser-la-liste-entre-machines"></span><span id="héberger-la-mémoire-lisible"></span><div class="brief"><ul><li>Everything works with the default settings. Change only what you need.</li><li>The <b>memory</b> keeps a summary of your work from one session to the next.</li><li><b>Sync</b> brings your sessions to your other computers.</li><li>The <b>vault</b> keeps your tokens, without pasting them into a conversation.</li></ul><p>Step by step: <a href="aide/en/memoire.html">Session memory</a> · <a href="aide/en/synchro.html">Find your sessions on another computer</a> · <a href="aide/en/coffre.html">The vault</a> · <a href="aide/en/pilotage.html">Control a computer remotely</a> · <a href="aide/en/abonnement.html">The subscription</a></p></div><p class="lead"><a href="guide.html#g16-reglages" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g17-mises-a-jour"><h2><span class="num">17</span>Updates</h2><span id="raccourcis"></span><span id="raccourcis-ctrlalt"></span><span id="raccourcis-ctrlalt--sur-mac--ctrloption"></span><div class="brief"><ul><li>Kalyxo updates itself, never while a session is working.</li></ul><p>Step by step: <a href="aide/en/mises-a-jour.html">Updates</a></p></div><p class="lead"><a href="guide.html#g17-mises-a-jour" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g18-raccourcis-clavier"><h2><span class="num">18</span>Keyboard shortcuts</h2><div class="tablebox"><table><thead><tr><th>Shortcut</th><th>Action</th></tr></thead><tbody><tr><td>Alt+Enter (⌘+Enter on Mac)</td><td>New line without sending</td></tr><tr><td>Ctrl+K (⌘K)</td><td>Command palette</td></tr><tr><td>Ctrl+, (⌘,)</td><td>Settings</td></tr><tr><td>Ctrl+F (⌘F)</td><td>Search in the open session</td></tr><tr><td>Ctrl+Shift+F (⌘⇧F)</td><td>Search in every conversation</td></tr><tr><td>Ctrl+Alt+N (⌃⌥N)</td><td>New session</td></tr><tr><td>Ctrl+Alt+H (⌃⌥H)</td><td>History</td></tr><tr><td>Ctrl+Alt+1…9 or ↑ ↓</td><td>Switch session</td></tr><tr><td>Ctrl+Alt+← →</td><td>Switch pane in shared view</td></tr><tr><td>Ctrl+Alt+A</td><td>Next session waiting for an answer</td></tr><tr><td>Ctrl+Alt+G</td><td>Changes panel</td></tr><tr><td>Ctrl+Alt+K</td><td>Available skills</td></tr><tr><td>Ctrl+Shift+1…9</td><td>Type the skill stored on this shortcut</td></tr><tr><td>Ctrl+Alt+E</td><td>Open the folder in the editor</td></tr><tr><td>Ctrl+Alt+Q</td><td>Session queue</td></tr><tr><td>Ctrl+Alt+B</td><td>Send to several sessions</td></tr><tr><td>Ctrl+Alt+L</td><td>Lock the session</td></tr><tr><td>Ctrl+Alt+F</td><td>Focus mode</td></tr><tr><td>Ctrl+Alt+R / W</td><td>Rename / close the session</td></tr></tbody></table></div></section>
+<section id="g19-donnees-securite-confidentialite"><h2><span class="num">19</span>Data, security and privacy</h2><div class="brief"><ul><li>Your conversations stay on your computers. With sync, they are encrypted before they are sent.</li><li>Exception: the <b>Shared memory</b>, unticked at first, can be read by the server administrator.</li></ul><p>Step by step: <a href="aide/en/securite.html">Protect your sessions and computers</a> · <a href="aide/en/memoire.html">Session memory</a></p></div><p class="lead"><a href="guide.html#g19-donnees-securite-confidentialite" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g20-depannage"><h2><span class="num">20</span>Troubleshooting</h2><span id="installation-en-ligne-de-commande-sans-application"></span><span id="commandes"></span><span id="options"></span><div class="brief"><ul><li>Look for your problem in the troubleshooting page: it gives the solution step by step.</li></ul><p>Step by step: <a href="aide/en/depannage.html">Troubleshooting</a></p></div><p class="lead"><a href="guide.html#g20-depannage" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g21-ligne-de-commande-csm-sans-lapplication"><h2><span class="num">21</span>Command line (without the app)</h2><span id="développement"></span><div class="brief"><ul><li>For people who are comfortable with a terminal. The application does not need it.</li></ul></div><p class="lead"><a href="guide.html#g21-ligne-de-commande-csm-sans-lapplication" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g22-developpement"><h2><span class="num">22</span>Development</h2><div class="brief"><ul><li>For people who want to change the code of Kalyxo.</li></ul></div><p class="lead"><a href="guide.html#g22-developpement" hreflang="fr">Full details (in French)</a></p></section>
+<section id="g23-travailler-avec-un-ami-pas-a-pas"><h2><span class="num">23</span>Working with a friend</h2><div class="brief"><ul><li>Exchange a code, then link two sessions: they ask each other questions and send each other files.</li><li>You each keep your own computer, Claude account and files.</li></ul><p>Step by step: <a href="aide/en/ami.html">Work with a friend</a></p></div><p class="lead"><a href="guide.html#g23-travailler-avec-un-ami-pas-a-pas" hreflang="fr">Full details (in French)</a></p></section>
+    <p class="back end"><a href="aide/en/">← All help</a><a href="en.html">Website home</a></p>
+  </main>
+</div>
+<footer>© 2026 vantaflow · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">FSL license</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Report a problem</a></footer>
+</body>
+</html>

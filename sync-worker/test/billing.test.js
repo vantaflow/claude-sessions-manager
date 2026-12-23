@@ -206,3 +206,99 @@ test('e-mail : minuterie arrêtée trop longtemps → alerte ; minuterie et év�
   const y = mailing(); y.reply.list = [500]; await y.pay(SUB, END); y.env.DB.raw.exec('UPDATE csm_billing_mail SET due = 1'); await Promise.all([y.tick(false), y.pay(SUB, END)]); assert.equal(y.sent.length, 2);
   const z = mailing(); z.reply.list = [500]; await z.pay(SUB, END); await z.pay(SUB, END + DAY, { product: P.pro }); await z.tick(); assert.match(z.sent[1].text, /Pro \(5 ordinateurs\)/); assert.notEqual(z.sent[0].key, z.sent[1].key);
 });
+
+// ---------------------------------------------------------------- « Mon offre » (page Mon compte)
+const me = (x, a, p = '', b) => x.send(b ? 'POST' : 'GET', '/account' + p, { authorization: 'Bearer ' + a.key }, b);
+const SUB2 = 'sub_factice000002';
+const row = (x, a) => x.one('SELECT kind, until, machines FROM csm_accounts WHERE space = ?', a.space);
+
+test('mon offre : nom, places, prochain paiement, état, adresse masquée ; rien de l’abonnement d’un autre', async () => {
+  const x = shop(), end = Date.now() + 30 * DAY; await x.pay(SUB, end); const a = await x.join(await x.code(SUB));
+  await x.pay(SUB2, end, { product: P.pro, email: 'autre@exemple.test' }); const other = await x.join(await x.code(SUB2));
+  const p = (await me(x, a)).body.plan; assert.equal(p.sub.offer, 'Solo'); assert.equal(p.sub.status, 'actif'); assert.ok(near(p.sub.end, end)); assert.equal(p.max, 2); assert.equal(p.used, 1); assert.equal(p.attach, true); assert.equal(p.sub.twice, false);
+  assert.equal(p.sub.mail, 'c•••@e•••.test'); assert.equal((await me(x, other)).body.plan.sub.offer, 'Pro'); assert.ok(!JSON.stringify(p).includes('camille@') && !JSON.stringify(p).includes('sub_'));
+  await x.event('subscription.scheduled_cancel', { id: SUB }); assert.deepEqual([(await me(x, a)).body.plan.sub.status, (await me(x, a)).body.plan.sub.live], ['résilié', true]);
+});
+
+test('nouveau code sur un compte existant : réabonnement après la fin, autre offre, un code ne sert qu’une fois', async () => {
+  const x = shop(), end = Date.now() + 30 * DAY; await x.pay(SUB, end); const a = await x.join(await x.code(SUB));
+  x.env.DB.raw.exec(`UPDATE csm_billing SET until = 1000, status = 'terminé'; UPDATE csm_accounts SET until = 1000`); // terminé depuis longtemps
+  await x.pay(SUB2, end, { product: P.pro }); const c = await x.code(SUB2);
+  assert.equal((await me(x, a, '/plan-code', { code: 'AAAA-BBBB-CCCC-DDDD' })).status, 403); assert.equal(row(x, a).until, 1000);
+  assert.equal((await me(x, a, '/plan-code', { code: c })).status, 200); assert.ok(near(row(x, a).until, end + 3 * DAY)); assert.equal(row(x, a).machines, 5); assert.equal((await me(x, a)).body.plan.sub.offer, 'Pro');
+  assert.equal((await me(x, a, '/plan-code', { code: c })).body.again, true, 'collé deux fois'); assert.equal((await x.join(c)).status, 403, 'ne crée plus de compte');
+  await x.pay(SUB2, end + 30 * DAY, { product: P.pro }); assert.ok(near(row(x, a).until, end + 33 * DAY), 'les paiements suivants comptent');
+  // l'ancien abonnement s'agite encore : il ne coupe pas le nouveau
+  await x.event('refund.created', { id: 'r', status: 'succeeded', refund_amount: 900, subscription: { id: SUB }, transaction: { amount_paid: 900, period_end: 500 } }); assert.ok(near(row(x, a).until, end + 33 * DAY)); assert.equal(row(x, a).machines, 5);
+});
+
+test('deux abonnements en même temps : la plus grande offre et la fin la plus lointaine ; remboursement de l’un, l’autre reste', async () => {
+  const x = shop(), end = Date.now() + 30 * DAY; await x.pay(SUB, end + 10 * DAY); const a = await x.join(await x.code(SUB));
+  await x.pay(SUB2, end, { product: P.pro }); assert.equal((await me(x, a, '/plan-code', { code: await x.code(SUB2) })).status, 200);
+  assert.ok(near(row(x, a).until, end + 13 * DAY)); assert.equal(row(x, a).machines, 5); assert.equal((await me(x, a)).body.plan.sub.twice, true);
+  await x.pay(SUB, end + 10 * DAY); assert.equal(row(x, a).machines, 5, 'événement du petit abonnement : la grande offre reste');
+  await x.event('refund.created', { id: 'r', status: 'succeeded', refund_amount: 1900, subscription: { id: SUB2 }, transaction: { amount_paid: 1900, period_end: end } });
+  assert.equal(row(x, a).machines, 2); assert.ok(near(row(x, a).until, end + 13 * DAY)); assert.equal((await me(x, a)).body.plan.sub.twice, false);
+});
+
+test('gestes de l’administrateur gardés au paiement suivant ; ami qui s’abonne : son temps gratuit reste ; compte sans fin : code refusé et gardé', async () => {
+  const x = shop(), end = Date.now() + 30 * DAY; await x.pay(SUB, end); const a = await x.join(await x.code(SUB)), later = end + 200 * DAY;
+  assert.equal((await x.adm('access', { space: a.space, until: later })).status, 200); assert.equal((await x.adm('machines', { space: a.space, machines: 4 })).status, 200);
+  await x.pay(SUB, end + 30 * DAY); assert.deepEqual([row(x, a).until, row(x, a).machines], [later, 4]); await x.adm('access', { space: a.space, until: null }); await x.pay(SUB, end + 60 * DAY); assert.equal(row(x, a).until, null, 'illimité');
+  const y = shop(), inv = (await y.adm('invite-create', { person: 'Ami', kind: 'ami', months: 6, machines: 3 })).body.code, f = await y.join(inv), free = row(y, f).until;
+  await y.pay(SUB, end); assert.equal((await me(y, f, '/plan-code', { code: await y.code(SUB) })).status, 200); assert.deepEqual([row(y, f).kind, row(y, f).until, row(y, f).machines], ['payant', free, 3]);
+  const g = await y.join((await y.adm('invite-create', { person: 'Libre', kind: 'ami', machines: 1 })).body.code); await y.pay(SUB2, end); const c2 = await y.code(SUB2);
+  assert.equal((await me(y, g, '/plan-code', { code: c2 })).status, 409); assert.equal(await y.code(SUB2), c2, 'le code n’est pas perdu'); assert.equal((await y.join(c2)).status, 200);
+});
+
+test('nouveau code : remboursé, invitation d’ami, compte remplacé ou trop d’essais → refusé, rien ne bouge', async () => {
+  const x = shop(), end = Date.now() + 30 * DAY; await x.pay(SUB, end); const a = await x.join(await x.code(SUB)), before = JSON.stringify(row(x, a)), post = c => me(x, a, '/plan-code', { code: c });
+  await x.pay(SUB2, end, { product: P.pro }); const c = await x.code(SUB2); await x.event('dispute.created', { id: 'd', transaction: { subscription: SUB2, amount_paid: 1900, period_end: end } }); assert.equal((await post(c)).status, 403);
+  assert.equal((await post((await x.adm('invite-create', { person: 'Ami', kind: 'ami', months: 6 })).body.code)).status, 403); assert.equal(JSON.stringify(row(x, a)), before);
+  x.env.DB.raw.exec(`UPDATE csm_accounts SET replaced = 1 WHERE space = '${a.space}'`); assert.equal((await post(c)).status, 409);
+  const ip = 'même', tries = []; for (let i = 0; i < 12; i++) tries.push((await x.send('POST', '/account/plan-code', { authorization: 'Bearer ' + a.key }, { code: 'ZZZZ' }, ip)).status); assert.equal(tries.at(-1), 429);
+});
+
+// changement de code de synchro mené à son terme : le nouveau espace reprend le compte, la ligne de l'ancien disparaît
+const change = (x, from, lineOf) => { const key = hex(32), space = sha(key); x.env.DB.raw.exec(`INSERT INTO csm_spaces (space, createdAt, ipHash) VALUES ('${space}', 1, ''); INSERT INTO csm_accounts (space, person, kind, until, machines, line, at) SELECT '${space}', person, kind, until, machines, '${lineOf}', 1 FROM csm_accounts WHERE space = '${from}'; DELETE FROM csm_accounts WHERE space = '${from}'`); return { key, space }; };
+
+test('abonnement ajouté après un changement de code, puis nouveau changement : paiements et remboursement suivent toujours le compte', async () => {
+  const x = shop(), end = Date.now() + 30 * DAY; await x.pay(SUB, end); const s0 = await x.join(await x.code(SUB)), s1 = change(x, s0.space, s0.space);
+  await x.pay(SUB2, end, { product: P.pro }); const c = await x.code(SUB2); assert.equal((await me(x, s1, '/plan-code', { code: c })).status, 200); assert.equal((await me(x, s1, '/plan-code', { code: c })).body.again, true);
+  const s2 = change(x, s1.space, s0.space); await x.pay(SUB2, end + 30 * DAY, { product: P.pro }); assert.ok(near(row(x, s2).until, end + 33 * DAY), 'renouvellement'); assert.equal(row(x, s2).machines, 5); assert.equal((await me(x, s2)).body.plan.sub.offer, 'Pro');
+  await x.pay(SUB, end); assert.equal(row(x, s2).machines, 5, 'l’ancien abonnement n’efface pas le nouveau');
+  await x.event('refund.created', { id: 'r', status: 'succeeded', refund_amount: 1900, subscription: { id: SUB2 }, transaction: { amount_paid: 1900, period_end: end + 30 * DAY } }); assert.equal(row(x, s2).machines, 2, 'remboursement'); assert.ok(near(row(x, s2).until, end + 3 * DAY));
+});
+
+test('compte vendu à la main, déjà réglé par l’administrateur : ajouter un abonnement ne fait perdre ni temps ni places', async () => {
+  for (const [what, v] of [['machines', { machines: 4 }], ['access', { until: Date.now() + 300 * DAY }]]) {
+    const x = shop(), end = Date.now() + 30 * DAY, a = await x.join((await x.adm('invite-create', { person: 'Main', kind: 'payant', months: 12, machines: 5 })).body.code);
+    assert.equal((await x.adm(what, { space: a.space, ...v })).status, 200); const was = row(x, a); await x.pay(SUB, end); assert.equal((await me(x, a, '/plan-code', { code: await x.code(SUB) })).status, 200);
+    assert.deepEqual([row(x, a).until, row(x, a).machines], [was.until, was.machines], what);
+  }
+});
+
+test('remplacement de code annulé par l’administrateur : le compte redevenu actif suit l’abonnement ajouté entre-temps', async () => {
+  const x = shop(), end = Date.now() + 30 * DAY, s0 = await x.join((await x.adm('invite-create', { person: 'Ami', kind: 'ami', months: 1, machines: 1 })).body.code), key = hex(32), b = { key, space: sha(key) };
+  x.env.DB.raw.exec(`INSERT INTO csm_spaces (space, createdAt, ipHash) VALUES ('${b.space}', 1, ''); INSERT INTO csm_accounts (space, person, kind, until, machines, line, at) SELECT '${b.space}', person, kind, until, machines, '${s0.space}', 1 FROM csm_accounts WHERE space = '${s0.space}'; UPDATE csm_accounts SET replaced = 1, next = '${b.space}' WHERE space = '${s0.space}'`);
+  await x.pay(SUB, end, { product: P.pro }); assert.equal((await me(x, b, '/plan-code', { code: await x.code(SUB) })).status, 200); assert.equal((await me(x, s0)).body.plan.sub, undefined, 'l’ancien code ne voit plus l’abonnement');
+  assert.equal((await x.adm('replace-undo', { space: s0.space })).status, 200); await x.pay(SUB, end + 60 * DAY, { product: P.pro }); assert.deepEqual([row(x, s0).kind, row(x, s0).machines], ['payant', 5]); assert.ok(near(row(x, s0).until, end + 63 * DAY));
+});
+
+test('remplacement annulé alors que le compte suivant a disparu : l’abonnement est retrouvé', async () => {
+  const x = shop(), end = Date.now() + 30 * DAY, s0 = await x.join((await x.adm('invite-create', { person: 'Ami', kind: 'ami', months: 1, machines: 1 })).body.code); await x.pay(SUB, end + 60 * DAY, { product: P.pro }); assert.equal((await me(x, s0, '/plan-code', { code: await x.code(SUB) })).status, 200);
+  x.env.DB.raw.exec(`UPDATE csm_accounts SET kind = 'ami', until = 1000, machines = 1, replaced = 1, next = 'disparu' WHERE space = '${s0.space}'`); assert.equal((await x.adm('replace-undo', { space: s0.space })).status, 200);
+  assert.deepEqual([row(x, s0).kind, row(x, s0).machines], ['payant', 5]); assert.ok(near(row(x, s0).until, end + 63 * DAY));
+});
+
+test('grande offre finie, petite encore payée : les places reviennent à la petite sans attendre un paiement ; compte bloqué par l’administrateur : code gardé', async () => {
+  const { accessSweep } = await import('../src/signup.js'), x = shop(), end = Date.now() + 30 * DAY; await x.pay(SUB, end); const a = await x.join(await x.code(SUB)); await x.pay(SUB2, end, { product: P.pro }); await me(x, a, '/plan-code', { code: await x.code(SUB2) }); assert.equal(row(x, a).machines, 5);
+  await accessSweep(x.env); assert.equal(row(x, a).machines, 5); x.env.DB.raw.exec(`UPDATE csm_billing SET until = 1000, status = 'terminé' WHERE sub = '${SUB2}'`); await accessSweep(x.env); assert.equal(row(x, a).machines, 2);
+  const y = shop(); await y.pay(SUB, end); const b = await y.join(await y.code(SUB)); await y.pay(SUB2, end); const c = await y.code(SUB2); assert.equal((await y.adm('block', { space: b.space, blocked: true })).status, 200);
+  assert.equal((await me(y, b, '/plan-code', { code: c })).status, 403); assert.equal(await y.code(SUB2), c);
+});
+
+test('même code envoyé en même temps par deux comptes : un seul l’obtient', async () => {
+  const x = shop(), end = Date.now() + 30 * DAY, mk = async p => x.join((await x.adm('invite-create', { person: p, kind: 'ami', months: 1, machines: 1 })).body.code), a = await mk('A'), b = await mk('B'); await x.pay(SUB, end); const c = await x.code(SUB);
+  const r = await Promise.all([me(x, a, '/plan-code', { code: c }), me(x, b, '/plan-code', { code: c })]); assert.deepEqual(r.map(z => z.status).sort(), [200, 403]); assert.equal(x.one(`SELECT COUNT(*) AS n FROM csm_accounts WHERE kind = 'payant'`).n, 1);
+});

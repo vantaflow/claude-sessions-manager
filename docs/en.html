@@ -49,6 +49,7 @@ header .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--fg); white-space: nowrap; }
 .brand img { width: 28px; height: 28px; } .brand:hover { text-decoration: none; }
 header nav { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 14px; }
+header .lang { flex: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; font-size: 13px; font-weight: 650; color: var(--dim); } header .lang:hover { color: var(--fg); border-color: var(--accent); text-decoration: none; }
 header nav a { color: var(--dim); } header nav a:hover { color: var(--fg); text-decoration: none; }
 .themeBtn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; }
 .themeBtn:hover { color: var(--fg); }
@@ -163,13 +164,15 @@ pre.cli { background: var(--panel2); border: 1px solid var(--line); border-radiu
 footer { margin-top: 88px; border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--dim); font-size: 14px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
 
-@media (max-width: 980px) { header nav a.opt { display: none; } }
+@media (min-width: 641px) and (max-width: 980px) { header nav a.opt { display: none; } }
 @media (max-width: 860px) {
   .feature, .feature.rev { grid-template-columns: 1fr; gap: 22px; } .feature.rev .txt { order: 0; }
   .syncBox { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  header nav a:not(.navDl) { display: none; }
+  /* téléphone : toutes les rubriques, sur une ligne qui défile */
+  header .wrap { flex-wrap: wrap; height: auto; gap: 0 12px; padding-top: 10px; } header .lang { margin-left: auto; }
+  header nav { order: 3; width: 100%; margin: 0; gap: 16px; overflow-x: auto; padding: 8px 0 10px; scrollbar-width: none; } header nav > * { flex: none; } html { scroll-padding-top: 116px; }
   .hero { padding-top: 48px; } section { padding-top: 64px; }
   table.stack thead { display: none; } table.stack tr, table.stack td { display: block; } table.stack td:first-child { white-space: normal; padding-bottom: 0; }
 }
@@ -218,26 +221,32 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
 
 <header>
   <div class="wrap">
-    <a class="brand" href="en.html"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
+    <a class="brand" href="#"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
     <nav aria-label="Main navigation">
+      <a href="#news">What’s new</a>
       <a href="#features">Features</a>
       <a href="#sync">Sync</a>
+      <a class="opt" href="#extensions">Extensions</a>
+      <a class="opt" href="#settings">Settings</a>
       <a href="#pricing">Pricing</a>
-      <a class="opt" href="#security">Security</a>
+      <a href="aide/en/">Help</a>
+      <a href="guide-en.html">Guide</a>
       <a class="opt" href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a>
-      <a href="./" lang="fr" hreflang="fr">Français</a>
-      <button class="themeBtn" id="themeBtn" type="button" aria-label="Switch between light and dark"><svg class="i"><use href="#i-moon"/></svg></button>
-      <a class="btn primary" href="#download">Download</a>
+      <button class="themeBtn" id="themeBtn" type="button" aria-label="Change theme" title="Light or dark theme"><svg class="i"><use href="#i-sun"/></svg></button>
+      <a class="navDl" href="#download">Download</a>
     </nav>
+    <a class="lang" href="./" lang="fr" hreflang="fr" title="Version française" aria-label="Version française">FR</a>
   </div>
 </header>
 
 <main class="wrap">
   <div class="hero">
+    <a class="pill" href="#news"><b>New</b> One memory for all your AIs · extensions that update themselves · redesigned account</a>
     <h1>All your Claude Code sessions,<br><span>in one window.</span></h1>
-    <p class="lead">See at a glance which sessions are working, which are done, and which are waiting for you. They keep running when you close the window and come back after a reboot.</p>
+    <p class="lead">Kalyxo Sessions brings your Claude Code sessions together in a standalone app. See at a glance which ones are working and which ones are waiting for you, and answer without switching windows. They come back on their own after a reboot, and follow you from one machine to another.</p>
     <div class="cta" id="cta">
       <a class="btn primary" id="dl-main" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><svg class="i"><use href="#i-download"/></svg>Download <small id="dl-main-os"></small></a>
+      <a class="btn" href="aide/en/">How do I…?</a>
       <a class="btn" href="https://github.com/vantaflow/kalyxo-sessions">Source code</a>
     </div>
     <div class="meta"><span id="ver">Windows 10/11 · macOS (Apple Silicon and Intel)</span> · free, public source code</div>
@@ -246,106 +255,367 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
       <span class="state"><span class="dot warn"></span>waiting for you</span>
       <span class="state"><span class="dot ok"></span>ready · done</span>
     </div>
+
     <div class="window heroShot themed">
       <div class="tb"><i></i><i></i><i></i><span>Kalyxo Sessions</span></div>
-      <img class="dark" src="img/en/app-dark.png" width="1440" height="900" alt="Kalyxo Sessions, dark theme: sessions in groups with their status, the active terminal, 5-hour and 7-day usage at the bottom left">
+      <img class="dark" src="img/en/app-dark.png" width="1440" height="900" alt="Kalyxo Sessions, dark theme: sessions in groups with their status, the active session’s terminal, 5-hour and 7-day quotas at the bottom of the sidebar">
       <img class="light" src="img/en/app-light.png" width="1440" height="900" alt="Kalyxo Sessions, light theme" loading="lazy">
     </div>
   </div>
 
-  <section id="tour" aria-label="Tour">
-    <div class="feature">
-      <div class="txt">
-        <p class="eyebrow">Attention center</p>
-        <h3>Everything waiting for you, in one place</h3>
-        <p>Permission requests and finished work from every session show up in one list. Approve, answer or review without switching sessions.</p>
-        <ul>
-          <li>A notification when a session needs you</li>
-          <li>Risky permissions are flagged</li>
-          <li>View the changes before you answer</li>
-        </ul>
-      </div>
-      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>To handle</span></div><img class="dark" src="img/en/attention.png" width="1440" height="900" loading="lazy" alt="List of requests from all sessions, with Allow and Reject buttons"><img class="light" src="img/en/attention-light.png" width="1440" height="900" loading="lazy" alt="List of requests from all sessions, with Allow and Reject buttons"></div>
+  <section id="news">
+    <p class="eyebrow"><!-- version : début -->Version 3.131.0<!-- version : fin --></p>
+    <h2>What’s new</h2>
+    <p class="sub">The latest versions, in short. The app offers each update and installs it for you.</p>
+    <div class="grid rels"><!-- quoi de neuf : début (npm run site) -->
+      <article class="rel last"><h3>3.131.0 <time datetime="2026-12-23">23 December 2026</time></h3><ul><li>Simple online help: one short page per need (csm.kalyxo.cc/aide), with a search.</li><li>My account › Mon offre: your plan, computers in use, next payment, and adding a new access code to an existing account.</li><li>Website, help and guide in English.</li><li>Online guide: the essentials of each chapter first, details folded, and a search.</li></ul></article>
+      <article class="rel"><h3>3.130.2 <time datetime="2026-12-23">23 December 2026</time></h3><ul><li>Shared folder: if more than half of the files disappear at once, Kalyxo asks before deleting them elsewhere.</li><li>Settings › Sync: files that are too big or blocked, and a wrong computer clock, are now reported.</li><li>My account: number of computers in use and allowed by your plan.</li><li>Sync: a shared folder file that has become too big (30 MB), unreadable or renamed with different capital letters is no longer deleted on your other machines.</li></ul></article>
+      <article class="rel"><h3>3.130.1 <time datetime="2026-12-23">23 December 2026</time></h3><ul><li>Collaboration: the sender sees what happens to each message (delivered, pending, to approve, refused).</li><li>Collaboration: the contact’s real presence (“online”, “offline, last seen…”), contacts who left or closed are shown, pending messages are counted.</li><li>Subscription: the access code email now has a proper layout, with the logo; the text version is still included.</li><li>Collaboration: a connection lost after sleep or a network change is restored on its own; missed messages are caught up.</li></ul></article>
+      <article class="rel"><h3>3.130.0 <time datetime="2026-12-23">23 December 2026</time></h3><ul><li>“Erase everything” and remote erase now also cover the Kalyxo Drive folder, <code>~/.claude</code>, the Claude account sign-in and, as an option on the machine itself, Kalyxo and the Claude Code program (always when done remotely).</li><li>Recovery code (Settings › Security): erases a lost computer from the My account page, even completely, when you have no other machine left.</li><li>Erasing: a report (“done” or what remains) in Settings › Security, My account and the admin page; it picks up again after a power cut.</li><li>Folder in iCloud, Dropbox, OneDrive or another service, on another drive, or with a git repository: kept, and reported.</li></ul></article>
+      <article class="rel"><h3>3.129.8 <time datetime="2026-12-23">23 December 2026</time></h3><ul><li>Chantier method 2.4: <code>/chantier:documenter</code> writes the documentation of an existing application (architecture, data, user journeys, business rules, operations, technical debt).</li><li>Chantier method: start from documents or from a simple idea.</li></ul></article>
+      <article class="rel"><h3>3.129.7 <time datetime="2026-12-23">23 December 2026</time></h3><ul><li>Chantier method 2.3: each requirement has a number and a verifiable sentence, and a check without AI follows it to the story, the criterion and the test that proves it.</li><li>Chantier method: a retrospective at the end of each project (what failed, three lessons at most), read again at the start of the next one.</li><li>Adversarial review with two more passes: what would leave the tests green despite a defect, and every edge case not handled.</li></ul></article>
+      <article class="rel"><h3>3.129.6 <time datetime="2026-12-23">23 December 2026</time></h3><ul><li>License: FSL-1.1-MIT from this version on.</li><li>Windows: no more blank page instead of the icon after an update.</li><li>Windows: a sharp icon at every size, with a simplified drawing for the smallest ones, including near the clock.</li></ul></article>
+      <article class="rel"><h3>3.129.5 <time datetime="2026-12-23">23 December 2026</time></h3><ul><li>The app’s texts say “Kalyxo” instead of “CSM”, in French and in English.</li><li>The GitHub repository is now called <code>kalyxo-sessions</code>.</li></ul></article>
+      <!-- quoi de neuf : fin --></div>
+    <p class="more"><a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/CHANGELOG.md">All versions</a> · <a href="https://sync.kalyxo.cc/roadmap">What’s coming next</a></p>
+  </section>
+
+  <section id="everything">
+    <p class="eyebrow">By topic</p>
+    <h2>Everything Kalyxo does for you</h2>
+    <p class="sub">The essentials in two sentences. Each feature is covered in detail in the <a href="guide-en.html">guide</a>.</p>
+    <nav class="themes" aria-label="Topics"><a href="#t1">Memory</a><a href="#t2">Machines and sync</a><a href="#t3">Development</a><a href="#t4">Day to day</a><a href="#t5">Skills and extensions</a></nav>
+    <h3 class="theme" id="t1"><svg class="i"><use href="#i-brain"/></svg>Memory</h3>
+    <div class="grid">
+      <div class="card"><h4>AI memory</h4><p>One note per topic, written a few minutes after each reply: where you are, what’s next, what was decided. It is shown when you resume, and Claude can search the whole memory.</p></div>
+      <div class="card"><h4>Search by meaning</h4><p>“slow startup” also finds the French note that says the same thing. A small model runs on your machine: nothing is sent, unless you turn on shared memory.</p></div>
+      <div class="card"><h4>One memory for all your AIs</h4><p>Optional: ChatGPT, Claude.ai or Vibe can find what you did and decided, read-only. Tick one box in Kalyxo or in your account; turning it off erases everything from the server. <a href="guide-en.html#m%C3%A9moire-lisible-par-le-serveur">Learn more</a></p></div>
+      <div class="card"><h4>Your notes, readable</h4><p>In your account, search and read the notes sent to the server, from any browser.</p></div>
     </div>
-    <div class="feature rev">
-      <div class="txt">
-        <p class="eyebrow">Split view</p>
-        <h3>Up to four sessions side by side</h3>
-        <p>Two columns, two rows or a grid. Send one message to every visible pane, now or when each session is free.</p>
-        <ul>
-          <li>Drag a session onto a pane</li>
-          <li>Answer Yes, Always or No right in the pane</li>
-          <li>Switch panes from the keyboard</li>
-        </ul>
-      </div>
-      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>2×2 split view</span></div><img class="dark" src="img/en/split.png" width="1440" height="900" loading="lazy" alt="Grid of four sessions with one message bar at the bottom"><img class="light" src="img/en/split-light.png" width="1440" height="900" loading="lazy" alt="Grid of four sessions with one message bar at the bottom"></div>
+    <h3 class="theme" id="t2"><svg class="i"><use href="#i-machine"/></svg>Machines and sync</h3>
+    <div class="grid">
+      <div class="card"><h4>A clear account page</h4><p>Machines, memory, storage, rooms and security, each in its own section. The home page only shows what needs action. All you need to open it is your sync code.</p></div>
+      <div class="card"><h4>Shared folder</h4><p>Whatever you or a session put in “Kalyxo Drive” shows up in the same place on all your machines, encrypted with your code. <a href="guide-en.html#16-bis-synchroniser-la-liste-entre-machines">Learn more</a></p></div>
+      <div class="card"><h4>Lost or stolen computer</h4><p>Erase it completely from a distance: data, shared folder, Claude account, app. No other machine left? A recovery code created in advance is enough, from a browser. <a href="guide-en.html#g13-verrouiller-une-session-par-mot-de-passe">Learn more</a></p></div>
+      <div class="card"><h4>Sync without surprise bills</h4><p>The public server runs at a fixed price and does not read your conversations. You can host your own and keep it for your guests: single-use codes, machine limit per account. <a href="guide-en.html#16-bis-synchroniser-la-liste-entre-machines">Learn more</a></p></div>
+      <div class="card"><h4>Your sessions talk to each other</h4><p>A session can wake up another one, even on another machine, to ask for something only that machine can do.</p></div>
+      <div class="card"><h4>Collaboration</h4><p>Your session and another Kalyxo user’s work together, encrypted end to end. Anything risky waits for your approval, and a shared session never gets access to your vault.</p></div>
+    </div>
+    <h3 class="theme" id="t3"><svg class="i"><use href="#i-layers"/></svg>Development</h3>
+    <div class="grid">
+      <div class="card"><h4>The Chantier method</h4><p>/chantier runs a development project from start to finish: stories, a blocking quality gate, independent audits and a final check, with the evidence kept in the repository.</p></div>
+      <div class="card"><h4>Go back before a request</h4><p>Before each request, Kalyxo copies the repository files without touching git. One click puts everything back as it was, and you can undo that too. <a href="guide-en.html#g8-panneau-modifications-chronologie-consommation">Learn more</a></p></div>
+      <div class="card"><h4>Git, GitHub and Azure DevOps</h4><p>History, branches, commit messages written by Claude, CI status and pull request creation, all in the panel. <a href="guide-en.html#g8-panneau-modifications-chronologie-consommation">Learn more</a></p></div>
+      <div class="card"><h4>Review before commit</h4><p>“Review” has Claude read the diff and place its comments in it. Two sessions on the same file? Claude asks you before writing. <a href="guide-en.html#g8-panneau-modifications-chronologie-consommation">Learn more</a></p></div>
+      <div class="card"><h4>Tests, preview, board</h4><p>Run the tests from the panel, see the app you are building next to it, and spot the sessions waiting for you, laid out in columns.</p></div>
+      <div class="card"><h4>Code checked by Sonar</h4><p>At the end of each turn, the lines Claude wrote go through the Sonar rules on your machine. Problems are fixed before Claude hands back to you.</p></div>
+      <div class="card"><h4>Tools and environment</h4><p>actionlint, shellcheck, oxlint and others, installed and kept up to date by the app. Claude knows what is installed before it picks a command.</p></div>
+      <div class="card"><h4>RTK built in</h4><p>The output of Claude’s commands is filtered: up to 90% fewer tokens.</p></div>
+    </div>
+    <h3 class="theme" id="t4"><svg class="i"><use href="#i-terminal"/></svg>Day to day</h3>
+    <div class="grid">
+      <div class="card"><h4>Sleeping sessions</h4><p>An idle session goes to sleep and frees its memory. It picks up its conversation as soon as you open it.</p></div>
+      <div class="card"><h4>The model you chose</h4><p>No automatic switch to another model, and your choice is remembered for the next launch.</p></div>
+      <div class="card"><h4>Ready at startup</h4><p>Kalyxo waits for the network and your MCP servers before restarting sessions, and approves their folders in advance.</p></div>
+      <div class="card"><h4>Copy, paste, click</h4><p>A copied paragraph arrives in one piece. Web addresses and “file:line” paths in the terminal open with one click. <a href="guide-en.html#g10-images-et-fichiers">Learn more</a></p></div>
+      <div class="card"><h4>Claude speaks Darija</h4><p>“Polishing…” becomes “Kan-khemem a sahbi…” or a Moroccan proverb. One checkbox brings the original messages back.</p></div>
+    </div>
+    <h3 class="theme" id="t5"><svg class="i"><use href="#i-brain"/></svg>Skills and extensions</h3>
+    <div class="grid">
+      <div class="card"><h4>Extensions that update themselves</h4><p>An extension updates from its link and asks for your approval before getting any extra permission. You can go back to the previous version.</p></div>
+      <div class="card"><h4>Kalyxo’s skills and agents</h4><p>Review code, write a commit or a pull request, find where you left off: ready in every session. The transactions agent checks payments and balances before the commit.</p></div>
+      <div class="card"><h4>Skills within reach</h4><p>Every skill you can use, with what each one does. One click types the command, and your favorites get a shortcut.</p></div>
+      <div class="card"><h4>Your experts in Chantier</h4><p>An extension can declare its own experts, and the Chantier method consults them at the right time.</p></div>
+      <div class="card"><h4>Claude and Mistral debate</h4><p>Ask a question: they make proposals and challenge each other, then a neutral agent writes the summary. Read-only, on a copy without your sensitive files.</p></div>
+      <div class="card"><h4>Claude in Chrome everywhere</h4><p>Every session can drive your browser. One setting turns it all off.</p></div>
     </div>
   </section>
 
-  <section id="features">
-    <p class="eyebrow">Features</p>
-    <h2>Made for working in parallel</h2>
-    <p class="sub">Each session is the real Claude Code, with your own settings, hooks, plugins and MCP servers.</p>
-    <div class="grid g3">
-      <div class="card"><h3><svg class="i"><use href="#i-restart"/></svg>Sessions that last</h3><p>Closing the window stops nothing. After a reboot, each session comes back with its conversation.</p></div>
-      <div class="card"><h3><svg class="i"><use href="#i-branch"/></svg>One worktree per session</h3><p>Give a session its own branch and folder, so two sessions never edit the same files. Merge when it’s ready.</p></div>
-      <div class="card"><h3><svg class="i"><use href="#i-diff"/></svg>Changes panel</h3><p>Changed files with a colored diff. Undo a file, or commit with a suggested message.</p></div>
-      <div class="card"><h3><svg class="i"><use href="#i-dot"/></svg>Usage limits</h3><p>Your 5-hour and 7-day usage stays visible. Set a limit per session: Claude is asked to save its progress, then the session pauses.</p></div>
-      <div class="card"><h3><svg class="i"><use href="#i-brain"/></svg>Session notes</h3><p>One short note per topic: where you are, what’s next, what was decided. Shown again when you resume.</p></div>
-      <div class="card"><h3><svg class="i"><use href="#i-queue"/></svg>Queue and prompts</h3><p>Line up requests that go out when Claude is done, and keep the prompts you use often.</p></div>
-      <div class="card"><h3><svg class="i"><use href="#i-sync"/></svg>Work with a friend</h3><p>Your session and a friend’s talk directly: questions, answers and files, encrypted end to end. Anything risky waits for your approval, and a shared session never sees your vault.</p></div>
+  <section id="tour" aria-label="Tour of the app">
+    <div class="feature">
+      <div class="txt">
+        <p class="eyebrow">Split view</p>
+        <h3>Four Claudes side by side, one bar to talk to them</h3>
+        <p>Follow 2 to 4 sessions at the same time: two columns, two rows or a grid. Drag a session onto a pane, and move between panes from the keyboard. The top bar adapts to the width, so no button gets cut off.</p>
+        <ul>
+          <li>Group send: the same message to every visible pane</li>
+          <li>“queue if busy”: it waits until Claude is done</li>
+          <li>A permission request? Yes / Always / No right in the pane</li>
+        </ul>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>2×2 split view</span></div><img class="dark" src="img/en/split.png" width="1440" height="900" loading="lazy" alt="Grid of four sessions with the group send bar at the bottom"><img class="light" src="img/en/split-light.png" width="1440" height="900" loading="lazy" alt="Grid of four sessions with the group send bar at the bottom"></div>
+    </div>
+
+    <div class="feature rev">
+      <div class="txt">
+        <p class="eyebrow">Attention center</p>
+        <h3>Everything waiting for you, in one place</h3>
+        <p>A permission request in one session, a finished reply in another: the attention center gathers them with the context you need. You answer without leaving what you are doing.</p>
+        <ul>
+          <li>Allow, “Always for this project” or reject, just like from the keyboard</li>
+          <li>Risky commands are flagged (push, delete, deploy…)</li>
+          <li>Results to review, marked as seen in one click</li>
+        </ul>
+        <p class="kbds"><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> or the “To handle” button in the top bar.</p>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>To handle</span></div><img class="dark" src="img/en/attention.png" width="1440" height="900" loading="lazy" alt="Attention center: a risky permission request with its buttons, and a result to review"><img class="light" src="img/en/attention-light.png" width="1440" height="900" loading="lazy" alt="Attention center: a risky permission request with its buttons, and a result to review"></div>
+    </div>
+
+    <div class="feature">
+      <div class="txt">
+        <p class="eyebrow">Claude usage</p>
+        <h3>Your quota, before it surprises you</h3>
+        <p>Today’s dashboard: active sessions, pending requests, Claude’s working time and the API equivalent (what the tokens would cost through the paid API, not billed). The 5-hour quota curve predicts when you will hit the limit at the current pace.</p>
+        <ul>
+          <li>5-hour and 7-day quotas always at the bottom of the sidebar, even with your own status line</li>
+          <li>The queue pauses near the limit, then starts again</li>
+          <li>A forecast for the 7-day quota too; view by day, 7 days or 30 days</li>
+          <li>All your machines added up (encrypted totals, never any conversation)</li>
+        </ul>
+        <p class="kbds"><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Alt</kbd>+<kbd>U</kbd>, or click the quotas.</p>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>Claude usage</span></div><img class="dark" src="img/usage.png" width="1440" height="900" loading="lazy" alt="Dashboard: today’s figures, 5-hour quota forecast, details per session"><img class="light" src="img/usage-light.png" width="1440" height="900" loading="lazy" alt="Dashboard: today’s figures, 5-hour quota forecast, details per session"></div>
+    </div>
+
+    <div class="feature rev" id="extensions">
+      <div class="txt">
+        <p class="eyebrow">Extensions</p>
+        <h3>Your own session types, in one file</h3>
+        <p>An extension is a simple <code>.csm.json</code> file: session templates, prompts, and session types that give Claude instructions and show its result in a dedicated view (tables, checklists, alerts…), with action buttons and a field to fill in (ticket numbers…).</p>
+        <ul>
+          <li>No code is run: a declarative format, displayed as text</li>
+          <li>Import a file, or paste a GitHub link (file, folder, repository, gist), even a private one</li>
+          <li>Or provided by a Claude Code plugin, which brings it along with its skills</li>
+          <li>Automatic updates from its link, with your approval if it asks for more permissions; you can go back to the previous version</li>
+          <li>Can be published at a public address: signed and encrypted file</li>
+          <li>Synced with your other machines if you want</li>
+          <li>Can declare experts that the Chantier method calls at the right time (engineering block)</li>
+        </ul>
+        <p class="kbds"><a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/docs/extensions.md">The extension format</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/extensions/revue-de-code.csm.json">an example: Code review</a></p>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>Code review</span></div><img class="dark" src="img/extension.png" width="1440" height="900" loading="lazy" alt="Code review session: summary, table of problems, checklist and action buttons"><img class="light" src="img/extension-light.png" width="1440" height="900" loading="lazy" alt="Code review session: summary, table of problems, checklist and action buttons"></div>
+    </div>
+
+    <div class="feature">
+      <div class="txt">
+        <p class="eyebrow">Templates</p>
+        <h3>A session ready in one click</h3>
+        <p>Start from a template: folder, Claude model, permission mode, git worktree, group and first prompt. Templates from extensions appear in the same place.</p>
+        <ul>
+          <li>Lots of templates? Filter them by source or search</li>
+          <li>Opus, Sonnet or Haiku in one click</li>
+          <li>One worktree per session: several Claudes on the same repository, without conflicts</li>
+          <li>Reachable from the Claude app on your phone, with one checkbox</li>
+        </ul>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>New session</span></div><img class="dark" src="img/new-session.png" width="1440" height="900" loading="lazy" alt="New session window with the template cards, the folder, the group and the model choice"><img class="light" src="img/new-session-light.png" width="1440" height="900" loading="lazy" alt="New session window with the template cards, the folder, the group and the model choice"></div>
+    </div>
+
+    <div class="feature rev" id="memory">
+      <div class="txt">
+        <p class="eyebrow">AI memory</p>
+        <h3>Every session knows where it left off</h3>
+        <p>A few minutes after each reply from Claude, Haiku writes the session’s note: the topic, where things really stand, the next step, then the decisions, fixes and things to do. A long session gets one note per topic.</p>
+        <ul>
+          <li>When you resume, the session summary is shown in color in the terminal, like claude-mem</li>
+          <li>Memory tab in the panel: topics, observations sorted by type, sessions from the same folder</li>
+          <li>Claude searches the whole memory (csm-memoire tool), across all your machines</li>
+          <li>Claude also knows which development tools are installed (environnement tool) and which experts your extensions offer (capacites tool)</li>
+          <li>Shared encrypted through sync; claude-mem still works outside the app</li>
+        </ul>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>Session memory</span></div><img class="dark" src="img/memory.png" width="1440" height="900" loading="lazy" alt="AI memory summary in color in the terminal, and the Memory tab with topics and observations"><img class="light" src="img/memory-light.png" width="1440" height="900" loading="lazy" alt="AI memory summary in the terminal and the Memory tab, light theme"></div>
+    </div>
+
+    <div class="feature" id="mobile">
+      <div class="txt">
+        <p class="eyebrow">On your phone</p>
+        <h3>Your PC, controlled from your phone’s browser</h3>
+        <p>Left your PC on somewhere else? Open the web access link and enter your password: all of its Kalyxo appears, adapted to the small screen. Encrypted end to end, no open port.</p>
+        <ul>
+          <li>Session list in a drawer (☰), one session on screen</li>
+          <li>Input area with Esc, Tab, Shift+Tab, arrows, Ctrl+C and Enter</li>
+          <li>Machine unreachable: the reason is shown and the page retries on its own</li>
+          <li>Reconnects as soon as the browser comes back to the foreground</li>
+        </ul>
+      </div>
+      <div class="window themed" style="max-width: 340px; justify-self: center;"><div class="tb"><i></i><i></i><i></i><span>Phone</span></div><img class="dark" src="img/mobile.png" width="390" height="844" loading="lazy" alt="Mobile version: compact bar, terminal, keys and input area"><img class="light" src="img/mobile-light.png" width="390" height="844" loading="lazy" alt="Mobile version, light theme"></div>
     </div>
   </section>
 
   <section id="sync">
-    <p class="eyebrow">Sync, optional</p>
+    <p class="eyebrow">Mac ↔ Windows sync</p>
     <h2>Start on the Mac, continue on the PC</h2>
-    <p class="sub">Sync is off by default. Turn it on and your sessions and conversations follow you, encrypted on your computer before they leave it. Host the server yourself for free, or let us run it.</p>
-    <h3 class="theme" id="pricing"><svg class="i"><use href="#i-sync"/></svg>Hosted sync: plans</h3>
-    <p class="sub">The app itself is free. <b>Launch offer until January 31, 2027:</b> subscribe before then and keep your price for as long as your subscription stays active.</p>
-    <div class="plans">
-      <div class="card plan"><h4>Solo</h4><p class="amount"><b>€9</b> per month</p><p>2 computers. €12 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_6BLRR5cHMFIxVbPhF1Jmfh">Subscribe</a></div>
-      <div class="card plan"><h4>Pro</h4><p class="amount"><b>€19</b> per month</p><p>5 computers. €25 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_14JmbJKE1msPmwKPVcWW9F">Subscribe</a></div>
-      <div class="card plan"><h4>Team</h4><p class="amount"><b>€45</b> per month</p><p>10 computers. €59 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_3vuukBjsnZpZX0bt85Hii3">Subscribe</a></div>
+    <p class="sub">One code to enter once on each machine. “Resume” on the other machine continues the conversation with all its context, fetched in a few seconds. Changes reach your other machines in a few seconds. Everything is encrypted end to end: the server only sees unreadable bytes. Conversations are compressed (brotli, about 5 times smaller) before encryption. <a href="guide-en.html#16-bis-synchroniser-la-liste-entre-machines">How to set it up</a></p>
+    <div class="syncBox">
+      <div class="syncList">
+        <h3>What can follow you (you choose)</h3>
+        <div class="row"><svg class="i"><use href="#i-terminal"/></svg><div><b>Sessions and conversations</b><span>The list of sessions (names, groups, pins, in under a minute) and their history, ready to resume where they left off.</span></div></div>
+        <div class="row"><svg class="i"><use href="#i-folder"/></svg><div><b>Groups and templates</b><span>Your groups, which session is in which group, and your session templates.</span></div></div>
+        <div class="row"><svg class="i"><use href="#i-puzzle"/></svg><div><b>Imported extensions</b><span>Installed on your other machines, encrypted in transit.</span></div></div>
+        <div class="row"><svg class="i"><use href="#i-plug"/></svg><div><b>Claude Code plugins</b><span>The same plugins everywhere, installed automatically (or after your approval, as you prefer).</span></div></div>
+        <div class="row"><svg class="i"><use href="#i-brain"/></svg><div><b>Claude memory and configuration</b><span>Session memory, <code>CLAUDE.md</code>, rules, skills, agents and commands.</span></div></div>
+      </div>
+      <div class="rules">
+        <div class="rule"><b><svg class="i"><use href="#i-machine"/></svg>Synced machines</b><p>Same shared sessions, same plugins and extensions. A machine that lacks a plugin syncs what it has, without losing anything.</p></div>
+        <div class="rule"><b><svg class="i"><use href="#i-plug"/></svg>Extensions provided by a plugin</b><p>They travel with their plugin: without it, their skills would be missing. Install the plugin and the extension follows.</p></div>
+        <div class="rule"><b><svg class="i"><use href="#i-check"/></svg>Automatic, and reversible</b><p>Everything is applied on its own; the index of Claude’s notes is merged, not overwritten. Each change received is logged and can be restored in one click. To approve rules, skills, agents and plugins yourself, just tick a box.</p></div>
+        <div class="rule"><b><svg class="i"><use href="#i-sync"/></svg>Nothing gets left behind</b><p>Closing the app, updating, sleep or shutdown: one last sync goes out first. If a conversation moved forward on two machines, a copy of the replaced version is kept.</p></div>
+        <div class="rule"><b><svg class="i"><use href="#i-folder"/></svg>A copy in your Google Drive</b><p>Optional, from Settings › Sync: an encrypted copy of your space in the “CSM Sync” folder of your Google Drive. The server remains the reference, and nothing changes for your machines. “Stop the copy” ends it at any time, with the folder kept or moved to the trash.</p></div>
+        <div class="rule"><b><svg class="i"><use href="#i-shield"/></svg>Encrypted end to end</b><p>AES-256-GCM, keys derived from your code. The only exception, if you turn it on: shared memory, which your server can read. Lost a computer? Change your code: the old space is erased from the server.</p></div>
+      </div>
     </div>
-    <p class="planNote">VAT and payment fees included. Cancel anytime. Claude subscription not included. <a href="tarifs.html#en">Plan details</a> · <a href="conditions.html#en">Terms of sale</a> · <a href="mailto:hello@kalyxo.cc">hello@kalyxo.cc</a></p>
+    <h3 class="theme" id="pricing"><svg class="i"><use href="#i-sync"/></svg>Hosted sync: plans</h3>
+    <p class="sub">The app is free. You can host sync yourself, or let us run it with a monthly subscription. <b>Launch offer until January 31, 2027:</b> subscribe before then and keep your price.</p>
+    <div class="plans">
+      <div class="card plan"><h4>Solo</h4><p class="amount"><b>€9</b> per month</p><p>2 computers, billed monthly, cancel anytime. €12 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_6BLRR5cHMFIxVbPhF1Jmfh">Subscribe</a></div>
+      <div class="card plan"><h4>Pro</h4><p class="amount"><b>€19</b> per month</p><p>5 computers, billed monthly, cancel anytime. €25 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_14JmbJKE1msPmwKPVcWW9F">Subscribe</a></div>
+      <div class="card plan"><h4>Team</h4><p class="amount"><b>€45</b> per month</p><p>10 computers, billed monthly, cancel anytime. €59 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_3vuukBjsnZpZX0bt85Hii3">Subscribe</a></div>
+    </div>
+    <p class="planNote">All-inclusive prices, VAT included. Claude subscription not included. <a href="tarifs.html#en">Plan details</a> · <a href="conditions.html#en">Terms of sale</a> · <a href="mailto:hello@kalyxo.cc">hello@kalyxo.cc</a></p>
+  </section>
+
+  <section id="features">
+    <p class="eyebrow">Features</p>
+    <h2>Everything you need to work in parallel</h2>
+    <p class="sub">Each session is the real Claude Code, with your own settings, hooks, plugins and MCP servers. Kalyxo Sessions brings them together and keeps them alive.</p>
+    <div class="grid g3">
+      <div class="card"><h3><svg class="i"><use href="#i-dot"/></svg>Live status</h3><p>Orange when Claude is working, red when it is waiting for you, green when it is done. Notification, sound, reminders.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-restart"/></svg>Sessions that last</h3><p>Closing the window stops nothing. After a reboot, each session comes back with its conversation. If the window goes black or blank (display or GPU crash), it recreates itself. Updates are signed with the project’s key and checked before they are installed; they install when you quit or restart the app, without asking anything. The history on screen survives conversation compaction and app restarts, and the discussion from before a compaction also shows on your other machines. Claude Code stays in its classic display: the terminal scrolls with the mouse wheel, even when Claude Code tries its full-screen mode.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-branch"/></svg>One worktree per session</h3><p>Each session has its own branch; merge in one click when it’s ready.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-diff"/></svg>Changes panel</h3><p>Changed files, colored diff, undo a file, commit with a suggested message.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-sync"/></svg>Moving to a new computer</h3><p>Export all your sessions and their conversations to one password-encrypted file, then import it on the new computer. No account, no sync.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-folder"/></svg>Groups and subgroups</h3><p>Create, rename and delete groups, put them inside one another, and drag your sessions into them. Pin the most important ones. The <b>Running · Asleep · Working · Waiting</b> filters show only the sessions that are started, stopped, at work or waiting for an answer.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-cmd"/></svg>Command palette</h3><p><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd>: sessions, conversations, templates, prompts and actions, sorted into sections; <code>&gt;</code> for commands, <code>/</code> for prompts. In the terminal, <kbd>Alt</kbd>+<kbd>Enter</kbd> (or <kbd>⌘</kbd>+<kbd>Enter</kbd>) adds a new line without sending, and <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>F</kbd> searches the session; <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> searches all conversations, including those on your other machines.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-queue"/></svg>Queue and prompts</h3><p>Requests that go out when Claude is done, a prompt library, and one message to several sessions.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-clock"/></svg>Scheduled requests</h3><p>Send a prompt or launch a template at a set time: once, or on certain days.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-gauge"/></svg>The queue follows your quota</h3><p>It pauses near the 5-hour limit and starts again at the reset; sessions that were cut off resume with “continue”.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-gauge"/></svg>Quota cap per session</h3><p>At 95% of the 5-hour or 7-day quota, Claude saves where it is, then the session pauses; it resumes automatically at the reset if you want. Set it when you create the session, or in templates.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-branch"/></svg>Commits without a signature</h3><p>By default, Claude adds neither “Co-Authored-By” nor a session link to its commits and pull requests. You can turn this back on in the settings.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-brain"/></svg>Session memory</h3><p>At the end of each session, Haiku writes a reliable summary and keeps the decisions and things to do. One note per topic, written a few minutes after each exchange. The project’s next session receives it, and Claude can search the whole memory, shared encrypted between your machines.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-machine"/></svg>Control a machine remotely</h3><p>Left the PC on at home? From Kalyxo on the Mac, or from a browser with a password, control all of its Kalyxo live. Encrypted end to end, no open port. On a phone, the page adapts: session drawer, input area, and Esc, Tab and arrow keys.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-lock"/></svg>Vault for PATs and secrets</h3><p>Your Azure DevOps PATs and service tokens (Turso, GitHub, Cloudflare, OpenAI…), kept by the system and shared encrypted between your machines. Each session gets the PAT that works for its repository’s organization, and each token through its environment variable.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-search"/></svg>View and fix the memory</h3><p>Search what Claude remembers, fix a note, add a “Remember” note, forget a session.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-layers"/></svg>No more endless compacting</h3><p>You get the model’s full window, even if a setting in <code>settings.json</code> is too low, and that file is left untouched.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-image"/></svg>Images and files</h3><p>Drag or paste a screenshot: it is attached to the message, with a preview for each session.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-dot"/></svg>Light with 20 sessions</h3><p>Only the terminals you are looking at stay fully in memory. The other sessions run at no cost to the window and reopen with exactly the same history. With 20 sessions: 3 times less memory for the window, half the processor use, and opening 4 times faster.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-terminal"/></svg>Bring in your terminals</h3><p>Claude sessions open in terminals show up in the app: move them or copy them.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-phone"/></svg>From your phone</h3><p>Control all your sessions from the Claude app and claude.ai/code (Remote Control, on by default with a claude.ai account), with no open port. They also receive messages from the sessions on your other machines.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-lock"/></svg>Locking</h3><p>Hide a sensitive session, a whole group or the entire app (master password): sessions keep running, their content stays hidden.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-restart"/></svg>Automatic updates</h3><p>Downloaded in the background, installed on restart; your sessions come back on their own.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-sun"/></svg>Light, dark, two languages</h3><p>Follows Windows / macOS live. Interface in French or English.</p></div>
+    </div>
+  </section>
+
+  <section id="menu">
+    <p class="eyebrow">Day to day</p>
+    <h2>A session’s ⋯ menu</h2>
+    <p class="sub">Every action on a session, one click away (⋯ button or right-click in the list). <a href="guide-en.html#g4-les-sessions">The guide in detail</a></p>
+    <div class="tablebox">
+      <table class="stack">
+        <thead><tr><th>Item</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><b>Queue…</b><br><small>Ctrl/⌘+Alt+Q</small></td><td>Prompts sent <b>one by one, automatically</b>, each time Claude finishes the previous one. Pauses automatically near the 5-hour limit and starts again at the reset.</td></tr>
+          <tr><td><b>Insert a prompt…</b></td><td>Your <b>prompt library</b>: <i>Insert</i> puts the text in the input, <i>Send</i> submits it. Variables: <code>{dossier}</code> (folder), <code>{branche}</code> (branch), <code>{nom}</code> (name), <code>{selection}</code>.</td></tr>
+          <tr><td><b>Send to several sessions…</b><br><small>Ctrl/⌘+Alt+B</small></td><td>The <b>same prompt to several sessions</b>: right away if they are ready, otherwise in their queue.</td></tr>
+          <tr><td><b>Changes</b><br><small>Ctrl/⌘+Alt+G</small></td><td><b>Changed files</b> (git): colored diff, undo a file, commit with a suggested message, merge a worktree.</td></tr>
+          <tr><td><b>My prompts</b><br><small>Ctrl/⌘+Alt+P</small></td><td><b>All your requests</b> in the session, numbered and dated, to remind you what it is about: search, copy, reuse.</td></tr>
+          <tr><td><b>Available skills</b><br><small>Ctrl/⌘+Alt+K</small></td><td>The window with <b>every skill and command you can use in Kalyxo</b> (personal, enabled plugins, active session’s folder), with <b>what each one does</b>. <i>Run</i> types <code>/name</code> in the active session; <b>⌨</b> assigns it to a <b>Ctrl+Shift+1…9</b> shortcut. Also available from the puzzle piece at the top of the sidebar and in the palette (<code>@</code> prefix).</td></tr>
+          <tr><td><b>Session memory</b></td><td>The <b>session’s AI memory</b>, sorted by topic. Each topic gives the request, where things stand and what’s next, with its observations grouped (to do, decisions, fixes…). The tab also shows the analysis status and the folder’s latest sessions. When the session starts, its summary is shown in color in the terminal, like claude-mem in the console.</td></tr>
+          <tr><td><b>Timeline</b></td><td>What Claude did, in order: <b>files read and changed</b>, commands run, tools called.</td></tr>
+          <tr><td><b>Usage</b></td><td><b>Tokens and API equivalent</b> for the session, then for all sessions over 5 hours, today and 7 days.</td></tr>
+          <tr><td><b>Access from the Claude app</b></td><td>Makes the session <b>controllable from your phone and claude.ai/code</b> (Claude Code Remote Control).</td></tr>
+          <tr><td><b>Export conversation…</b></td><td>As <b>Markdown</b> (file or clipboard) or <b>PDF</b>.</td></tr>
+          <tr><td><b>Save as template…</b></td><td>Stores the <b>folder, name, model, mode, worktree, group and first prompt</b> so you can start an identical session again.</td></tr>
+          <tr><td><b>Move to group…</b></td><td>Puts the session in an existing or new <b>group</b> (drag and drop works too).</td></tr>
+          <tr><td><b>Pin to top</b></td><td>Keeps the session <b>at the top of the list</b>.</td></tr>
+          <tr><td><b>Lock with a password…</b></td><td><b>Hides</b> the content and blocks input; the session keeps running.</td></tr>
+          <tr><td><b>Minimize to the notification area</b></td><td>Puts the app near the clock (menu bar on Mac), with no taskbar entry. The window’s own Minimize button leaves it in the taskbar.</td></tr>
+          <tr><td><b>Mute alerts for this session</b></td><td>No more <b>notifications or sounds</b> for this session.</td></tr>
+          <tr><td><b>Pause</b></td><td>Stops the session but keeps it in the list, here and on your other machines; memory is saved and sync is done first. <i>Resume</i> continues the conversation, on any machine.</td></tr>
+          <tr><td><b>Close</b></td><td>Removes the session from the list, <b>here and on all your machines</b>, after memory and sync; the conversation stays in History. A machine where it is still running keeps it. For a session in a worktree: keep, merge or delete the worktree.</td></tr>
+          <tr><td><b>Stop</b></td><td>Stops Claude; the session <b>stays in the list</b> and can be resumed in one click. <i>Close</i> removes it.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="settings">
+    <p class="eyebrow">Settings</p>
+    <h2>Every option, page by page</h2>
+    <p class="sub">The gear at the bottom of the sidebar, or <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>,</kbd>. <a href="guide-en.html#g16-reglages">The guide in detail</a></p>
+    <div class="tablebox">
+      <table class="settings stack">
+        <thead><tr><th>Page</th><th>Options</th></tr></thead>
+        <tbody>
+          <tr><td colspan="2"><b>Search</b> at the top of the window: type “sleep”, “quota”, “language”… and only the matching settings are shown, across all pages. Rarely used options are folded under “Advanced”.</td></tr>
+          <tr><td><b>General</b></td><td><ul><li><b>Theme</b>: System, light or dark. Interface <b>language</b> and <b>Claude’s reply language</b>, <b>compact sidebar</b>.</li><li><b>Notification area</b>, <b>automatic updates</b> and automatic restart.</li></ul></td></tr>
+          <tr><td><b>Sessions</b></td><td><ul><li><b>Default model and mode</b>, <b>git worktree by default</b>, <b>editor</b> for “Open in”.</li><li><b>Sleep</b> for idle sessions.</li><li><b>Disk space</b>: Claude’s old subagent histories and tool outputs are deleted every day (after 30 days by default, or never).</li><li><b>Auto-compact</b>: full model window (recommended), 400,000 or 200,000 tokens; <b>Remote Control</b> and <b>Claude in Chrome</b> always on.</li></ul></td></tr>
+          <tr><td><b>Terminal</b></td><td><ul><li><b>Font size, font</b>; <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd> to zoom.</li></ul></td></tr>
+          <tr><td><b>Notifications</b></td><td><ul><li>Clickable <b>system notifications</b>, a <b>badge</b> with the number of sessions waiting for you, a test button.</li><li><b>Sound</b>, <b>Do not disturb</b>, a <b>reminder</b> if a session is waiting, an <b>alert</b> if a turn takes too long.</li></ul></td></tr>
+          <tr><td><b>Quotas</b></td><td><ul><li><b>Quotas under each session</b> (5-hour and 7-day, with reset times).</li><li><b>Pause the queue near the limit</b> (80 to 99%) and <b>restart sessions cut off by the limit</b>; reminder before the Claude login expires.</li></ul></td></tr>
+          <tr><td><b>Sync</b></td><td><ul><li><b>Create a code / I already have a code</b>. Keep it secret: whoever has it sees your sessions. <b>Machines</b> and space used.</li><li><b>What to sync</b>: sessions (always), and optionally <b>conversations</b>, <b>groups</b>, <b>templates</b>, <b>imported extensions</b>, <b>Claude Code plugins</b>, <b>memory</b>, <b>Claude configuration</b>; <b>Received files</b> with a log and <b>Restore</b>.</li><li><b>Advanced</b>: frequency, machine name, <b>folder roots</b>, server, <b>change code</b>, <b>remote control</b>.</li></ul></td></tr>
+          <tr><td><b>Collaboration</b></td><td><ul><li>Contacts accepted on both sides, sessions shared per contact, files, <b>My account</b> link.</li><li>Identity, contacts and the “Collaborate” checkbox synced between your machines.</li></ul></td></tr>
+          <tr><td><b>Security</b></td><td><ul><li><b>Master password</b> for the whole app; <b>lock again</b> locked sessions when the window is hidden or after inactivity; <b>lost or stolen computer</b>; erase everything on this machine (folded).</li></ul></td></tr>
+          <tr><td><b>Memory</b></td><td><ul><li><b>AI memory</b> (one checkbox turns it off) and <b>search</b> across AI memory, built-in memory, Claude Code’s notes and claude-mem; <b>fix</b>, “Remember” note, <b>analyse now</b>, <b>forget</b>.</li></ul></td></tr>
+          <tr><td><b>Code quality</b></td><td><ul><li><b>Sonar</b> analyzes the code Claude writes at the end of each turn; Claude fixes it before handing back.</li></ul></td></tr>
+          <tr><td><b>Library</b></td><td><ul><li>Sub-tabs: <b>session templates</b>, <b>prompts</b>, <b>extensions</b> (<code>.csm.json</code> file or GitHub link) and <b>scheduled tasks</b>.</li></ul></td></tr>
+          <tr><td><b>Maintenance, About</b></td><td><ul><li><b>Export / import</b> (.csmx), <b>diagnostics</b> with <b>Copy report</b>, <b>logs</b>; <b>Check for updates</b>.</li></ul></td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section id="download">
     <p class="eyebrow">Download</p>
     <h2>Installed in a minute</h2>
-    <p class="sub">You only need <a href="https://docs.claude.com/claude-code">Claude Code</a> installed. The interface is in English or French, following your system.</p>
+    <p class="sub">You only need <a href="https://docs.claude.com/claude-code">Claude Code</a> installed (the <code>claude</code> command). Node.js is not required.</p>
     <div class="dlGrid">
       <a class="dl" data-asset="Setup" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Windows 10 / 11</b><span>One-click install, no admin rights needed.</span><code data-name>Kalyxo-Sessions-Setup.exe</code></a>
-      <a class="dl" data-asset="arm64.dmg" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Mac, Apple Silicon</b><span>Open, then drag to Applications.</span><code data-name>Kalyxo-Sessions-arm64.dmg</code></a>
+      <a class="dl" data-asset="arm64.dmg" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Mac, Apple Silicon</b><span>M1 to M4: open, then drag to Applications.</span><code data-name>Kalyxo-Sessions-arm64.dmg</code></a>
       <a class="dl" data-asset="x64.dmg" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Mac, Intel</b><span>Open, then drag to Applications.</span><code data-name>Kalyxo-Sessions-x64.dmg</code></a>
     </div>
     <div class="note">
-      <b>First launch.</b> The app isn’t code-signed yet, so your system will warn you.<br>
+      <b>First launch.</b> The app isn’t signed with a publisher certificate yet:<br>
       Windows: “Windows protected your PC” → <i>More info</i> → <i>Run anyway</i>.<br>
-      macOS: System Settings › Privacy &amp; Security › <i>Open Anyway</i>.
+      macOS: System Settings › Privacy &amp; Security › <i>Open Anyway</i> (or <code>xattr -cr "/Applications/Kalyxo Sessions.app"</code>). Later updates then install without a password.<br>
+      Claude Code not installed or not signed in yet: the welcome assistant gives you the install command and opens the Claude sign-in, without restarting the app.<br>
+      If the local server stops (after an update or a crash), the app tells you right away and restarts it on its own; your sessions and their terminals come back. An update that fails to install is never retried in a loop at startup. Each session’s bar gives priority to showing its full name.
     </div>
+    <details class="more">
+      <summary>Or from the command line</summary>
+<pre class="cli">git clone https://github.com/vantaflow/kalyxo-sessions.git
+cd kalyxo-sessions
+npm ci && npm install -g .
+csm install        # start at login + shortcut
+csm                # opens the window</pre>
+    </details>
   </section>
 
   <section id="security">
     <p class="eyebrow">Security</p>
-    <h2>Local, no telemetry, no account</h2>
-    <p class="sub">With sync off, only Claude Code talks to Anthropic, as usual.</p>
+    <h2>Local, isolated, no telemetry</h2>
+    <p class="sub">Your sessions never leave your machine: only Claude Code talks to Anthropic’s API, as usual. Sync is off by default.</p>
     <div class="grid g3">
-      <div class="card"><h3><svg class="i"><use href="#i-lock"/></svg>Local server only</h3><p>It listens on <code>127.0.0.1</code> and requires a random token.</p></div>
-      <div class="card"><h3><svg class="i"><use href="#i-sync"/></svg>Encrypted sync</h3><p>AES-256-GCM on your computer. The server only keeps a fingerprint of your access key. Shared memory search is a separate option, off by default: it lets the server read your notes.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-lock"/></svg>Local server only</h3><p>It listens on <code>127.0.0.1</code> and requires a random token. Each session has its own token, refused to a shared session, and the Host header is checked.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-box"/></svg>Isolated window</h3><p>Context isolation and sandbox, no Node access from the page, locked navigation.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-shield"/></svg>Strict CSP</h3><p>No inline scripts and no external resources; fonts are built in, and links open in your browser.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-puzzle"/></svg>Extensions without code</h3><p>Declarative format: views are displayed as text, never executed. Options passed to Claude are filtered.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-sync"/></svg>Encrypted sync</h3><p>AES-256-GCM on your machine, authenticated data; the server only keeps a fingerprint of the code.</p></div>
       <div class="card"><h3><svg class="i"><use href="#i-download"/></svg>Public builds</h3><p>Installers are built by GitHub Actions from the published code, never on someone’s computer.</p></div>
     </div>
   </section>
 
   <section id="faq">
     <p class="eyebrow">Questions</p>
-    <h2>Good to know</h2>
+    <h2>Frequently asked questions</h2>
     <div class="grid g3">
-      <div class="card"><h3>Is it open source?</h3><p>The source is public under the FSL license: use it, change it and host it, at work too. You just can’t sell a competing product with it. Each version becomes MIT after two years.</p></div>
-      <div class="card"><h3>Is there a Linux version?</h3><p>Not yet. <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Tell us</a> if you’d use it.</p></div>
-      <div class="card"><h3>Is it made by Anthropic?</h3><p>No. Kalyxo Sessions is independent. Claude and Claude Code are trademarks of Anthropic.</p></div>
-      <div class="card"><h3>Where is the guide?</h3><p>The <a href="guide.html" hreflang="fr">full guide</a> is in French for now. Questions in English are welcome on GitHub or by <a href="mailto:hello@kalyxo.cc">email</a>.</p></div>
+      <div class="card"><h3>What happens to a session when I quit the app?</h3><p>It keeps running. To end one, use <b>Close</b>: it is removed from this machine and from all the others (sync).</p></div>
+      <div class="card"><h3>Are my Claude Code settings kept?</h3><p>Yes: each session runs your usual <code>claude</code>, with your configuration, hooks, plugins and MCP servers.</p></div>
+      <div class="card"><h3>Can I move from one computer to another?</h3><p>Yes: Settings › Sync › “Create a code” on the first machine, “I already have a code” on the others. “Resume” continues the conversation where it left off.</p></div>
+      <div class="card"><h3>Can an extension run code?</h3><p>No. It describes templates, prompts and a display; Claude does the work, in your session, with its usual permissions. It can also declare experts (agents from a plugin) that Claude runs in the session, never the app itself.</p></div>
+      <div class="card"><h3>Am I billed for the cost shown?</h3><p>No: it is an estimate based on public API prices, for information only. With a Claude subscription, it is included.</p></div>
+      <div class="card"><h3>Is it an Anthropic product?</h3><p>No. It is an independent project. “Claude” and “Claude Code” are trademarks of Anthropic.</p></div>
     </div>
   </section>
 </main>
@@ -354,7 +624,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
   <div class="wrap">
     <span>Kalyxo Sessions is independent software that works with Claude Code. It is not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.</span>
     <span>© 2026 Kalyxo · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">FSL license</a> · IBM Plex Sans and JetBrains Mono fonts (OFL)</span>
-    <span><a href="./" lang="fr" hreflang="fr">Français</a> · <a href="tarifs.html#en">Pricing</a> · <a href="conditions.html#en">Terms of sale</a> · <a href="privacy.html">Privacy</a> · <a href="mailto:hello@kalyxo.cc">Contact</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/releases">Releases</a></span>
+    <span><a href="./" lang="fr" hreflang="fr">Français</a> · <a href="tarifs.html#en">Pricing</a> · <a href="conditions.html#en">Terms of sale</a> · <a href="mailto:hello@kalyxo.cc">Contact</a> · <a href="guide-en.html">Guide</a> · <a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/releases">Releases</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Report a problem</a> · <a href="privacy.html">Privacy</a></span>
   </div>
 </footer>
 

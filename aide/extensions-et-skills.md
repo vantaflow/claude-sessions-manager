@@ -10,12 +10,12 @@ Un **skill** est un savoir-faire que Claude applique quand tu l'appelles, comme 
 
 | Groupe dans la fenêtre Skills | D'où ça vient |
 |---|---|
-| **Fournis par Kalyxo** | Livrés avec l'application : la méthode Chantier et les skills `/csm:…` |
+| **Fournis par Kalyxo** | Livrés avec l'application : la méthode Chantier et les skills `/kalyxo:…` |
 | **Ajoutés par l'extension…** | Arrivés avec une extension que tu as installée |
 | **Personnels** | Créés ou installés par toi |
 | **Ajoutés par le plugin Claude Code…** | Arrivés avec un plugin de Claude Code |
 
-Avant la version 3.130.3, les groupes s'appellent simplement « Plugin… ».
+Avant la version 3.131, les groupes s'appellent simplement « Plugin… ».
 
 Une extension peut donc ajouter des skills et des agents. Pour cela, elle doit être livrée dans un plugin de Claude Code. Un simple fichier `.csm.json` n'en ajoute pas.
 

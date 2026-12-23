@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Généré par scripts/build-aide.js à partir de aide/*.md : ne pas modifier à la main. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Session memory — Kalyxo Sessions help</title><meta name="description" content="What Claude remembers from one session to the next, and how to read, correct or erase it."><link rel="canonical" href="https://csm.kalyxo.cc/aide/en/memoire.html"><link rel="alternate" hreflang="fr" href="https://csm.kalyxo.cc/aide/memoire.html"><link rel="icon" href="../../icon.svg"><style>:root{--bg:#16181c;--panel:#1d2026;--line:#2f343e;--fg:#e6e6e6;--dim:#9aa2b0;--accent:#e08a6b}@media(prefers-color-scheme:light){:root{--bg:#faf8f5;--panel:#fff;--line:#e3ddd4;--fg:#1f1b18;--dim:#6b6560;--accent:#a8481f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif}a{color:var(--accent)}.wrap{max-width:820px;margin:0 auto;padding:0 20px}header{border-bottom:1px solid var(--line)}header .wrap{display:flex;align-items:center;gap:16px;height:60px}header a{color:var(--fg);text-decoration:none;font-weight:650;display:flex;align-items:center;gap:10px}header img{width:28px;height:28px}header .lang{border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13px;font-weight:650;color:var(--dim)}header .r{margin-left:auto;font-weight:500;font-size:15px;color:var(--accent)}
+main.wrap{padding-top:36px;padding-bottom:64px}h1{font-size:32px;line-height:1.2;margin:0 0 6px}h2{font-size:22px;margin:36px 0 10px}h3{font-size:18px}.lead{color:var(--dim);margin:0 0 24px}li{margin:6px 0}ol,ul{padding-left:26px}code{font:.92em Consolas,Menlo,monospace;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px}.tb{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;width:100%;font-size:16px}th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:12px 0 0}.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--fg)}.card:hover{border-color:var(--accent)}.card b{display:block}.card small{color:var(--dim);line-height:1.45;display:block;margin-top:4px}input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.nav{display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--line);margin-top:44px;padding-top:18px}[hidden]{display:none!important}.back{margin:0 0 14px;font-size:16px;color:var(--dim)}.back a,.end a{display:inline-block;padding:8px 0;font-weight:600;text-decoration:none}.back a:hover,.end a:hover{text-decoration:underline}.end{display:flex;justify-content:space-between;gap:16px;margin:18px 0 0}@media(max-width:560px){header .r{font-size:14px;white-space:nowrap}.nav{flex-direction:column}}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style></head>
+<body><header><div class="wrap"><a href="../../en.html"><img src="../../icon.svg" alt="">Kalyxo Sessions</a><a class="r" href="../../en.html">← Back to home</a><a class="lang" href="../memoire.html" title="Version française" aria-label="Version française">FR</a></div></header><main class="wrap">
+<p class="back"><a href="./">← All help</a> <span>› Working</span></p>
+<h1>Session memory</h1>
+<p class="lead">What Claude remembers from one session to the next, and how to read, correct or erase it.</p>
+<p>Without memory, Claude starts from zero in each new session. Kalyxo keeps a summary of your work and gives it to the next session in the same folder.</p>
+<h2 id="how-it-works">How it works</h2>
+<p>The <b>AI memory</b> is on from installation. After an answer from Claude, it waits for three quiet minutes. Then it writes an entry: the request, where things stand, what comes next and the decisions.</p>
+<p>This work uses a small part of your Claude quota.</p>
+<h2 id="read-the-memory-of-a-session">Read the memory of a session</h2>
+<ol><li>Right-click the session › <b>Session memory</b>.</li><li>Read the entry, in the right panel.</li><li>If you do not want to wait, click <b>Analyse now</b>.</li></ol>
+<p>At the top of the panel, the <b>Project card</b> shows the instructions Claude reads at each start. Click <b>Edit</b> to change them, or <b>Create CLAUDE.md</b> if there are none.</p>
+<h2 id="search-or-correct">Search or correct</h2>
+<ol><li>Open <b>Settings › Memory</b>.</li><li>Type a word in <b>Search…</b>, or choose a folder.</li><li>Click an entry.</li><li>Change its title then click <b>Save</b>, or remove a wrong line with ✕.</li><li>To erase it, click <b>Forget this session</b>.</li></ol>
+<p>A forgotten entry is no longer given to Claude, here or on your other computers. The conversation itself stays.</p>
+<p>The drop-down list to the left of the search also gives the <b>Claude Code notes</b>. These are the notes Claude writes itself. You can edit or delete them.</p>
+<h2 id="ask-claude-to-search">Ask Claude to search</h2>
+<p>Simply write in a session: “search the memory for what we decided about the home page”.</p>
+<h2 id="share-with-your-computers-and-other-ais">Share with your computers and other AIs</h2>
+<ul><li><b>Your computers</b>: with <a href="synchro.html">sync</a>, the memory follows you everywhere, encrypted (the server cannot read it).</li><li><b>Other AIs</b>: the <b>Shared memory</b> box lets ChatGPT or Claude.ai search it. It is unticked at first.</li></ul>
+<p>Be careful: with the <b>Shared memory</b>, the administrator of the sync server can read your entries. Read the confirmation carefully before you accept.</p>
+<h2 id="turn-everything-off">Turn everything off</h2>
+<p>In <b>Settings › Memory</b>, untick <b>AI memory (recommended)</b>. Kalyxo then keeps a simple log of the sessions.</p>
+<h2 id="if-it-does-not-work">If it does not work</h2>
+<ul><li><b>No entry</b>: wait three minutes after an answer. A session with a single exchange is not analysed.</li><li><b>“Analyses paused”</b>: click <b>Resume</b>, in <b>Settings › Memory</b>.</li></ul>
+<h2 id="learn-more">Learn more</h2>
+<ul><li><a href="../../guide-en.html#g16-reglages">Memory, in the full guide</a></li><li><a href="../../guide-en.html#mémoire-lisible-par-le-serveur">Memory the server can read</a></li></ul>
+<nav class="nav" aria-label="Other pages"><a href="limites-claude.html">← Follow your Claude limits</a><a href="extensions-et-skills.html">Extensions and skills →</a></nav>
+<p class="end"><a href="./">← Back to all help</a><a href="../../en.html">Website home</a></p>
+</main></body></html>
