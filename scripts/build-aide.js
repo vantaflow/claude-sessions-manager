@@ -27,10 +27,10 @@ function href(u, names) {
 }
 function inline(s, names) {
   const codes = [];
-  let t = esc(s).replace(/`([^`]+)`/g, (_, c) => `\u0001${codes.push(c) - 1}\u0001`);
+  let t = esc(s).replace(/`([^`]+)`/g, (_, c) => `\uE000${codes.push(c) - 1}\uE000`);
   t = t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, a, u) => { const h = href(u, names); return `<a href="${h}"${/^https?:/.test(h) ? ' rel="noopener"' : ''}>${a}</a>`; });
   t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>');
-  return t.replace(/\u0001(\d+)\u0001/g, (_, i) => `<code>${codes[i]}</code>`);
+  return t.replace(/\uE000(\d+)\uE000/g, (_, i) => `<code>${codes[i]}</code>`);
 }
 function render(md, names) {
   const out = [], lines = md.trim().split('\n'), cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());

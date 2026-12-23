@@ -12,6 +12,7 @@ import { buildSync } from 'esbuild';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
+// chemin choisi par la personne qui installe le serveur (unité systemd), jamais par une requête : pas de traversée possible depuis le réseau
 const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 for (const k of ['data', 'port', 'db', 'date']) if (!cfg[k]) throw new Error(`réglage manquant : ${k}`);
 const secrets = path.join(DIR, '.dev.vars');
@@ -35,7 +36,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   resourcePersistencePath: path.join(cfg.data, 'v3'), bindings, logRequests: false, telemetry: { enabled: false },
 }));
 await mf.ready;
-console.log(`serveur de synchro prêt sur ${cfg.host || '127.0.0.1'}:${cfg.port}`);
+console.log('serveur de synchro prêt');
 let ending = false;
 // à la place de l'arrêt immédiat de Miniflare : bases refermées d'abord
 for (const s of ['SIGTERM', 'SIGINT']) process.removeAllListeners(s).on(s, () => { if (ending) return; ending = true; mf.dispose().then(() => process.exit(0), () => process.exit(1)); });
