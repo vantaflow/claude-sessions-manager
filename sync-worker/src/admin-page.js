@@ -263,7 +263,7 @@ var DEV = {
 };
 function isOld(d) { return !!(d.ver && meta.latest && older(d.ver, meta.latest)); }
 function cutOf(s, d) { return (s.deviceBlocks || []).find(function (x) { return x.dev === d.dev; }); }
-function endSoon(s) { return !s.account.owner && s.account.until && s.account.until - Date.now() < 14 * DAY; }
+function endSoon(s) { return !s.account.owner && !(s.account.kind === 'payant' && s.account.until > Date.now()) && s.account.until && s.account.until - Date.now() < 14 * DAY; }
 var FILTERS = {
   all: { label: 'Tous', test: function () { return true; } },
   active: { label: 'Actifs aujourd’hui', test: function (s) { return s.seen && Date.now() - s.seen < DAY; } },
@@ -327,11 +327,13 @@ function todoHtml() {
   if (old) out.push(row('', 'Conseil', plural(old, 'machine a', 'machines ont') + ' une ancienne version de Kalyxo', 'Version la plus récente vue ici : ' + esc(meta.latest) + '.', '<button class="btn sm" data-mf="old">Voir</button>'));
   return out.join('') || '<div class="pad" style="display:flex;gap:10px;align-items:center"><span class="dot on"></span><b>Rien à traiter.</b></div>';
 }
+var drawn = [];
 function render() {
   var devs = []; data.forEach(function (s) { s.devices.forEach(function (d) { devs.push([d, s]); }); });
   var n = 0; data.forEach(function (s) { n += toApprove(s).length + (s.dropped ? 1 : 0) + (endSoon(s) ? 1 : 0); });
   $('#nb-accueil').textContent = n; $('#nb-accueil').hidden = !n;
   if (document.querySelector('.more[open]')) return; // menu ouvert : liste gardée jusqu'au prochain passage
+  drawn = data; // les boutons visent la liste affichée, jamais celle qui vient d'arriver
   $('#todo').innerHTML = todoHtml();
   var sum = data.reduce(function (x, s) { return x + (s.bytes || 0); }, 0), st = function (go, big, small) { return '<button type="button" class="stat" ' + go + '><b>' + big + '</b><span>' + small + '</span></button>'; };
   $('#stats').innerHTML = st('data-go="comptes"', data.length, data.length > 1 ? 'Comptes' : 'Compte') + st('data-sf="active"', data.filter(FILTERS.active.test).length, 'Actifs aujourd’hui') + st('data-mf="on"', devs.filter(function (x) { return online(x[0]); }).length + ' / ' + devs.length, 'Machines en ligne') + st('data-go="comptes"', size(sum), 'Stockage utilisé');
@@ -395,7 +397,7 @@ function ask(o) {
 }
 document.querySelector('main').addEventListener('click', async function (e) {
   var b = e.target.closest('button[data-a]'); if (!b) return;
-  var s = data[+b.dataset.i], a = b.dataset.a, name = s.label || s.user || 'ce compte';
+  var s = drawn[+b.dataset.i], a = b.dataset.a, name = s.label || s.user || 'ce compte';
   try {
     if (a === 'label') {
       var r = await ask({ title: 'Renommer le compte', text: 'Un libellé pour le reconnaître (visible seulement ici).', input: { label: 'Libellé', value: s.label || s.user || '', placeholder: 'ex. Alex, poste du bureau' }, ok: 'Enregistrer' });

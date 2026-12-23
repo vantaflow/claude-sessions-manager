@@ -123,6 +123,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     </div>
     <div class="view" data-view="machines" hidden>
       <p class="lead">« Ouvrir » affiche le Kalyxo d’une machine dans un nouvel onglet : ses sessions et ses terminaux, chiffrés de bout en bout.</p>
+      <p id="places" class="muted small" hidden></p>
       <section class="box"><div id="devs"></div></section>
       <details class="help"><summary>Une machine ne s’ouvre pas ?</summary><p>Elle doit être allumée, avec Kalyxo ouvert et « Autoriser le contrôle à distance » coché (Réglages › Synchronisation › Avancé). « Créer l’accès web » choisit ici son mot de passe : il ne quitte pas ce navigateur, et le serveur ne peut pas le lire.</p></details>
     </div>
@@ -577,6 +578,8 @@ function render() {
     return '<div class="dev"><span class="dot' + (online ? ' on' : '') + '" title="' + (online ? 'En ligne' : 'Hors ligne') + '"></span><div class="grow"><b>' + esc(label(x)) + '</b> ' + tags + '<div class="muted small" title="Identifiant : ' + esc(x.dev) + '">' + info + '</div>' + st + '</div>'
       + main + '<details class="more"><summary class="btn sm" aria-label="Gérer ' + esc(label(x)) + '">Gérer</summary><div class="menu">' + menu + '</div></details></div>';
   }).join('') : '<div class="empty">Aucune machine vue récemment.</div>';
+  var pl = d.plan || {}; $('#places').hidden = !pl.max;
+  $('#places').textContent = pl.max ? pl.used + ' ordinateur(s) sur ' + pl.max + ' dans ton offre.' + (pl.used >= pl.max ? ' Pour en ajouter un autre, retire celui qui ne sert plus (Gérer › Retirer de la liste)' + (pl.contact ? ', ou écris à ' + pl.contact : '') + '.' : '') : '';
   // machines qui attendent un accord, machines effacées gardées à l'écart, navigateurs restés connectés
   var here = d.devices.map(function (x) { return x.dev; });
   $('#devs').innerHTML += (d.pending || []).map(function (x) {
@@ -592,6 +595,7 @@ function render() {
   var todo = [], add = function (kind, title, text, go, act) { todo.push('<div class="row"><span class="tag ' + kind + '">' + (kind === 'bad' ? 'Important' : 'À faire') + '</span><div class="grow"><b>' + title + '</b><div class="muted small">' + text + '</div></div><button class="btn sm" data-go="' + go + '">' + act + '</button></div>'); };
   (d.pending || []).forEach(function (x) { add('bad', esc(x.name || 'Une machine') + ' demande l’accès', 'Vérifie que c’est bien la tienne avant d’approuver.', 'machines', 'Voir'); });
   d.devices.forEach(function (x) { if (x.ver && d.latest && older(x.ver, d.latest) && x.seen && Date.now() - x.seen < 14 * 864e5) add('warn', esc(label(x)) + ' n’est pas à jour', 'Kalyxo ' + esc(x.ver) + ' ; dernière version : ' + esc(d.latest) + '. La mise à jour se fait dans Kalyxo, sur cette machine.', 'machines', 'Voir'); });
+  if (pl.replaced) add('bad', 'Ce code de synchro a été remplacé', 'Il ne sert plus qu’à lire. Dans Kalyxo, saisis le nouveau code : Réglages › Synchronisation.', 'machines', 'Voir');
   if (pct >= 85) add('bad', 'Stockage bientôt plein', pct + ' % utilisés.', 'stockage', 'Voir');
   if (d.mirror && d.mirror.on && d.mirror.state === 'broken') add('warn', 'La copie Google Drive a besoin de toi', 'Elle ne se met plus à jour.', 'stockage', 'Voir');
   $('#todoTitle').textContent = todo.length ? 'À traiter' : 'État de ton espace';
@@ -798,16 +802,17 @@ document.addEventListener('click', async function (e) {
     if (a === 'memaddr') { try { await navigator.clipboard.writeText(b.dataset.url); toast('Adresse copiée'); } catch (x4) { toast('Copie refusée par le navigateur : sélectionne l’adresse.', true); } return; }
     if (a === 'memdone') { memToken = null; render(); return; }
     if (a === 'memrevoke') { if (!(await ask({ title: 'Révoquer cet accès ?', text: 'L’IA qui s’en sert perd aussitôt l’accès à ta mémoire. Tu pourras le redonner plus tard.', ok: 'Révoquer', danger: true }))) return; await api('/memory/revoke', { id: b.dataset.id }); toast('Accès révoqué'); }
-    if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour une machine qui n’existe plus. Si elle se reconnecte, elle réapparaît (et tu seras prévenu) ; pour l’en empêcher, coupe plutôt son accès.', ok: 'Retirer' }))) return; await api('/forget', { dev: dev }); toast('Machine retirée'); }
+    if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour un ordinateur qui ne sert plus. Sa place dans ton offre se libère. S’il se reconnecte, il redemande sa place ; pour l’en empêcher, coupe d’abord son accès.', ok: 'Retirer' }))) return; if (!(await orRescue('/forget', { dev: dev }, 'Retirer cet ordinateur ?', 'Depuis cette page, il faut ton code de secours. Sans lui, fais-le dans Kalyxo, sur une de tes machines : Réglages › Sécurité.'))) return; toast('Machine retirée'); }
     if (a === 'webnew') { await createWeb(dev, name); return; }
     if (a === 'webopen') { openWeb(b.dataset.w); return; }
     if (a === 'revoke') { if (!(await ask({ title: 'Révoquer ce lien ?', text: 'Plus personne ne pourra piloter cette machine par ce lien, même avec le mot de passe ; ceux qui l’utilisent sont déconnectés. Tu pourras en recréer un depuis Kalyxo.', ok: 'Révoquer', danger: true }))) return; await api('/web', { w: b.dataset.w }); toast('Lien révoqué'); }
     if (a === 'closesalon') { if (!(await ask({ title: 'Fermer ce salon ?', text: 'Ses messages sont effacés et les deux personnes sont déconnectées. Irréversible.', ok: 'Fermer', danger: true }))) return; await api('/salon-close', { id: b.dataset.id }); toast('Salon fermé'); loadSalons(); }
     if (a === 'delspace') {
-      if (!(await ask({ title: 'Supprimer tout ton espace ?', text: 'Données en ligne effacées et code de synchro désactivé pour toutes tes machines. <b>Irréversible.</b>', must: 'SUPPRIMER', ok: 'Supprimer mon espace', danger: true }))) return;
+      if (!(await ask({ title: 'Supprimer tout ton espace ?', text: 'Données en ligne effacées et code de synchro désactivé pour toutes tes machines. <b>Irréversible.</b>' + ((data.plan || {}).paid ? ' <b>Ton abonnement, lui, continue</b> : arrête-le à part, avec le lien reçu de Creem.' : '') + ((data.plan || {}).contact ? ' Pour revenir ensuite, il faudra demander un nouveau code à ' + esc(data.plan.contact) + '.' : ''), must: 'SUPPRIMER', ok: 'Supprimer mon espace', danger: true }))) return;
+      var askTo = (data.plan || {}).contact || '';
       await api('/delete-space', { confirm: 'SUPPRIMER' });
       resetSession();
-      var er = $('#err'); er.textContent = 'Espace supprimé. Crée un nouveau code dans Kalyxo pour repartir.'; er.classList.add('on'); return;
+      var er = $('#err'); er.textContent = askTo ? 'Espace supprimé. Ton accès est gardé : pour repartir, demande un nouveau code à ' + askTo + '.' : 'Espace supprimé. Crée un nouveau code dans Kalyxo pour repartir.'; er.classList.add('on'); return;
     }
     await load();
   } catch (x2) { toast(x2.message, 'bad'); }

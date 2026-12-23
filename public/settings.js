@@ -338,6 +338,28 @@
       : mi.startsWith('error') ? ' · ' + t('installation de claude-mem impossible') + mi.slice(5)
       : st.memInstalled ? ' · ' + t('claude-mem installé') : '');
   }
+  // ce qui ne se synchronise pas, et pourquoi : dit au lieu d'être sauté en silence
+  let goneSaid = false;
+  function renderSyncNotes(st) {
+    const list = l => l.map(x => `« ${x} »`).join(', ');
+    const clock = st.clock > 0 ? 'L’horloge de cet ordinateur avance de {n} min : remets-la à l’heure.' : 'L’horloge de cet ordinateur retarde de {n} min : remets-la à l’heure.';
+    const notes = [
+      st.shareBig?.length ? `${t('Trop gros pour le dossier partagé (30 Mo au plus par fichier), gardé seulement ici :')} ${list(st.shareBig)}.` : '',
+      st.shareStuck?.length ? `${t('Reçu, mais impossible à écrire pour l’instant (fichier ouvert dans un autre programme ?) :')} ${list(st.shareStuck)}. ${t('Nouvel essai automatique.')}` : '',
+      st.tooBig ? `${st.tooBig} ${t('élément(s) trop longs pour la synchro (extension très longue ?), gardés seulement ici.')}` : '',
+      st.clock ? t(clock).replace('{n}', Math.abs(st.clock)) : '',
+    ].filter(Boolean);
+    $('#syncNotes').hidden = !notes.length; $('#syncNotes').textContent = notes.join(' ');
+    const box = $('#shareGone'); box.hidden = !st.shareGone;
+    if (st.shareGone && !goneSaid) toast(t('Des fichiers du dossier partagé ont disparu : décide quoi en faire dans Réglages › Synchronisation.'), true);
+    goneSaid = !!st.shareGone;
+    box.querySelector('p').textContent = st.shareGone ? t('{n} fichiers du dossier partagé ont disparu d’un coup de cet ordinateur. Rien n’est encore supprimé sur les autres.').replace('{n}', st.shareGone) : '';
+  }
+  $('#shareGone').querySelectorAll('button').forEach(b => { b.onclick = async () => {
+    const ok = b.dataset.ok === '1';
+    if (ok && !confirm(t('Supprimer ces fichiers sur toutes tes machines ?'))) return;
+    try { await api('POST', '/api/share/gone', { ok }); $('#shareGone').hidden = true; toast(t(ok ? 'Suppression envoyée' : 'Les fichiers reviennent')); } catch (e) { toast(e.message, true); }
+  }; });
   function renderSync(st) {
     if (!st) return;
     renderEngine(st);
@@ -346,6 +368,7 @@
     $('#machinesBox').hidden = !st.enabled;
     if (st.enabled && !dlg.querySelector('section[data-st=sync]').hidden) { renderMachines().catch(() => { }); renderDrive().catch(() => { }); }
     if (!st.enabled) { $('#driveBox').hidden = true; driveAt = 0; }
+    renderSyncNotes(st);
     $('#cfWarning').hidden = !st.cfWarning;
     $('#cfWarning').textContent = st.cfWarning ? t('{n} fichiers de Claude ont disparu d’un coup : leur suppression n’est pas envoyée aux autres machines. Vérifie ~/.claude.').replace('{n}', st.cfWarning) : '';
     $('#cfPendingCount').textContent = st.cfPending ? `(${st.cfPending} ${t('à valider')})` : '';
@@ -354,7 +377,9 @@
     F.syncMachine = st.machine;
     $('#syncMachine').placeholder = st.machine;
     $('#syncServer').placeholder = st.server;
-    $('#syncSetup').hidden = st.enabled;
+    // code refusé (changé sur une autre machine) : le champ de saisie revient, sans devoir d'abord tout désactiver
+    const refused = st.enabled && /code de synchro refusé|a été remplacé/.test(st.lastError || '');
+    $('#syncSetup').hidden = st.enabled && !refused; $('#syncRefused').hidden = !refused;
     $('#syncOn').hidden = !st.enabled;
     // les états diffusés n'ont jamais le code (codeTag dit seulement qu'il a changé) : relu par cette fenêtre, une fois
     const shown = $('#syncCodeShow');
@@ -377,6 +402,7 @@
     if (signupFor === srv) return;
     signupFor = srv;
     let s; try { s = await api('GET', '/api/sync/signup'); } catch { signupFor = null; return; }
+    if (s.known === false) signupFor = null; // serveur injoignable : redemandé au prochain état
     const priv = s.mode !== 'open';
     for (const el of [$('#syncInvite'), dlg.querySelector('label[for=syncInvite]')]) el.hidden = s.mode !== 'invite';
     $('#syncNew').disabled = s.mode === 'closed';
@@ -389,8 +415,9 @@
   // compte à durée : rappel 14 jours avant la fin, 3 jours avant, le jour même, puis en lecture seule ; une fois chacun
   function renderAccess(st) {
     const a = st.access, left = a ? Math.ceil((a.until - Date.now()) / 864e5) : Infinity, date = x => new Date(x).toLocaleDateString();
+    const next = a?.plan ? 'Ton abonnement ne se renouvelle plus. Pour continuer : csm.kalyxo.cc/tarifs.html' : 'Pour continuer, demande une prolongation au propriétaire du serveur.';
     const text = !a || left > 14 ? '' : a.readonly || left <= 0 ? `${t('Accès au serveur terminé : lecture seule jusqu’au')} ${date(a.closes)}. ${t('Tes données restent sur tes machines. Pour continuer, demande une prolongation au propriétaire du serveur.')}`
-      : `${t('Ton accès au serveur se termine le')} ${date(a.until)}. ${t('Pour continuer, demande une prolongation au propriétaire du serveur.')}`;
+      : `${t('Ton accès au serveur se termine le')} ${date(a.until)}. ${t(next)}`;
     $('#syncAccess').hidden = !text; $('#syncAccess').textContent = text;
     if (!text) return;
     const step = `${a.until}:${left <= 0 ? 'fin' : left <= 1 ? 'jour' : left <= 3 ? '3' : '14'}`;
@@ -429,6 +456,7 @@
   $('#syncJoin').onclick = async () => {
     const code = $('#syncJoinCode').value.trim();
     if (!code) return $('#syncJoinCode').focus();
+    if (code.replace(/[^0-9a-z]/gi, '').length === 16) return toast(t('C’est un code d’invitation (16 caractères) : colle-le au-dessus, dans « Code d’invitation », puis « Créer un code ». Le code de synchro, lui, en a 20.'), true);
     await useCode(code);
     if (!$('#syncOn').hidden) $('#syncJoinCode').value = '';
   };

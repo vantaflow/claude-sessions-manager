@@ -62,7 +62,7 @@ import { purgeOauth } from './oauth-store.js';
 import { dropSpaceRows, retryPurges, purgeRates, memoryLeft } from './memory-purge.js';
 export { Salon } from './salon.js';
 import { withDb } from './turso.js';
-import { billingRoutes, mailCodes } from './billing.js';
+import { billingRoutes, mailCodes, reconcile } from './billing.js';
 import { managed, modeOf, signupInfo, needInvite, inviteTries, joinWithInvite, succeed, removable, confirmNext, accountGone, accessSweep, ACCOUNT_TABLES } from './signup.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -859,11 +859,13 @@ export default {
     if (event?.cron === '*/5 * * * *') {
       try { await retryPurges(env); } catch { } // effacements de la mémoire IA pas encore confirmés par le service
       await endAccess(env);
-      await mailCodes(env, ctx); // codes d'accès pas encore partis par e-mail (src/billing.js)
+      await reconcile(env, ctx); // paiements dont l'événement s'est perdu (src/billing.js)
+      await mailCodes(env, ctx); // codes d'accès pas encore partis par e-mail
       try { await mirrorCatchUp(env, { spaces: 10, calls: 200, subs: 400 }); } catch { }
       return;
     }
     await endAccess(env);
+    await reconcile(env, ctx);
     await mailCodes(env, ctx); // sans la minuterie des 5 minutes : au moins une reprise ou une alerte par jour
     const hourAgo = Date.now() - 3600e3;
     // conversation sans ligne de session (cf- configuration, nm-, ob- et mem- mémoires, sec- coffre, fs- dossier partagé : jamais de session)

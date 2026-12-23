@@ -3296,6 +3296,68 @@ test('synchro : dossier partagé « CSM Partage » — fichier créé sur une ma
   }
 });
 
+// 3.130.2 : « absent ou illisible » n'est jamais pris pour « supprimé »
+test('synchro : fichier trop gros, dossier déplacé, casse changée, disparition en masse, sessions.json abîmé → rien d’effacé ailleurs', { timeout: 150000 }, async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'q'.repeat(32);
+  const fake = await fakeSyncServer([KEY]);
+  const B = await secondServer();
+  const dirA = path.join(HOME, 'CSM Partage'), dirB = path.join(TMP, 'home-b', 'CSM Partage'), a = n => path.join(dirA, n), b = n => path.join(dirB, n);
+  const both = async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); };
+  const arrives = (f, what) => waitFor(async () => { await both(); return fs.existsSync(f); }, 25000, what);
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'survit-a-la-coupure' });
+  const onB = async n => (await B.call('GET', '/api/sessions')).body.some(s => s.name === n);
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-sur' });
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-sur' });
+    fs.mkdirSync(dirA, { recursive: true });
+    for (let i = 0; i < 14; i++) fs.writeFileSync(a(`note-${i}.txt`), 'n' + i);
+    fs.writeFileSync(a('dump.sql'), 'petit'); fs.writeFileSync(a('Rapport.txt'), 'casse');
+    await arrives(b('dump.sql'), 'dump'); await arrives(b('Rapport.txt'), 'rapport'); await arrives(b('note-13.txt'), 'notes');
+    await waitFor(async () => { await both(); return onB('survit-a-la-coupure'); }, 20000, 'session reçue');
+    // devenu trop gros : gardé sur B, et dit
+    fs.writeFileSync(a('dump.sql'), Buffer.alloc(31 * 1048576));
+    for (let i = 0; i < 3; i++) await both();
+    assert.equal(fs.readFileSync(b('dump.sql'), 'utf8'), 'petit'); assert.deepEqual((await api('GET', '/api/sync')).shareBig, ['dump.sql']);
+    fs.writeFileSync(a('dump.sql'), 'petit'); fs.utimesSync(a('dump.sql'), new Date(), new Date());
+    // majuscules changées (même fichier sur Mac et Windows)
+    fs.renameSync(a('Rapport.txt'), a('rapport.txt'));
+    for (let i = 0; i < 4; i++) { await both(); await sleep(200); }
+    assert.equal(fs.readFileSync(b('rapport.txt'), 'utf8'), 'casse'); assert.equal(fs.readFileSync(a('rapport.txt'), 'utf8'), 'casse');
+    // dossier déplacé : rempli de nouveau, rien supprimé sur B
+    fs.renameSync(dirA, dirA + ' ailleurs');
+    await arrives(a('note-13.txt'), 'dossier rempli de nouveau');
+    assert.ok(fs.existsSync(b('note-0.txt')) && fs.existsSync(b('dump.sql')));
+    // presque tout effacé d'un coup : demandé d'abord, puis revenu ; un seul fichier supprimé : suivi comme avant
+    await waitFor(async () => { await both(); return fs.readdirSync(dirA).filter(n => n.startsWith('note-')).length === 14; }, 20000, 'toutes les notes revenues');
+    for (let i = 0; i < 14; i++) fs.rmSync(a(`note-${i}.txt`));
+    await both(); await both();
+    assert.equal((await api('GET', '/api/sync')).shareGone, 14); assert.ok(fs.existsSync(b('note-0.txt')));
+    await api('POST', '/api/share/gone', { ok: false }); await arrives(a('note-7.txt'), 'notes revenues');
+    fs.rmSync(a('note-7.txt')); await waitFor(async () => { await both(); return !fs.existsSync(b('note-7.txt')); }, 20000, 'suppression simple suivie');
+    // fichier retenu par un autre programme : la version reçue attend, l'ancienne d'ici ne la remplace pas
+    if (process.platform !== 'win32') {
+      fs.writeFileSync(a('tenu.txt'), 'v1'); await arrives(b('tenu.txt'), 'tenu'); await sleep(1100);
+      fs.mkdirSync(b('tenu.txt') + '.partage-tmp'); fs.writeFileSync(b('tenu.txt'), 'ancien-B'); const past = new Date(Date.now() - 600e3); fs.utimesSync(b('tenu.txt'), past, past);
+      fs.writeFileSync(a('tenu.txt'), 'v2-du-Mac'); for (let i = 0; i < 4; i++) { await both(); await sleep(150); }
+      assert.equal(fs.readFileSync(a('tenu.txt'), 'utf8'), 'v2-du-Mac'); assert.deepEqual((await B.call('GET', '/api/sync')).body.shareStuck, ['tenu.txt']);
+    }
+    // sessions.json abîmé : session gardée ici (copie) et sur B ; une session fermée entre-temps ne revient pas
+    const gone = await api('POST', '/api/sessions', { cwd: WORK, name: 'fermee-avant' }); await waitFor(async () => { await both(); return onB('fermee-avant'); }, 20000, 'seconde session reçue');
+    const old = fs.readFileSync(path.join(DATA, 'sessions.json')); await api('DELETE', `/api/sessions/${gone.id}`); await waitFor(async () => { await both(); return !(await onB('fermee-avant')); }, 20000, 'fermée partout');
+    await stopServer(); fs.writeFileSync(path.join(DATA, 'sessions.json.bak'), old); fs.writeFileSync(path.join(DATA, 'sessions.json'), '[{"id": "tronq'); await startServer();
+    for (let i = 0; i < 3; i++) { await both(); await sleep(400); }
+    assert.ok((await api('GET', '/api/sessions')).some(s => s.name === 'survit-a-la-coupure'), 'reprise de la copie'); assert.ok(await onB('survit-a-la-coupure'), 'jamais supprimée ailleurs'); assert.ok(!(await onB('fermee-avant')) && !(await api('GET', '/api/sessions')).some(s => s.name === 'fermee-avant'), 'fermée : ne revient pas');
+    // plus de copie non plus : elle revient du serveur
+    await stopServer(); fs.writeFileSync(path.join(DATA, 'sessions.json'), 'x'); fs.rmSync(path.join(DATA, 'sessions.json.bak'), { force: true }); await startServer();
+    await waitFor(async () => { await both(); return (await api('GET', '/api/sessions')).some(s => s.name === 'survit-a-la-coupure'); }, 20000, 'revenue du serveur'); assert.ok(await onB('survit-a-la-coupure'));
+  } finally {
+    for (const s of (await api('GET', '/api/sessions')).filter(x => x.name === 'survit-a-la-coupure')) await api('DELETE', `/api/sessions/${s.id}`);
+    await api('PUT', '/api/settings', { syncCode: '' }); await B.stop(); fake.srv.close();
+    for (const d of [dirA, dirA + ' ailleurs']) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
 test('synchro : dossier partagé — un fichier introuvable sur le serveur (404) n’empêche pas de recevoir les autres', async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 'q'.repeat(32);
@@ -5633,6 +5695,7 @@ test('audit : plafond de quota — reprise automatique réessayée si la relance
 
 test('audit : sessions.json illisible mis de côté ; ménage des anciens réglages de lancement et relevés de quota', async () => {
   await stopServer();
+  for (const f of fs.readdirSync(DATA)) if (f.startsWith('sessions.json.bad-')) fs.rmSync(path.join(DATA, f));
   const store = path.join(DATA, 'sessions.json'), keep = fs.readFileSync(store);
   fs.writeFileSync(store, '[{"id": "tronq');
   const old = new Date(Date.now() - 3 * 86400e3);
@@ -6981,7 +7044,7 @@ test('accès : identifiant déjà pris → nouvelle identité ; à approuver, ef
     await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-pris' });
     assert.equal((await api('POST', '/api/sync/now')).lastError, '');
     const now = fs.readFileSync(idFile, 'utf8').trim(); assert.notEqual(now, before); assert.ok(fake.device.keys.has(now));
-    for (const [answer, want] of [[[403, { error: 'x', pending: true }], /à approuver/], [[403, { blocked: true, device: true, wiped: true }], /réadmettre/], [[426, { error: 'x', update: true }], /pas reconnue/]]) {
+    for (const [answer, want] of [[[403, { error: 'x', pending: true }], /à approuver/], [[403, { blocked: true, device: true, wiped: true }], /réadmettre/], [[426, { error: 'mets à jour l’application sur celle-ci', update: true }], /mets à jour l’application/], [[426, {}], /pas reconnue/]]) {
       fake.device.answer = answer; assert.match((await api('POST', '/api/sync/now')).lastError, want);
     }
     fake.device.answer = null; assert.equal((await api('POST', '/api/sync/now')).lastError, '');

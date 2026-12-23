@@ -13,7 +13,7 @@
 // Limite : qui a le code de synchro a aussi les clés de chiffrement. Machine perdue : changer de code reste la vraie coupure.
 import { audit, alert, same, sha256, wipeAnswer, unfinished } from './security.js';
 import { count, ipOf, plain } from './limits.js';
-import { policy, checkMachine, standing, keyStmts, retireStmts, trimPending, activate, expired, replacedReply, READS, HELD_MS, ADMIT, ASKS_PER_IP, fpOf, osOf, accessOf, banReply, SLOT, logged } from './signup.js';
+import { policy, checkMachine, standing, keyStmts, retireStmts, trimPending, activate, expired, replacedReply, READS, HELD_MS, ADMIT, ASKS_PER_IP, fpOf, osOf, accessFor, banReply, SLOT, logged } from './signup.js';
 
 export const DEV = /^[0-9a-f]{12}$/, DEV_KEY = /^[0-9a-f]{64}$/;
 export const DEVICES_MAX = 200; // machines par espace
@@ -53,7 +53,7 @@ export async function identify(req, env, space, { account, blocked, ctx }) {
     EXISTS (SELECT 1 FROM csm_wipes WHERE space = ?1 AND done IS NOT NULL) AS erased, ${KEYED} AS keyed`).bind(space, dev).first();
   const match = !!(r.h && key) && same(await sha256(key), r.h), verified = match && r.state === 'ok', wrong = !!(r.h && key) && !match;
   const fp = await fpOf(req, env); let P = await policy(env, space, dev, fp); // null : serveur ouvert
-  const pass = v => { known.set(req, { dev, verified: v, trusted: v && P?.need !== 'neuve', keyed: !!r.keyed, access: accessOf(P) }); return null; };
+  const pass = async v => { known.set(req, { dev, verified: v, trusted: v && P?.need !== 'neuve', keyed: !!r.keyed, access: await accessFor(env, space, P) }); return null; };
   // confirmation d'un effacement : toujours reçue (espace bloqué compris), mais seulement de la machine elle-même
   if (p === '/wipe/done') return r.h && !match ? json({ error: 'clé de cette machine absente ou refusée' }, 403) : null;
   if (r.wipeAt) return wipeAnswer(env, space, dev, r.wipeAt);
@@ -65,13 +65,14 @@ export async function identify(req, env, space, { account, blocked, ctx }) {
   // changement de code après un vol : l'ancien espace se supprime (et le nouveau se crée) aussi depuis une machine sans clé ou en attente
   if (p === '/device' || p === '/spaces' || (p === '/space' && req.method === 'DELETE')) return pass(verified);
   // serveur privé : demande retirée depuis (trop de demandes) ou clé oubliée : la machine redemande
-  if (P && key && dev && !r.h && r.state === null) return json({ error: 'clé de cette machine inconnue : elle en redemande une', deviceKey: 'refused', again: true }, 403);
+  // « gone » : une autre installation sur le même ordinateur a pris sa place (réinstallation), ou elle a été retirée du compte
+  if (P && key && dev && !r.h && (r.state === null || r.state === 'gone')) return json({ error: 'clé de cette machine inconnue : elle en redemande une', deviceKey: 'refused', again: true }, 403);
   if (wrong) return json({ error: 'clé de cette machine refusée', deviceKey: 'refused' }, 403);
   // demande devenue sans objet (plus rien de coupé ni d'effacé, place libre) : acceptée comme toute nouvelle machine
   let ok = verified;
   if (r.h && key && r.state === 'pending') {
-    if (!r.strict && !r.erased) ok = await approveDevice(env, space, dev, { P }) === 'ok';
-    if (!ok) { const admin = !!P && !P.owner && P.need === 'place' && !P.free; return json({ error: admin ? PENDING_ADMIN : PENDING, pending: true, admin, code: await shortCode(r.h) }, 403); }
+    if (!r.strict && !r.erased && P?.need !== 'accord') ok = await approveDevice(env, space, dev, { P }) === 'ok';
+    if (!ok) { const admin = !!P && !P.owner && ['place', 'accord'].includes(P.need) && !P.free; return json({ error: admin ? PENDING_ADMIN : PENDING, pending: true, admin, code: await shortCode(r.h) }, 403); }
   }
   if (!account && !ok) {
     const update = json({ error: 'une machine de ce compte est coupée, effacée ou en cours d’effacement : mets à jour l’application (3.128 ou plus récent) sur celle-ci pour qu’elle soit reconnue', update: true }, 426);
@@ -167,10 +168,15 @@ export async function deviceKeyRoute(req, env, space, ctx) {
   }
   if (row.state === 'pending') {
     if (!P || await logged(env, space)) void audit(env, ctx, req, 'machine', 'machine à approuver', { space, dev, detail: name });
-    void alert(env, ctx, `machine « ${plain(name || dev)} » (${await shortCode(await sha256(token))}) à approuver ${!need ? '' : "dans l'administration (nombre de machines atteint), "}dans l'espace ${plain(P?.person || space.slice(0, 12) + '…')}`, space);
+    void alert(env, ctx, `machine « ${plain(name || dev)} » (${await shortCode(await sha256(token))}) à approuver ${await full(env, space, dev, need) ? "dans l'administration (nombre de machines atteint), " : ''}dans l'espace ${plain(P?.person || space.slice(0, 12) + '…')}`, space);
     await announce(env, space, dev, name);
   }
   return json({ token, state: row.state }, 200, { 'cache-control': 'no-store' });
+}
+// attend une place libre dans l'offre ? (« place » dit seulement qu'il n'y en avait pas d'office : après une coupure, il peut en rester)
+export async function full(env, space, dev, need) {
+  if (need !== 'place' && need !== 'accord') return !!need; // « accord » : place libérée par un retrait, une machine du compte approuve
+  return !(await env.DB.prepare(`SELECT ${SLOT('?3')} AS free`).bind(space, dev, '[]').first())?.free;
 }
 const announce = (env, space, dev, name) => (env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/newdev?dev=${dev}&name=${encodeURIComponent(name)}`).catch(() => { }) : null);
 // Accord donné à une machine en attente → 'ok', 'none' (aucune demande), 'code' (code court différent de celui de la liste) ou
@@ -185,7 +191,7 @@ export async function approveDevice(env, space, dev, { P = null, admin = false, 
   if (joined) { await env.DB.prepare(`UPDATE csm_machines SET need = '' WHERE space = ? AND dev = ?`).bind(space, dev).run(); return 'ok'; }
   const free = admin || !P || P.owner ? 1 : 0;
   const out = await env.DB.prepare(`UPDATE csm_device_keys SET state = 'ok', used = ?3 WHERE space = ?1 AND dev = ?2 AND h = ?4 AND state = ?5
-    AND (?6 = 1 OR NOT EXISTS (SELECT 1 FROM csm_machines WHERE space = ?1 AND dev = ?2 AND need = 'place') OR ${SLOT('?7')})`).bind(space, dev, Date.now(), k.h, k.state, free, JSON.stringify(m?.fp ? [m.fp] : [])).run();
+    AND (?6 = 1 OR NOT EXISTS (SELECT 1 FROM csm_machines WHERE space = ?1 AND dev = ?2 AND need IN ('place', 'accord')) OR ${SLOT('?7')})`).bind(space, dev, Date.now(), k.h, k.state, free, JSON.stringify(m?.fp ? [m.fp] : [])).run();
   if (!out.meta?.changes) return 'admin';
   if (m) await env.DB.batch([...(m.was ? retireStmts(env, space, m.was) : []), env.DB.prepare(`UPDATE csm_machines SET need = '', was = '' WHERE space = ? AND dev = ?`).bind(space, dev),
     ...(admin ? [env.DB.prepare(`UPDATE csm_accounts SET hold = MAX(hold, ?), trusted = CASE WHEN trusted = 0 THEN 2 ELSE trusted END WHERE space = ? AND prev <> ''`).bind(Date.now() + HELD_MS, space)] : [])]);

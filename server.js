@@ -538,6 +538,7 @@ const extra = s => Object.fromEntries(EXTRA_FIELDS.filter(k => s[k] !== undefine
 
 // Appelés après chaque écriture de sessions.json (lib/sync : repère les changements à envoyer).
 const persistHooks = [];
+let storeSig = '';
 function persist() {
   if (ctx.isWiping?.()) return; // autodestruction en cours (lib/wipe.js) : plus rien n'est écrit
   const list = [...sessions.values()].map(s => ({
@@ -548,8 +549,12 @@ function persist() {
   // fichier temporaire puis renommage : une extinction pendant l'écriture ne laisse pas un sessions.json tronqué
   // (renommage refusé, ex. antivirus sous Windows : écriture directe)
   const body = JSON.stringify(list, null, 2), tmp = STORE + '.tmp';
-  try { fs.writeFileSync(tmp, body, { mode: 0o600 }); fs.renameSync(tmp, STORE); }
+  try { fs.writeFileSync(tmp, body, { mode: 0o600, flush: true }); fs.renameSync(tmp, STORE); } // flush : écrit pour de bon avant de remplacer l'ancien (coupure de courant)
   catch { fs.writeFileSync(STORE, body, { mode: 0o600 }); try { fs.rmSync(tmp, { force: true }); } catch { } }
+  // copie de secours (readStore) refaite dès qu'une session est ouverte, fermée, verrouillée ou déverrouillée : reprise, elle ne rend
+  // ni une session fermée, ni une session sans son mot de passe
+  const sig = list.map(s => s.id + (s.lock ? ':' + (s.lock.hash || s.lock.salt || 1) : '')).join();
+  if (sig !== storeSig) { storeSig = sig; try { fs.writeFileSync(STORE + '.bak', body, { mode: 0o600 }); } catch { } }
   for (const fn of persistHooks) { try { fn(); } catch (e) { console.error('persist hook', e); } }
 }
 
@@ -1027,23 +1032,48 @@ function saveAllScrollback(sync) {
 setInterval(() => { if (!shuttingDown) saveAllScrollback(false); }, Number(process.env.CSM_SCROLL_SAVE_MS) || 60e3).unref?.();
 const savedScrollback = id => { try { return fs.readFileSync(scrollFile(id), 'utf8'); } catch { return ''; } };
 const restoredMark = what => `\r\n\x1b[90m[csm] ── ${what} ──\x1b[0m\r\n`;
-try {
-  for (const x of JSON.parse(fs.readFileSync(STORE, 'utf8'))) {
-    const s = { ...x, status: 'exited', message: x.paused ? 'en pause' : x.sleeping ? 'en veille' : 'arrêtée', statusSince: Date.now(), lastActivity: x.createdAt, buf: '', pty: null };
-    sessions.set(x.id, s);
-    const before = x.lock ? '' : savedScrollback(x.id);
-    s.buf = before + (before ? restoredMark('avant le redémarrage de l\'app') : ''); // affiché dès l'ouverture de la fenêtre
-    s.hasHistory = !!before;
-    if (x.wantRun !== false) toRestore.push(s);
-    else if (x.sleeping) s.buf += `\x1b[90m[csm] Session en veille : elle se réveille quand tu l'affiches.\x1b[0m\r\n`;
-    else s.buf += `\x1b[90m[csm] Session arrêtée. Cliquer « Reprendre » pour la relancer.\x1b[0m\r\n`;
+// Liste illisible (coupure de courant, fichier retenu par un antivirus) : relue quelques fois, puis reprise de la copie faite au dernier
+// démarrage réussi. sessionsLost : la synchro ne doit pas prendre les sessions manquantes pour des suppressions (lib/sync.js)
+let sessionsLost = false;
+function readStore() {
+  const read = f => {
+    const l = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (!Array.isArray(l)) throw new Error('liste attendue');
+    return l;
+  };
+  const copy = () => { try { fs.copyFileSync(STORE, STORE + '.bak'); fs.chmodSync(STORE + '.bak', 0o600); } catch { } };
+  let err;
+  for (let i = 0; i < 4; i++) {
+    try {
+      const l = read(STORE);
+      if (l.length) copy();
+      return l;
+    } catch (e) { err = e; }
+    if (err.code === 'ENOENT' || err instanceof SyntaxError) break;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
   }
-} catch (e) {
-  // sessions.json illisible (tronqué, abîmé) : mis de côté avant d'être réécrit vide, pour pouvoir le récupérer
-  if (e.code !== 'ENOENT') {
-    const bad = `${STORE}.bad-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-    try { fs.renameSync(STORE, bad); console.error(`sessions.json illisible (${e.message}) : mis de côté dans ${bad}`); } catch { }
+  const bak = () => { try { return read(STORE + '.bak'); } catch { return []; } };
+  if (err.code === 'ENOENT') {
+    const l = bak();
+    if (l.length) { sessionsLost = true; console.error('sessions.json absent : repris de la copie'); }
+    return l;
   }
+  sessionsLost = true;
+  const bad = `${STORE}.bad-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  try { fs.renameSync(STORE, bad); } catch { }
+  console.error(`sessions.json illisible (${err.message}) : mis de côté dans ${bad}, copie reprise`);
+  return bak();
+}
+for (const x of readStore()) {
+  const asleep = x.sleeping ? 'en veille' : 'arrêtée';
+  const s = { ...x, status: 'exited', message: x.paused ? 'en pause' : asleep, statusSince: Date.now(), lastActivity: x.createdAt, buf: '', pty: null };
+  sessions.set(x.id, s);
+  const before = x.lock ? '' : savedScrollback(x.id);
+  s.buf = before + (before ? restoredMark('avant le redémarrage de l\'app') : ''); // affiché dès l'ouverture de la fenêtre
+  s.hasHistory = !!before;
+  if (x.wantRun !== false) toRestore.push(s);
+  else if (x.sleeping) s.buf += `\x1b[90m[csm] Session en veille : elle se réveille quand tu l'affiches.\x1b[0m\r\n`;
+  else s.buf += `\x1b[90m[csm] Session arrêtée. Cliquer « Reprendre » pour la relancer.\x1b[0m\r\n`;
 }
 
 // Ménage au démarrage puis toutes les 6 h : réglages de lancement d'anciennes versions (un fichier par combinaison de
@@ -1899,6 +1929,7 @@ on('idle', s => {
 });
 
 const ctx = {
+  sessionsLost,
   route, on, emit, json, readBody, sessions, publicView, persist, persistHooks, broadcast, broadcastLocal, createSession, killSession, spawnSession,
   renameSession, history, transcriptPath, setStatus, pauseAndSave, restartSession, liveRename, lockedResume, splitArgs, DATA, ROOT, PORT, VERSION, IS_WIN, IS_MAC, TOKEN_FILE, CLAUDE_INSTALL, TOKEN, REMOTE_KEY,
 };

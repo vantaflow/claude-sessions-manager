@@ -799,6 +799,8 @@ app.on('web-contents-created', (e, wc) => { wc.on('will-attach-webview', ev => e
 app.whenReady().then(async () => {
   // mise en veille (capot fermé) ou extinction : ce qui n'est pas encore parti est envoyé avant la coupure
   for (const ev of ['suspend', 'shutdown', 'lock-screen']) powerMonitor.on(ev, () => { serverPost('/api/sync/now').catch(() => { }); });
+  // réveil : connexion temps réel refaite tout de suite, puis synchro (lib/sync.js)
+  for (const ev of ['resume', 'unlock-screen']) powerMonitor.on(ev, () => { serverPost('/api/sync/wake').catch(() => { }); });
   await resetProfile(); // demandé pendant que l'app était fermée
   keepAwakeForRemote();
   hardenSession();

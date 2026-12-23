@@ -4,6 +4,25 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.130.2] — 2026-12-23
+### Corrigé
+- Synchro : un fichier du dossier partagé devenu trop gros (30 Mo), illisible ou renommé avec d'autres majuscules n'est plus supprimé sur les autres machines. Dossier déplacé : rempli de nouveau.
+- Synchro : liste des sessions ou des modèles abîmée (coupure de courant) : reprise d'une copie, et plus aucune suppression envoyée aux autres machines.
+- Synchro : connexion en direct refaite après une veille ou un changement de réseau.
+- Synchro : ouvrir une session n'annule plus un renommage fait ailleurs entre-temps ; fichier reçu mais ouvert dans un autre programme, réessayé ; plus de 500 éléments envoyés en une fois.
+- Compte : un ordinateur perdu se remplace sans l'aide du propriétaire du serveur. « Retirer » libère sa place dans l'offre.
+- Compte : code de synchro changé ailleurs, le champ pour saisir le nouveau s'affiche ; les explications du serveur remplacent « HTTP 403 ».
+- Abonnement : plus de rappel « ton accès se termine » quand il se renouvelle tout seul.
+
+### Ajouté
+- Dossier partagé : si plus de la moitié des fichiers disparaît d'un coup, Kalyxo demande avant de les supprimer ailleurs.
+- Réglages › Synchronisation : fichiers trop gros ou bloqués, et horloge de l'ordinateur déréglée, signalés.
+- Mon compte : nombre d'ordinateurs pris et permis par l'offre.
+
+### Auto-hébergement
+- Paiements Creem : un événement perdu est rattrapé en relisant l'abonnement (la clé doit pouvoir lire les abonnements). Garder les anciens produits dans `CREEM_PRODUCTS` : un abonné en place garde son offre même si le sien en est retiré.
+- Worker à mettre à jour. Aucune migration.
+
 ## [3.130.1] — 2026-12-23
 ### Ajouté
 - Collaboration : l'expéditeur voit ce que devient chaque message (livré, en attente, à valider, refusé). Un refus est annoncé à la session qui l'a écrit.

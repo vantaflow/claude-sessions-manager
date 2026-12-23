@@ -60,11 +60,16 @@
       const cut = blocks.find(y => y.dev === x.dev);
       const w = d.wipes.find(y => y.dev === x.dev);
       const st = w && !w.done ? `<b class="warn">${t('effacement en attente de sa connexion')}</b>` : w?.done ? done(w) : `${t('vue le')} ${when(x.seen)}`;
-      return `<li data-dev="${esc(x.dev)}"><div><b>${esc(x.label || x.name || x.dev)}</b><small>${x.known ? '' : `${t('nom donné par le serveur, non vérifié')} · `}${cut ? `<b class="warn">${t('accès coupé')}</b> · ` : ''}${st}</small></div><span class="acts">${cut && cut.origin !== 'admin' ? act('restore', 'Rétablir l’accès') : ''}${w && !w.done ? `<button data-a="cancel">${t('Annuler')}</button>` : `<button data-a="wipe" class="danger">${t('Effacer à distance')}</button>`}</span></li>`;
+      const waiting = w && !w.done, away = Date.now() - (x.seen || 0) > 5 * 60e3;
+      const marks = [x.known ? '' : t('nom donné par le serveur, non vérifié'), cut ? `<b class="warn">${t('accès coupé')}</b>` : '', st].filter(Boolean).join(' · ');
+      const wipe = waiting ? `<button data-a="cancel">${t('Annuler')}</button>` : `<button data-a="wipe" class="danger">${t('Effacer à distance')}</button>`;
+      const acts = (cut && cut.origin !== 'admin' ? act('restore', 'Rétablir l’accès') : '') + (away && !waiting ? act('forget', 'Retirer') : '') + wipe;
+      return `<li data-dev="${esc(x.dev)}"><div><b>${esc(x.label || x.name || x.dev)}</b><small>${marks}</small></div><span class="acts">${acts}</span></li>`;
     }).join('') : `<li class="empty"><small>${t('Aucune autre machine vue par le serveur de synchro.')}</small></li>`;
     ul.querySelectorAll('li[data-dev]').forEach(li => {
       const dev = li.dataset.dev;
       li.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', async () => {
+        if (b.dataset.do === 'forget' && !confirm(t('Retirer cet ordinateur de ton compte ? Sa place se libère ; rien n’y est effacé.'))) return;
         await api('POST', '/api/wipe/device', { dev, action: b.dataset.do, code: pending.find(x => x.dev === dev)?.code }).catch(e => alert(t(e.message)));
         renderMachines().catch(() => { });
       }));
@@ -122,7 +127,7 @@
     go.disabled = true;
     try { await api('POST', '/api/wipe', { confirm: 'EFFACER', online, parts, ticket: await ticket('local') }); } catch (e) { alert(t(e.message)); go.disabled = false; }
   };
-  dlg.querySelector('.setNav [data-st=security]').addEventListener('click', () => { renderMachines(); renderHere(); });
+  dlg.querySelector('.setNav [data-st=security]').addEventListener('click', () => { void renderMachines(); void renderHere(); });
 
   // nouvelle machine dans l'espace de synchro (3.95) : notification, même en « ne pas déranger » (sécurité), et liste
   // des machines rafraîchie si elle est affichée

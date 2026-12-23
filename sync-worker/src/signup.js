@@ -77,6 +77,8 @@ const slot = F => `(COALESCE((SELECT held FROM csm_accounts WHERE space = ?1), 0
   AND (SELECT COUNT(*) FROM (SELECT dev FROM csm_devices WHERE space = ?1 AND dev <> ?2 UNION SELECT dev FROM csm_device_keys WHERE space = ?1 AND dev <> ?2 AND state = 'ok' AND h <> ''))
   + (SELECT COUNT(*) FROM csm_machines_ok o WHERE o.space = ?1 AND o.src <> 'admin' AND NOT ${IN('o.fp', F)}) < COALESCE((SELECT machines FROM csm_accounts WHERE space = ?1), 0))`;
 export const SLOT = slot;
+// places prises : même calcul, sans machine mise à part
+export const SLOT_USED = `((SELECT COUNT(*) FROM (SELECT dev FROM csm_devices WHERE space = ?1 UNION SELECT dev FROM csm_device_keys WHERE space = ?1 AND state = 'ok' AND h <> '')) + (SELECT COUNT(*) FROM csm_machines_ok o WHERE o.space = ?1 AND o.src <> 'admin'))`;
 const NOT_OUT = `NOT EXISTS (SELECT 1 FROM csm_device_blocks b WHERE b.space = k.space AND b.dev = k.dev) AND NOT EXISTS (SELECT 1 FROM csm_wipes w WHERE w.space = k.space AND w.dev = k.dev)`;
 
 // règles du compte pour cette machine → null si le serveur est ouvert
@@ -99,6 +101,16 @@ export async function policy(env, space, dev, fp) {
 const ROOT = c => `(SELECT p.${c} FROM csm_accounts p WHERE p.space = csm_accounts.prev)`;
 const RIGHTS = `until = ${ROOT('until')}, machines = MAX(base, COALESCE(${ROOT('machines')}, 0)), person = COALESCE(${ROOT('person')}, person), kind = COALESCE(${ROOT('kind')}, kind)`;
 const day = t => new Date(t).toISOString().slice(0, 10).split('-').reverse().join('/');
+// abonnement du compte (et de sa suite, après un changement de code) → { status, machines }, null sinon
+export const planOf = (env, space) => env.DB.prepare(`SELECT b.status, b.machines FROM csm_billing b JOIN csm_invitations i ON i.id = b.invite WHERE i.space IS NOT NULL AND ${LINE('i.space')} = ${LINE('?1')} ORDER BY b.until DESC LIMIT 1`).bind(space).first();
+// fin d'accès annoncée à l'app. Abonnement qui se renouvelle seul : rien à annoncer (sinon un rappel chaque mois, à tort)
+export async function accessFor(env, space, P) {
+  const a = accessOf(P);
+  if (!a || P.kind !== 'payant' || (!P.readonly && P.until - Date.now() > 15 * 864e5)) return a;
+  const plan = await planOf(env, space);
+  if (!plan) return a;
+  return plan.status === 'actif' && !P.readonly ? null : { ...a, plan: plan.status };
+}
 export const accessOf = P => (P?.until ? { until: P.until, readonly: P.readonly, closes: P.until + READ_MS } : null);
 const overReply = P => json({ error: `accès à ce serveur terminé le ${day(P.until)} : demande une prolongation à son propriétaire (tes données sont gardées)`, ended: true, until: P.until }, 403);
 export const banReply = by => json({ error: by === 'compte' ? 'accès de cette machine coupé depuis la page Mon compte' : 'accès de cette machine refusé par le propriétaire du serveur', blocked: true, device: true, by }, 403);
@@ -235,7 +247,7 @@ export async function joinWithInvite(req, env, ctx, auth, code, ipHash) {
   ]);
   if (!took.meta?.changes) {
     // réponse perdue : le même code de synchro redemandé avec la même invitation
-    const again = await env.DB.prepare('SELECT 1 AS x FROM csm_invitations i JOIN csm_spaces s ON s.space = i.space WHERE i.h = ? AND i.space = ? AND i.used > ?').bind(h, auth, now - HOUR).first();
+    const again = await env.DB.prepare('SELECT 1 AS x FROM csm_invitations i JOIN csm_spaces s ON s.space = i.space WHERE i.h = ? AND i.space = ? AND i.used > ?').bind(h, auth, now - 30 * 24 * HOUR).first();
     return again ? json({ ok: true }) : json({ error: 'code d’invitation refusé : inconnu, expiré, déjà utilisé ou réservé à une autre machine', signup: modeOf(env), contact: contactOf(env) }, 403);
   }
   const who = (await env.DB.prepare('SELECT person FROM csm_accounts WHERE space = ?').bind(auth).first())?.person || '';

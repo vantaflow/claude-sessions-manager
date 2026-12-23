@@ -26,9 +26,9 @@ import { ADMIN_PAGE } from './admin-page.js';
 import { mirrorStatus } from './mirror.js';
 import { ipOf, jsonBody, count, plain } from './limits.js';
 import { WIPE_FAILS } from './wipe-labels.js';
-import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs } from './devices.js';
+import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs, full } from './devices.js';
 import { listBilling, billingCode } from './billing.js';
-import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf } from './signup.js';
+import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf, planOf, SLOT_USED, contactOf } from './signup.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 const GDRIVE_PURGE_MAX = 3; // espaces branchés à Drive nettoyés par purge (budget de sous-requêtes)
@@ -346,10 +346,22 @@ export async function wipeRoutes(req, env, url, space, ctx) {
 // POST /account/block { blocked } ; /account/device { dev, blocked } ; /account/wipe { dev, cancel } ;
 //      /account/device-name { dev, name } ; /account/forget { dev } ; /account/web { w } (révoquer un lien) ;
 //      /account/salon-close { id } ; /account/delete-space { confirm: 'SUPPRIMER' }
+// offre du compte, pour la page Mon compte : ordinateurs pris et permis, ancien code remplacé, abonnement, à qui écrire
+async function planInfo(env, space) {
+  if (modeOf(env) === 'open') return undefined;
+  const a = await env.DB.prepare(`SELECT kind, machines, owner, replaced, ${SLOT_USED} AS used FROM csm_accounts WHERE space = ?1`).bind(space).first();
+  if (!a) return { contact: contactOf(env) };
+  const p = a.kind === 'payant' ? await planOf(env, space) : null;
+  return { contact: contactOf(env), ...(a.owner ? {} : { used: a.used, max: a.machines }), ...(a.replaced ? { replaced: true } : {}), ...(p ? { paid: p.status } : {}) };
+}
 // machines qui attendent l'accord d'une machine autorisée (src/devices.js)
 // admin : hors du nombre de machines du compte, à approuver par l'administrateur (src/signup.js)
 const pendingOf = async (env, space) => Promise.all((await env.DB.prepare(`SELECT k.dev, k.name, k.at, k.h, COALESCE(m.need, '') AS need, k.state FROM csm_device_keys k LEFT JOIN csm_machines m ON m.space = k.space AND m.dev = k.dev WHERE k.space = ? AND (k.state = 'pending' OR (k.state = 'ok' AND m.need = 'neuve')) ORDER BY k.at DESC LIMIT 50`).bind(space).all()).results
-  .map(async ({ h, need, state, ...r }) => ({ ...r, code: await shortCode(h), ...(state === 'ok' ? { joined: true } : need && modeOf(env) !== 'open' ? { admin: true } : {}) })));
+  .map(async ({ h, need, state, ...r }) => {
+    const out = { ...r, code: await shortCode(h) };
+    if (state === 'ok') out.joined = true; else if (modeOf(env) !== 'open' && await full(env, space, r.dev, need)) out.admin = true;
+    return out;
+  }));
 // lignes d'un espace supprimé (en plus de clearSpace) ; les effacements en attente restent : la machine perdue doit
 // encore recevoir son ordre, avec l'ancien code (revokedRoute)
 export const forgetSpaceStmts = (env, space) => [
@@ -392,7 +404,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
         latest: vers.results.reduce((v, r) => newer(r.ver, v) ? r.ver : v, ''),
         salons: salons.results[0]?.n || 0,
         log: log.results.map(r => ({ ...r, detail: r.actor === 'admin' ? '' : r.detail })),
-        access: whoIs(req).access || undefined, wipeHere: !wipeStop(req), ...await rescueInfo(env, space), // effacer : pas au code seul si le compte a une clé
+        access: whoIs(req).access || undefined, plan: await planInfo(env, space), wipeHere: !wipeStop(req), ...await rescueInfo(env, space), // effacer : pas au code seul si le compte a une clé
         mirror, browsers, pending: await pendingOf(env, space), ...(extraBytes ? await extraBytes(env, space) : {}),
         memory: memoryAccount ? await memoryAccount(env, url, space) : undefined, // carte Mémoire IA (absente sans la fonction)
       }, 200, sec);
@@ -523,18 +535,24 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     // coupée, effacée ou en attente d'accord : seulement par qui peut rétablir (une machine effacée est réadmise). Gardée comme « gone » :
     // « effacer toutes les machines » (backoffice) la vise encore
     const held = await env.DB.prepare(`SELECT EXISTS (SELECT 1 FROM csm_wipes WHERE space = ?1 AND dev = ?2) OR EXISTS (SELECT 1 FROM csm_device_blocks WHERE space = ?1 AND dev = ?2) AS x,
-      EXISTS (SELECT 1 FROM csm_device_keys WHERE space = ?1 AND dev = ?2 AND state = 'pending') AS waiting`).bind(space, dev).first();
+      EXISTS (SELECT 1 FROM csm_device_keys WHERE space = ?1 AND dev = ?2 AND state = 'pending') AS waiting,
+      EXISTS (SELECT 1 FROM csm_device_keys WHERE space = ?1 AND dev = ?2 AND state = 'ok' AND h <> '') AS keyed`).bind(space, dev).first();
     if (await heldByRescue(env, space, dev, code)) return json({ error: BY_RESCUE, rescue: true }, 403, sec);
     if (!proof && (held.x || held.waiting)) { const no = await loosen(held.waiting ? '' : dev); if (no) return no; } // en attente : même règle que l'approbation
+    // machine en service : sa place dans l'offre se libère, donc sa clé est révoquée. Jamais au code seul (il suffirait alors, volé, pour
+    // prendre la place) : depuis une machine reconnue, ou avec le code de secours
+    if (held.keyed && !proof && !whoIs(req).trusted) return json({ error: LOOSEN, fromMachine: true, ...((await rescueInfo(env, space)).rescue || (await rescueInfo(env, space)).rescueOld ? { rescue: true } : {}) }, 403, sec);
     await env.DB.batch([
-      env.DB.prepare(`INSERT INTO csm_device_keys (space, dev, h, state, at) VALUES (?1, ?2, '', 'gone', ?3) ON CONFLICT(space, dev) DO UPDATE SET used = CASE WHEN state = 'ok' AND h <> '' THEN COALESCE(used, at) ELSE used END, h = '', state = 'gone'
-        WHERE state <> 'ok' OR EXISTS (SELECT 1 FROM csm_wipes WHERE space = ?1 AND dev = ?2 AND done IS NOT NULL)`).bind(space, dev, Date.now()),
+      env.DB.prepare(`INSERT INTO csm_device_keys (space, dev, h, state, at) VALUES (?1, ?2, '', 'gone', ?3) ON CONFLICT(space, dev) DO UPDATE SET used = CASE WHEN state = 'ok' AND h <> '' THEN COALESCE(used, at) ELSE used END, h = '', state = 'gone'`).bind(space, dev, Date.now()),
       env.DB.prepare('DELETE FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev),
+      // la place libérée ne revient pas d'office à une demande déjà en attente (quelqu'un qui aurait le code) : accord demandé
+      ...(held.keyed ? [env.DB.prepare(`UPDATE csm_machines SET need = 'accord' WHERE space = ?1 AND need = 'place' AND dev IN (SELECT dev FROM csm_device_keys WHERE space = ?1 AND state = 'pending')`).bind(space)] : []),
       env.DB.prepare('DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NOT NULL').bind(space, dev),
       env.DB.prepare('DELETE FROM csm_wipe_orders WHERE space = ?1 AND dev = ?2 AND NOT EXISTS (SELECT 1 FROM csm_wipes w WHERE w.space = ?1 AND w.dev = ?2)').bind(space, dev), // effacement en attente : son ordre reste entier
       env.DB.prepare('DELETE FROM csm_device_labels WHERE space = ? AND dev = ?').bind(space, dev),
       env.DB.prepare(`DELETE FROM csm_machines WHERE space = ?1 AND dev = ?2 AND NOT EXISTS (SELECT 1 FROM csm_device_keys WHERE space = ?1 AND dev = ?2 AND state = 'ok')`).bind(space, dev),
     ]);
+    if (held.keyed) await cutSockets(env, space, dev);
     void audit(env, ctx, req, 'compte', 'machine retirée de la liste', { space, dev, detail: name });
     return json({ ok: true }, 200, sec);
   }

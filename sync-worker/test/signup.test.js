@@ -134,6 +134,35 @@ test('nombre de machines : réglable ; les demandes en attente entrent quand il 
   const st = []; for (const m of wait) st.push((await m.on()).status); assert.deepEqual(st.sort(), [200, 403, 403, 403]);
 });
 
+// contrôle du 23/12 : remplacer un ordinateur perdu sans dépendre du propriétaire du serveur
+test('ordinateur perdu : coupé, le nouveau s’approuve depuis une machine du compte ; retiré, sa place se libère ; jamais au code seul', async () => {
+  const x = server(PRIV), acc = await x.join((await x.invite({ machines: 3 })).code), a = x.machine(acc, { fp: acc.fp }), v = x.machine(acc); await a.start(); await v.start();
+  await a.on('POST', '/account/device', { dev: v.dev, blocked: true });
+  const n = x.machine(acc); await n.ask(); assert.equal(n.state, 'pending');
+  const p = (await a.on('GET', '/wipe')).body.pending[0]; assert.equal(p.admin, undefined, 'il reste une place : pas d’accord du propriétaire');
+  assert.equal((await a.on('POST', '/account/device-approve', { dev: n.dev, code: p.code })).status, 200); assert.equal((await n.on()).status, 200);
+  // trois places prises : la suivante attend le propriétaire, jusqu'à ce que l'ancienne soit retirée
+  const m = x.machine(acc); await m.ask(); assert.equal((await a.on('GET', '/wipe')).body.pending[0].admin, true);
+  const page = b => x.send('POST', '/account/forget', { authorization: 'Bearer ' + acc.key }, b); assert.equal((await page({ dev: v.dev })).status, 403, 'code seul'); assert.equal((await page({ dev: n.dev })).status, 403);
+  assert.equal((await a.on('POST', '/account/forget', { dev: v.dev })).status, 200); const w = (await a.on('GET', '/wipe')).body.pending[0]; assert.equal(w.admin, undefined, 'place libérée');
+  assert.equal((await m.on()).status, 403, 'jamais d’office'); assert.equal((await a.on('POST', '/account/device-approve', { dev: m.dev, code: w.code })).status, 200); assert.equal((await m.on()).status, 200);
+  assert.deepEqual([(await a.on('GET', '/account')).body.plan.used, (await a.on('GET', '/account')).body.plan.max], [3, 3]);
+  assert.equal((await v.on()).status, 403, 'toujours coupée');
+});
+test('retrait d’un ordinateur, plusieurs demandes en attente : une seule place, une seule approuvée', async () => {
+  const x = server(PRIV), acc = await x.join((await x.invite({ machines: 2 })).code), a = x.machine(acc, { fp: acc.fp }), v = x.machine(acc); await a.start(); await v.start();
+  const ms = [x.machine(acc), x.machine(acc), x.machine(acc)]; for (const m of ms) await m.ask();
+  assert.equal((await a.on('POST', '/account/forget', { dev: v.dev })).status, 200);
+  const st = []; for (const m of ms) { const w = (await a.on('GET', '/wipe')).body.pending.find(p => p.dev === m.dev); st.push((await a.on('POST', '/account/device-approve', { dev: m.dev, code: w.code })).status === 200); }
+  assert.deepEqual(st, [true, false, false]); assert.ok((await a.on('GET', '/wipe')).body.pending.every(p => p.admin), 'les autres attendent une place');
+  assert.deepEqual([(await a.on('GET', '/account')).body.plan.used, (await a.on('GET', '/account')).body.plan.max], [2, 2]);
+});
+test('deux installations sur le même ordinateur : la première apprend que sa clé ne sert plus, et en redemande une', async () => {
+  const x = server(PRIV), acc = await x.join((await x.invite({ machines: 2 })).code), a = x.machine(acc, { fp: acc.fp }); await a.start();
+  const b = x.machine(acc, { fp: acc.fp }); assert.equal((await b.start()).status, 200);
+  const r = await a.on(); assert.equal(r.status, 403); assert.equal(r.body.deviceKey, 'refused'); assert.equal((await a.start()).status, 200);
+});
+
 test('clé copiée sur une autre machine : refusée ; l’originale continue ; la copie peut seulement demander', async () => {
   const x = server(PRIV), acc = await x.join((await x.invite()).code), a = x.machine(acc, { fp: acc.fp }); await a.start();
   const c = x.machine(acc, { dev: a.dev }); c.key = a.key;

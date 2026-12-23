@@ -857,7 +857,8 @@
           <p><b>Première machine</b> : crée un code, puis saisis-le sur tes autres machines.</p>
           <p id="syncPrivate" class="hint" hidden></p>
           <div class="row"><label class="srOnly" for="syncInvite" hidden>Code d'invitation</label><input id="syncInvite" class="mono" placeholder="Code d'invitation : XXXX-XXXX-XXXX-XXXX" spellcheck="false" autocomplete="off" maxlength="40" hidden><button type="button" id="syncNew" class="primary">Créer un code</button></div>
-          <p><b>J'ai déjà un code</b> (créé sur une autre machine) :</p>
+          <p id="syncRefused" class="hint warn" hidden>Le code enregistré ici n’est plus accepté. S’il a été changé sur une autre de tes machines, saisis le nouveau ci-dessous : il est affiché là-bas, dans Réglages › Synchronisation.</p>
+          <p><b>J'ai déjà un code</b> (créé sur une autre machine). C’est le cas dès ta 2ᵉ machine : l’invitation, elle, n’a servi qu’à créer le compte :</p>
           <div class="row"><input id="syncJoinCode" class="mono" placeholder="Colle ou tape le code ici : XXXX-XXXX-XXXX-XXXX-XXXX" aria-label="Code de synchro créé sur une autre machine" spellcheck="false" autocomplete="off"><button type="button" id="syncJoin" class="primary">Activer</button></div>
         </div>
         <div id="syncOn" class="syncCard syncHead" hidden>
@@ -899,6 +900,8 @@
           <label class="sw"><input type="checkbox" role="switch" data-set="syncTemplates"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Modèles de session</b><small>Chiffrés</small></span></label>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncPlugins"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Plugins Claude Code</b><small>Les mêmes sur toutes les machines ; validation demandée si « Me demander… » est coché</small></span></label>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncUsage"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Usage de Claude</b><small>Temps, coût et tokens par jour et par session, chiffrés ; jamais de conversation</small></span></label>
+          <div id="shareGone" class="hint warn" hidden><p></p><span class="acts"><button type="button" data-ok="0" class="primary">Les faire revenir</button> <button type="button" data-ok="1" class="danger">Les supprimer partout</button></span></div>
+          <p id="syncNotes" class="hint warn" hidden></p>
           <p id="plugWarning" class="hint bad" hidden></p>
           <div id="plugPending" hidden><p class="hint"><b>Plugins à valider</b></p><ul id="plugList" class="results"></ul></div>
           <label class="sw"><input type="checkbox" role="switch" data-set="syncExtensions"><span class="swTrack" aria-hidden="true"></span><span class="swText"><b>Extensions importées</b><small>Installées sur les autres machines, chiffrées</small></span></label>
