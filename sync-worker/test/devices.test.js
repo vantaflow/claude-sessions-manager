@@ -114,12 +114,14 @@ test('demande en attente : retirée de la liste seulement par une machine reconn
   const m = await x.ask(undefined, 'Erreur'); assert.equal((await x.on(a.h, 'POST', '/account/forget', { dev: m.id })).status, 200, 'refus par une machine reconnue');
 });
 
-test('couper et effacer restent possibles au code seul quand les autres gestes sont épuisés, avec leur propre limite', async () => {
+test('couper (et effacer, sans clé dans le compte) reste possible au code seul quand les autres gestes sont épuisés, avec leur propre limite', async () => {
   const x = account(), v = await x.machine(); await x.machine();
   for (let i = 0; i < 61; i++) await x.page('/device-name', { dev: v.id, name: 'n' + i });
   assert.equal((await x.page('/device-name', { dev: v.id, name: 'encore' })).status, 429);
   assert.equal((await x.page('/device', { dev: v.id, blocked: true })).status, 200);
-  assert.equal((await x.page('/wipe', { dev: v.id })).status, 200);
-  let last; for (let i = 0; i < 61; i++) last = await x.page('/wipe', { dev: v.id });
+  assert.equal((await x.page('/wipe', { dev: v.id })).status, 403, 'effacer : depuis une machine reconnue');
+  let last; for (let i = 0; i < 61; i++) last = await x.page('/device', { dev: v.id, blocked: true });
   assert.equal(last.status, 429, 'borné aussi');
+  const y = account(), o = await y.old(); for (let i = 0; i < 61; i++) await y.page('/device-name', { dev: o.id, name: 'n' + i });
+  assert.equal((await y.page('/wipe', { dev: o.id })).status, 200, 'compte sans clé');
 });

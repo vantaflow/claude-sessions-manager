@@ -142,7 +142,7 @@ test('clé de machine : délivrée une fois, empreinte seule en base, redonnée 
 for (const how of ['coupure', 'effacement']) test(`${how} : en-tête retiré, changé ou emprunté, rien ne contourne plus`, async () => {
   const s = await space(), a = await s.machine(), b = await s.machine(), legacy = s.old();
   assert.equal((await legacy.j('GET', '/sessions')).status, 200); await wait(200);
-  assert.equal((await s.acc(how === 'coupure' ? '/device' : '/wipe', { dev: b.id, blocked: true })).status, 200);
+  assert.equal((await (how === 'coupure' ? s.acc('/device', { dev: b.id, blocked: true }) : a.j('POST', '/wipe', { dev: b.id }))).status, 200);
   assert.equal((await b.j('GET', '/sessions')).status, how === 'coupure' ? 403 : 410);
   for (const [what, h] of [['sans en-tête', {}], ['identifiant neuf', { 'x-csm-dev': hex(6) }], ['identifiant d’une autre, sans clé', { 'x-csm-dev': a.id }], ['ancienne version', legacy.h]]) {
     for (const [m, p] of [['GET', '/sessions'], ['GET', '/transcripts'], ['GET', '/wipe'], ['GET', '/web-request']]) assert.equal((await s.j(m, p, undefined, h)).status, 426, `${what} : ${m} ${p}`);
@@ -186,10 +186,10 @@ test('compte sans machine à clé : la page Mon compte garde ses actions, la pre
 
 for (const how of ['coupée', 'à effacer']) test(`machine perdue ${how} : couper d’abord les autres depuis la page, avec le code seul, ne la rétablit pas`, async () => {
   const s = await space(), mine = await s.machine(), lost = await s.machine();
-  assert.equal((await s.acc(how === 'coupée' ? '/device' : '/wipe', { dev: lost.id, blocked: true })).status, 200);
+  assert.equal((await (how === 'coupée' ? s.acc('/device', { dev: lost.id, blocked: true }) : mine.j('POST', '/wipe', { dev: lost.id }))).status, 200);
   // le voleur connaît le code : il coupe l'autre machine, recoupe la sienne, puis tente de la rétablir ou d'en faire entrer une neuve
   assert.equal((await s.acc('/device', { dev: mine.id, blocked: true })).status, 200);
-  assert.equal((await s.acc(how === 'coupée' ? '/device' : '/wipe', { dev: lost.id, blocked: true })).status, 200);
+  assert.equal((await s.acc(how === 'coupée' ? '/device' : '/wipe', { dev: lost.id, blocked: true })).status, how === 'coupée' ? 200 : 403);
   assert.equal((await s.acc('/device', { dev: lost.id, blocked: false })).status, 403);
   assert.equal((await s.acc('/wipe', { dev: lost.id, cancel: true })).status, 403);
   assert.equal((await s.acc('/forget', { dev: lost.id })).status, 403);
@@ -198,7 +198,9 @@ for (const how of ['coupée', 'à effacer']) test(`machine perdue ${how} : coupe
   assert.ok([403, 410].includes((await lost.j('GET', '/sessions')).status)); assert.equal((await fresh.j('GET', '/sessions')).status, 403);
   // la machine du titulaire, coupée quand elle était seule, se rétablit depuis la page ; l'administrateur peut approuver
   assert.equal((await s.acc('/device', { dev: mine.id, blocked: false })).status, 200); assert.equal((await mine.j('GET', '/sessions')).status, 200);
-  assert.equal((await adm('device', { space: s.auth, dev: fresh.id, approve: true })).status, 200); assert.equal((await fresh.j('GET', '/sessions')).status, 200);
+  const code = (await adm('spaces')).body.spaces.find(x => x.space === s.auth).waiting.find(x => x.dev === fresh.id).code; assert.equal(code, (await fresh.j('GET', '/sessions')).body.code);
+  assert.equal((await adm('device', { space: s.auth, dev: fresh.id, approve: true })).status, 409, 'code court exigé');
+  assert.equal((await adm('device', { space: s.auth, dev: fresh.id, approve: true, code })).status, 200); assert.equal((await fresh.j('GET', '/sessions')).status, 200);
 });
 
 test('effacement confirmé : seulement un ordre en cours, machine toujours refusée ensuite, anciennes machines connues servies', async () => {

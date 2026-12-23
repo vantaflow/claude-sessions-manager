@@ -71,6 +71,7 @@ export async function gdriveConnect(req, env, url, space, ctx) {
     access_type: 'offline', prompt: 'consent', state, code_challenge: await challengeOf(await pkceVerifier(env, state)), code_challenge_method: 'S256',
   });
   void audit(env, ctx, req, 'compte', 'copie Google Drive demandée', { space });
+  void alert(env, ctx, `copie Google Drive demandée pour l'espace ${space.slice(0, 12)}…`, space);
   return json({ url: `${googleUrls(env).auth}?${q}` }, 200, { 'set-cookie': `${COOKIE}=${cookie}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600` });
 }
 

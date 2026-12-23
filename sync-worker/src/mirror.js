@@ -4,6 +4,7 @@
 //   Erreur « broken » → markBroken ; toute autre erreur → rien (le rattrapage nocturne reprendra). Jamais d'exception.
 // mirrorDrop : morceaux effacés du serveur → del = 1 (effacement réel sur Drive par le rattrapage) ; aucun appel Google.
 // Budget d'un mirrorPut : 1 lecture + jeton (1, +1 sur 401) + envoi (1, +1 sur 401) + écriture (1) + effacement (1) ≤ 7.
+import { closedSql } from './signup.js';
 import { gdriveEnabled } from './gdrive-config.js';
 import { gdrive } from './gdrive.js';
 import { store } from './store.js';
@@ -103,7 +104,7 @@ export async function mirrorCatchUp(env, { spaces = 3, calls = 15, subs = 40 } =
     const now = Date.now();
     const list = (await q(
       `SELECT g.space, g.tok, g.folder FROM csm_gdrive g WHERE g.tok IS NOT NULL AND g.folder IS NOT NULL AND g.state <> 'broken'
-         AND NOT EXISTS (SELECT 1 FROM csm_blocked b WHERE b.space = g.space)
+         AND NOT EXISTS (SELECT 1 FROM csm_blocked b WHERE b.space = g.space) AND NOT ${closedSql(env, 'g.space')}
          AND (EXISTS (SELECT 1 FROM csm_gdrive_files f WHERE f.space = g.space AND f.del = 1)
            OR EXISTS (SELECT 1 FROM csm_parts p JOIN csm_transcripts t ON t.space = p.space AND t.uid = p.uid AND t.ver = p.ver
              WHERE p.space = g.space AND p.ok = 1 AND NOT EXISTS (SELECT 1 FROM csm_gdrive_files f WHERE f.space = p.space AND f.k = ${PKEY})))
@@ -135,7 +136,7 @@ export async function mirrorCatchUp(env, { spaces = 3, calls = 15, subs = 40 } =
           if (left <= 0 || room() < PART) { ok = false; break; }
           used++;
           const body = await st.get(k);
-          if (await q('SELECT 1 AS x FROM csm_blocked WHERE space = ?', space).first()) { ok = false; break; } // bloqué pendant le passage : plus rien ne part
+          if (await q(`SELECT 1 AS x FROM csm_blocked WHERE space = ?1 UNION SELECT 1 WHERE ${closedSql(env, '?1')}`, space).first()) { ok = false; break; } // bloqué pendant le passage : plus rien ne part
           if (!body) continue; // effacé entre-temps : le ménage du serveur le retirera
           const fid = await d.put(k, body);
           // gardée sur le branchement, l'absence de ligne (une copie concurrente de mirrorPut l'emporte) et le morceau

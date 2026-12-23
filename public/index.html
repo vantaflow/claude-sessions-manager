@@ -305,6 +305,20 @@
   <div id="secretList"></div>
   <div class="row end"><button type="button" id="secretsLater">Plus tard</button></div>
 </dialog>
+<dialog id="dlgExtUp" class="wide extDlg" aria-labelledby="extUpTitle">
+  <h3 id="extUpTitle"></h3>
+  <div id="extUpBody"></div>
+  <div class="row end"><button type="button" id="extUpSkip">Ignorer cette version</button><button type="button" id="extUpClose">Fermer</button><button type="button" id="extUpGo" class="primary">Appliquer</button></div>
+</dialog>
+<dialog id="dlgExtPub" class="wide extDlg" aria-labelledby="extPubTitle">
+  <h3 id="extPubTitle"></h3>
+  <p class="hint">CSM prépare un fichier signé, que tu déposes toi-même sur ton serveur. Tes collègues reçoivent ensuite les nouvelles versions tout seuls. La clé de signature reste dans ton coffre.</p>
+  <label id="extPubUrlRow">Adresse du dossier où tu le déposeras<input type="url" id="extPubUrl" placeholder="https://exemple.org/dossier/" spellcheck="false" autocomplete="off"></label>
+  <label class="check"><input type="checkbox" id="extPubEnc"> Chiffrer : illisible sans la clé donnée à tes collègues</label>
+  <label class="check" id="extPubNewRow"><input type="checkbox" id="extPubNew"> Nouvelle clé (départ d’un collègue) : à redonner aux autres ; ce qu’il a déjà reçu lui reste lisible</label>
+  <div id="extPubOut"></div>
+  <div class="row end"><button type="button" id="extPubClose">Fermer</button><button type="button" id="extPubGo" class="primary">Préparer les fichiers</button></div>
+</dialog>
 <dialog id="dlgImage" class="imageView">
   <form method="dialog"><button class="icon" aria-label="Fermer">✕</button></form>
   <figure><img alt=""><figcaption></figcaption></figure>
@@ -651,7 +665,7 @@
           <h3>Ordinateur perdu ou volé</h3>
           <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de CSM et conversations de ses sessions), les autres ne sont pas touchées. Nécessite la synchronisation.</p>
           <ul id="wipeMachines" class="results"></ul>
-          <p class="hint" id="accountHint" hidden><span>Plus aucune machine sous la main ? Depuis n'importe quel navigateur, avec ton code de synchro : coupe l'accès d'une machine, efface-la, bloque tout ton espace.</span> <a id="accountLink" target="_blank" rel="noopener">Ouvrir la page Mon compte</a></p>
+          <p class="hint" id="accountHint" hidden><span>Plus aucune machine sous la main ? Depuis n'importe quel navigateur, avec ton code de synchro : coupe l'accès d'une machine ou bloque tout ton espace.</span> <a id="accountLink" target="_blank" rel="noopener">Ouvrir la page Mon compte</a></p>
         </div>
         <details class="setAdv danger">
           <summary>Tout effacer sur cette machine</summary>
@@ -773,6 +787,7 @@
         <div class="row"><button type="button" id="extImport" class="primary">Importer un fichier…</button><input type="file" id="extFile" aria-label="Fichier d’extension à importer" accept=".json,application/json" multiple hidden></div>
         <div class="row extUrlRow"><input type="url" id="extUrl" placeholder="ou un lien : https://github.com/compte/depot (fichier, dossier, dépôt ou gist)" spellcheck="false" autocomplete="off" aria-label="Lien de l'extension"><button type="button" id="extUrlGo">Importer le lien</button></div>
         <p class="hint">Dépôt GitHub : les fichiers <code>.csm.json</code> à la racine ou dans <code>csm/</code> ou <code>extensions/</code>. Dépôt privé : connecte la CLI GitHub (<code>gh auth login</code>).</p>
+        <p class="hint">Une extension qui a un lien se met à jour seule : contrôle à l’ouverture, puis chaque heure. Un nouveau jeton, une nouvelle adresse ou de nouveaux experts attendent ton accord.</p>
         <ul id="extsList" class="results extList"></ul>
         <p class="hint"><a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/docs/extensions.md" target="_blank" rel="noopener">Créer une extension : le format</a></p>
       </section>
@@ -810,7 +825,8 @@
             <p class="hint">Avant d'ouvrir une session sur l'autre machine, laisse la synchro se faire (quelques secondes, ou « Synchroniser maintenant »). En quittant l'app, la dernière synchro part d'elle-même.</p>
           </details>
           <p><b>Première machine</b> : crée un code, puis saisis-le sur tes autres machines.</p>
-          <button type="button" id="syncNew" class="primary">Créer un code</button>
+          <p id="syncPrivate" class="hint" hidden></p>
+          <div class="row"><input id="syncInvite" class="mono" placeholder="Code d'invitation : XXXX-XXXX-XXXX-XXXX" aria-label="Code d'invitation" spellcheck="false" autocomplete="off" maxlength="40" hidden><button type="button" id="syncNew" class="primary">Créer un code</button></div>
           <p><b>J'ai déjà un code</b> (créé sur une autre machine) :</p>
           <div class="row"><input id="syncJoinCode" class="mono" placeholder="Colle ou tape le code ici : XXXX-XXXX-XXXX-XXXX-XXXX" aria-label="Code de synchro créé sur une autre machine" spellcheck="false" autocomplete="off"><button type="button" id="syncJoin" class="primary">Activer</button></div>
         </div>
@@ -822,6 +838,8 @@
           <p class="syncMeta"><span id="syncMachCount"></span><span id="syncRecv"></span></p>
         </div>
         <p id="syncStatus" class="hint"></p>
+        <p id="syncAccess" class="hint" role="status" hidden></p>
+        <p id="syncHardware" class="hint" hidden>Identifiant de cette machine : <code id="syncMachineId" class="mono"></code> <button type="button" id="syncMachineCopy">Copier</button> <span>À donner au propriétaire du serveur s'il te le demande.</span></p>
         <fieldset class="syncWhat" id="machinesBox">
           <legend>Machines</legend>
           <div id="usageBar" class="usageBar" hidden><div><span></span></div><small></small></div>

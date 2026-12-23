@@ -332,6 +332,8 @@
   function renderSync(st) {
     if (!st) return;
     renderEngine(st);
+    renderAccess(st);
+    if (dlg.open) loadSignup(st.server);
     $('#machinesBox').hidden = !st.enabled;
     if (st.enabled && !dlg.querySelector('section[data-st=sync]').hidden) { renderMachines().catch(() => { }); renderDrive().catch(() => { }); }
     if (!st.enabled) { $('#driveBox').hidden = true; driveAt = 0; }
@@ -360,6 +362,33 @@
       : t('Synchronisation…');
     $('#syncStatus').classList.toggle('bad', !!(st.invalid || st.lastError));
   }
+  // serveur privé (3.129) : code d'invitation à saisir avant « Créer un code », identifiant de cette machine
+  let signupFor = null;
+  async function loadSignup(srv) {
+    if (signupFor === srv) return;
+    signupFor = srv;
+    let s; try { s = await api('GET', '/api/sync/signup'); } catch { signupFor = null; return; }
+    const priv = s.mode !== 'open';
+    $('#syncInvite').hidden = s.mode !== 'invite';
+    $('#syncNew').disabled = s.mode === 'closed';
+    $('#syncPrivate').hidden = !priv;
+    $('#syncPrivate').textContent = priv ? t(s.mode === 'invite' ? 'Ce serveur est privé : demande un code à son propriétaire' : 'Ce serveur n’accepte pas de nouveau compte') + (s.contact ? ` : ${s.contact}` : '') + '.' : '';
+    $('#syncHardware').hidden = !s.machineId;
+    $('#syncMachineId').textContent = s.machineId;
+  }
+  $('#syncMachineCopy').onclick = () => clip.copy($('#syncMachineId').textContent).then(() => toast(t('Identifiant copié')));
+  // compte à durée : rappel 14 jours avant la fin, 3 jours avant, le jour même, puis en lecture seule ; une fois chacun
+  function renderAccess(st) {
+    const a = st.access, left = a ? Math.ceil((a.until - Date.now()) / 864e5) : Infinity, date = x => new Date(x).toLocaleDateString();
+    const text = !a || left > 14 ? '' : a.readonly || left <= 0 ? `${t('Accès au serveur terminé : lecture seule jusqu’au')} ${date(a.closes)}. ${t('Tes données restent sur tes machines. Pour continuer, demande une prolongation au propriétaire du serveur.')}`
+      : `${t('Ton accès au serveur se termine le')} ${date(a.until)}. ${t('Pour continuer, demande une prolongation au propriétaire du serveur.')}`;
+    $('#syncAccess').hidden = !text; $('#syncAccess').textContent = text;
+    if (!text) return;
+    const step = `${a.until}:${left <= 0 ? 'fin' : left <= 1 ? 'jour' : left <= 3 ? '3' : '14'}`;
+    try { if (localStorage.getItem('csm-acces') === step) return; localStorage.setItem('csm-acces', step); } catch { return; }
+    toast(text, true);
+    window.csmNative?.notify?.(t('Accès au serveur de synchro'), text, '');
+  }
   async function loadSync() { try { renderSync(await api('GET', '/api/sync')); } catch (e) { $('#syncStatus').textContent = e.message; } }
   async function syncNow() {
     $('#syncStatus').textContent = t('Synchronisation…');
@@ -380,9 +409,11 @@
     await useCode('');
   };
   $('#syncNew').onclick = async () => {
-    const b = $('#syncNew'); b.disabled = true;
+    const b = $('#syncNew'), inv = $('#syncInvite');
+    if (!inv.hidden && !inv.value.trim()) return inv.focus();
+    b.disabled = true;
     $('#syncStatus').textContent = t('Création du code…');
-    try { const r = await api('POST', '/api/sync/code'); await useCode(r.code); }
+    try { const r = await api('POST', '/api/sync/code', { invite: inv.hidden ? '' : inv.value.trim() }); inv.value = ''; await useCode(r.code); }
     catch (e) { $('#syncStatus').textContent = `✗ ${e.message}`; $('#syncStatus').classList.add('bad'); }
     finally { b.disabled = false; }
   };
@@ -392,8 +423,9 @@
     await useCode(code);
     if (!$('#syncOn').hidden) $('#syncJoinCode').value = '';
   };
+  $('#syncInvite').addEventListener('keydown', e => { if (e.key === 'Enter') $('#syncNew').click(); });
   $('#syncJoinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#syncJoin').click(); });
-  window.addEventListener('csm:sync', e => { if (dlg.open) renderSync(e.detail); });
+  window.addEventListener('csm:sync', e => { if (dlg.open) renderSync(e.detail); else renderAccess(e.detail); });
   window.addEventListener('csm:ready', () => api('GET', '/api/sync').then(st => { F.syncMachine = st.machine; render(); }).catch(() => { }));
 
   // ---------------------------------------------------------------- diagnostic et journaux
@@ -574,7 +606,7 @@
       const r = await api('POST', '/api/sync/rotate', {});
       SETTINGS.syncCode = r.code;
       alert(t('Nouveau code (à saisir sur tes autres machines, Réglages › Synchronisation › J’ai déjà un code) :') + '\n\n' + r.code
-        + (r.kept ? '\n\n' + t('L’ancien espace n’a pas pu être effacé, car il ne reconnaît pas cette machine : ses données y restent, et une machine volée peut encore les lire. Supprime-le dans la page Mon compte (Supprimer mon espace), avec l’ancien code :') + '\n\n' + r.old + '\n' + r.account : ''));
+        + (r.kept ? '\n\n' + t(r.partial ? 'Tout n’a pas pu être synchronisé avant le changement : l’ancien espace est gardé, rien n’est perdu. Quand tout est bien arrivé, supprime-le dans la page Mon compte (Supprimer mon espace), avec l’ancien code :' : 'L’ancien espace n’a pas pu être effacé, car il ne reconnaît pas cette machine : ses données y restent, et une machine volée peut encore les lire. Supprime-le dans la page Mon compte (Supprimer mon espace), avec l’ancien code :') + '\n\n' + r.old + '\n' + r.account : ''));
       loadSync().catch(() => { });
     } catch (e) { (/annulé/.test(e.message) ? toast : alert)(e.message); }
     finally { b.disabled = false; b.textContent = t('Changer de code…'); c.hidden = true; renderMachines(true).catch(() => { }); }

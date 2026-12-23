@@ -363,8 +363,8 @@ test('sécurité : effacement à distance d’une seule machine, espace bloqué,
   assert.equal((await as(A, 'GET', '/sessions')).status, 403, 'effacée : à réadmettre');
   assert.equal((await s.j('POST', '/account/forget', { dev: A })).status, 403, 'le code seul ne réadmet pas');
   const C = 'cccccccccccc', ask = await fetch(U + '/device', { method: 'POST', headers: { ...s.H, 'x-csm-dev': C } }), asked = await ask.json(), hC = { ...s.H, 'x-csm-dev': C, 'x-csm-dev-key': asked.token };
-  assert.equal(asked.state, 'pending'); assert.equal((await fetch(U + '/sessions', { headers: hC })).status, 403);
-  assert.equal((await adm('device', { space: sp.space, dev: C, approve: true })).status, 200, 'machine neuve approuvée par l’administrateur');
+  assert.equal(asked.state, 'pending'); const wait = await fetch(U + '/sessions', { headers: hC }), { code } = await wait.json(); assert.equal(wait.status, 403);
+  assert.equal((await adm('device', { space: sp.space, dev: C, approve: true, code })).status, 200, 'machine neuve approuvée par l’administrateur');
   assert.equal((await fetch(U + '/sessions', { headers: hC })).status, 200, 'débloqué');
   // trop d'essais : bloqué même avec le bon mot de passe
   for (let i = 0; i < 5; i++) await login('faux', '000000', '10.9.9.9');
@@ -564,7 +564,8 @@ test('Mon compte et backoffice étendu : machine coupée, blocage par l’utilis
   assert.equal((await acc('/device', { dev: B, blocked: false })).status, 200);
   assert.equal((await as(B, 'GET', '/sessions')).status, 200, 'accès rétabli');
   // effacement demandé puis annulé depuis la page
-  assert.equal((await acc('/wipe', { dev: B })).status, 200);
+  assert.equal((await acc('/wipe', { dev: B })).status, 403, 'effacer : pas au code seul dans un compte à clés');
+  assert.equal((await as(A, 'POST', '/account/wipe', { dev: B })).status, 200, 'depuis une machine reconnue');
   assert.equal((await as(B, 'GET', '/sessions')).status, 410);
   assert.equal((await acc('/wipe', { dev: B, cancel: true })).status, 200);
   assert.equal((await as(B, 'GET', '/sessions')).status, 200);
@@ -1740,7 +1741,8 @@ test('mémoire IA : suppression d’un espace (Mon compte, changement de code, a
       await fetch(U + '/wipe/done', { method: 'POST', headers: { ...x.s.H, 'x-csm-dev': 'abcabcabcabc' } });
       assert.equal((await x.s.j('POST', '/account/forget', { dev: 'abcabcabcabc' })).status, 403);
       const neuf = { 'x-csm-dev': 'dedededede01' }, k = await (await fetch(U + '/device', { method: 'POST', headers: { ...x.s.H, ...neuf } })).json();
-      assert.equal((await adm('device', { space: x.sp, dev: neuf['x-csm-dev'], approve: true })).ok, true);
+      const { code } = await (await fetch(U + '/sessions', { headers: { ...x.s.H, ...neuf, 'x-csm-dev-key': k.token } })).json();
+      assert.equal((await adm('device', { space: x.sp, dev: neuf['x-csm-dev'], approve: true, code })).ok, true);
       Object.assign(x.s.H, neuf, { 'x-csm-dev-key': k.token });
     }
     assert.deepEqual((await x.s.j('GET', '/account/memory')).body, { on: false, since: null }, name);

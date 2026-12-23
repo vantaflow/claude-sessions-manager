@@ -604,7 +604,7 @@ function connect() {
     } else if (m.t === 'view') {
       window.dispatchEvent(new CustomEvent('csm:view', { detail: m.id }));
     } else if (m.t === 'extensions') {
-      window.dispatchEvent(new CustomEvent('csm:extensions'));
+      window.dispatchEvent(new CustomEvent('csm:extensions', { detail: { quiet: m.quiet === true } }));
     } else if (m.t === 'auth') {
       window.dispatchEvent(new CustomEvent('csm:auth', { detail: m }));
     } else if (m.t === 'sync') {

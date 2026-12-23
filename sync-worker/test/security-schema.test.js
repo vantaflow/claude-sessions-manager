@@ -1,4 +1,4 @@
-// Migration 2026-12-22-securite-comptes.sql : tables nouvelles seulement, rejouable, mêmes tables que schema.sql.
+// Migrations 3.128 (securite-comptes) et 3.129 (invitations) : tables nouvelles seulement, rejouable, mêmes tables que schema.sql.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,10 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const DIR = path.dirname(fileURLToPath(new URL('.', import.meta.url)));
-const read = f => fs.readFileSync(path.join(DIR, f), 'utf8'), MIG = 'migrations/2026-12-22-securite-comptes.sql';
-const TABLES = ['csm_admin_sessions', 'csm_browser_sessions', 'csm_device_keys', 'csm_rate', 'csm_revoked', 'csm_usage_rows'];
+const read = f => fs.readFileSync(path.join(DIR, f), 'utf8');
+const MIGS = {
+  'migrations/2026-12-22-securite-comptes.sql': ['csm_admin_sessions', 'csm_browser_sessions', 'csm_device_keys', 'csm_rate', 'csm_revoked', 'csm_usage_rows'],
+  'migrations/2026-12-23-invitations.sql': ['csm_accounts', 'csm_invitations', 'csm_machines', 'csm_machines_ok', 'csm_server'],
+};
 
-test('migration sécurité : CREATE … IF NOT EXISTS seulement, rejouable, aucune table existante touchée', () => {
+for (const [MIG, TABLES] of Object.entries(MIGS)) test(MIG + ' : CREATE … IF NOT EXISTS seulement, rejouable, aucune table existante touchée', () => {
   const stmts = read(MIG).replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean);
   for (const s of stmts) assert.match(s, /^CREATE (TABLE|INDEX) IF NOT EXISTS /i);
   const all = db => db.prepare('SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name').all().map(r => ({ ...r }));

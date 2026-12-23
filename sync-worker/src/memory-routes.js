@@ -5,7 +5,7 @@
 //
 // Appels au service : src/memory-service.js (signature, espace imposé). Effacement : src/memory-purge.js.
 
-import { audit, devOf, blockedStop } from './security.js';
+import { audit, alert, devOf, blockedStop } from './security.js';
 import { readBody } from './read-body.js';
 import { memoryMcp } from './memory-mcp.js';
 import { LOCAL, canonical, memoryEnabled, serviceCall, signMemory } from './memory-service.js';
@@ -270,6 +270,7 @@ async function createToken(req, env, space, ctx, b) {
       AND EXISTS (SELECT 1 FROM csm_memory_opt WHERE space = ?2 AND enabled = 1)`).bind(h, space, label, created, TOKENS_MAX).run();
   if (!out.meta?.changes) return json({ error: await noToken(env, space) || 'création refusée' }, 409);
   void audit(env, ctx, req, 'compte', 'jeton mémoire créé', { space, detail: id });
+  void alert(env, ctx, `jeton de lecture de la mémoire IA créé dans l'espace ${space.slice(0, 12)}…`, space);
   return json({ id, token, label, created });
 }
 async function revokeToken(req, env, space, ctx, b) {

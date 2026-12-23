@@ -17,7 +17,7 @@
     // machines hors de la liste : à approuver, ou effacées et gardées à l'écart
     const row = (dev, name, st, acts) => `<li data-dev="${esc(dev)}"><div><b>${esc(name)}</b><small>${st}</small></div><span class="acts">${acts}</span></li>`;
     const act = (a, label, cls = '') => `<button data-do="${a}"${cls ? ` class="${cls}"` : ''}>${t(label)}</button>`;
-    const extra = pending.map(x => row(x.dev, x.name || x.dev, `<b class="warn">${t('nouvelle machine à approuver : seulement si elle affiche ce code')} <span class="code">${esc(x.code || '?')}</span></b>`, act('approve', 'Approuver') + act('refuse', 'Refuser', 'danger'))).join('')
+    const extra = pending.map(x => row(x.dev, x.name || x.dev, x.admin ? `<b class="warn">${t('nombre de machines atteint : attend l’accord du propriétaire du serveur')}</b>` : `<b class="warn">${t(x.joined ? 'ajoutée à ton compte : confirme-la si c’est la tienne. Avant, elle ne peut ni changer le code ni effacer. Code :' : 'nouvelle machine à approuver : seulement si elle affiche ce code')} <span class="code">${esc(x.code || '?')}</span></b>`, x.admin ? '' : act('approve', x.joined ? 'Confirmer' : 'Approuver') + act('refuse', x.joined ? 'Couper l’accès' : 'Refuser', 'danger'))).join('')
       + d.wipes.filter(w => w.done && !others.some(x => x.dev === w.dev)).map(w => row(w.dev, w.dev, `${t('effacement déclaré par la machine le')} ${when(w.done)} · ${t('reste refusée ; perdue ou volée : change aussi de code')}`, act('forget', 'Oublier'))).join('');
     ul.innerHTML = others.length || extra ? extra + others.map(x => {
       const cut = blocks.find(y => y.dev === x.dev);
@@ -28,7 +28,7 @@
     ul.querySelectorAll('li[data-dev]').forEach(li => {
       const dev = li.dataset.dev, name = li.querySelector('b').textContent;
       li.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', async () => {
-        await api('POST', '/api/wipe/device', { dev, action: b.dataset.do }).catch(e => alert(t(e.message)));
+        await api('POST', '/api/wipe/device', { dev, action: b.dataset.do, code: pending.find(x => x.dev === dev)?.code }).catch(e => alert(t(e.message)));
         renderMachines().catch(() => { });
       }));
       li.querySelector('[data-a=wipe]')?.addEventListener('click', async () => {

@@ -1,6 +1,7 @@
 'use strict';
 require('./lib/tz').alignTimezone(); // avant tout usage de Date : suivre le fuseau du système
 // Claude Sessions Manager — serveur local : héberge N sessions Claude Code (PTY) et les expose à une UI web.
+require('./lib/testenv').dropTestEnv(__dirname); // application livrée : variables de test ignorées
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

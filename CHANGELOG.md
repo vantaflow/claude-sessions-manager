@@ -2,6 +2,37 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.129.0] — 2026-12-23
+### Ajouté
+- Extensions : mise à jour automatique depuis leur lien (GitHub, gist, Azure DevOps, https), à l'ouverture puis chaque heure. Fichier importé : champ `updateUrl`, ou « Ajouter un lien de mise à jour » dans Réglages › Extensions.
+- Nouveau jeton, nouvelle adresse, nouveaux experts ou autre lien : la mise à jour attend ton accord, avec les changements affichés. Réglage par extension : automatique, me demander, figer. Retour à la version d'avant.
+- « Publier cette extension » : fichier signé et chiffré, à déposer à une adresse publique sans que son contenu soit lisible (`updateKey`, `updateSigner`).
+- Auto-hébergement : inscription sur invitation (`SIGNUP=invite`), ou fermée (`closed`). Codes à usage unique, créés dans l'administration, pour un ami ou un accès à durée. Sans réglage, l'inscription reste libre.
+- Serveur sur invitation : chaque compte a un nombre de machines ; une machine de plus attend l'accord du propriétaire du serveur. Réglages › Synchronisation affiche l'identifiant de cette machine.
+- Accès à durée : rappel dans CSM 14 jours avant, 3 jours avant et le jour même, puis lecture seule 30 jours. Rien n'est effacé automatiquement.
+- Administration : onglet Invitations, machines à approuver ou à refuser (avec leur code court), nombre de machines, fin d'accès, annuler un changement de code, rendre un compte supprimé. Alertes aussi vers ntfy.
+
+### Modifié
+- Extension importée et fournie par un plugin : la version la plus récente est utilisée, l'autre est signalée.
+- Synchro : une version plus ancienne d'une extension ne remplace plus une plus récente. Une extension supprimée ne revient pas par une mise à jour faite sur une autre machine.
+- Effacer une machine à distance se fait depuis une machine reconnue dès que le compte en a une. La page Mon compte coupe toujours l'accès d'une machine tout de suite.
+- « Changer de code » garde l'ancien espace si tout n'a pas pu être synchronisé avant, et le serveur n'efface l'ancien que si le nouveau existe bien.
+- Auto-hébergement : migration `2026-12-23-invitations.sql` (ou `schema.sql`), à appliquer avant le Worker.
+
+### Corrigé
+- « Changer de code » se termine quand l'ancien espace a bien été effacé mais que la réponse du serveur s'est perdue.
+
+### Sécurité
+- Mise à jour d'extension : adresses déguisées et caractères invisibles signalés, accord demandé.
+- Extension signée : jamais remplacée par la synchro, seulement par son lien.
+- Réglages des extensions illisibles (fichier abîmé) : extensions désactivées, et signalées dans la liste.
+- Extension signée, supprimée puis revenue par la synchro sous un autre auteur : signalée, activation à confirmer.
+- Coffre : une session ne peut plus créer un secret nommé `CSM_…`.
+- Import et mise à jour par lien : adresses locales ou privées, redirections vers un autre hôte et réponses de plus de 256 Ko refusées.
+
+### Vie privée
+- Un serveur sur invitation reçoit une empreinte du matériel de la machine, jamais son numéro de série. `MACHINE_SECRET` renforce la protection de ces empreintes. Un serveur ouvert n'en demande pas.
+
 ## [3.128.0] — 2026-12-23
 ### Ajouté
 - Mémoire lisible par le serveur, en option (désactivée par défaut, serveur de synchro auto-hébergé seulement). Elle s'active dans Mon compte et se confirme sur chaque machine ; l'administrateur du serveur peut alors lire la mémoire IA de ce compte. Secrets reconnus masqués, sessions verrouillées exclues.

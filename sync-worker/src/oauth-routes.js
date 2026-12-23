@@ -9,7 +9,7 @@
 // ressource : origine de l'adresse publique du MCP (MEMORY_MCP_URL, sinon l'hôte servi), jamais url.origin (vue en http
 // derrière un relais TLS). Aucun cookie, aucun en-tête CORS ; ni code, ni jeton, ni clé dans les journaux.
 // Sans la fonction mémoire ou sans son secret : 404 partout.
-import { audit, blockedStop, ipOf, same } from './security.js';
+import { audit, alert, blockedStop, ipOf, same } from './security.js';
 import { readBody } from './read-body.js';
 import { memoryEnabled, mcpUrlOf, optionOf, overRate } from './memory-routes.js';
 import { authorizePage, errorPage } from './oauth-page.js';
@@ -185,6 +185,7 @@ async function decide(req, env, url, ctx, spaceOf) {
   const ok = await addCode(env, { h: await sha256(code), grantId, client: a.client.id, space, label: a.client.name, uri: a.uri, challenge: a.challenge, resource: mcpUrlOf(env, url), scope: a.scope }, now);
   if (!ok) return no(409, 'access_denied', await why() || 'demande refusée, recommence depuis l’application.');
   void audit(env, ctx, req, 'compte', 'accès mémoire autorisé', { space, detail: grantId });
+  void alert(env, ctx, `application connectée à la mémoire IA de l'espace ${space.slice(0, 12)}…`, space);
   return json({ redirect: returnTo(a, iss, { code }) });
 }
 

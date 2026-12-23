@@ -4,6 +4,7 @@
 // POST /sessions { items }    -> { rev, applied }   (une ligne n'écrase que si updatedAt est plus récent)
 // POST /spaces { auth }       -> { ok }             (crée un espace ; auth = SHA-256 de la clé d'accès, calculée
 //                                                   par l'app à partir d'un code qu'elle a tiré : le code ne vient jamais ici)
+// GET  /signup                -> { mode, contact, salt }   (serveur privé, SIGNUP : invitation, sel des empreintes ; src/signup.js)
 // POST /spaces sans auth       -> 410               (ancien format d'avant la 3.8 : le serveur tirait le code)
 // /spaces/link                -> 410               (retiré : codes d'avant la 3.8)
 // GET  /transcripts           -> { items: [{ uid, cid, ver, chunks, size, updatedAt, origin }] }
@@ -61,6 +62,7 @@ import { purgeOauth } from './oauth-store.js';
 import { dropSpaceRows, retryPurges, purgeRates, memoryLeft } from './memory-purge.js';
 export { Salon } from './salon.js';
 import { withDb } from './turso.js';
+import { managed, modeOf, signupInfo, needInvite, inviteTries, joinWithInvite, succeed, removable, confirmNext, accountGone, accessSweep, ACCOUNT_TABLES } from './signup.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -414,6 +416,7 @@ async function transcripts(req, env, space, parts, ctx) {
   return json({ error: 'method not allowed' }, 405);
 }
 
+const bearer = req => (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
 async function spaceOf(req, env) {
   const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!HEX64.test(key)) return null;
@@ -437,21 +440,33 @@ async function revokedRoute(req, env, url, ctx) {
   return url.pathname === '/wipe/done' ? await gate(req, env, w.space, ctx) || wipeDone(req, env, w.space, ctx) : json({ error: 'effacement de cette machine demandé', wipe: true, at: w.at }, 410);
 }
 
-async function createSpace(req, env) {
+// serveur privé (SIGNUP, src/signup.js) : { auth, invite }, ou l'ancienne clé d'accès dans Authorization (changement de code)
+async function createSpace(req, env, ctx) {
   const got = await jsonBody(req);
   if (got.big) return json({ error: 'requête trop grosse' }, 413);
   const body = got.b;
   // création d'un code par le serveur (applis < 3.8) : retirée, le serveur ne doit jamais connaître le code
   if (typeof body?.auth !== 'string') return json({ error: 'mets à jour Claude Sessions (3.8 ou plus récent) pour créer un code' }, 410);
   if (!HEX64.test(body.auth)) return json({ error: 'bad auth' }, 400);
-  if (await env.DB.prepare('SELECT 1 AS x FROM csm_revoked WHERE h = ?').bind(body.auth).first()) return json({ error: 'ce code a été changé ou supprimé : crée un nouveau code' }, 409);
+  const old = req.headers.get('authorization') ? await spaceOf(req, env) : null;
+  if (!old && HEX64.test(bearer(req))) { const said = await confirmNext(env, await sha256(bearer(req)), body.auth); if (said) return said; }
+  if (await env.DB.prepare('SELECT 1 AS x FROM csm_revoked WHERE h = ?').bind(body.auth).first()) return json({ error: 'ce code a été changé ou supprimé : crée un nouveau code', revoked: true }, 409);
+  // changement de code (3.129) : le compte suit ; une machine coupée, refusée ou à effacer est arrêtée par gate
+  const follow = old && old !== body.auth && (managed(env) || await env.DB.prepare('SELECT 1 AS x FROM csm_accounts WHERE space = ?').bind(old).first());
+  if (follow) { const stop = await gate(req, env, old, ctx); if (stop) return stop; }
+  else if (managed(env)) {
+    if (modeOf(env) !== 'invite' || typeof body.invite !== 'string' || !body.invite.trim()) return needInvite(env);
+    const late = await inviteTries(req, env, ctx); if (late) return late;
+  }
   // comptées ici, pas d'après les espaces présents : supprimer un espace ne rend pas une création, et des demandes en
   // parallèle sont comptées une à une
-  const ipHash = await sha256('csm-ip:' + ipOf(req));
+  const ipHash = await sha256('csm-ip:' + ipOf(req)), ipMark = NEW_IP + (ipOf(req) ? ipHash : '');
+  if (!follow && managed(env)) return joinWithInvite(req, env, ctx, body.auth, body.invite, ipMark); // bornée par ses essais et par les codes émis
   if (await count(env, 'creation:' + ipHash, DAY) > PER_IP_PER_DAY || await count(env, 'creations', DAY) > PER_DAY) return json({ error: 'trop de codes créés aujourd’hui, réessaie demain' }, 429);
+  if (follow) return succeed(req, env, ctx, old, body.auth, ipMark, { verified: whoIs(req).trusted });
   const out = await env.DB.prepare('INSERT INTO csm_spaces (space, createdAt, ipHash) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM csm_revoked WHERE h = ?1) ON CONFLICT(space) DO NOTHING')
-    .bind(body.auth, Date.now(), NEW_IP + (ipOf(req) ? ipHash : '')).run();
-  return out.meta?.changes ? json({ ok: true }) : json({ error: 'espace déjà existant' }, 409);
+    .bind(body.auth, Date.now(), ipMark).run();
+  return out.meta?.changes ? json({ ok: true }) : json({ error: 'espace déjà existant', exists: true }, 409);
 }
 
 // Accès web (pilotage à distance) : publié par la machine pilotée, authentifiée par la clé de son espace.
@@ -609,7 +624,7 @@ async function sha256Hex(h) {
 
 // salons : 'close' (espace supprimé), 'move' (changement de code : ils suivent l'espace next), sinon laissés (changement de
 // code d'une ancienne version, qui ne dit pas vers où)
-async function clearSpace(env, space, { keepAccess = false, ctx, salons = '', next = '' } = {}) {
+async function clearSpace(env, space, { keepAccess = false, ctx, salons = '', next = '', keepRight = false, suite = '' } = {}) {
   if (!keepAccess && salons === 'close') {
     await eachSalon(env, space, 'admin-close');
     await env.DB.batch([
@@ -629,11 +644,12 @@ async function clearSpace(env, space, { keepAccess = false, ctx, salons = '', ne
   await store(env).clear(space);
   // mémoire IA comprise (src/memory-purge.js) : option, jetons, applications connectées, compteurs, puis fiches du service
   const now = Date.now(), web = 'SELECT \'web:\' || w, space, ?2 FROM csm_web WHERE space = ?1';
-  await dropSpaceRows(env, space, ['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_usage_rows', 'csm_web', 'csm_invites', 'csm_browser_sessions', ...(keepAccess ? [] : ['csm_device_keys', 'csm_auth', 'csm_spaces'])], [
+  await dropSpaceRows(env, space, ['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_usage_rows', 'csm_web', 'csm_invites', 'csm_browser_sessions', ...(keepAccess ? [] : ['csm_device_keys', 'csm_auth', 'csm_spaces', ...ACCOUNT_TABLES])], [
     ...(env.HUB ? [env.DB.prepare('DELETE FROM csm_kv WHERE owner = ?').bind(env.HUB.idFromName(space).toString())] : []),
     ...(salons === 'close' ? [env.DB.prepare(`INSERT OR IGNORE INTO csm_revoked (h, space, at) ${web}`).bind(space, now)] : []),
     // toutes les clés de l'espace, dans la même transaction que leur retrait : un code retiré ne se réinscrit jamais
     ...(keepAccess ? [] : [
+      ...accountGone(env, space, keepRight, suite),
       env.DB.prepare('INSERT OR IGNORE INTO csm_revoked (h, space, at) SELECT auth, space, ?2 FROM csm_auth WHERE space = ?1').bind(space, now),
       env.DB.prepare('INSERT OR IGNORE INTO csm_revoked (h, space, at) VALUES (?1, ?1, ?2)').bind(space, now),
     ]),
@@ -652,6 +668,9 @@ async function currentRev(env, space) {
   return row.rev;
 }
 
+// comptes à durée arrivés à leur fin : administrateur prévenu, connexions fermées ; rien n'est jamais effacé
+async function endAccess(env) { try { for (const sp of await accessSweep(env)) await cutSockets(env, sp); } catch (e) { console.error('fin d’accès :', e.message); } }
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -659,7 +678,8 @@ export default {
     // adresses de test en local seulement, SEC-3)
     env = { ...withDb(env), _url: url };
     if (url.pathname === '/health') return json({ ok: true });
-    if (url.pathname === '/spaces') return req.method === 'POST' ? createSpace(req, env) : json({ error: 'method not allowed' }, 405);
+    if (url.pathname === '/spaces') return req.method === 'POST' ? createSpace(req, env, ctx) : json({ error: 'method not allowed' }, 405);
+    if (url.pathname === '/signup') return req.method === 'GET' ? signupInfo(env) : json({ error: 'method not allowed' }, 405); // mode d'inscription (3.129)
     if (url.pathname === '/spaces/link') return json({ error: 'mets à jour Claude Sessions (3.8 ou plus récent)' }, 410);
     if (url.pathname === '/web' || url.pathname === '/web/') return webPage(LOADER, 'text/html; charset=utf-8', url);
     if (url.pathname === '/web/remote-crypto.js') return webPage(REMOTE_CRYPTO, 'text/javascript; charset=utf-8', url);
@@ -739,9 +759,11 @@ export default {
       if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);
       // why : raison donnée par l'app (3.128) ; next : espace du nouveau code, où vont les salons
       const { b } = await jsonBody(req), why = b?.why === 'changement' ? 'changement de code' : b?.why === 'effacement' ? 'effacement demandé sur une machine' : 'demandé par une machine';
+      // changement de code : rien n'est effacé si le nouvel espace n'existe plus (expiré, remplacé par un autre changement)
+      if (b?.why !== 'effacement' && b?.next !== undefined && !(HEX64.test(b.next) && await removable(req, env, ctx, space, b.next, whoIs(req).trusted))) return json({ error: 'le nouvel espace n’existe plus : rien n’est effacé, recommence le changement de code', next: 'absent' }, 409);
       await audit(env, null, req, 'machine', `espace effacé (${why})`, { space, dev: devOf(req) });
       void alert(env, ctx, `espace ${space.slice(0, 12)}… effacé (${why})`, space);
-      await clearSpace(env, space, { ctx, ...(b?.why === 'effacement' ? { salons: 'close' } : HEX64.test(b?.next || '') && (whoIs(req).verified || !whoIs(req).keyed) ? { salons: 'move', next: b.next } : {}) });
+      await clearSpace(env, space, { ctx, keepRight: true, suite: b?.why !== 'effacement' && HEX64.test(b?.next || '') ? b.next : '', ...(b?.why === 'effacement' ? { salons: 'close' } : HEX64.test(b?.next || '') && (whoIs(req).verified || !whoIs(req).keyed) ? { salons: 'move', next: b.next } : {}) });
       return json({ ok: true });
     }
 
@@ -752,7 +774,8 @@ export default {
       ).bind(space, since).all();
       // page pleine : le curseur s'arrête à la dernière ligne lue, la suite viendra au prochain appel
       const rev = results.length === 1000 ? results[results.length - 1].rev : await currentRev(env, space);
-      return json({ rev, items: results.map(r => ({ ...r, data: JSON.parse(r.data), deleted: !!r.deleted })) });
+      const access = whoIs(req).access; // compte à durée : fin d'accès, annoncée dans l'app
+      return json({ rev, items: results.map(r => ({ ...r, data: JSON.parse(r.data), deleted: !!r.deleted })), ...(access ? { access } : {}) });
     }
 
     if (req.method === 'POST') {
@@ -817,9 +840,11 @@ export default {
     // limites d'un Worker Cloudflare (minuterie systemd → /__scheduled?cron=*/5+*+*+*+*) ; jamais déclenché sur Cloudflare
     if (event?.cron === '*/5 * * * *') {
       try { await retryPurges(env); } catch { } // effacements de la mémoire IA pas encore confirmés par le service
+      await endAccess(env);
       try { await mirrorCatchUp(env, { spaces: 10, calls: 200, subs: 400 }); } catch { }
       return;
     }
+    await endAccess(env);
     const hourAgo = Date.now() - 3600e3;
     // conversation sans ligne de session (cf- configuration, nm-, ob- et mem- mémoires, sec- coffre, fs- dossier partagé : jamais de session)
     await env.DB.prepare(

@@ -11,7 +11,7 @@ export const ADMIN_PAGE = (configured, withPassword = true) => String.raw`<!doct
 :root{--bg:#0d0f12;--panel:#15181d;--panel2:#1b1f26;--line:#262b33;--fg:#e8eaed;--mut:#8b93a1;--acc:#d9a441;--acc2:#f0c26b;--ok:#3fb27f;--warn:#e0a040;--bad:#e5534b;--focus:#6ea8fe;--r:12px;--sh:0 10px 30px rgba(0,0,0,.35)}
 @media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--panel:#fff;--panel2:#f7f8fa;--line:#e3e6ea;--fg:#16191d;--mut:#5f6773;--sh:0 10px 30px rgba(20,30,50,.10)}}
 *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;color:var(--fg);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}body{min-height:100vh;background:radial-gradient(1100px 560px at 12% -12%,rgba(224,172,74,.16),transparent 60%),radial-gradient(800px 460px at 110% 110%,rgba(224,172,74,.08),transparent 60%),var(--bg);background-attachment:fixed}.back{display:inline-flex;align-items:center;gap:6px;color:var(--mut);text-decoration:none;font-size:13px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:9px}.back:hover{color:var(--fg);border-color:var(--acc)}.card,.box,.stat{backdrop-filter:blur(6px)}.logo{background:none!important;width:40px;height:40px}.logo img{width:40px;height:40px}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}select option{background:var(--panel);color:var(--fg)}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-weight:600;white-space:nowrap}
@@ -108,11 +108,26 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <button class="btn sm" id="logout">Se déconnecter</button>
   </header>
   <main>
-    <nav class="tabs" role="tablist"><button class="tab" role="tab" data-t="spaces" aria-selected="true">Espaces</button><button class="tab" role="tab" data-t="audit" aria-selected="false">Journal</button><button class="tab" role="tab" data-t="salons" aria-selected="false">Salons</button><button class="tab" role="tab" data-t="clean" aria-selected="false">Nettoyage</button></nav>
+    <nav class="tabs" role="tablist"><button class="tab" role="tab" data-t="spaces" aria-selected="true">Espaces</button><button class="tab" role="tab" data-t="invites" aria-selected="false">Invitations</button><button class="tab" role="tab" data-t="audit" aria-selected="false">Journal</button><button class="tab" role="tab" data-t="salons" aria-selected="false">Salons</button><button class="tab" role="tab" data-t="clean" aria-selected="false">Nettoyage</button></nav>
     <div id="pane-spaces">
       <div class="stats" id="stats"></div>
       <div class="bar"><label class="sr" for="q">Rechercher</label><input class="inp" id="q" type="search" placeholder="Rechercher un libellé, une machine, une empreinte…"><span class="muted small" id="count"></span></div>
       <div class="list" id="list" aria-live="polite"></div>
+    </div>
+    <div id="pane-invites" hidden>
+      <p class="muted small" id="signupNote"></p>
+      <form class="box" id="invForm" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:16px;margin-bottom:14px;border:1px solid var(--line)">
+        <div class="field" style="flex:1;min-width:180px"><label for="invWho">Nom de la personne</label><input class="inp" id="invWho" maxlength="80" autocomplete="off" required></div>
+        <div class="field"><label for="invKind">Type</label><select class="inp" id="invKind"><option value="ami">Ami</option><option value="payant">Payant</option></select></div>
+        <div class="field"><label for="invMonths">Accès (mois, vide = illimité)</label><input class="inp" id="invMonths" type="number" min="1" max="120"></div>
+        <div class="field"><label for="invMachines">Machines</label><input class="inp" id="invMachines" type="number" min="1" max="50" value="1" style="max-width:90px"></div>
+        <div class="field"><label for="invDays">Code valable (jours)</label><input class="inp" id="invDays" type="number" min="1" max="365" value="30" style="max-width:110px"></div>
+        <div class="field" style="flex:1;min-width:200px"><label for="invMachine">Réservée à la machine (facultatif)</label><input class="inp" id="invMachine" autocomplete="off" placeholder="Identifiant affiché par CSM"></div>
+        <div class="field" style="flex:1;min-width:200px"><label for="invNote">Note (facultatif)</label><input class="inp" id="invNote" maxlength="200" autocomplete="off"></div>
+        <button class="btn pri" type="submit">Créer l’invitation</button>
+      </form>
+      <div class="rows" id="invites"></div>
+      <div id="goneBox" hidden><h3>Comptes supprimés</h3><p class="muted small">Leurs données en ligne sont effacées, mais leur droit au compte est gardé. Le rendre crée un code d’invitation, aux mêmes conditions.</p><div class="rows" id="gone"></div></div>
     </div>
     <div id="pane-audit" hidden>
       <div class="bar"><label class="sr" for="qa">Filtrer le journal</label><input class="inp" id="qa" type="search" placeholder="Filtrer : action, adresse, machine, espace…"><span class="muted small">90 derniers jours</span></div>
@@ -207,13 +222,22 @@ async function load() {
   catch (x) { if (x.message !== 'session') $('#list').innerHTML = '<div class="empty">Chargement impossible : ' + esc(x.message) + '</div>'; }
   finally { loading = false; }
 }
+function hard(s, dev) { var m = (s.machines || []).find(function (x) { return x.dev === dev; }); return m ? (m.os ? ' · ' + esc(m.os) : '') + (m.fp ? ' · matériel ' + esc(m.fp) : '') : ''; }
 function online(d) { return d.seen && Date.now() - d.seen < ONLINE; }
+function toApprove(s) { return (s.waiting || []).filter(function (w) { return w.state !== 'refused'; }); }
+var KIND = { existant: 'Compte d’avant', ami: 'Ami', payant: 'Payant' };
+function endTag(a) {
+  if (!a.until || a.owner) return '';
+  var left = a.until - Date.now();
+  return left > 14 * DAY ? '' : left > 0 ? '<span class="tag warn">Accès jusqu’au ' + day(a.until) + '</span>' : left > -30 * DAY ? '<span class="tag bad">Lecture seule jusqu’au ' + day(a.until + 30 * DAY) + '</span>' : '<span class="tag bad">Accès terminé : à prolonger ou supprimer</span>';
+}
 function pending(s) { return s.wipes.filter(function (w) { return !w.done; }); }
 var FILTERS = {
   all: { label: 'Espaces', test: function () { return true; } },
   active: { label: 'Actifs (24 h)', test: function (s) { return s.seen && Date.now() - s.seen < DAY; } },
   blocked: { label: 'Bloqués', test: function (s) { return s.blocked !== null; } },
   wipes: { label: 'Effacements en attente', test: function (s) { return pending(s).length > 0; } },
+  waiting: { label: 'Machines à approuver', test: function (s) { return toApprove(s).length > 0; } },
   old: { label: 'À mettre à jour', test: function (s) { return s.devices.some(function (d) { return d.ver && meta.latest && older(d.ver, meta.latest); }); } },
 };
 function render() {
@@ -232,21 +256,32 @@ function render() {
     var who = s.user && s.label && s.user !== s.label ? '<span class="muted small">Nom choisi : ' + esc(s.user) + '</span> ' : s.user && !s.label ? '<span class="muted small">Nom choisi dans CSM</span> ' : '';
     var head = '<div class="sp-h"><div class="grow"><h3>' + esc(title) + '</h3>' + who + '<span class="code" title="' + esc(s.space) + '">' + esc(s.space.slice(0, 20)) + '…</span></div>'
       + (s.blocked !== null ? '<span class="tag bad">Bloqué' + (s.blockedBy === 'compte' ? ' par son utilisateur' : '') + '</span>' : on ? '<span class="tag ok">' + on + ' en ligne</span>' : '')
-      + (wait.length ? '<span class="tag warn">' + wait.length + ' effacement' + (wait.length > 1 ? 's' : '') + ' en attente</span>' : '') + '</div>';
+      + (wait.length ? '<span class="tag warn">' + wait.length + ' effacement' + (wait.length > 1 ? 's' : '') + ' en attente</span>' : '')
+      + (toApprove(s).length ? '<span class="tag warn">' + toApprove(s).length + ' machine(s) à approuver</span>' : '') + (s.dropped ? '<span class="tag bad" title="Plus de 10 demandes à la fois : voir le journal">' + s.dropped + ' demande(s) retirée(s) en 7 jours</span>' : '') + (s.account.owner ? '<span class="tag ok">Propriétaire</span>' : s.account.replaced ? '<span class="tag">Remplacé par un nouveau code</span>' : s.account.prev ? '<span class="tag warn">Nouveau code pas encore utilisé</span>' : endTag(s.account)) + '</div>';
+    var priv = meta.signup && meta.signup.mode !== 'open', a = s.account;
     var infos = '<div class="meta"><span>Créé le ' + day(s.createdAt) + '</span><span>Vu ' + ago(s.seen) + '</span><span>' + s.sessions + ' éléments</span><span>' + size(s.bytes) + ' sur ' + size(s.quota || meta.defaultMax) + (s.quota ? ' (place propre)' : '') + '</span>'
+      + (priv ? '<span>' + (KIND[a.kind] || '') + (a.owner ? '' : ' · ' + (a.until ? 'accès jusqu’au ' + day(a.until) : 'accès illimité') + (a.kind === 'existant' && !a.machines ? '' : ' · ' + a.machines + ' machine(s) prévue(s)')) + '</span>' : '')
       + (s.blocked ? '<span>Raison du blocage : ' + esc(s.blocked) + '</span>' : '') + '</div>';
+    var waits = (s.waiting || []).length ? '<div class="devs">' + s.waiting.map(function (w) {
+      var no = w.state === 'refused', at = ' data-i="' + i + '" data-dev="' + esc(w.dev) + '" data-code="' + esc(w.code) + '"';
+      return '<div class="dev"><span class="dot"></span><div class="grow"><b>' + esc(w.name || 'Machine') + '</b> ' + (no ? '<span class="tag bad">Refusée</span>' : w.state === 'ok' ? '<span class="tag warn">Ajoutée : à confirmer</span>' : '<span class="tag warn">À approuver</span>') + ' <span class="code">' + esc(w.dev) + '</span>'
+        + '<div class="muted small">' + (w.os ? esc(w.os) + ' · ' : '') + (w.fp ? 'matériel ' + esc(w.fp) + ' · ' : '') + 'demande ' + ago(w.at) + ' · code affiché sur la machine : <b class="code">' + esc(w.code) + '</b></div></div>'
+        + '<button class="btn pri sm" data-a="approve"' + at + '>Approuver</button>' + (no || w.state === 'ok' ? '' : '<button class="btn bad sm" data-a="refuse"' + at + '>Refuser</button>') + '</div>';
+    }).join('') + '</div>' : '';
     var devs = s.devices.length ? '<div class="devs">' + s.devices.map(function (d) {
       var w = s.wipes.find(function (x) { return x.dev === d.dev; });
       var cut = (s.deviceBlocks || []).find(function (x) { return x.dev === d.dev; });
       var state = w && !w.done ? '<span class="tag warn">Effacement en attente</span>' : w && w.done ? '<span class="tag">Effacée ' + ago(w.done) + '</span>' : '<button class="btn bad sm" data-a="wipe" data-i="' + i + '" data-dev="' + esc(d.dev) + '">Effacer cette machine</button>';
       var access = cut ? '<button class="btn sm" data-a="restore" data-i="' + i + '" data-dev="' + esc(d.dev) + '">Rétablir l’accès</button>' : '<button class="btn bad sm" data-a="cut" data-i="' + i + '" data-dev="' + esc(d.dev) + '">Couper l’accès</button>';
       var ver = d.ver ? ' · CSM ' + esc(d.ver) + (meta.latest && older(d.ver, meta.latest) ? ' <span class="tag warn">À mettre à jour</span>' : '') : '';
-      return '<div class="dev"><span class="dot' + (online(d) ? ' on' : '') + '" title="' + (online(d) ? 'En ligne' : 'Hors ligne') + '"></span><div class="grow"><b>' + esc(d.name || 'Machine') + '</b> <span class="code">' + esc(d.dev) + '</span>' + (cut ? ' <span class="tag bad">Accès coupé' + (cut.origin === 'compte' ? ' par son utilisateur' : '') + '</span>' : '') + '<div class="muted small">' + (online(d) ? 'En ligne' : 'Vue ' + ago(d.seen)) + ver + '</div></div>' + access + state + '</div>';
+      return '<div class="dev"><span class="dot' + (online(d) ? ' on' : '') + '" title="' + (online(d) ? 'En ligne' : 'Hors ligne') + '"></span><div class="grow"><b>' + esc(d.name || 'Machine') + '</b> <span class="code">' + esc(d.dev) + '</span>' + (cut ? ' <span class="tag bad">Accès coupé' + (cut.origin === 'compte' ? ' par son utilisateur' : '') + '</span>' : '') + '<div class="muted small">' + (online(d) ? 'En ligne' : 'Vue ' + ago(d.seen)) + ver + hard(s, d.dev) + '</div></div>' + access + state + '</div>';
     }).join('') + '</div>' : '<div class="meta">Aucune machine vue récemment.</div>';
     var acts = '<div class="acts"><button class="btn sm" data-a="label" data-i="' + i + '">Renommer</button><button class="btn sm" data-a="quota" data-i="' + i + '">Place maximale</button>'
+      + (a.replaced ? '<button class="btn sm" data-a="undo" data-i="' + i + '">Annuler le remplacement</button>' : '')
+      + (priv && !a.owner && !a.replaced ? '<button class="btn sm" data-a="machines" data-i="' + i + '">Nombre de machines</button><button class="btn sm" data-a="allow" data-i="' + i + '">Admettre une machine</button>' + (a.kind === 'existant' ? '' : '<button class="btn sm" data-a="until" data-i="' + i + '">Fin d’accès</button>') : '')
       + (s.blocked !== null ? '<button class="btn sm" data-a="unblock" data-i="' + i + '">Débloquer</button>' : '<button class="btn bad sm" data-a="block" data-i="' + i + '">Bloquer</button>')
       + (s.devices.length ? '<button class="btn bad sm" data-a="wipeall" data-i="' + i + '">Effacer toutes ses machines</button>' : '') + '</div>';
-    return '<article class="sp' + (s.blocked !== null ? ' blocked' : '') + '">' + head + infos + devs + acts + '</article>';
+    return '<article class="sp' + (s.blocked !== null ? ' blocked' : '') + '">' + head + infos + waits + devs + acts + '</article>';
   }).join('');
 }
 $('#stats').onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; filter = filter === b.dataset.f && b.dataset.f !== 'all' ? 'all' : b.dataset.f; render(); };
@@ -296,6 +331,31 @@ $('#list').onclick = async function (e) {
       if (!r6) return; await api('device', { space: s.space, dev: b.dataset.dev, blocked: true, reason: r6.value }); toast('Accès coupé pour ' + cn);
     }
     if (a === 'restore') { await api('device', { space: s.space, dev: b.dataset.dev, blocked: false }); toast('Accès rétabli'); }
+    if (a === 'approve') {
+      var w1 = s.waiting.find(function (x) { return x.dev === b.dataset.dev; }) || {};
+      if (!(await ask({ title: 'Approuver « ' + (w1.name || b.dataset.dev) + ' » ?', text: 'Demande à la personne le code affiché par CSM sur cette machine (Réglages › Synchronisation). Il doit être exactement <b class="code">' + esc(b.dataset.code) + '</b>. Sinon, refuse.', ok: 'Le code est le même : approuver' }))) return;
+      await api('device', { space: s.space, dev: b.dataset.dev, approve: true, code: b.dataset.code }); toast('Machine approuvée');
+    }
+    if (a === 'refuse') { await api('device', { space: s.space, dev: b.dataset.dev, refuse: true }); toast('Machine refusée'); }
+    if (a === 'undo') {
+      if (!(await ask({ title: 'Annuler le remplacement de « ' + name + ' » ?', text: 'L’ancien code redevient le compte. Le nouveau code passe en lecture seule. À faire si le changement de code n’a pas été demandé par la personne.', ok: 'Annuler le remplacement', danger: true }))) return;
+      await api('replace-undo', { space: s.space }); toast('Remplacement annulé');
+    }
+    if (a === 'machines') {
+      var r8 = await ask({ title: 'Machines de « ' + name + ' »', text: 'Nombre de machines admises sans ton approbation. Les suivantes attendent ton accord.', input: { label: 'Nombre (0 à 50)', value: String(s.account.machines || 0) }, ok: 'Enregistrer' });
+      if (!r8) return; await api('machines', { space: s.space, machines: Number(r8.value) }); toast('Nombre de machines enregistré');
+    }
+    if (a === 'allow') {
+      var r9 = await ask({ title: 'Admettre une machine d’avance', text: 'Elle entrera sans attendre, en plus du nombre prévu. Son identifiant est dans CSM : Réglages › Synchronisation › « Identifiant de cette machine ».', input: { label: 'Identifiant de la machine', placeholder: 'XXXX-XXXX-XXXX-XXXX' }, ok: 'Admettre' });
+      if (!r9) return; await api('machine-allow', { space: s.space, machine: r9.value }); toast('Machine admise d’avance');
+    }
+    if (a === 'until') {
+      var cur = s.account.until ? new Date(s.account.until).toISOString().slice(0, 10) : '';
+      var r10 = await ask({ title: 'Fin d’accès de « ' + name + ' »', text: 'Après cette date : lecture seule pendant 30 jours, puis synchro fermée. Rien n’est jamais effacé. Vide : accès illimité.', input: { label: 'Dernier jour (AAAA-MM-JJ)', value: cur, placeholder: 'AAAA-MM-JJ' }, ok: 'Enregistrer' });
+      if (!r10) return; var end = r10.value ? Date.parse(r10.value + 'T23:59:59') : null;
+      if (end !== null && !(end > 0)) { toast('Date invalide : AAAA-MM-JJ', 'bad'); return; }
+      await api('access', { space: s.space, until: end }); toast(end ? 'Accès jusqu’au ' + day(end) : 'Accès illimité');
+    }
     if (a === 'quota') {
       var r7 = await ask({ title: 'Place maximale de « ' + name + ' »', text: 'Par défaut : ' + size(meta.defaultMax) + '. Laisse vide pour revenir à la valeur par défaut.', input: { label: 'Place en Mo (1 à 10240)', value: s.quota ? String(Math.round(s.quota / 1048576)) : '', placeholder: String(Math.round((meta.defaultMax || 0) / 1048576)) }, ok: 'Enregistrer' });
       if (!r7) return; await api('quota', { space: s.space, mb: r7.value ? Number(r7.value) : null }); toast('Place enregistrée');
@@ -312,9 +372,44 @@ $('#list').onclick = async function (e) {
 $('.tabs').onclick = function (e) {
   var t = e.target.closest('[data-t]'); if (!t) return; tab = t.dataset.t;
   document.querySelectorAll('.tab').forEach(function (x) { x.setAttribute('aria-selected', String(x === t)); });
-  ['spaces', 'audit', 'salons', 'clean'].forEach(function (k) { $('#pane-' + k).hidden = k !== tab; });
+  ['spaces', 'invites', 'audit', 'salons', 'clean'].forEach(function (k) { $('#pane-' + k).hidden = k !== tab; });
+  if (tab === 'invites') loadInvites();
   if (tab === 'audit') loadAudit(true);
   if (tab === 'salons') loadSalons();
+};
+/* ---- invitations ---- */
+var INV = { waiting: ['warn', 'En attente'], used: ['ok', 'Utilisée'], expired: ['', 'Expirée'], revoked: ['bad', 'Révoquée'] };
+async function loadInvites() {
+  try {
+    var j = await api('invitations'), g = j.signup;
+    $('#signupNote').textContent = g.mode === 'open' ? 'Inscription libre sur ce serveur : les invitations ne servent que si SIGNUP=invite.' : (g.mode === 'invite' ? 'Inscription sur invitation.' : 'Inscription fermée : aucun code n’est accepté.')
+      + (g.grace > Date.now() ? ' Versions 3.127 et plus anciennes acceptées jusqu’au ' + day(g.grace) + '.' : '') + (g.owner ? '' : ' OWNER_SPACE n’est pas réglé : ton propre compte suit les mêmes règles que les autres.');
+    $('#goneBox').hidden = !(j.gone || []).length;
+    $('#gone').innerHTML = (j.gone || []).map(function (v) { return '<div class="r"><time>' + esc(day(v.gone)) + '</time><div class="grow"><b>' + esc(v.person || v.space.slice(0, 12) + '…') + '</b><div class="muted small">' + esc(KIND[v.kind] || v.kind) + (v.until ? ' · accès jusqu’au ' + day(v.until) : '') + '</div></div><button class="btn sm" data-restore="' + esc(v.space) + '">Rendre le compte</button></div>'; }).join('');
+    $('#invites').innerHTML = j.items.length ? j.items.map(function (v) {
+      var st = INV[v.state] || ['', v.state];
+      return '<div class="r"><time>' + esc(day(v.created)) + '</time><div class="grow"><b>' + esc(v.person) + '</b> <span class="tag ' + st[0] + '">' + esc(st[1]) + (v.used ? ' le ' + day(v.used) : '') + '</span><div class="muted small">' + esc(KIND[v.kind] || v.kind) + ' · ' + (v.months ? v.months + ' mois' : 'illimitée') + ' · ' + v.machines + ' machine(s)'
+        + (v.machine ? ' · réservée à ' + esc(v.machine.slice(0, 6)) : '') + (v.state === 'waiting' ? ' · à utiliser avant le ' + day(v.exp) : '') + (v.space ? ' · compte ' + esc(spaceLabel(v.space)) : '') + (v.note ? ' · ' + esc(v.note) : '') + '</div></div>'
+        + (v.state === 'waiting' ? '<button class="btn bad sm" data-revoke="' + esc(v.id) + '">Révoquer</button>' : '') + '</div>';
+    }).join('') : '<div class="empty">Aucune invitation.</div>';
+  } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
+}
+$('#invForm').onsubmit = async function (e) {
+  e.preventDefault();
+  try {
+    var j = await api('invite-create', { person: $('#invWho').value, kind: $('#invKind').value, months: Number($('#invMonths').value) || 0, machines: Number($('#invMachines').value), days: Number($('#invDays').value), machine: $('#invMachine').value.trim(), note: $('#invNote').value });
+    $('#invForm').reset(); loadInvites();
+    await ask({ title: 'Code d’invitation', text: 'Affiché une seule fois : copie-le maintenant et donne-le à la personne.', input: { label: 'Code', value: j.code }, ok: 'C’est noté' });
+  } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
+};
+$('#gone').onclick = async function (e) {
+  var b = e.target.closest('[data-restore]'); if (!b) return;
+  try { var j = await api('account-restore', { space: b.dataset.restore }); loadInvites(); await ask({ title: 'Code d’invitation', text: 'Affiché une seule fois : copie-le maintenant et donne-le à la personne.', input: { label: 'Code', value: j.code }, ok: 'C’est noté' }); } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
+};
+$('#invites').onclick = async function (e) {
+  var b = e.target.closest('[data-revoke]'); if (!b) return;
+  if (!(await ask({ title: 'Révoquer cette invitation ?', text: 'Son code ne pourra plus servir.', ok: 'Révoquer', danger: true }))) return;
+  try { await api('invite-revoke', { id: b.dataset.revoke }); toast('Invitation révoquée'); loadInvites(); } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
 };
 var auditItems = [];
 var ACTOR = { admin: 'Administrateur', compte: 'Page Mon compte', machine: 'Machine', serveur: 'Serveur' };

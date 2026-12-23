@@ -18,6 +18,7 @@
 // DELETE /salon/file?id=&m=&f= . Limites : 100 Mo par fichier, 300 Mo en attente par salon.
 // Limites : 500 messages gardés (30 jours), 48 Ko par message, 300 messages par heure et par salon, 8 connexions.
 
+import { closedSql } from './signup.js';
 import { withDb } from './turso.js';
 import { store } from './store.js';
 import { ipOf, jsonBody, count, room, NO_ROOM, totalMax, TOTAL, FILES_SHARE, filesOf, spaceLimit } from './limits.js';
@@ -276,10 +277,10 @@ export async function salonRoutes(req, env, url, spaceOf, sha256) {
   const h = await sha256(key);
   // clé et état vérifiés avant de lire un corps ; salon dont l'espace créateur est bloqué : suspendu, pas fermé
   const st = await env.DB.prepare(`SELECT (SELECT v FROM csm_salon_meta WHERE id = ?1 AND k = 'auth') AS auth, (SELECT v FROM csm_salon_meta WHERE id = ?1 AND k = 'closed') AS closed,
-    EXISTS (SELECT 1 FROM csm_salons s JOIN csm_blocked b ON b.space = s.space WHERE s.id = ?1) AS blocked`).bind(id).first();
+    EXISTS (SELECT 1 FROM csm_salons s JOIN csm_blocked b ON b.space = s.space WHERE s.id = ?1) OR EXISTS (SELECT 1 FROM csm_salons s WHERE s.id = ?1 AND ${closedSql(env, 's.space')}) AS blocked`).bind(id).first();
   if (st.closed) return json({ error: 'salon inconnu ou fermé' }, 404);
   if (st.auth && !sameString(h, st.auth)) return json({ error: 'unauthorized' }, 401); // sans auth : pas encore copié de l'objet, qui vérifie
-  if (st.blocked) return json({ error: 'salon suspendu : l’espace de son créateur est bloqué' }, 403);
+  if (st.blocked) return json({ error: 'salon suspendu : l’espace de son créateur est bloqué ou fermé' }, 403);
   const q = new URLSearchParams({ sid: id, h, m: url.searchParams.get('m') || '', after: url.searchParams.get('after') || '0', e: url.searchParams.get('e') === '1' ? '1' : '0' });
   const stub = env.SALON.get(env.SALON.idFromName(id));
   if (url.pathname === '/salon' && req.method === 'DELETE') return stub.fetch('https://salon/close?' + q);

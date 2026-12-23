@@ -17,8 +17,8 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-test-'));
 const HOME = path.join(TMP, 'home'), DATA = path.join(TMP, 'data'), WORK = path.join(TMP, 'work');
 for (const d of [HOME, DATA, WORK, path.join(TMP, 'mem')]) fs.mkdirSync(d, { recursive: true });
 const ENV = {
-  ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', HOME, USERPROFILE: HOME,
-  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_SYNC_NET_WAIT_MS: '100', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_CHECKPOINT_MAX_FILES: '40', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
+  ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', CSM_HARDWARE_FILE: path.join(DATA, '..', 'materiel.txt'), HOME, USERPROFILE: HOME,
+  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_SYNC_NET_WAIT_MS: '100', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_EXT_ALLOW_LOCAL: '1', CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_CHECKPOINT_MAX_FILES: '40', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
   CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
   CSM_MEMAI_CENTRAL_COOLDOWN: '1500', CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
   CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
@@ -1315,7 +1315,7 @@ function fakeSyncServer(keys, { liveDelay = 0 } = {}) {
   const drive = { mirror: null, stopped: null };
   // clé propre à chaque machine (sync-worker/src/devices.js) : off = serveur qui n'en donne pas (404) ; seen : en-têtes reçus
   // (chemin, identifiant, clé) ; space : corps des DELETE /space ; answer : réponse imposée aux requêtes d'une machine
-  const device = { on: false, keys: new Map(), asked: [], seen: [], space: [], taken: new Set(), answer: null, created: 0, keepSpace: null };
+  const device = { on: false, keys: new Map(), asked: [], seen: [], space: [], taken: new Set(), answer: null, created: 0, keepSpace: null, signup: null, asks: 0, spaces: [], fps: new Set(), dropDelete: 0 };
   const noteDevice = q => device.seen.push({ p: new URL(q.url, 'http://x').pathname, dev: q.headers['x-csm-dev'] || '', key: q.headers['x-csm-dev-key'] || '' });
   const devices = new Map(), users = new Map(), wipes = new Set(), wipesDone = new Set(); // machines vues, ordres d'effacement
   const srv = http.createServer((q, r) => {
@@ -1323,6 +1323,8 @@ function fakeSyncServer(keys, { liveDelay = 0 } = {}) {
     if (key) bearers.add(key);
     if (q.headers['x-csm-client']) clients.add(q.headers['x-csm-client']);
     const send = (code, v) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(v)); };
+    if (q.url === '/signup') { device.asks++; return device.signup ? send(200, device.signup) : send(404, { error: 'not found' }); } // serveur privé (3.129)
+    if (q.headers['x-csm-fp']) device.fps.add(q.headers['x-csm-fp']);
     noteDevice(q);
     const parts = []; q.on('data', c => parts.push(c)); q.on('end', () => {
       if (q.url === '/device') {
@@ -1335,14 +1337,21 @@ function fakeSyncServer(keys, { liveDelay = 0 } = {}) {
         return send(200, { token: device.keys.get(id), state: 'ok' });
       }
       const forced = typeof device.answer === 'function' ? device.answer(q) : device.answer;
-      if (forced && q.headers['x-csm-dev']) return send(...forced);
+      if (device.dead && key === device.dead && q.url !== '/spaces') return send(401, { error: 'unauthorized' });
+      if (forced === 'coupe') return q.socket.destroy();
+      if (forced && q.url !== '/spaces' && q.headers['x-csm-dev']) return send(...forced);
       if (device.keepSpace && q.method === 'DELETE' && q.url === '/space') return send(...device.keepSpace);
       const raw = Buffer.concat(parts), b = raw.toString('utf8');
       if (q.url === '/account' && drive.mirror) return send(200, { user: '', mirror: drive.mirror }); // page Mon compte : copie Google Drive
       if (q.url === '/account/gdrive/disconnect') { drive.stopped = JSON.parse(b); drive.mirror = { on: false }; return send(200, { ok: true }); }
       if (q.method === 'POST' && q.url === '/spaces') {
-        const { auth } = JSON.parse(b || '{}');
+        if (device.noSpaces) return send(500, { error: 'panne' });
+        const { auth, invite } = JSON.parse(b || '{}');
+        device.spaces.push({ invite, proof: key, fp: q.headers['x-csm-fp'] || '', key: q.headers['x-csm-dev-key'] || '' });
+        if (device.signup && !key && invite !== device.signup.good) return send(403, { error: 'Ce serveur est privé : demande un code d’invitation à son propriétaire', signup: 'invite' });
         if (!/^[0-9a-f]{64}$/.test(auth || '')) return send(400, {});
+        if (device.changed && key) return send(409, { error: 'le code a été changé sur une autre machine : saisis le nouveau', changed: true });
+        if (linked.has(auth)) return device.signup ? send(200, { ok: true }) : send(409, { error: 'espace déjà existant' });
         linked.set(auth, 'reg:' + auth); device.created++;
         return send(200, { ok: true });
       }
@@ -1404,11 +1413,13 @@ function fakeSyncServer(keys, { liveDelay = 0 } = {}) {
       const rows = spaces.get(sp);
       const u = new URL(q.url, 'http://x');
       if (u.pathname === '/usage') return send(200, { bytes: [...(txs.get(sp)?.chunks.values() || [])].reduce((n, c) => n + c.length, 0), max: 200e6, sessions: rows.size, transcripts: txs.get(sp)?.meta.size || 0 });
+      if (u.pathname === '/space' && q.method === 'DELETE' && b && JSON.parse(b).next && !linked.has(JSON.parse(b).next)) return send(409, { error: 'x', next: 'absent' }); // nouvel espace disparu
       if (u.pathname === '/space' && q.method === 'DELETE') device.space.push(b ? JSON.parse(b) : null);
       if (u.pathname === '/space' && q.method === 'DELETE') { // changement de code : l'espace et ses accès disparaissent
         spaces.delete(sp); txs.delete(sp);
         for (const [a, v] of linked) if (v === sp) linked.delete(a);
         if (keys.includes(sp)) keys.splice(keys.indexOf(sp), 1);
+        if (device.dropDelete-- > 0) return q.socket.destroy(); // réponse perdue
         return send(200, { ok: true });
       }
       // service mémoire du serveur (sync-worker/src/memory-routes.js, S-02) : option du compte, débit, fiches en clair.
@@ -1562,7 +1573,7 @@ function fakeSyncServer(keys, { liveDelay = 0 } = {}) {
   const { openJson } = require('../lib/sync');
   const rowsOf = k => spaces.get(idOf(k)) || new Map();
   return new Promise(res => srv.listen(0, '127.0.0.1', () => res({ drive,
-    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), mem: k => memOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons, devices, users, wipes, wipesDone, device,
+    srv, linked, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), mem: k => memOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons, devices, users, wipes, wipesDone, device,
     // contenu en clair d'une ligne (déchiffré avec le code, comme sur une autre machine)
     plain: (k, uid) => { const x = rowsOf(k).get(uid); return x && (x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data); },
     find: (k, fn) => [...rowsOf(k).values()].find(x => !x.deleted && fn(x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data)),
@@ -4001,6 +4012,29 @@ test('synchro : une extension importée ici s’installe sur les autres machines
     await waitFor(async () => { await api('POST', '/api/sync/now'); return !(await api('GET', '/api/extensions')).some(e => e.id === 'venue-du-mac'); }, 10000, 'suppression reçue');
     await api('DELETE', '/api/extensions/ext-synchro');
     await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.rows(KEY).get('csmext-ext-synchro').deleted === 1; }, 10000, 'suppression envoyée');
+  } finally { await api('PUT', '/api/settings', { syncCode: '' }); fake.srv.close(); }
+});
+
+test('synchro : version plus ancienne publiée ailleurs : refusée ici, la plus récente repart ; suppression plus forte qu’une mise à jour', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'y'.repeat(32), UID = 'csmext-ext-versions';
+  const fake = await fakeSyncServer([KEY]);
+  const mk = (version, extra) => ({ csm: 1, id: 'ext-versions', name: 'Versions', version, ...extra });
+  const put = (v, extra) => { const at = Math.max(Date.now(), (fake.rows(KEY).get(UID)?.updatedAt || 0) + 1); fake.put(KEY, { uid: UID, updatedAt: at, origin: 'autre', data: sealed(KEY, UID, at, { ext: mk(v, extra), enabled: true, kind: 'imported' }) }); };
+  const here = async () => (await api('GET', '/api/extensions')).find(e => e.id === 'ext-versions');
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-versions' });
+    await api('POST', '/api/extensions', { content: JSON.stringify(mk('2.0.0')) });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.plain(KEY, UID)?.ext.version === '2.0.0'; }, 10000, 'envoyée');
+    put('1.0.0');
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.plain(KEY, UID).ext.version === '2.0.0'; }, 10000, 'la 2.0.0 repart');
+    assert.deepEqual([(await here()).version, (await here()).enabled], ['2.0.0', true]);
+    // supprimée ici ; une mise à jour faite ailleurs avant de le savoir arrive ensuite
+    await api('DELETE', '/api/extensions/ext-versions');
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.rows(KEY).get(UID).deleted === 1; }, 10000, 'suppression envoyée');
+    put('3.0.0', { installedAt: 1 });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.rows(KEY).get(UID).deleted === 1; }, 10000, 'suppression renvoyée');
+    assert.equal(await here(), undefined);
   } finally { await api('PUT', '/api/settings', { syncCode: '' }); fake.srv.close(); }
 });
 
@@ -6812,6 +6846,89 @@ test('changement de code interrompu : le code déjà créé resert, aucune créa
     fake.device.keepSpace = [403, { error: 'x', pending: true }]; // refus arrivé seulement à la suppression : nouveau code quand même
     const r = await api('POST', '/api/sync/rotate', {}); assert.equal(r.kept, true); assert.equal(fake.device.created, 1);
   } finally { await sync0(); fake.srv.close(); }
+});
+
+test('changement de code : synchro préalable incomplète → ancien espace gardé ; suppression faite mais réponse perdue → changement terminé', { timeout: 90000 }, async () => {
+  const { encodeCode, decodeCode, authKey } = require('../lib/sync');
+  { // envoi refusé pendant la synchro préalable
+    const KEY = 'r1'.repeat(16), fake = await fakeSyncServer([KEY]), old = encodeCode(fake.url, KEY); let S;
+    try {
+      await api('PUT', '/api/settings', { syncCode: old, syncMachine: 'mac-partiel' }); await api('POST', '/api/sync/now');
+      fake.device.answer = q => (q.method === 'POST' && q.url === '/sessions' ? [500, { error: 'panne' }] : null);
+      S = await api('POST', '/api/sessions', { cwd: WORK, name: 'pas-encore-envoyee' });
+      await waitFor(async () => (await api('POST', '/api/sync/now')).lastError, 10000, 'erreur d’envoi');
+      const r = await api('POST', '/api/sync/rotate', {}); assert.deepEqual([r.kept, r.partial, r.old, fake.device.space.length], [true, true, old, 0]);
+    } finally { await sync0(); fake.srv.close(); if (S) await api('DELETE', `/api/sessions/${S.id}`); }
+  }
+  for (const drops of [1, 9]) { // réponse perdue une fois (nouvel essai dans le même appel), ou à chaque essai (repris au changement suivant, après un redémarrage)
+    const KEY = ('r' + (drops + 1)).slice(0, 2).repeat(16), fake = await fakeSyncServer([KEY]);
+    try {
+      await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-perdu' }); await api('POST', '/api/sync/now');
+      fake.device.dropDelete = 1; if (drops > 1) fake.device.answer = q => (q.url === '/space' && fake.device.space.length ? 'coupe' : null);
+      const first = await req('POST', '/api/sync/rotate', {});
+      if (drops > 1) { assert.equal(first.status, 502, JSON.stringify(first.body)); fake.device.answer = null; await stopServer(); await startServer(); }
+      const r = drops > 1 ? await api('POST', '/api/sync/rotate', {}) : first.body;
+      assert.ok(r.code, JSON.stringify(r)); assert.ok(!r.kept); assert.equal(fake.device.created, 1); assert.equal((await api('POST', '/api/sync/now')).lastError, '');
+      assert.ok(fake.bearers.has(authKey(decodeCode(r.code, fake.url).key)));
+    } finally { await sync0(); fake.srv.close(); }
+  }
+});
+
+test('serveur privé : code d’invitation demandé, empreinte envoyée sans le numéro, message d’attente, matériel changé, fin d’accès', { timeout: 90000 }, async () => {
+  const { encodeCode, decodeCode } = require('../lib/sync'), crypto = require('crypto'), KEY = 'k8'.repeat(16), fake = await fakeSyncServer([KEY]), hard = path.join(DATA, '..', 'materiel.txt');
+  const SERIAL = 'C02TESTSERIE', UUID = '11112222-3333-4444-5555-666677778888', sha = v => crypto.createHash('sha256').update(v).digest('hex');
+  fake.device.on = true; fake.device.signup = { mode: 'invite', contact: 'contact@exemple.test', salt: 'ab'.repeat(32), good: 'GOOD-CODE-GOOD-CODE' };
+  const fpOf = (s, u) => crypto.createHmac('sha256', 'ab'.repeat(32)).update(`csm-machine-v1\n${s}\n${u}`).digest('hex'), idOf = fp => sha('csm-fp|' + fp).slice(0, 16).toUpperCase().match(/.{4}/g).join('-');
+  try {
+    fs.writeFileSync(hard, `${SERIAL}\n${UUID}\n`); await api('PUT', '/api/settings', { syncServer: fake.url });
+    const s = await api('GET', '/api/sync/signup'); assert.deepEqual([s.mode, s.contact, s.machineId], ['invite', 'contact@exemple.test', idOf(fpOf(SERIAL, UUID))]);
+    const no = await req('POST', '/api/sync/code', {}); assert.equal(no.status, 502); assert.match(no.body.error, /privé/);
+    const { code } = await api('POST', '/api/sync/code', { invite: ' GOOD-CODE-GOOD-CODE ' }); assert.equal(fake.device.spaces.at(-1).fp, fpOf(SERIAL, UUID)); assert.equal(fake.device.spaces.at(-1).proof, '');
+    await api('PUT', '/api/settings', { syncCode: code, syncMachine: 'mac-invite' }); assert.equal((await api('POST', '/api/sync/now')).lastError, '');
+    assert.deepEqual([...fake.device.fps], [fpOf(SERIAL, UUID)]);
+    for (const f of fs.readdirSync(DATA)) { const p = path.join(DATA, f); if (fs.statSync(p).isFile()) { const x = fs.readFileSync(p, 'latin1'); assert.ok(!x.includes(SERIAL) && !x.includes(UUID), 'numéro absent de ' + f); } }
+    // en attente du propriétaire du serveur : code court et identifiant à lui donner
+    fake.device.answer = [403, { error: 'x', pending: true, admin: true }]; const msg = (await api('POST', '/api/sync/now')).lastError; assert.match(msg, /propriétaire du serveur/); assert.ok(msg.includes(s.machineId), msg);
+    // fin d'accès : date connue, lecture seule sans envoi inutile
+    fake.device.answer = null; const id = fs.readFileSync(path.join(DATA, 'machine-id'), 'utf8').trim(), key = fake.device.keys.get(id);
+    fake.device.answer = q => (/^\/sessions\?/.test(q.url) ? [200, { rev: 0, items: [], access: { until: Date.now() - 1000, closes: Date.now() + 864e5, readonly: true } }] : null);
+    const st = await api('POST', '/api/sync/now'); assert.equal(st.access.readonly, true); assert.match((await api('GET', '/api/sync')).lastError || 'lecture seule', /lecture seule/);
+    // changement de code : prouvé par l'ancienne clé et la clé de la machine, sans invitation
+    fake.device.answer = null; await api('POST', '/api/sync/now'); const r = await api('POST', '/api/sync/rotate', {}); assert.ok(!r.kept, JSON.stringify(r));
+    assert.equal(fake.device.spaces.at(-1).proof, require('../lib/sync').authKey(decodeCode(code, fake.url).key)); assert.equal(fake.device.spaces.at(-1).key, key); assert.equal(fake.device.spaces.at(-1).invite, undefined);
+    // clé refusée parce que le matériel est différent : nouvelle identité, nouvelle demande
+    await api('POST', '/api/sync/now'); fs.writeFileSync(hard, `AUTRENUMERO\n${UUID}\n`); const asked = fake.device.asked.length; let once = false;
+    fake.device.answer = () => (once ? null : (once = true, [403, { error: 'x', hardware: true }])); await api('POST', '/api/sync/now');
+    await waitFor(async () => !(await api('POST', '/api/sync/now')).lastError, 10000, 'reprise'); assert.ok(fake.device.asked.length > asked); assert.notEqual(fs.readFileSync(path.join(DATA, 'machine-id'), 'utf8').trim(), id); assert.ok(fake.device.fps.has(fpOf('AUTRENUMERO', UUID)));
+  } finally { fs.rmSync(hard, { force: true }); await sync0(); fake.srv.close(); }
+});
+
+test('changement de code : code de secours gardé tant que rien ne le remplace ; code changé ailleurs : dit clairement, jamais un faux succès', { timeout: 60000 }, async () => {
+  const { encodeCode, authKey } = require('../lib/sync'), spare = () => JSON.parse(fs.readFileSync(path.join(DATA, 'sync-state.json'), 'utf8')).spare?.code;
+  const KEY = 'u3'.repeat(16), fake = await fakeSyncServer([KEY]), old = encodeCode(fake.url, KEY);
+  try {
+    await api('PUT', '/api/settings', { syncCode: old, syncMachine: 'mac-secours' }); await api('POST', '/api/sync/now');
+    fake.device.keepSpace = [500, { error: 'panne' }]; assert.equal((await req('POST', '/api/sync/rotate', {})).status, 502); const first = spare(); assert.ok(first);
+    // le serveur ne connaît plus le nouvel espace, et n'en crée pas d'autre : le code de secours reste
+    fake.device.keepSpace = [409, { error: 'x', next: 'absent' }]; fake.device.noSpaces = true; assert.equal((await req('POST', '/api/sync/rotate', {})).status, 502); assert.equal(spare(), first);
+    // ancien code retiré par une autre machine : le code de secours n'est pas adopté
+    fake.device.noSpaces = false; fake.device.keepSpace = null; fake.device.changed = true; fake.device.dead = authKey(KEY);
+    const r = await req('POST', '/api/sync/rotate', {}); assert.equal(r.status, 409); assert.match(r.body.error, /autre machine/); assert.equal((await api('GET', '/api/settings')).syncCode, old); assert.equal(spare(), undefined);
+  } finally { await sync0(); fake.srv.close(); }
+});
+
+test('changement de code : espace préparé disparu du serveur → un autre est créé, rien n’est perdu ; gardé : il est vérifié avant de servir', { timeout: 60000 }, async () => {
+  const { encodeCode, decodeCode, authKey } = require('../lib/sync'), sha = v => require('crypto').createHash('sha256').update(v).digest('hex');
+  for (const keep of [false, true]) {
+    const KEY = (keep ? 'u1' : 'u2').repeat(16), fake = await fakeSyncServer([KEY]), S = await api('POST', '/api/sessions', { cwd: WORK, name: 'intacte-' + keep });
+    try {
+      await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-disparu' }); await api('POST', '/api/sync/now');
+      fake.device.keepSpace = [500, { error: 'panne' }]; assert.equal((await req('POST', '/api/sync/rotate', {})).status, 502); fake.device.keepSpace = null; fake.linked.clear();
+      if (keep) fake.device.answer = q => (q.headers.authorization === 'Bearer ' + authKey(KEY) ? [403, { error: 'x', pending: true }] : null);
+      const r = await api('POST', '/api/sync/rotate', {}), { key } = decodeCode(r.code, fake.url); assert.equal(!!r.kept, keep); assert.ok(fake.linked.has(sha(authKey(key))));
+      await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.find(key, d => d.name === 'intacte-' + keep); }, 15000, 'tout est dans le nouvel espace');
+    } finally { await sync0(); fake.srv.close(); await api('DELETE', `/api/sessions/${S.id}`); }
+  }
 });
 
 test('accès : Réglages › Sécurité approuve, rétablit et réadmet une machine, jamais à distance', { timeout: 60000 }, async () => {

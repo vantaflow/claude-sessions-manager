@@ -11,7 +11,7 @@ Une extension **n'exécute aucun code** dans l'application : elle décrit, Claud
 
 ## Installer
 
-- **Réglages › Extensions › Importer un fichier…**, ou glisser le fichier sur cette page, ou coller un **lien** : fichier GitHub, dossier, dépôt (ses `.csm.json` à la racine, dans `csm/` ou `extensions/`), gist ou adresse https. Dépôt privé : CLI GitHub connectée (`gh auth login`). **Mettre à jour** réimporte depuis le même lien. Réimporter un fichier du même `id` le met à jour.
+- **Réglages › Extensions › Importer un fichier…**, ou glisser le fichier sur cette page, ou coller un **lien** : fichier GitHub, dossier, dépôt (ses `.csm.json` à la racine, dans `csm/` ou `extensions/`), gist ou adresse https. Dépôt privé : CLI GitHub connectée (`gh auth login`). Elle se met ensuite à jour depuis ce lien ([Mise à jour et publication](#mise-à-jour-et-publication)). Réimporter un fichier du même `id` le met à jour.
 - **Par un plugin Claude Code** : les fichiers `*.csm.json` du dossier `csm/` d'un plugin installé sont chargés automatiquement (pratique pour une équipe : le plugin se met à jour, les extensions suivent). Ils se retirent en désinstallant le plugin.
 - Chaque extension se désactive ou se supprime dans la même page.
 - **Synchronisation** : avec un code de synchro, une extension importée est installée sur toutes tes machines (chiffrée) ; désactivation et suppression suivent. Une extension fournie par un plugin ne voyage qu'avec son plugin : la synchro des plugins propose de l'installer sur les autres machines, l'extension arrive avec lui. Taille utile pour la synchro : environ 50 Ko de JSON.
@@ -30,7 +30,8 @@ Une extension **n'exécute aucun code** dans l'application : elle décrit, Claud
   "prompts": [ … ],
   "sessionTypes": [ … ],
   "secrets": [ … ],
-  "engineering": { … }
+  "engineering": { … },
+  "updateUrl": "https://…"
 }
 ```
 
@@ -38,6 +39,8 @@ Une extension **n'exécute aucun code** dans l'application : elle décrit, Claud
 - `id` : minuscules, chiffres et tirets (2 à 40 caractères), unique. Les `id` des modèles, prompts, types et actions suivent la même règle.
 - Taille : 256 Ko au plus.
 - `engineering` : facultatif ; voir « [Capacités d'ingénierie](#capacités-dingénierie-bloc-engineering) ».
+
+- `updateUrl`, `updateSigner`, `updateKey` : facultatifs ; voir « [Mise à jour et publication](#mise-à-jour-et-publication) ».
 
 ### Modèles (`templates`)
 
@@ -130,6 +133,56 @@ Une extension dont les outils ont besoin d'un jeton (API, dépôt privé…) le 
 - **Déjà configuré** si `env` (ou un `alsoEnv`) est défini, ou si le trousseau contient `keychain` (ou un `alsoKeychain`).
 - **Ne plus demander** masque la demande ; l'extension désactivée, plus rien n'est demandé.
 - `url` : https seulement. Au plus 10 secrets par extension.
+
+## Mise à jour et publication
+
+CSM contrôle le lien d'une extension importée et activée à l'ouverture, puis chaque heure (ETag : rien n'est téléchargé si rien n'a changé). Le lien suivi : `updateUrl` du fichier, sinon le lien ajouté dans Réglages › Extensions ou celui de l'import. Fichier, dossier, dépôt ou gist GitHub, fichier d'un dépôt Azure DevOps (`…/_git/depot?path=/x.csm.json`), ou adresse https.
+
+**Augmente `version` à chaque changement** (`1.2.3`) : une version égale ou plus ancienne n'est jamais reprise.
+
+| Appliquée seule | Attend l'accord |
+|---|---|
+| même `id`, version supérieure, fichier valide | jeton demandé en plus ou changé |
+| textes, prompts, modèles et consignes changés (signalés, consultables) | nouvelle adresse citée quelque part |
+| élément retiré | bloc `engineering` ajouté ou changé |
+| | `updateUrl`, `updateSigner` ou `updateKey` différents |
+| | modèle passé en `acceptEdits` ou sorti de `plan` ; dossier ou worktree d'un modèle `acceptEdits` changé |
+| | bouton qui perd son `confirm`, même renommé |
+| | caractères invisibles en plus (montrés par leur code, ⟨U+200B⟩ ; emojis permis) |
+
+Limites de la détection d'adresses, à lire dans les textes changés :
+
+- un **autre compte ou chemin sur un hôte déjà cité** (`github.com/autre/depot` quand `github.com` y est déjà) n'est pas une nouvelle adresse ;
+- un domaine écrit seul et qui ressemble à un fichier (`exemple.sh`), un nom sans point (`serveur`) ou une adresse décrite en toutes lettres ne sont pas reconnus.
+
+Du code cité (`objet.champ`) peut être pris pour un domaine : la mise à jour attend alors ton accord.
+
+Une mise à jour faite seule reste signalée jusqu'à l'ouverture de *Voir ce qui a changé*. Si plusieurs arrivent entre-temps, les changements sont montrés depuis la dernière version vue ou approuvée, et *Revenir* y ramène. Des consignes ajoutées puis retirées entre-temps sont signalées, et la version qui les portait est montrée.
+
+Toujours refusés : adresse locale ou privée, identifiants dans l'adresse, redirection vers un autre hôte, plus de 256 Ko. La version d'avant est gardée avec son lien, sa clé et son signataire ; y revenir passe l'extension en « Me demander ».
+
+### Fichier signé et chiffré (`.csmx-ext`)
+
+Pour un contenu interne déposé à une adresse publique. *Publier cette extension…* demande l'adresse du dossier et prépare, dans les données de l'app :
+
+1. `<nom au hasard>.csmx-ext`, à déposer sur le serveur : version, date, contenu chiffré (AES-256-GCM) et signature de l'ensemble (ed25519). Ni nom ni auteur en clair. Environ 190 Ko de contenu au plus.
+2. `<id>.csm.json`, à donner **une fois**, par un canal sûr : il contient `updateUrl`, `updateSigner` (clé publique de l'auteur) et `updateKey` (clé de lecture). Jamais à une adresse publique.
+
+- La clé de signature est créée à la première publication et reste dans le coffre (`CSM_EXTENSION_SIGN_KEY`) ; sans elle, personne ne peut publier à ta place. La perdre oblige à redonner un fichier à tout le monde.
+- Chez tes collègues, la signature est vérifiée avant de déchiffrer. Un autre signataire, une version plus ancienne ou un fichier non signé sont refusés : un serveur compromis ne peut ni lire ni modifier l'extension. Il peut en revanche continuer à servir une ancienne version signée : tes collègues restent alors sur la leur, sans erreur. La date de publication n'est pas comparée à aujourd'hui ; préviens-les quand une version corrige un problème.
+- Entre tes machines, une extension signée n'est jamais remplacée par la synchro : chacune la met à jour par le lien. Après une nouvelle clé, redonne le fichier 2 à chaque machine. Si elle est supprimée puis revient par la synchro avec un autre signataire, ou aucun, la liste le dit et l'activation est à confirmer.
+- **Départ d'un collègue** : publie avec *Nouvelle clé*, puis redonne le fichier 2 aux autres. Ce qu'il a déjà reçu lui reste lisible.
+- La clé de lecture est dans le fichier de l'extension : elle part aussi, chiffrée, vers tes autres machines par la synchro, et dans un export `.csmx` (mets-lui un mot de passe).
+- Sans contenu sensible, décoche *Chiffrer* : le fichier est seulement signé.
+
+Sur le serveur : pas de liste de dossier, pas d'indexation. Exemple nginx :
+
+```nginx
+location /dossier/ {
+  autoindex off;
+  add_header X-Robots-Tag "noindex, nofollow" always;
+}
+```
 
 ## Capacités d'ingénierie (bloc engineering)
 

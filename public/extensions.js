@@ -29,24 +29,124 @@
       if (x.counts.prompts) parts.push(`${x.counts.prompts} ${t('prompt(s)')}`);
       const sw = el('input', { type: 'checkbox', 'aria-label': `${t('Activer')} ${x.name}` });
       sw.checked = !!x.enabled; sw.disabled = !!x.error;
-      sw.onchange = () => api('POST', `/api/extensions/${encodeURIComponent(x.id)}/enabled`, { on: sw.checked }).then(renderList).catch(e => toast(e.message, true));
+      sw.onchange = () => (x.signerChanged && sw.checked && !confirm(`${x.name} : ${t(SIGNERS[x.signerChanged])} ${t('L’activer quand même ?')}`) ? Promise.resolve()
+        : api('POST', `/api/extensions/${encodeURIComponent(x.id)}/enabled`, { on: sw.checked, confirmed: sw.checked && !!x.signerChanged })).then(renderList).catch(e => toast(e.message, true));
       return el('li', { class: 'extItem' },
         el('label', { class: 'extMain' }, sw,
           el('span', {},
             el('b', { text: `${x.name} ` }), el('span', { class: 'hint', text: `${x.version || ''} · ${x.from ? `${t('reçue de')} ${x.from}` : x.url ? t('importée par lien') : t(x.source)}${x.toEnable ? ` · ${t('désactivée : coche pour l’activer ici')}` : ''}` }),
             el('div', { class: 'hint', text: x.error ? `${t('Invalide')} : ${x.error}` : (x.description || parts.join(' · ')) }),
-            x.description && parts.length ? el('div', { class: 'hint', text: parts.join(' · ') }) : null)),
-        x.url ? el('button', { type: 'button', text: t('Mettre à jour'), title: x.url, onclick: () => importUrl(x.url) }) : null,
-        x.removable ? el('button', { type: 'button', class: 'danger', text: t('Supprimer'), onclick: async () => {
-          if (!confirm(`${t('Supprimer l’extension')} « ${x.name} » ?`)) return;
+            x.description && parts.length ? el('div', { class: 'hint', text: parts.join(' · ') }) : null,
+            x.copy ? el('div', { class: 'hint', text: `${t('Version du plugin, plus récente que ta copie importée')} (${x.copy.version})` }) : null,
+            x.signerChanged ? el('div', { class: 'extPending', text: t(SIGNERS[x.signerChanged]) }) : null,
+            x.stateLost ? el('div', { class: 'extPending', text: t('Réglages illisibles : désactivée par prudence, coche pour l’activer.') }) : null,
+            x.other ? el('div', { class: x.other.newer ? 'extPending' : 'hint', text: `${x.other.newer ? t('Figée ; version plus récente dans le plugin') : t('Remplace celle du plugin')} ${x.other.plugin} (${x.other.version})` }) : null)),
+        x.update?.url && x.enabled ? el('button', { type: 'button', text: t('Mettre à jour'), title: x.update.url, onclick: e => checkUpdate(x, e.currentTarget) }) : null,
+        x.removable || x.copy ? el('button', { type: 'button', class: 'danger', text: x.copy ? t('Supprimer ma copie') : t('Supprimer'), onclick: async () => {
+          if (!confirm(`${x.copy ? t('Supprimer ta copie importée de') : t('Supprimer l’extension')} « ${x.name} » ?`)) return;
           try { await api('DELETE', `/api/extensions/${encodeURIComponent(x.id)}`); renderList().catch(() => { }); } catch (e) { toast(e.message, true); }
-        } }) : null);
+        } }) : null,
+        x.update ? updateBox(x) : null);
     }));
   }
+
+  // ---------------------------------------------------------------- mises à jour (lib/extupdate.js)
+  const when = ms => new Date(ms).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const post = (x, what, body = {}) => api('POST', `/api/extensions/${encodeURIComponent(x.id)}/${what}`, body);
+  const SIGNERS = { other: 'Attention : signée par un autre auteur qu’avant sa suppression.', none: 'Attention : elle n’est plus signée, elle l’était avant sa suppression.' };
+  const openOpts = new Set(); // options dépliées, gardées quand la liste est relue
+  const tryDo = fn => async () => { try { await fn(); } catch (e) { toast(t(e.message), true); } renderList().catch(() => { }); };
+  function updateBox(x) {
+    const u = x.update, lines = [];
+    if (u.pending) lines.push(el('div', { class: 'extPending' }, el('span', { text: `${t('Version')} ${u.pending.version} ${u.pending.reasons.length ? t('à approuver') : t('disponible')}` }),
+      el('button', { type: 'button', class: 'primary', text: t('Voir'), onclick: () => showChanges(x) })));
+    if (u.last?.auto) lines.push(el('div', { class: u.last.seen ? 'hint' : 'hint extNew' }, `${t('Mise à jour seule le')} ${when(u.last.at)} (${u.last.from} → ${u.last.to})${u.last.between ? ' · ' + t('consignes changées entre-temps') : u.last.guidance ? ' · ' + t('consignes changées') : ''} `,
+      u.pending ? null : el('button', { type: 'button', class: 'link', text: t('Voir ce qui a changé'), onclick: () => showChanges(x) })));
+    if (u.url && x.enabled && u.mode !== 'frozen') lines.push(el('div', { class: 'hint', text: u.checkedAt ? `${t('Dernier contrôle')} : ${when(u.checkedAt)}${u.error ? ' · ' + t(u.error) : ''}` : t('Pas encore contrôlée') }));
+    const mode = el('select', { 'aria-label': t('Mises à jour') }, [['auto', 'Automatique'], ['ask', 'Me demander'], ['frozen', 'Figer cette version']].map(([v, l]) => el('option', { value: v, text: t(l), selected: u.mode === v })));
+    mode.onchange = () => tryDo(() => post(x, 'update-settings', { mode: mode.value }))();
+    const url = el('input', { type: 'url', value: u.url, placeholder: 'https://…', spellcheck: 'false', autocomplete: 'off', 'aria-label': t('Lien de mise à jour') });
+    const box = el('details', { class: 'extOpts' }, el('summary', { text: t('Mises à jour') }),
+      el('div', { class: 'row' }, mode,
+        u.previous ? el('button', { type: 'button', text: `${t('Revenir à la version')} ${u.previous}`, onclick: tryDo(async () => { if (confirm(`${t('Revenir à la version')} ${u.previous} ?`)) await post(x, 'rollback'); }) }) : null,
+        el('button', { type: 'button', text: t('Publier cette extension…'), onclick: () => openPublish(x) })),
+      u.own ? el('div', { class: 'hint extUrl', text: `${t('Lien de mise à jour')} : ${u.url}` })
+        : el('div', { class: 'row extUrlRow' }, url, el('button', { type: 'button', text: u.url ? t('Changer le lien') : t('Ajouter un lien de mise à jour'), onclick: tryDo(() => post(x, 'update-settings', { url: url.value })) })),
+      u.signed && !x.signerChanged ? el('div', { class: 'hint', text: t('Signée par son auteur : une version non signée est refusée.') }) : null);
+    box.open = openOpts.has(x.id);
+    box.addEventListener('toggle', () => { if (box.open) openOpts.add(x.id); else openOpts.delete(x.id); });
+    return el('div', { class: 'extUp' }, lines, box);
+  }
+  async function checkUpdate(x, btn) {
+    btn.disabled = true;
+    try {
+      const r = await post(x, 'check');
+      if (r.result === 'applied') toast(`${t('Extension mise à jour')} : ${x.name}`);
+      else if (r.result === 'pending') showChanges(x).catch(() => { });
+      else if (r.result === 'error') toast(t(r.update.error), true);
+      else toast(t('Déjà à jour'));
+    } catch (e) { toast(t(e.message), true); }
+    btn.disabled = false;
+    renderList().catch(() => { });
+  }
+  const REASONS = { secret: 'Demande un nouveau jeton', secretChanged: 'Change un jeton demandé', address: 'Cite une nouvelle adresse', engineering: 'Ajoute des experts (agents)', engineeringChanged: 'Change ses experts (agents)',
+    updateUrl: 'Change son lien de mise à jour', updateSigner: 'Change l’auteur qui la signe', updateKey: 'Change sa clé de lecture', acceptEdits: 'Modèle qui modifie les fichiers sans demander', noConfirm: 'Bouton qui ne demande plus confirmation', leavePlan: 'Modèle qui ne propose plus avant d’agir', scope: 'Modèle qui modifie sans demander : autre dossier', invisible: 'Contient des caractères invisibles', sync: 'Reçue de ta machine, pas du lien' };
+  const KINDS = { instructions: 'Consignes', action: 'Bouton', prompt: 'Prompt', template: 'Modèle de session', templateOptions: 'Options du modèle', secrets: 'Jetons', engineering: 'Experts (agents)', updateUrl: 'Lien de mise à jour', description: 'Description', labels: 'Noms et libellés' };
+  // lignes retirées et ajoutées ; les textes complets restent consultables dessous
+  function diffLines(before, after) {
+    const a = before.split('\n'), b = after.split('\n'), inA = new Set(a), inB = new Set(b);
+    return el('pre', { class: 'extDiff' }, a.filter(l => l.trim() && !inB.has(l)).map(l => el('span', { class: 'del', text: `- ${l}\n` })), b.filter(l => l.trim() && !inA.has(l)).map(l => el('span', { class: 'add', text: `+ ${l}\n` })));
+  }
+  async function showChanges(x) {
+    const r = await api('GET', `/api/extensions/${encodeURIComponent(x.id)}/changes`).catch(e => { toast(t(e.message), true); return null; });
+    if (!r) return;
+    const dlg = $('#dlgExtUp'), p = r.pending;
+    $('#extUpTitle').textContent = `${x.name} : ${r.from || ''} → ${r.to || ''}`;
+    const part = c => el('section', {}, el('h4', { text: `${t(KINDS[c.kind] || c.kind)}${c.name ? ' · ' + c.name : ''}` }), diffLines(c.before, c.after),
+      el('details', {}, el('summary', { text: t('Texte complet') }), el('h5', { text: t('Avant') }), el('pre', { text: c.before || '—' }), el('h5', { text: t('Après') }), el('pre', { text: c.after || '—' })));
+    $('#extUpBody').replaceChildren(...[
+      r.reasons.length ? el('ul', { class: 'extReasons' }, r.reasons.map(q => el('li', {}, el('b', { text: t(REASONS[q.k] || q.k) }), q.v ? ` : ${q.v}` : ''))) : null,
+      r.changes.length ? null : el('p', { class: 'hint', text: t('Aucun texte changé.') }),
+      ...r.changes.map(part),
+      r.between ? el('details', { class: 'extBetween', open: true }, el('summary', { text: `${t('Entre-temps, la version')} ${r.between.version} ${t('avait d’autres consignes')}` }), r.between.changes.map(part)) : null,
+    ].filter(Boolean));
+    const act = (action, msg) => async () => { try { await post(x, 'update', { action, hash: p.hash }); toast(`${t(msg)} : ${x.name}`); } catch (e) { toast(t(e.message), true); } dlg.close(); renderList().catch(() => { }); };
+    $('#extUpGo').hidden = $('#extUpSkip').hidden = !p;
+    $('#extUpGo').onclick = act('apply', 'Extension mise à jour'); $('#extUpSkip').onclick = act('skip', 'Version ignorée');
+    if (!dlg.open) dlg.showModal();
+    if (!p) post(x, 'seen', { hash: r.shown }).then(renderList).catch(() => { }); // autre version arrivée entre-temps : reste à voir
+  }
+  function openPublish(x) {
+    const dlg = $('#dlgExtPub'), u = x.update, out = $('#extPubOut');
+    $('#extPubTitle').textContent = `${t('Publier')} « ${x.name} » ${x.version}`;
+    $('#extPubUrlRow').hidden = u.own; $('#extPubUrl').value = '';
+    $('#extPubEnc').checked = !u.signed || u.encrypted;
+    $('#extPubNewRow').hidden = !u.encrypted; $('#extPubNew').checked = false;
+    out.replaceChildren();
+    $('#extPubGo').onclick = async () => {
+      const btn = $('#extPubGo'); btn.disabled = true;
+      try {
+        const r = await post(x, 'publish', { ...(u.own ? {} : { url: $('#extPubUrl').value }), encrypt: $('#extPubEnc').checked, newKey: $('#extPubNew').checked });
+        const file = (label, f) => el('div', { class: 'extPubFile' }, el('b', { text: t(label) }), el('code', { text: f }), el('button', { type: 'button', text: t('Copier le chemin'), onclick: () => navigator.clipboard.writeText(f).then(() => toast(t('Copié'))) }));
+        out.replaceChildren(...[file('1. À déposer sur le serveur', r.upload), el('p', { class: 'hint', text: `${t('À cette adresse')} : ${r.url}` }),
+          r.reshare ? file('2. À donner à tes collègues, par un canal sûr', r.share) : el('p', { class: 'hint', text: t('Tes collègues n’ont rien à refaire.') }),
+          r.reshare && r.encrypted ? el('p', { class: 'hint', text: t('Ce second fichier contient la clé de lecture : jamais à une adresse publique.') }) : null].filter(Boolean));
+        renderList().catch(() => { });
+      } catch (e) { toast(t(e.message), true); }
+      btn.disabled = false;
+    };
+    dlg.showModal();
+  }
+  $('#extUpClose').onclick = () => $('#dlgExtUp').close();
+  $('#extPubClose').onclick = () => $('#dlgExtPub').close();
+  const SIGNER_CHANGE = 'l’auteur qui signe cette extension change';
   async function importFiles(files) {
     for (const f of files) {
       try {
-        const r = await api('POST', '/api/extensions', { content: await f.text() });
+        const content = await f.text(), send = confirmed => api('POST', '/api/extensions', { content, confirmed });
+        // autre auteur que celui qui signait jusqu'ici : confirmé d'abord
+        const r = await send(false).catch(e => { if (e.message !== SIGNER_CHANGE) throw e; if (!confirm(`${f.name} : ${t(e.message)}. ${t('Continuer seulement si tu fais confiance à ce fichier.')}`)) return null; return send(true); });
+        if (!r) continue;
         toast(`${r.replaced ? t('Extension mise à jour') : t('Extension ajoutée')} : ${r.name}`);
       } catch (e) { toast(`${f.name} : ${e.message}`, true); }
     }
@@ -79,7 +179,10 @@
   const open0 = F.openSettings;
   if (open0) F.openSettings = async (which, ...rest) => { const r = await open0(which, ...rest); if (which === 'extensions') renderList().catch(() => { }); return r; };
   F.renderExtensions = renderList;
-  window.addEventListener('csm:extensions', () => { if (!zone.hidden) renderList().catch(() => { }); });
+  window.addEventListener('csm:extensions', () => {
+    if (zone.hidden || (document.activeElement?.closest('#extsList') && document.activeElement.matches('input[type=url]'))) return; // lien en cours de saisie
+    renderList().catch(() => { });
+  });
 
   // ---------------------------------------------------------------- secrets demandés par les extensions
   // Au démarrage (et quand les extensions changent) : ceux qui manquent, avec le lien pour les obtenir.
@@ -130,7 +233,7 @@
   $('#dlgSecrets').addEventListener('close', () => { $('#secretList').dataset.keys = ''; });
   F.askSecrets = askSecrets;
   setTimeout(() => askSecrets(false), 2500);
-  window.addEventListener('csm:extensions', () => setTimeout(() => askSecrets(false), 500));
+  window.addEventListener('csm:extensions', e => { if (!e.detail?.quiet) setTimeout(() => askSecrets(false), 500); }); // simple contrôle de mise à jour : rien à redemander
 
   // ---------------------------------------------------------------- vue d'une session typée
   const LS2 = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };

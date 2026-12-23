@@ -22,7 +22,8 @@
 import { ADMIN_PAGE } from './admin-page.js';
 import { mirrorStatus } from './mirror.js';
 import { ipOf, jsonBody, count, plain } from './limits.js';
-import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, mayAct, shortCode, cutSockets, dropBrowsers } from './devices.js';
+import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs } from './devices.js';
+import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf } from './signup.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 const GDRIVE_PURGE_MAX = 3; // espaces branchés à Drive nettoyés par purge (budget de sous-requêtes)
@@ -39,7 +40,7 @@ const later = (ctx, p) => { const q = Promise.resolve(p).catch(() => { }); if (c
 // ---------------------------------------------------------------- journal et alertes (3.94)
 // Journal : chaque action sensible (connexions au backoffice, blocages, effacements, place, salons), gardé 90 jours.
 // Alertes : secret facultatif ALERT_WEBHOOK (adresse d'un webhook Discord ou Slack, ou toute adresse qui accepte un
-// POST JSON { content, text }) ; sans lui, aucune alerte.
+// POST JSON { content, text }), ou d'un sujet ntfy (hôte « ntfy.… », ou ALERT_FORMAT=ntfy : texte simple) ; sans lui, aucune alerte.
 export function audit(env, ctx, req, actor, action, { space = '', dev = '', detail = '' } = {}) {
   const now = Date.now();
   const p = env.DB.prepare('INSERT INTO csm_audit (at, actor, ip, action, space, dev, detail) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -57,7 +58,9 @@ export function alert(env, ctx, text, space = '') {
     const n = space ? await count(env, 'alerte:' + space, 3600e3) : 0;
     if (n > ALERTS_PER_HOUR) return;
     const content = ('CSM · ' + text + (n === ALERTS_PER_HOUR ? ' (alertes suivantes de cet espace tues pendant une heure : voir le journal)' : '')).slice(0, 1900);
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content, text: content, allowed_mentions: { parse: [] } }) });
+    const ntfy = env.ALERT_FORMAT === 'ntfy' || /^https:\/\/ntfy\./.test(url);
+    const r = await fetch(url, ntfy ? { method: 'POST', headers: { title: 'CSM' }, body: content.replace(/^CSM · /, '') }
+      : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content, text: content, allowed_mentions: { parse: [] } }) });
     if (!r.ok) console.error('alerte refusée par le webhook : HTTP ' + r.status);
   })());
 }
@@ -83,13 +86,16 @@ const blockedReply = b => json({ error: b.blockedBy === 'compte' ? 'espace bloqu
 // espace bloqué ? → 403, sinon null (accès sans machine : jeton de la mémoire, application connectée, lien web)
 export async function blockedStop(env, space) {
   const b = await env.DB.prepare('SELECT origin AS blockedBy, reason FROM csm_blocked WHERE space = ?').bind(space).first();
-  return b ? blockedReply(b) : null;
+  return b ? blockedReply(b) : overStop(env, space);
 }
 export async function gate(req, env, space, ctx) {
   const dev = devOf(req), path = new URL(req.url).pathname;
-  const stop = await identify(req, env, space, { account: path === '/account' || path.startsWith('/account/'), blocked: blockedReply });
+  const stop = await identify(req, env, space, { account: path === '/account' || path.startsWith('/account/'), blocked: blockedReply, ctx });
   if (stop || path === '/wipe/done') return stop;
-  if (dev && path !== '/device') { // demande de clé : la machine est notée à sa requête suivante, une fois reconnue
+  // demande de clé, création ou suppression de l'espace : la machine est notée à sa requête suivante, une fois reconnue
+  // (la page Mon compte s'ouvre au code seul : elle ne fait connaître aucune machine)
+  const page = path === '/account' || path.startsWith('/account/');
+  if (dev && !['/device', '/spaces', '/space'].includes(path) && (!page || whoIs(req).verified)) {
     const name = (() => { try { return decodeURIComponent(req.headers.get('x-csm-machine') || '').slice(0, 80); } catch { return ''; } })();
     const ver = /^\d+\.\d+\.\d+[\w.+-]{0,20}$/.test(req.headers.get('x-csm-version') || '') ? req.headers.get('x-csm-version') : '';
     const now = Date.now();
@@ -164,6 +170,9 @@ export async function cancelWipe(env, space, dev) {
   await env.DB.prepare(`DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NULL AND origin <> 'admin'`).bind(space, dev).run();
   return !(await env.DB.prepare('SELECT 1 AS x FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NULL').bind(space, dev).first());
 }
+// ordre d'effacement (il détruit des données) : d'une machine reconnue à sa clé, dès que le compte en a une. Le code seul
+// peut toujours couper une machine volée
+const wipeStop = req => (whoIs(req).keyed && !whoIs(req).trusted ? json({ error: 'effacer une machine se fait depuis Claude Sessions (3.128 ou plus récent), sur une de tes machines reconnues : Réglages › Sécurité. D’ici, tu peux couper son accès tout de suite', fromMachine: true }, 403) : null);
 const BY_ADMIN = 'effacement ordonné par l’administrateur : lui seul peut l’annuler';
 // confirmation de la machine : déclarée par elle, jamais prouvée ; refusée sans ordre en cours. Sa clé ne sert plus, et elle
 // reste refusée (csm_wipes.done) jusqu'à ce qu'une machine autorisée la retire de la liste
@@ -177,6 +186,7 @@ export async function wipeDone(req, env, space, ctx) {
     env.DB.prepare('DELETE FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev),
     // used gardé pour une clé acceptée : le compte reste un compte à clés (src/devices.js, KEYED)
     env.DB.prepare(`UPDATE csm_device_keys SET used = CASE WHEN state = 'ok' AND h <> '' THEN COALESCE(used, at) ELSE used END, h = '', state = 'gone' WHERE space = ? AND dev = ?`).bind(space, dev),
+    env.DB.prepare('DELETE FROM csm_machines WHERE space = ? AND dev = ?').bind(space, dev),
   ]);
   void audit(env, ctx, req, 'machine', 'effacement déclaré par la machine', { space, dev, detail: name });
   void alert(env, ctx, `« ${plain(name)} » déclare son effacement terminé (espace « ${plain(await spaceName(env, space))} ») ; machine perdue ou volée : changer aussi de code`, space);
@@ -207,6 +217,7 @@ export async function wipeRoutes(req, env, url, space, ctx) {
   const { b } = await jsonBody(req), dev = b?.dev;
   if (!DEV.test(String(dev || ''))) return json({ error: 'machine invalide' }, 400);
   if (dev === devOf(req)) return json({ error: 'pour cette machine-ci, utilise « Tout effacer » dans ses réglages' }, 400);
+  const far = wipeStop(req); if (far) return far;
   const no = await mayAct(req, env, space, dev, true); if (no) return no;
   await requestWipe(env, space, dev, 'machine');
   const name = await deviceName(env, space, dev);
@@ -227,8 +238,9 @@ export async function wipeRoutes(req, env, url, space, ctx) {
 //      /account/device-name { dev, name } ; /account/forget { dev } ; /account/web { w } (révoquer un lien) ;
 //      /account/salon-close { id } ; /account/delete-space { confirm: 'SUPPRIMER' }
 // machines qui attendent l'accord d'une machine autorisée (src/devices.js)
-const pendingOf = async (env, space) => Promise.all((await env.DB.prepare(`SELECT dev, name, at, h FROM csm_device_keys WHERE space = ? AND state = 'pending' ORDER BY at DESC LIMIT 50`).bind(space).all()).results
-  .map(async ({ h, ...r }) => ({ ...r, code: await shortCode(h) })));
+// admin : hors du nombre de machines du compte, à approuver par l'administrateur (src/signup.js)
+const pendingOf = async (env, space) => Promise.all((await env.DB.prepare(`SELECT k.dev, k.name, k.at, k.h, COALESCE(m.need, '') AS need, k.state FROM csm_device_keys k LEFT JOIN csm_machines m ON m.space = k.space AND m.dev = k.dev WHERE k.space = ? AND (k.state = 'pending' OR (k.state = 'ok' AND m.need = 'neuve')) ORDER BY k.at DESC LIMIT 50`).bind(space).all()).results
+  .map(async ({ h, need, state, ...r }) => ({ ...r, code: await shortCode(h), ...(state === 'ok' ? { joined: true } : need && modeOf(env) !== 'open' ? { admin: true } : {}) })));
 // lignes d'un espace supprimé (en plus de clearSpace) ; les effacements en attente restent : la machine perdue doit
 // encore recevoir son ordre, avec l'ancien code (revokedRoute)
 export const forgetSpaceStmts = (env, space) => [
@@ -270,6 +282,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
         latest: vers.results.reduce((v, r) => newer(r.ver, v) ? r.ver : v, ''),
         salons: salons.results[0]?.n || 0,
         log: log.results.map(r => ({ ...r, detail: r.actor === 'admin' ? '' : r.detail })),
+        access: whoIs(req).access || undefined, wipeHere: !wipeStop(req), // effacer : pas au code seul si le compte a une clé
         mirror, browsers, pending: await pendingOf(env, space), ...(extraBytes ? await extraBytes(env, space) : {}),
         memory: memoryAccount ? await memoryAccount(env, url, space) : undefined, // carte Mémoire IA (absente sans la fonction)
       }, 200, sec);
@@ -334,7 +347,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     const own = await env.DB.prepare('SELECT name FROM csm_space_names WHERE space = ?').bind(space).first();
     await audit(env, null, req, 'compte', 'espace supprimé', { space, detail: own?.name || '' });
     void alert(env, ctx, `espace « ${who} » supprimé par son utilisateur (page Mon compte)`, space);
-    await clearSpace(env, space, { ctx, salons: 'close' });
+    await clearSpace(env, space, { ctx, salons: 'close', keepRight: true });
     await env.DB.batch(forgetSpaceStmts(env, space));
     return json({ ok: true }, 200, sec);
   }
@@ -347,7 +360,8 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
   const loosen = async who => (await mayLoosen(req, env, space, who) ? null : json({ error: LOOSEN, fromMachine: true }, 403, sec));
   if (url.pathname === '/account/device-approve') {
     const no = await loosen(''); if (no) return no;
-    if (!(await approveDevice(env, space, dev))) return json({ error: 'aucune demande pour cette machine' }, 404, sec);
+    const done = await approveDevice(env, space, dev, { P: await policy(env, space, dev, ''), code: b.code });
+    if (done !== 'ok') return json({ error: APPROVE[done][0], ...(done === 'none' ? {} : { fromMachine: true }) }, APPROVE[done][1], sec);
     void audit(env, ctx, req, 'compte', 'machine approuvée', { space, dev, detail: name });
     return json({ ok: true }, 200, sec);
   }
@@ -366,6 +380,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
       void audit(env, ctx, req, 'compte', 'effacement annulé', { space, dev, detail: name });
       return json({ ok: true }, 200, sec);
     }
+    const far = wipeStop(req); if (far) return far;
     await requestWipe(env, space, dev, await isAlone(env, space, dev) ? ALONE : 'compte');
     void audit(env, ctx, req, 'compte', 'effacement demandé', { space, dev, detail: name });
     void alert(env, ctx, `effacement de « ${plain(name)} » demandé par l'utilisateur de l'espace « ${who} » (page Mon compte)`, space);
@@ -393,6 +408,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
       env.DB.prepare('DELETE FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev),
       env.DB.prepare('DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NOT NULL').bind(space, dev),
       env.DB.prepare('DELETE FROM csm_device_labels WHERE space = ? AND dev = ?').bind(space, dev),
+      env.DB.prepare(`DELETE FROM csm_machines WHERE space = ?1 AND dev = ?2 AND NOT EXISTS (SELECT 1 FROM csm_device_keys WHERE space = ?1 AND dev = ?2 AND state = 'ok')`).bind(space, dev),
     ]);
     void audit(env, ctx, req, 'compte', 'machine retirée de la liste', { space, dev, detail: name });
     return json({ ok: true }, 200, sec);
@@ -484,6 +500,16 @@ const LAST_ACTIVITY = `MAX(s.createdAt,
   COALESCE((SELECT MAX(updatedAt) FROM csm_sessions x WHERE x.space = s.space), 0))`;
 const SALONS_SHOWN = 40; // une requête à chaque salon (limite de sous-requêtes d'un Worker gratuit : 50)
 
+// écriture demandée par la page elle-même, en plus du cookie SameSite=Strict. Derrière un relais TLS, wrangler dev réécrit en
+// http l'Origin de l'hôte servi : acceptée alors si le navigateur certifie « same-origin »
+// (comme src/oauth-routes.js), ou si l'adresse publique est réglée (PUBLIC_URL) : le cookie Secure et SameSite=Strict ne part de toute
+// façon jamais d'une page en http
+function samePage(req, url, env) {
+  let pub = ''; try { pub = new URL(String(env.PUBLIC_URL)).host; } catch { /* non réglée */ }
+  const o = req.headers.get('origin'), site = req.headers.get('sec-fetch-site'), local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname);
+  if (site !== null && site !== 'same-origin') return false;
+  return o === null || o === 'https://' + url.host || (o === url.origin && (site === 'same-origin' || local || pub === url.host));
+}
 export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit, ctx } = {}) {
   if (url.pathname !== '/admin' && !url.pathname.startsWith('/admin/')) return null; // /admina… : page inexistante (404)
   const configured = !!env.ADMIN_TOTP, withPassword = !!env.ADMIN_PASSWORD_HASH;
@@ -491,6 +517,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   if (url.pathname === '/admin' || url.pathname === '/admin/') {
     return new Response(ADMIN_PAGE(configured, withPassword), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
   }
+  if (req.method !== 'GET' && !samePage(req, url, env)) return json({ error: 'demande refusée : venue d’une autre page, ou navigateur trop ancien derrière un relais (mets-le à jour, ou règle PUBLIC_URL sur le serveur)' }, 403, sec);
   if (!configured) return json({ error: 'backoffice non configuré (secret ADMIN_TOTP)' }, 503, sec);
   if (url.pathname === '/admin/api/login') {
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405, sec);
@@ -544,10 +571,13 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
       const { results: wipes } = await env.DB.prepare('SELECT space, dev, at, origin, done FROM csm_wipes ORDER BY at DESC LIMIT 2000').all();
       const { results: blocks } = await env.DB.prepare('SELECT space, dev, at, origin, reason FROM csm_device_blocks LIMIT 2000').all();
       const of = (rows, s) => rows.filter(r => r.space === s.space);
+      // comptes, machines en attente ou refusées (code court à comparer), empreintes (6 caractères)
+      const st = await accountsState(env), signup = await signupState(env), waiting = await Promise.all(st.waiting.map(async ({ h, ...w }) => ({ ...w, code: h ? await shortCode(h) : '' })));
+      const accOf = s => { const a = st.accounts.find(r => r.space === s.space); return { ...a, owner: signupOwner(env, s.space, a), kind: a?.kind || 'existant' }; };
       return json({
         defaultMax: defaultLimit ? defaultLimit(env) : null,
-        latest: devices.reduce((v, d) => newer(d.ver, v) ? d.ver : v, ''),
-        spaces: results.map(s => ({ ...s, devices: of(devices, s), wipes: of(wipes, s), deviceBlocks: of(blocks, s) })),
+        latest: devices.reduce((v, d) => newer(d.ver, v) ? d.ver : v, ''), signup,
+        spaces: results.map(s => ({ ...s, account: accOf(s), waiting: of(waiting, s), dropped: of(st.dropped, s)[0]?.n || 0, machines: of(st.machines, s), devices: of(devices, s), wipes: of(wipes, s), deviceBlocks: of(blocks, s) })),
       }, 200, sec);
     }
     if (url.pathname === '/admin/api/audit') {
@@ -555,6 +585,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
       const { results } = await env.DB.prepare('SELECT id, at, actor, ip, action, space, dev, detail FROM csm_audit WHERE id < ? ORDER BY id DESC LIMIT 200').bind(before).all();
       return json({ items: results }, 200, sec);
     }
+    if (url.pathname === '/admin/api/invitations') return json({ items: await listInvitations(env), gone: await goneAccounts(env), signup: await signupState(env) }, 200, sec);
     if (url.pathname === '/admin/api/salons') {
       if (!env.SALON) return json({ salons: [], total: 0 }, 200, sec);
       const { results } = await env.DB.prepare(`SELECT c.id, c.space, c.at, (SELECT label FROM csm_admin_labels l WHERE l.space = c.space) AS label,
@@ -604,6 +635,8 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     }
     return json({ ok: true, deleted: done, more }, 200, sec);
   }
+  const did = await adminSignup(env, url.pathname.slice('/admin/api/'.length), b, log, sec); // invitations, fin d'accès, nombre de machines
+  if (did) return did;
   const space = String(b.space || '');
   if (!SPACE.test(space)) return json({ error: 'espace invalide' }, 400, sec);
   if (url.pathname === '/admin/api/block') {
@@ -614,10 +647,13 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   if (url.pathname === '/admin/api/device') {
     const dev = String(b.dev || '');
     if (!DEV.test(dev)) return json({ error: 'machine invalide' }, 400, sec);
-    // approve : machine en attente acceptée par l'administrateur (compte dont aucune machine en service ne peut le faire)
-    if (b.approve === true) {
-      if (!(await approveDevice(env, space, dev))) return json({ error: 'aucune demande pour cette machine' }, 404, sec);
-      void log('machine approuvée', { space, dev, detail: await deviceName(env, space, dev) });
+    // approve, refuse : machine en attente ; code : le code court affiché dans la liste, vérifié ici (la demande jugée est bien
+    // celle qui est accordée)
+    if (b.approve === true || b.refuse === true) {
+      const name = (await env.DB.prepare('SELECT name FROM csm_device_keys WHERE space = ? AND dev = ?').bind(space, dev).first())?.name || dev;
+      const done = b.approve === true ? await approveDevice(env, space, dev, { admin: true, code: b.code ?? '' }) : await refuseDevice(env, space, dev) ? 'ok' : 'none';
+      if (done !== 'ok') return json({ error: APPROVE[done][0] }, APPROVE[done][1], sec);
+      void log(b.approve === true ? 'machine approuvée' : 'machine refusée', { space, dev, detail: name });
       return json({ ok: true }, 200, sec);
     }
     await setDeviceBlock(env, space, dev, !!b.blocked, 'admin', b.reason || '');

@@ -46,6 +46,11 @@ GDRIVE_CLIENT_ID = "808370623488-qcf61ugbvi25nj6qn5mc55j1il6ia9fh.apps.googleuse
 # Elle fixe aussi l'émetteur et la ressource de la connexion OAuth (ChatGPT, Claude.ai ; src/oauth-routes.js) : le relais
 # doit envoyer au Worker /memory/mcp, /oauth/* et /.well-known/oauth-* de cet hôte ; la changer coupe les connexions en cours.
 
+# Serveur privé (facultatif, src/signup.js ; sans réglage, inscription libre) : SIGNUP = "invite" ou "closed", SIGNUP_CONTACT (à
+# qui demander un code), OWNER_SPACE (empreinte de l'espace du propriétaire, à régler avant SIGNUP), et en secret MACHINE_SECRET (mêlé aux empreintes de machine ; MACHINE_SECRET_OLD : le
+# précédent, le temps d'en changer). PUBLIC_URL : adresse publique, derrière un relais. Alertes vers ntfy :
+# ALERT_FORMAT = "ntfy" si l'hôte de ALERT_WEBHOOK ne commence pas par « ntfy. ».
+
 # Temps réel et stockage : un Durable Object par espace garde les connexions WebSocket des machines (hibernation).
 [[durable_objects.bindings]]
 name = "HUB"
