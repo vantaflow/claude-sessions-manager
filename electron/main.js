@@ -34,7 +34,7 @@ const START_HIDDEN = process.argv.includes('--hidden') || (() => { try { fs.unli
 app.setName('Kalyxo Sessions');
 // Désinstallation (lib/uninstall.js) : lancée une dernière fois pour retirer son démarrage automatique, que seule l'app
 // peut retirer ; ni fenêtre, ni serveur, ni verrou.
-if (process.argv.includes('--csm-leave')) { app.dock?.hide?.(); if (IS_WIN) app.setAppUserModelId('com.claude-sessions.app'); app.whenReady().then(() => { try { setLoginItem(false); } catch { } app.exit(0); }); return; }
+if (process.argv.includes('--csm-leave')) { app.dock?.hide?.(); if (IS_WIN) app.setAppUserModelId('com.claude-sessions.app'); void app.whenReady().then(() => { try { setLoginItem(false); } catch { } app.exit(0); }); return; }
 // désinstallation en cours : l'app se ferme sans rien écrire ni relancer (le programme détaché attend sa fin)
 const { leaving, PROFILE, read: readMark } = require('../lib/wipemark');
 const leave = () => { if (!leaving(DATA)) return false; app.exit(0); return true; };
@@ -184,7 +184,7 @@ function watchServer() {
   let dead = 0, frozenSince = 0, busy = false;
   setInterval(async () => {
     if (leave()) return;
-    resetProfile();
+    void resetProfile();
     if (busy || serverPaused || starting || quitting) return;
     busy = true;
     try {

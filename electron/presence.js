@@ -1,8 +1,8 @@
 'use strict';
 // Preuve de présence de l'utilisateur, demandée avant d'ordonner l'effacement complet d'une autre machine (lib/wipe.js) :
 // Touch ID (macOS) ou Windows Hello. Absente ou refusée : le mot de passe maître la remplace, jamais rien d'autre.
-const path = require('path');
-const { execFile } = require('child_process');
+const path = require('node:path');
+const { execFile } = require('node:child_process');
 const { psEnv } = require('../lib/psenv');
 
 const HELLO = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -17,7 +17,7 @@ const run = (script, why, timeout) => new Promise(resolve => {
 });
 
 // prefs : systemPreferences d'Electron ; ps : exécution de PowerShell (faux dans les tests)
-module.exports = ({ platform = process.platform, prefs, ps = run }) => ({
+const presence = ({ platform = process.platform, prefs, ps = run }) => ({
   // 'touchid', 'hello' ou '' (rien de disponible)
   async kind() {
     if (platform === 'darwin') { try { return prefs.canPromptTouchID() ? 'touchid' : ''; } catch { return ''; } }
@@ -28,3 +28,4 @@ module.exports = ({ platform = process.platform, prefs, ps = run }) => ({
     return platform === 'win32' && await ps(ASK, why, 120000) === 'Verified';
   },
 });
+module.exports = presence;
