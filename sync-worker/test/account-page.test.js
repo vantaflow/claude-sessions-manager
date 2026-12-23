@@ -283,3 +283,12 @@ test('administration : script valide, éléments présents, détail d’un compt
   assert.ok(ctx.d.includes('ab'.repeat(32) + '</span>') && ctx.d.includes('data-copy="' + 'ab'.repeat(32))); assert.match(ctx.d, /À mettre à jour/);
   for (const h of [ctx.d, ctx.t]) assert.ok(!/<img|<i>x|<b>pc/.test(h)); assert.match(ctx.t, /AAAA-BBBB/);
 });
+
+test('administration : offres reconnues au nombre de machines, prolongation à la date près', async () => {
+  const { ADMIN_PAGE } = await import('../src/admin-page.js'), js = ADMIN_PAGE(true), a = js.indexOf('var KIND = '), ctx = { Date };
+  vm.runInNewContext(js.slice(a, js.indexOf('function endTag(')) + 'this.o = offerName; this.m = addMonths;', ctx);
+  assert.deepEqual([ctx.o('payant', 2), ctx.o('payant', 5), ctx.o('payant', 3), ctx.o('ami', 2)], ['Offre Solo', 'Offre Pro', 'Payant', 'Ami']);
+  const y = new Date().getFullYear() + 1, on = (...x) => { const d = new Date(ctx.m(...x)); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
+  assert.equal(on(new Date(y, 0, 31, 12).getTime(), 1), `${y}-2-${new Date(y, 2, 0).getDate()}`, 'fin de mois'); assert.equal(on(new Date(y, 11, 15).getTime(), 12), `${y + 1}-12-15`);
+  const past = ctx.m(Date.now() - 40 * 864e5, 1); assert.ok(past > Date.now() + 27 * 864e5, 'accès terminé : à partir d’aujourd’hui'); assert.ok(ctx.m(null, 1) > Date.now());
+});

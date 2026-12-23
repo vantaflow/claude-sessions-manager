@@ -124,7 +124,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <section class="box"><h2><span class="grow">Qui peut créer un compte ?</span><span id="signupTag"></span></h2><div class="pad" id="signupNote"></div></section>
       <section class="box"><h2>Nouvelle invitation</h2><form class="form" id="invForm">
         <div class="field"><label for="invWho">Nom de la personne</label><input class="inp" id="invWho" maxlength="80" autocomplete="off" required></div>
-        <div class="field"><label for="invKind">Type</label><select class="inp" id="invKind"><option value="ami">Ami</option><option value="payant">Payant</option></select></div>
+        <div class="field"><label for="invKind">Offre</label><select class="inp" id="invKind"></select></div>
         <div class="field"><label for="invMonths">Durée d’accès</label><select class="inp" id="invMonths"><option value="">Illimitée</option><option value="1">1 mois</option><option value="3">3 mois</option><option value="6">6 mois</option><option value="12">1 an</option><option value="24">2 ans</option></select></div>
         <div class="field"><label for="invMachines">Machines</label><input class="inp" id="invMachines" type="number" min="1" max="50" value="1"></div>
         <button class="btn pri" type="submit" style="justify-content:center">Créer l’invitation</button>
@@ -234,6 +234,11 @@ function hard(s, dev) { var m = (s.machines || []).find(function (x) { return x.
 function online(d) { return d.seen && Date.now() - d.seen < ONLINE; }
 function toApprove(s) { return (s.waiting || []).filter(function (w) { return w.state !== 'refused'; }); }
 var KIND = { existant: 'Compte d’avant', ami: 'Ami', payant: 'Payant' };
+// offres : un nombre de machines pour les comptes payants. Le nom d'une offre se déduit de ce nombre ; aucun paiement ne passe par ce serveur
+var OFFERS = [{ id: 'solo', name: 'Solo', machines: 2 }, { id: 'pro', name: 'Pro', machines: 5 }, { id: 'equipe', name: 'Équipe', machines: 10 }];
+function offerName(kind, machines) { if (kind !== 'payant') return KIND[kind] || ''; var o = OFFERS.find(function (x) { return x.machines === machines; }); return o ? 'Offre ' + o.name : 'Payant'; }
+// n mois après la fin d'accès, ou après aujourd'hui si elle est passée ; fin de mois gardée (31 janvier + 1 mois : 28 février)
+function addMonths(until, n) { var d = new Date(Math.max(until || 0, Date.now())), day0 = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day0, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); d.setHours(23, 59, 59, 0); return d.getTime(); }
 function endTag(a) {
   if (!a.until || a.owner) return '';
   var left = a.until - Date.now();
@@ -286,14 +291,14 @@ function use(s) { var max = s.quota || meta.defaultMax || 0; return { max: max, 
 function detailHtml(s) {
   var i = data.indexOf(s), a = s.account, u = use(s), priv = meta.signup && meta.signup.mode !== 'open', fact = function (k, v, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
   var items = [act('label', i, 'Renommer'), act('quota', i, 'Changer la place maximale')];
-  if (priv && !a.owner && !a.replaced) items.push(act('machines', i, 'Nombre de machines'), act('allow', i, 'Admettre une machine d’avance')), a.kind === 'existant' || items.push(act('until', i, 'Changer la fin d’accès'));
+  if (priv && !a.owner && !a.replaced) items.push(act('machines', i, 'Nombre de machines'), act('allow', i, 'Admettre une machine d’avance')), a.kind === 'existant' || items.push(act('renew', i, 'Prolonger'), act('until', i, 'Changer la fin d’accès'));
   if (a.replaced) items.push(act('undo', i, 'Annuler le remplacement'));
   items.push('<hr>', s.blocked !== null ? act('unblock', i, 'Débloquer le compte') : act('block', i, 'Bloquer le compte', 1)); if (s.devices.length) items.push(act('wipeall', i, 'Effacer toutes ses machines', 1));
   return '<div style="display:grid;gap:16px"><div><button type="button" class="btn ghost sm" data-back>← Tous les comptes</button></div>'
     + '<section class="box"><h2><span>' + esc(titleOf(s)) + '</span>' + tagsOf(s) + '<span class="grow"></span>' + menu(items) + '</h2><dl class="facts">'
     + (s.blocked ? fact('Raison du blocage', esc(s.blocked), 1) : '') + (s.user && s.label && s.user !== s.label ? fact('Nom choisi dans CSM', esc(s.user)) : '')
     + fact('Dernière activité', ago(s.seen)) + fact('Créé le', day(s.createdAt)) + fact('Stockage', size(s.bytes) + ' sur ' + size(u.max) + '<div class="gauge"><i style="width:' + u.pct + '%"></i></div>') + fact('Éléments synchronisés', Number(s.sessions || 0).toLocaleString('fr-FR'))
-    + (priv ? fact('Accès', a.owner ? 'Sans limite' : (KIND[a.kind] || '') + ', ' + (a.until ? 'jusqu’au ' + day(a.until) : 'illimité')) + (a.owner || (a.kind === 'existant' && !a.machines) ? '' : fact('Machines prévues', a.machines)) : '')
+    + (priv ? fact('Accès', a.owner ? 'Sans limite' : offerName(a.kind, a.machines) + ', ' + (a.until ? 'jusqu’au ' + day(a.until) : 'illimité')) + (a.owner || (a.kind === 'existant' && !a.machines) ? '' : fact('Machines prévues', a.machines)) : '')
     + fact('Empreinte du compte', '<div class="finger"><span class="code">' + esc(s.space) + '</span><button type="button" class="btn sm" data-copy="' + esc(s.space) + '">Copier</button></div>', 1) + '</dl></section>'
     + (s.dropped ? '<section class="box"><div class="pad"><b>' + plural(s.dropped, 'demande retirée', 'demandes retirées') + ' en 7 jours.</b> Plus de 10 machines ont demandé l’accès en même temps : regarde le journal.</div></section>' : '')
     + ((s.waiting || []).length ? '<section class="box"><h2>Demandes de machines</h2>' + s.waiting.map(function (w) { return waitHtml(s, w, i); }).join('') + '</section>' : '')
@@ -306,7 +311,7 @@ function todoHtml() {
   data.forEach(function (s) {
     var n = esc(titleOf(s));
     if (s.dropped) out.push(row('bad', 'Important', n + ' : ' + plural(s.dropped, 'demande retirée', 'demandes retirées'), 'Trop de machines ont demandé l’accès à la fois.', see(s)));
-    if (endSoon(s)) out.push(row('warn', 'À faire', n + ' : ' + (s.account.until > Date.now() ? 'accès jusqu’au ' + day(s.account.until) : 'accès terminé'), 'À prolonger, ou à laisser se fermer. Rien n’est effacé.', see(s)));
+    if (endSoon(s)) out.push(row('warn', 'À faire', n + ' : ' + (s.account.until > Date.now() ? 'accès jusqu’au ' + day(s.account.until) : 'accès terminé'), 'À prolonger, ou à laisser se fermer. Rien n’est effacé.', '<button class="btn pri sm" data-a="renew" data-i="' + data.indexOf(s) + '">Prolonger</button>' + see(s)));
     pending(s).length && out.push(row('', 'En cours', n + ' : ' + plural(pending(s).length, 'effacement', 'effacements') + ' en attente', 'Fait à la prochaine connexion de la machine.', see(s)));
   });
   var old = 0; data.forEach(function (s) { old += s.devices.filter(isOld).length; });
@@ -424,6 +429,11 @@ document.querySelector('main').addEventListener('click', async function (e) {
       var r9 = await ask({ title: 'Admettre une machine d’avance', text: 'Elle entrera sans attendre, en plus du nombre prévu. Son identifiant est dans CSM : Réglages › Synchronisation › « Identifiant de cette machine ».', input: { label: 'Identifiant de la machine', placeholder: 'XXXX-XXXX-XXXX-XXXX' }, ok: 'Admettre' });
       if (!r9) return; await api('machine-allow', { space: s.space, machine: r9.value }); toast('Machine admise d’avance');
     }
+    if (a === 'renew') {
+      var r11 = await ask({ title: 'Prolonger « ' + name + ' »', text: 'Accès actuel : ' + (s.account.until ? 'jusqu’au ' + day(s.account.until) : 'illimité') + '. Les mois s’ajoutent à cette date, ou à aujourd’hui si elle est passée.', input: { label: 'Nombre de mois (1 à 36)', value: '1' }, ok: 'Prolonger' });
+      if (!r11) return; var mo = Number(r11.value); if (!(Number.isInteger(mo) && mo >= 1 && mo <= 36)) { toast('Nombre de mois invalide : 1 à 36', 'bad'); return; }
+      var to = addMonths(s.account.until, mo); await api('access', { space: s.space, until: to }); toast('Accès jusqu’au ' + day(to));
+    }
     if (a === 'until') {
       var cur = s.account.until ? new Date(s.account.until).toISOString().slice(0, 10) : '';
       var r10 = await ask({ title: 'Fin d’accès de « ' + name + ' »', text: 'Après cette date : lecture seule pendant 30 jours, puis synchro fermée. Rien n’est jamais effacé. Vide : accès illimité.', input: { label: 'Dernier jour (AAAA-MM-JJ)', value: cur, placeholder: 'AAAA-MM-JJ' }, ok: 'Enregistrer' });
@@ -455,18 +465,22 @@ async function loadInvites() {
     $('#gone').innerHTML = (j.gone || []).map(function (v) { return '<div class="r"><time>' + esc(day(v.gone)) + '</time><div class="grow"><b>' + esc(v.person || v.space.slice(0, 12) + '…') + '</b><div class="muted small">' + esc(KIND[v.kind] || v.kind) + (v.until ? ' · accès jusqu’au ' + day(v.until) : '') + '</div></div><button class="btn sm" data-restore="' + esc(v.space) + '">Rendre le compte</button></div>'; }).join('');
     $('#invites').innerHTML = j.items.length ? j.items.map(function (v) {
       var st = INV[v.state] || ['', v.state];
-      return '<div class="r"><time>' + esc(day(v.created)) + '</time><div class="grow"><b>' + esc(v.person) + '</b> <span class="tag ' + st[0] + '">' + esc(st[1]) + (v.used ? ' le ' + day(v.used) : '') + '</span><div class="muted small">' + esc(KIND[v.kind] || v.kind) + ' · ' + (v.months ? v.months + ' mois' : 'illimitée') + ' · ' + plural(v.machines, 'machine', 'machines')
+      return '<div class="r"><time>' + esc(day(v.created)) + '</time><div class="grow"><b>' + esc(v.person) + '</b> <span class="tag ' + st[0] + '">' + esc(st[1]) + (v.used ? ' le ' + day(v.used) : '') + '</span><div class="muted small">' + esc(offerName(v.kind, v.machines) || v.kind) + ' · ' + (v.months ? v.months + ' mois' : 'illimitée') + ' · ' + plural(v.machines, 'machine', 'machines')
         + (v.machine ? ' · réservée à ' + esc(v.machine.slice(0, 6)) : '') + (v.state === 'waiting' ? ' · à utiliser avant le ' + day(v.exp) : '') + (v.space ? ' · compte ' + esc(spaceLabel(v.space)) : '') + (v.note ? ' · ' + esc(v.note) : '') + '</div></div>'
         + (v.state === 'waiting' ? '<button class="btn bad sm" data-revoke="' + esc(v.id) + '">Révoquer</button>' : '') + '</div>';
     }).join('') : '<div class="empty">Aucune invitation.</div>';
   } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
 }
+// offre choisie : machines remplies, et un mois par défaut pour une offre payante (modifiables)
+$('#invKind').innerHTML = '<option value="ami">Ami (gratuit)</option>' + OFFERS.map(function (o) { return '<option value="' + o.id + '">' + o.name + ' · ' + o.machines + ' machines</option>'; }).join('') + '<option value="payant">Payant, sur mesure</option>';
+$('#invKind').onchange = function () { var v = this.value, o = OFFERS.find(function (x) { return x.id === v; }); $('#invMachines').value = o ? o.machines : 1; $('#invMonths').value = v === 'ami' ? '' : '1'; };
 $('#invForm').onsubmit = async function (e) {
   e.preventDefault();
   try {
-    var j = await api('invite-create', { person: $('#invWho').value, kind: $('#invKind').value, months: Number($('#invMonths').value) || 0, machines: Number($('#invMachines').value), days: Number($('#invDays').value), machine: $('#invMachine').value.trim(), note: $('#invNote').value });
-    $('#invForm').reset(); loadInvites();
-    await ask({ title: 'Code d’invitation', text: 'Affiché une seule fois : copie-le maintenant et donne-le à la personne.', input: { label: 'Code', value: j.code }, ok: 'C’est noté' });
+    var j = await api('invite-create', { person: $('#invWho').value, kind: $('#invKind').value === 'ami' ? 'ami' : 'payant', months: Number($('#invMonths').value) || 0, machines: Number($('#invMachines').value), days: Number($('#invDays').value), machine: $('#invMachine').value.trim(), note: $('#invNote').value });
+    loadInvites();
+    await ask({ title: 'Code d’invitation', text: 'Affiché une seule fois : copie-le maintenant et donne-le à la personne.' + ($('#invKind').value === 'ami' ? '' : ' Offre payante : attends d’avoir reçu le paiement.'), input: { label: 'Code', value: j.code }, ok: 'C’est noté' });
+    $('#invForm').reset();
   } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
 };
 $('#gone').onclick = async function (e) {

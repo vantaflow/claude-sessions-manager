@@ -7,6 +7,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Mon compte › Mémoire : fiches mises en forme (demande, où on en est, ensuite), points retenus rangés par type et ouvrables d'un clic.
 - Mon compte › Mémoire : toutes les fiches, par pages de 20. Avant, seulement les plus récentes.
 - Administration du serveur : page refaite, en rubriques (Accueil, Comptes, Machines, Invitations, Salons, Journal, Entretien). L'accueil dit ce qui demande une action, l'empreinte d'un compte s'affiche en entier et se copie.
+- Administration : offres par nombre de machines (Solo 2, Pro 5, Équipe 10) à la création d'une invitation, bouton « Prolonger ».
 
 ## [3.129.3] — 2026-12-23
 ### Corrigé
