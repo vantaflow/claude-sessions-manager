@@ -32,10 +32,11 @@ const START_INACTIVE = (() => { try { fs.unlinkSync(INACTIVE_ONCE); return true;
 const START_HIDDEN = process.argv.includes('--hidden') || (() => { try { fs.unlinkSync(HIDDEN_ONCE); return true; } catch { return false; } })();
 
 app.setName('Kalyxo Sessions');
-// profil de la fenêtre : dossier d'avant le changement de nom (3.129.4), gardé pour ne perdre ni réglages d'affichage ni verrou d'instance unique
-app.setPath('userData', path.join(app.getPath('appData'), 'Claude Sessions'));
 // Autre port = instance séparée (tests, essais) : profil et verrou d'instance unique distincts.
 if (PORT !== 7890) app.setPath('userData', path.join(DATA, 'electron'));
+// profil de la fenêtre : dossier d'avant le changement de nom (3.129.4), gardé pour ne perdre ni réglages d'affichage ni verrou
+// d'instance unique. Dossier des applications inconnu de Windows (profil abîmé, essais) : celui qu'Electron choisit
+else try { app.setPath('userData', path.join(app.getPath('appData'), 'Claude Sessions')); } catch (e) { console.error('profil de la fenêtre :', e.message); }
 if (IS_WIN) app.setAppUserModelId('com.claude-sessions.app'); // notifications Windows rattachées à l'app
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 
