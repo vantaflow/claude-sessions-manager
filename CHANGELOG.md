@@ -3,6 +3,8 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié
+- Réglages › À propos : plus court, et sans l'ancienne mention de la licence MIT.
 
 ## [3.129.8] — 2026-12-23
 ### Ajouté
