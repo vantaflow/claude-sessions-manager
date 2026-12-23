@@ -39,26 +39,26 @@ test('code court : saisie tolérante, serveur du réglage', () => {
 });
 
 test('dossiers : Mac vers Windows par le dossier personnel', () => {
-  const mac = parseRoots('', '/Users/lilou', false);
-  const win = parseRoots('', 'C:\\Users\\lilou', true);
-  const p = toPortable('/Users/lilou/Projects/app', mac);
+  const mac = parseRoots('', '/Users/alex', false);
+  const win = parseRoots('', 'C:\\Users\\alex', true);
+  const p = toPortable('/Users/alex/Projects/app', mac);
   assert.equal(p, '{home}/Projects/app');
-  assert.equal(fromPortable(p, win, true), 'C:\\Users\\lilou\\Projects\\app');
+  assert.equal(fromPortable(p, win, true), 'C:\\Users\\alex\\Projects\\app');
   assert.equal(toPortable('C:\\Users\\Lilou\\Projects\\app\\', win), '{home}/Projects/app', 'Windows : casse et barres ignorées');
-  assert.equal(fromPortable('{home}', mac, false), '/Users/lilou');
+  assert.equal(fromPortable('{home}', mac, false), '/Users/alex');
 });
 
 test('dossiers : alias déclarés, le plus précis gagne', () => {
-  const win = parseRoots('code=D:\\dev\n  pro = C:\\Users\\lilou\\Travail  \nligne invalide', 'C:\\Users\\lilou', true);
-  const mac = parseRoots('code=~/dev\npro=~/Travail', '/Users/lilou', false);
+  const win = parseRoots('code=D:\\dev\n  pro = C:\\Users\\alex\\Travail  \nligne invalide', 'C:\\Users\\alex', true);
+  const mac = parseRoots('code=~/dev\npro=~/Travail', '/Users/alex', false);
   assert.equal(toPortable('D:\\dev\\api', win), '{code}/api');
-  assert.equal(toPortable('C:\\Users\\lilou\\Travail\\x', win), '{pro}/x', 'plus long préfixe que {home}');
-  assert.equal(fromPortable('{code}/api', mac, false), '/Users/lilou/dev/api');
-  assert.equal(fromPortable('{pro}/x', mac, false), '/Users/lilou/Travail/x');
+  assert.equal(toPortable('C:\\Users\\alex\\Travail\\x', win), '{pro}/x', 'plus long préfixe que {home}');
+  assert.equal(fromPortable('{code}/api', mac, false), '/Users/alex/dev/api');
+  assert.equal(fromPortable('{pro}/x', mac, false), '/Users/alex/Travail/x');
 });
 
 test('dossiers : inconnus ici → null', () => {
-  const mac = parseRoots('', '/Users/lilou', false);
+  const mac = parseRoots('', '/Users/alex', false);
   assert.equal(fromPortable('{code}/api', mac, false), null, 'alias non déclaré');
   assert.equal(fromPortable('D:/dev/api', mac, false), null, 'chemin Windows sur Mac');
   assert.equal(fromPortable('/opt/x', parseRoots('', 'C:\\Users\\l', true), true), null, 'chemin Mac sur Windows');

@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { versions, build } = require('../scripts/build-site');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replaceAll('\r\n', '\n');
 
@@ -109,5 +110,8 @@ test('aide et guide anglais : autant de pages, de titres et d’étapes que les 
 
 test('dépôt : aucun lien symbolique ni node_modules envoyé par erreur', t => {
   let list = ''; try { list = require('child_process').execFileSync('git', ['ls-files', '-s'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); } catch { return t.skip('hors dépôt git'); }
+  // chemins personnels d'un vrai Mac : /Users/<compte>/Projects (les tests prennent des noms inventés)
+  const own = os.userInfo().username, hit = own.length > 3 && !process.env.CI ? require('child_process').spawnSync('git', ['grep', '-lI', '/Users/' + own], { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).stdout : '';
+  assert.equal(hit, '', 'nom du compte de cet ordinateur');
   assert.deepEqual(list.split('\n').filter(l => l.startsWith('120000') || /(^|[\t/])node_modules(\/|$)/.test(l)), []);
 });
