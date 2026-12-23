@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kalyxo Sessions — toutes vos sessions Claude Code dans une seule fenêtre</title>
-<meta name="description" content="Application libre pour Windows et macOS : pilotez toutes vos sessions Claude Code dans une seule fenêtre. Centre d'attention, usage de Claude, vue partagée, extensions, synchro chiffrée entre machines.">
+<meta name="description" content="Application gratuite pour Windows et macOS : pilotez toutes vos sessions Claude Code dans une seule fenêtre. Centre d'attention, usage de Claude, vue partagée, extensions, synchro chiffrée entre machines.">
 <link rel="icon" href="icon.svg">
 <meta property="og:title" content="Kalyxo Sessions">
-<meta property="og:description" content="Plusieurs sessions Claude Code, une seule fenêtre. Windows & macOS, libre (MIT).">
+<meta property="og:description" content="Plusieurs sessions Claude Code, une seule fenêtre. Windows & macOS, gratuit.">
 <meta property="og:image" content="https://csm.kalyxo.cc/og.png">
 <meta name="theme-color" content="#111214">
 <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -242,7 +242,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
       <a class="btn" href="guide.html">Lire le guide</a>
       <a class="btn" href="https://github.com/vantaflow/kalyxo-sessions">Code source</a>
     </div>
-    <div class="meta"><span id="ver">Windows 10/11 · macOS (Apple Silicon et Intel)</span> · libre, licence MIT</div>
+    <div class="meta"><span id="ver">Windows 10/11 · macOS (Apple Silicon et Intel)</span> · gratuit, code source public</div>
     <div class="states" aria-label="Les états d'une session">
       <span class="state"><span class="dot work"></span>travaille</span>
       <span class="state"><span class="dot warn"></span>attend votre réponse</span>
@@ -257,18 +257,18 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
   </div>
 
   <section id="nouveautes">
-    <p class="eyebrow"><!-- version : début -->Version 3.129.5<!-- version : fin --></p>
+    <p class="eyebrow"><!-- version : début -->Version 3.129.6<!-- version : fin --></p>
     <h2>Quoi de neuf</h2>
     <p class="sub">Les dernières versions, en bref. Mise à jour proposée et installée par l’application.</p>
     <div class="grid rels"><!-- quoi de neuf : début (npm run site) -->
-      <article class="rel last"><h3>3.129.5 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Les textes de l'application disent « Kalyxo » au lieu de « Kalyxo », en français et en anglais.</li><li>Le dépôt GitHub s'appelle <code>kalyxo-sessions</code>.</li></ul></article>
+      <article class="rel last"><h3>3.129.6 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Licence : FSL-1.1-MIT à partir de cette version.</li><li>Windows : plus de page blanche à la place de l'icône après une mise à jour.</li><li>Windows : icône nette à toutes les tailles, avec un dessin simplifié pour les plus petites, près de l'horloge comprise.</li></ul></article>
+      <article class="rel"><h3>3.129.5 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Les textes de l'application disent « Kalyxo » au lieu de « Kalyxo », en français et en anglais.</li><li>Le dépôt GitHub s'appelle <code>kalyxo-sessions</code>.</li></ul></article>
       <article class="rel"><h3>3.129.4 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>L'application s'appelle maintenant <b>Kalyxo Sessions</b> : fenêtre, icône, notifications, installeur.</li><li>Mon compte › Mémoire : fiches mises en forme (demande, où on en est, ensuite), points retenus rangés par type et ouvrables d'un clic.</li><li>Mon compte › Mémoire : toutes les fiches, par pages de 20.</li><li>Administration du serveur : page refaite, en rubriques (Accueil, Comptes, Machines, Invitations, Salons, Journal, Entretien).</li></ul></article>
       <article class="rel"><h3>3.129.3 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Analyse Sonar de fin de tour : voit aussi le code changé par une commande dans un autre dossier que celui de la session.</li><li>Analyse Sonar : un message envoyé pendant que Claude travaille n'efface plus le suivi du tour.</li></ul></article>
       <article class="rel"><h3>3.129.2 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Réglages › Mémoire : la carte de la mémoire commune, comme dans Mon compte (fiches sur le serveur, applications connectées, jetons, adresse à donner aux autres IA).</li><li>Mémoire commune : la case de Kalyxo et le bouton de Mon compte règlent la même option, dans les deux sens.</li><li>Mon compte : page refaite, en rubriques (Accueil, Mes machines, Mémoire, Stockage, Salons, Sécurité).</li><li>Mon compte › Mémoire : « Mes fiches », pour chercher et lire les fiches envoyées au serveur.</li></ul></article>
       <article class="rel"><h3>3.129.1 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Réglages › Mémoire : « Mémoire lisible par le serveur » devient « Mémoire commune : toutes tes machines et tes autres IA », avec ce qu'elle apporte et ce qu'elle implique.</li><li>Modèle changé avec <code>/model</code> pour une autre version du même (Opus 5.5 → 5.6) : retenu au prochain lancement.</li><li>Windows : le coffre enregistre les secrets aussi quand Kalyxo est lancé depuis PowerShell 7.</li><li>Windows : boutons Réduire, Agrandir et Fermer assombris comme la page quand une fenêtre de réglages est ouverte.</li></ul></article>
       <article class="rel"><h3>3.129.0 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Extensions : mise à jour automatique depuis leur lien (GitHub, gist, Azure DevOps, https), à l'ouverture puis chaque heure.</li><li>Nouveau jeton, nouvelle adresse, nouveaux experts ou autre lien : la mise à jour attend ton accord, avec les changements affichés.</li><li>« Publier cette extension » : fichier signé et chiffré, à déposer à une adresse publique sans que son contenu soit lisible (<code>updateKey</code>, <code>updateSigner</code>).</li><li>Serveur sur invitation : chaque compte a un nombre de machines ; une machine de plus attend l'accord du propriétaire du serveur.</li></ul></article>
       <article class="rel"><h3>3.128.0 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Mémoire lisible par le serveur, en option (désactivée par défaut, serveur de synchro auto-hébergé seulement).</li><li>Une seule recherche, par mots et par le sens, dans la mémoire de toutes tes machines.</li><li>Accès en lecture seule pour d'autres IA : ChatGPT et Claude.ai par leur bouton de connecteur (page d'accord du serveur), Vibe ou un script par un jeton.</li><li>Une machine coupée ou à effacer dans le compte : les autres doivent être en 3.128 pour se synchroniser, et une nouvelle machine attend ton accord (Réglages › Sécurité).</li></ul></article>
-      <article class="rel"><h3>3.127.7 <time datetime="2026-12-22">22 décembre 2026</time></h3><ul><li>Réglages › Synchronisation : « Copie dans ton Google Drive ».</li></ul></article>
       <!-- quoi de neuf : fin --></div>
     <p class="more"><a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/CHANGELOG.md">Toutes les versions</a> · <a href="https://sync.kalyxo.cc/roadmap">Ce qui arrive ensuite</a></p>
   </section>
@@ -459,11 +459,11 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
       </div>
     </div>
     <h3 class="theme" id="offres"><svg class="i"><use href="#i-sync"/></svg>Synchro hébergée : les offres</h3>
-    <p class="sub">L’application est gratuite. Vous pouvez héberger la synchro vous-même, ou nous la confier avec un abonnement mensuel.</p>
+    <p class="sub">L’application est gratuite. Vous pouvez héberger la synchro vous-même, ou nous la confier avec un abonnement mensuel. <b>Offre de lancement jusqu’au 31 janvier 2027 :</b> abonnez-vous avant et gardez votre prix.</p>
     <div class="plans">
-      <div class="card plan"><h4>Solo</h4><p class="amount"><b>9 €</b> par mois</p><p>2 ordinateurs, facturé chaque mois, sans engagement.</p><a class="planBtn" href="https://www.creem.io/product/prod_6BLRR5cHMFIxVbPhF1Jmfh">S’abonner</a></div>
-      <div class="card plan"><h4>Pro</h4><p class="amount"><b>19 €</b> par mois</p><p>5 ordinateurs, facturé chaque mois, sans engagement.</p><a class="planBtn" href="https://www.creem.io/product/prod_14JmbJKE1msPmwKPVcWW9F">S’abonner</a></div>
-      <div class="card plan"><h4>Équipe</h4><p class="amount"><b>45 €</b> par mois</p><p>10 ordinateurs, facturé chaque mois, sans engagement.</p><a class="planBtn" href="https://www.creem.io/product/prod_3vuukBjsnZpZX0bt85Hii3">S’abonner</a></div>
+      <div class="card plan"><h4>Solo</h4><p class="amount"><b>9 €</b> par mois</p><p>2 ordinateurs, facturé chaque mois, sans engagement. 12 € pour les nouveaux abonnés dès le 1er février 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_6BLRR5cHMFIxVbPhF1Jmfh">S’abonner</a></div>
+      <div class="card plan"><h4>Pro</h4><p class="amount"><b>19 €</b> par mois</p><p>5 ordinateurs, facturé chaque mois, sans engagement. 25 € pour les nouveaux abonnés dès le 1er février 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_14JmbJKE1msPmwKPVcWW9F">S’abonner</a></div>
+      <div class="card plan"><h4>Équipe</h4><p class="amount"><b>45 €</b> par mois</p><p>10 ordinateurs, facturé chaque mois, sans engagement. 59 € pour les nouveaux abonnés dès le 1er février 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_3vuukBjsnZpZX0bt85Hii3">S’abonner</a></div>
     </div>
     <p class="planNote">Prix tout compris, TVA incluse. Abonnement Claude non compris. <a href="tarifs.html">Détail des offres</a> · <a href="conditions.html">Conditions de vente</a> · <a href="mailto:hello@kalyxo.cc">hello@kalyxo.cc</a></p>
   </section>
@@ -608,7 +608,7 @@ csm                # ouvre la fenêtre</pre>
       <div class="card"><h3>Puis-je passer d'un ordinateur à l'autre ?</h3><p>Oui : Réglages › Synchronisation › « Créer un code » sur la première machine, « J'ai déjà un code » sur les autres. « Reprendre » continue la conversation là où elle en était.</p></div>
       <div class="card"><h3>Une extension peut-elle exécuter du code ?</h3><p>Non. Elle décrit des modèles, des prompts et un affichage ; c'est Claude, dans votre session, qui fait le travail avec ses autorisations habituelles. Elle peut aussi déclarer des experts (agents d'un plugin) que Claude lance dans la session, jamais l'application.</p></div>
       <div class="card"><h3>Le coût affiché est-il facturé ?</h3><p>Non : c'est une estimation aux tarifs publics de l'API, indicative. Avec un abonnement Claude, il est inclus.</p></div>
-      <div class="card"><h3>Est-ce un produit Anthropic ?</h3><p>Non. Projet libre et indépendant. « Claude » et « Claude Code » sont des marques d'Anthropic.</p></div>
+      <div class="card"><h3>Est-ce un produit Anthropic ?</h3><p>Non. Projet indépendant. « Claude » et « Claude Code » sont des marques d'Anthropic.</p></div>
     </div>
   </section>
 </main>
@@ -616,7 +616,7 @@ csm                # ouvre la fenêtre</pre>
 <footer>
   <div class="wrap">
     <span>Kalyxo Sessions est un logiciel indépendant, compatible avec Claude Code, sans lien avec Anthropic. Claude et Claude Code sont des marques d’Anthropic.</span>
-    <span>© 2026 Kalyxo · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">Licence MIT</a> · polices IBM Plex Sans et JetBrains Mono (OFL)</span>
+    <span>© 2026 Kalyxo · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">Licence FSL</a> · polices IBM Plex Sans et JetBrains Mono (OFL)</span>
     <span><a href="tarifs.html">Tarifs</a> · <a href="conditions.html">Conditions de vente</a> · <a href="mailto:hello@kalyxo.cc">Contact</a> · <a href="guide.html">Guide</a> · <a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/releases">Versions</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Signaler un problème</a> · <a href="privacy.html">Confidentialité</a></span>
   </div>
 </footer>

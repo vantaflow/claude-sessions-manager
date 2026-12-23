@@ -25,7 +25,7 @@ Claude Sessions Manager réunit toutes vos sessions Claude Code dans une seule f
 
 Chaque session est un vrai Claude Code : vos réglages, hooks, serveurs MCP et commandes sont conservés. Tout reste sur votre ordinateur : serveur local uniquement, aucune télémétrie.
 
-Nécessite Claude Code, installé séparément (https://docs.claude.com/claude-code). Projet libre et indépendant (licence MIT), non affilié à Anthropic.
+Nécessite Claude Code, installé séparément (https://docs.claude.com/claude-code). Projet indépendant et gratuit, code source public, non affilié à Anthropic.
 
 **Fonctionnalités** (liste courte, une par ligne)
 - Plusieurs sessions Claude Code dans une fenêtre
@@ -41,7 +41,7 @@ Nécessite Claude Code, installé séparément (https://docs.claude.com/claude-c
 
 **Mots-clés** : Claude, Claude Code, IA, terminal, sessions, développeur, git, worktree
 
-**Copyright** : © 2026 vantaflow — licence MIT
+**Copyright** : © 2026 vantaflow — licence FSL-1.1-MIT
 
 ---
 
@@ -65,7 +65,7 @@ Claude Sessions Manager brings all your Claude Code sessions into a single windo
 
 Each session is a real Claude Code: your settings, hooks, MCP servers and commands are kept. Everything stays on your computer: local server only, no telemetry.
 
-Requires Claude Code, installed separately (https://docs.claude.com/claude-code). Free, independent open-source project (MIT license), not affiliated with Anthropic.
+Requires Claude Code, installed separately (https://docs.claude.com/claude-code). Free, independent project with public source code, not affiliated with Anthropic.
 
 **Product features**
 - Many Claude Code sessions in one window

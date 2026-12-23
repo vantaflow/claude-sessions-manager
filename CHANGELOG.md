@@ -3,6 +3,13 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+
+## [3.129.6] — 2026-12-23
+### Corrigé
+- Windows : plus de page blanche à la place de l'icône après une mise à jour. L'icône est rangée hors du programme et les raccourcis (bureau, menu Démarrer, barre des tâches) sont réparés au démarrage.
+- Windows : icône nette à toutes les tailles, avec un dessin simplifié pour les plus petites, près de l'horloge comprise.
+### Modifié
+- Licence : FSL-1.1-MIT à partir de cette version. Le code reste public et l'usage libre, sauf pour en faire un produit concurrent ; chaque version passe sous licence MIT après deux ans. Les versions précédentes restent sous MIT.
 ### Auto-hébergement
 - Abonnements facultatifs avec Creem : le paiement affiche le code d'invitation, chaque mois payé prolonge l'accès, un remboursement y met fin. Migration `2026-12-24-abonnements.sql` à appliquer avant le Worker.
 

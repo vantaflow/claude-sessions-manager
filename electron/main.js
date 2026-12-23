@@ -37,7 +37,8 @@ if (PORT !== 7890) app.setPath('userData', path.join(DATA, 'electron'));
 // profil de la fenêtre : dossier d'avant le changement de nom (3.129.4), gardé pour ne perdre ni réglages d'affichage ni verrou
 // d'instance unique. Dossier des applications inconnu de Windows (profil abîmé, essais) : celui qu'Electron choisit
 else try { app.setPath('userData', path.join(app.getPath('appData'), 'Claude Sessions')); } catch (e) { console.error('profil de la fenêtre :', e.message); }
-if (IS_WIN) app.setAppUserModelId('com.claude-sessions.app'); // notifications Windows rattachées à l'app
+const APP_ID = 'com.claude-sessions.app';
+if (IS_WIN) app.setAppUserModelId(APP_ID); // notifications Windows rattachées à l'app
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 
 let win = null;
@@ -241,6 +242,19 @@ function saveState() {
 const sameOrigin = url => { try { return new URL(url).origin === ORIGIN; } catch { return false; } };
 const external = url => { try { return ['http:', 'https:', 'mailto:'].includes(new URL(url).protocol); } catch { return false; } };
 
+// Windows : icône hors du programme, pour la fenêtre et les raccourcis (voir winicon.js). Paquet du Store : géré par Windows
+function windowsIcon(w) {
+  if (!IS_WIN || !app.isPackaged || process.windowsStore) return;
+  try {
+    const { stableIcon, linkDirs, repairLinks } = require('./winicon');
+    const icon = stableIcon(ICON, DATA), exe = process.execPath;
+    w.setAppDetails({ appId: APP_ID, appIconPath: icon, appIconIndex: 0, relaunchCommand: `"${exe}"`, relaunchDisplayName: 'Kalyxo Sessions' });
+    const done = PORT === 7890 ? repairLinks({ shell, dirs: linkDirs(app.getPath('desktop'), app.getPath('appData')), exe, icon, appId: APP_ID, log: m => console.error('icône :', m) }) : [];
+    // l'explorateur relit ses icônes sans fermer la session Windows
+    if (done.length) execFile(path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'ie4uinit.exe'), ['-show'], { windowsHide: true }, () => { });
+  } catch (e) { console.error('icône :', e.message); }
+}
+
 function createWindow({ hidden = false } = {}) {
   const st = loadState();
   win = new BrowserWindow({
@@ -256,6 +270,7 @@ function createWindow({ hidden = false } = {}) {
     },
   });
   if (st.maximized) win.maximize();
+  windowsIcon(win);
 
   // Navigation verrouillée sur le serveur local ; tout lien externe part dans le navigateur par défaut.
   // page affichée au moment du clic (pas un état retenu) : celle d'une autre machine n'ouvre jamais rien dans le navigateur
@@ -531,11 +546,15 @@ function registerIpc() {
   });
 }
 
+// zone de notification : dessin simplifié sous Windows, à la taille réelle de l'écran principal (16 px à 100 %, 24 à 150 %…)
+function trayBase() {
+  const size = IS_MAC ? 18 : Math.round(16 * (screen.getPrimaryDisplay().scaleFactor || 1));
+  return nativeImage.createFromPath(path.join(ROOT, 'public', IS_WIN ? 'icon-petit.png' : 'icon.png')).resize({ width: size, height: size, quality: 'best' });
+}
 let trayImg = null, trayImgAlert = null;
 function trayImages() {
   if (trayImg) return;
-  const size = IS_MAC ? 18 : 16;
-  trayImg = nativeImage.createFromPath(path.join(ROOT, 'public', 'icon.png')).resize({ width: size, height: size, quality: 'best' });
+  trayImg = trayBase();
   // même icône + point rouge en bas à droite (toBitmap : pixels BGRA, Windows comme macOS)
   const s = trayImg.getSize(), bmp = Buffer.from(trayImg.toBitmap());
   const r = Math.round(s.width * 0.28), cx = s.width - r - 0.5, cy = s.height - r - 0.5;
@@ -641,8 +660,7 @@ function updateMenuItems() {
   return [];
 }
 function buildTray() {
-  const img = nativeImage.createFromPath(path.join(ROOT, 'public', 'icon.png')).resize({ width: IS_MAC ? 18 : 16, height: IS_MAC ? 18 : 16 });
-  tray = new Tray(img);
+  tray = new Tray(trayBase());
   tray.setToolTip('Kalyxo Sessions');
   const STATE = { working: '🟠', attention: '🔴', idle: '🟢', starting: '⚪', exited: '⚫' };
   const LABEL = { working: 'travaille', attention: 'attend ta réponse', idle: 'prête', starting: 'démarre', exited: 'arrêtée' };

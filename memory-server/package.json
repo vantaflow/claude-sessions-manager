@@ -2,7 +2,7 @@
   "name": "csm-memory-server",
   "private": true,
   "description": "Service mémoire IA du serveur auto-hébergé de Kalyxo Sessions : un index par espace, modèle partagé, joint seulement par le Worker sur 127.0.0.1.",
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "engines": {
     "node": ">=22"
   },

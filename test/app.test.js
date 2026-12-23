@@ -70,6 +70,21 @@ test('mémoire IA : message d’accueil une seule fois, « Compris » le ferme p
   assert.equal((await win.evaluate(() => api('GET', '/api/memory/ai/status'))).welcome, false);
 });
 
+test('icône Windows : un vrai raccourci est corrigé par Windows et garde sa cible', { skip: process.platform !== 'win32' }, async () => {
+  const r = await app.evaluate(({ shell, BrowserWindow }, { mod, ico, dir, data }) => {
+    const { stableIcon, repairLinks } = process.mainModule.require(mod), path = process.mainModule.require('path');
+    const file = path.join(dir, 'Kalyxo Sessions.lnk'), exe = process.execPath, icon = stableIcon(ico, data);
+    shell.writeShortcutLink(file, 'create', { target: exe, args: '--garde', icon: exe, iconIndex: 0 });
+    const go = () => repairLinks({ shell, dirs: [dir], exe, icon, appId: 'com.essai.app' }).length;
+    const first = go(), second = go();
+    BrowserWindow.getAllWindows()[0].setAppDetails({ appId: 'com.essai.app', appIconPath: icon, appIconIndex: 0, relaunchCommand: `"${exe}"`, relaunchDisplayName: 'Essai' });
+    return { first, second, icon, exe, link: shell.readShortcutLink(file) };
+  }, { mod: path.join(ROOT, 'electron', 'winicon.js'), ico: path.join(ROOT, 'public', 'icon.ico'), dir: WORK, data: TMP });
+  assert.deepEqual([r.first, r.second], [1, 0]);
+  assert.equal(r.link.icon.toLowerCase(), r.icon.toLowerCase()); assert.equal(r.link.target.toLowerCase(), r.exe.toLowerCase());
+  assert.equal(r.link.args, '--garde'); assert.equal(r.link.appUserModelId, 'com.essai.app');
+});
+
 test('fenêtre isolée : pas d’accès Node dans la page', async () => {
   assert.equal(await win.evaluate(() => typeof require), 'undefined');
   assert.equal(await win.evaluate(() => typeof process), 'undefined');

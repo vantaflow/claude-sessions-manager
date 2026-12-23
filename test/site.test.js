@@ -49,3 +49,11 @@ test('chaque page secondaire a un retour visible vers l’accueil', () => {
   for (const f of ['tarifs', 'conditions', 'privacy']) assert.match(read(`docs/${f}.html`), /<a class="back" href="\.\/">← Retour à l’accueil<\/a>/, f);
   assert.match(read('docs/guide.html'), /<a class="keep" href="\.\/">Accueil<\/a>/);
 });
+
+test('offre de lancement : vraie hausse datée, la même partout, jamais un ancien prix barré', () => {
+  const tar = read('docs/tarifs.html'), con = read('docs/conditions.html'), idx = read('docs/index.html');
+  assert.deepEqual([...tar.matchAll(/class="next">€?(\d+)/g)].map(m => m[1]), ['12', '25', '59', '12', '25', '59']);
+  assert.deepEqual([...idx.matchAll(/(\d+) € pour les nouveaux abonnés dès le 1er février 2027/g)].map(m => m[1]), ['12', '25', '59']);
+  assert.match(con, /12, 25 ou 59 € par mois/); assert.match(con, /€12, €25 or €59/);
+  for (const h of [tar, con, idx]) { assert.match(h, /31 janvier 2027/); assert.doesNotMatch(h, /<(s|del|strike)>|line-through|au lieu de \d+/); }
+});

@@ -1,6 +1,6 @@
 # Kalyxo Sessions
 
-Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.claude.com/claude-code) au lieu d'une pile d'onglets de terminal. **Windows et macOS · libre (MIT).**
+Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.claude.com/claude-code) au lieu d'une pile d'onglets de terminal. **Windows et macOS · gratuit, code source public.**
 
 **Site et guide : https://csm.kalyxo.cc/** · [Guide détaillé en ligne](https://csm.kalyxo.cc/guide.html) · [Journal des versions](CHANGELOG.md)
 
@@ -937,11 +937,13 @@ Architecture : `server.js` (serveur local, un pseudo-terminal node-pty par sessi
 
 ## Licence
 
-[MIT](LICENSE) — logiciel libre. Projet indépendant, non affilié à Anthropic ; « Claude » et « Claude Code » sont des marques d'Anthropic.
+[FSL-1.1-MIT](LICENSE) : tu peux utiliser, étudier, modifier et héberger Kalyxo Sessions, au travail comme chez toi. Seule limite : ne pas en faire un produit ou un service commercial concurrent. Chaque version passe sous licence MIT deux ans après sa sortie. Les versions jusqu’à la 3.129.5 restent sous licence MIT. Autre besoin : hello@kalyxo.cc.
+
+Projet indépendant, non affilié à Anthropic ; « Claude » et « Claude Code » sont des marques d'Anthropic.
 
 ## Code signing policy
 
-Windows builds are intended to be signed through the [SignPath Foundation](https://signpath.org) free code signing program for open-source projects (application pending).
+Windows builds are not code-signed yet. How releases are produced:
 
 - Builds are produced only by the public GitHub Actions workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) from tagged commits of this repository; no locally built binary is ever signed.
 - Committers and reviewers: [@vantaflow](https://github.com/vantaflow)
