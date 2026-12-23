@@ -44,7 +44,7 @@ test('dossiers : Mac vers Windows par le dossier personnel', () => {
   const p = toPortable('/Users/alex/Projects/app', mac);
   assert.equal(p, '{home}/Projects/app');
   assert.equal(fromPortable(p, win, true), 'C:\\Users\\alex\\Projects\\app');
-  assert.equal(toPortable('C:\\Users\\Lilou\\Projects\\app\\', win), '{home}/Projects/app', 'Windows : casse et barres ignorées');
+  assert.equal(toPortable('C:\\Users\\Alex\\Projects\\app\\', win), '{home}/Projects/app', 'Windows : casse et barres ignorées');
   assert.equal(fromPortable('{home}', mac, false), '/Users/alex');
 });
 
