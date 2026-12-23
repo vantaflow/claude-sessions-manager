@@ -3226,6 +3226,34 @@ test('synchro : doublons d’un ancien changement de code fusionnés de la même
   assert.equal(planTwins([{ id: 'x', syncId: 'a', origin: 'MAC' }, { id: 'y', syncId: 'b', origin: 'PC' }], 'MAC').changes.length, 0);
 });
 
+test('synchro : session vide du même nom venue d’une autre machine → signalée, retirée partout seulement sur demande ; la vraie et le fichier restent', { timeout: 90000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'j'.repeat(32), fake = await fakeSyncServer([KEY]), dataB = path.join(TMP, 'data-b'), homeB = path.join(TMP, 'home-b'), N = 'meme-nom';
+  const slug = fs.realpathSync(WORK).replace(/[^a-zA-Z0-9]/g, '-'), conv = (home, cid) => path.join(home, '.claude', 'projects', slug, cid + '.jsonl');
+  let B = await secondServer(); const S = await api('POST', '/api/sessions', { cwd: WORK, name: N }), named = l => l.filter(x => x.name === N);
+  try {
+    const a = await idle(S.id); fs.mkdirSync(path.dirname(conv(HOME, 'x')), { recursive: true }); fs.appendFileSync(conv(HOME, a.claudeSessionId), JSON.stringify({ type: 'user', message: { role: 'user', content: 'vrai travail' }, timestamp: new Date().toISOString() }) + '\n');
+    const b = (await B.call('POST', '/api/sessions', { cwd: WORK, name: N })).body; await waitFor(async () => named((await B.call('GET', '/api/sessions')).body)[0]?.claudeSessionId, 15000, 'session de B'); await B.call('POST', `/api/sessions/${b.id}/kill`); await sleep(500); await B.stop();
+    // coquille : vieille de cinq jours, que des lignes techniques
+    const f = path.join(dataB, 'sessions.json'), j = JSON.parse(fs.readFileSync(f, 'utf8')), mine = (Array.isArray(j) ? j : Object.values(j.sessions || j)).find(x => x.name === N); mine.createdAt = Date.now() - 5 * 864e5; delete mine.inputAt; mine.wantRun = false; fs.writeFileSync(f, JSON.stringify(j));
+    const shell = conv(homeB, mine.claudeSessionId); fs.mkdirSync(path.dirname(shell), { recursive: true }); fs.writeFileSync(shell, JSON.stringify({ type: 'custom-title', customTitle: N }) + '\n');
+    B = await secondServer({ CSM_SHELLS_EVERY: '1' });
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-double' }); await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-double' });
+    // signalée des deux côtés, mais toujours là
+    const both = async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); };
+    let found; await waitFor(async () => { await both(); found = (await B.call('GET', '/api/sync')).body.shells[0]; return found; }, 40000, 'session vide signalée');
+    assert.equal(found.name, N); for (let i = 0; i < 3; i++) await both(); assert.equal(named((await B.call('GET', '/api/sessions')).body).length, 2, 'rien n’est retiré sans demande');
+    assert.equal((await B.call('POST', `/api/sync/shells/${found.twin}/remove`)).status, 409, 'la vraie est refusée');
+    // visée par une demande programmée, puis du travail y arrive : refusée aussi
+    const sched = path.join(dataB, 'schedules.json'); fs.writeFileSync(sched, JSON.stringify([{ id: 'p', enabled: true, target: 'session', session: found.id, time: '09:00', days: [1] }])); assert.equal((await B.call('POST', `/api/sync/shells/${found.id}/remove`)).status, 409, 'demande programmée : gardée'); fs.rmSync(sched);
+    const before = fs.readFileSync(shell, 'utf8'); fs.appendFileSync(shell, JSON.stringify({ type: 'user', message: { role: 'user', content: 'x' } }) + '\n'); assert.equal((await B.call('POST', `/api/sync/shells/${found.id}/remove`)).status, 409, 'plus vide : gardée'); fs.writeFileSync(shell, before);
+    await waitFor(async () => { await both(); return (await B.call('POST', `/api/sync/shells/${found.id}/remove`)).status === 200; }, 20000, 'retirée sur demande');
+    await waitFor(async () => { await both(); const l = named(await api('GET', '/api/sessions')), r = named((await B.call('GET', '/api/sessions')).body); return l.length === 1 && r.length === 1 && l[0].claudeSessionId === a.claudeSessionId && r[0].claudeSessionId === a.claudeSessionId; }, 40000, 'une seule, la vraie, des deux côtés');
+    assert.ok(fs.existsSync(shell), 'fichier de la conversation gardé'); assert.ok(await session(S.id), 'la vraie est toujours ouverte');
+  } finally {
+    await api('PUT', '/api/settings', { syncCode: '' }); for (const x of named(await api('GET', '/api/sessions'))) await api('DELETE', `/api/sessions/${x.id}`); await B.stop(); fake.srv.close();
+  }
+});
+
 test('synchro : nouvel espace (code changé sur les deux machines) : sessions gardées sans doublon', async () => {
   const { encodeCode } = require('../lib/sync');
   const K1 = 'g'.repeat(32), K2 = 'h'.repeat(32);

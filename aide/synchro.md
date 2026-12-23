@@ -55,6 +55,7 @@ Fais-le si quelqu'un d'autre connaît ton code, ou si un ordinateur est perdu.
 
 - **« code de synchro refusé »** : il a sans doute changé. Copie le nouveau depuis un autre de tes ordinateurs.
 - **Une machine à approuver** : va dans **Réglages › Sécurité** sur un ordinateur déjà relié. Accepte seulement si les deux codes courts sont identiques.
+- **« sessions vides en double »** en bas de la liste : deux sessions portent le même nom, et l'une est vide. Clique dessus, puis confirme pour retirer la vide de tous tes ordinateurs. **Annuler** la garde.
 
 ## Pour aller plus loin
 

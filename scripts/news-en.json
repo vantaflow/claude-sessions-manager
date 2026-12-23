@@ -1,4 +1,7 @@
 {
+  "3.132.2": [
+    "Sync: an empty session with the same name as a real one, coming from another computer, is listed at the bottom of the sidebar; one click and a confirmation remove it from all your machines."
+  ],
   "3.132.1": [
     "Window engine (Electron) updated to 44.13.3: fixes a known high-severity vulnerability.",
     "Build tools updated."

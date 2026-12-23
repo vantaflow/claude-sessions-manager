@@ -21,6 +21,21 @@
     bar.append(i);
     return [row, bar];
   }
+  // gardées par l'utilisateur (Annuler) : plus proposées pendant 7 jours sur cette machine
+  const KEPT = 'csm.shellsKept';
+  const kept = () => { try { return JSON.parse(localStorage.getItem(KEPT)) || {}; } catch { return {}; } };
+  const keep = id => { try { localStorage.setItem(KEPT, JSON.stringify({ ...kept(), [id]: Date.now() })); } catch { } };
+  // session vide en double, venue d'une autre machine : proposée au retrait, jamais retirée sans confirmation
+  function shellsRow(x, n) {
+    const row = document.createElement('button'); row.type = 'button'; row.className = 'syncLine shells';
+    row.textContent = n > 1 ? `${n} ${t('sessions vides en double')}` : t('1 session vide en double');
+    row.onclick = async () => {
+      if (!confirm(`${t('Retirer la session vide')} « ${x.name} » (${x.origin}) ?\n\n${t('Sa conversation est vide. Elle sera retirée de toutes tes machines ; la vraie session du même nom reste, et le fichier de la conversation aussi. Si elle est ouverte sur une autre machine, ou si tu viens d’y écrire, annule : elle ne sera plus proposée pendant 7 jours.')}`)) { keep(x.id); render(); return; }
+      try { await api('POST', `/api/sync/shells/${x.id}/remove`); toast(t('Session vide retirée')); } catch (e) { toast(e.message, true); }
+      await loadSync();
+    };
+    return row;
+  }
   function render() {
     const box = $('#sideStatus'); if (!box) return;
     const parts = [];
@@ -36,6 +51,8 @@
       txt.textContent = sync.lastError ? t('Synchro : erreur') : sync.catchingUp ? t('Synchro : rattrapage en cours…') : `${t('Synchronisé')}${machine ? ` · ${machine}` : sync.lastOk ? ` · ${hm(sync.lastOk)}` : ''}`;
       row.append(dot, txt);
       parts.push(row);
+      const left = (sync.shells || []).filter(x => Date.now() - (kept()[x.id] || 0) >= 7 * 864e5);
+      if (left.length) parts.push(shellsRow(left[0], left.length));
     }
     box.replaceChildren(...parts);
     box.hidden = !parts.length;

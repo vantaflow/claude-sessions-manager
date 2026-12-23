@@ -842,7 +842,10 @@ test('réglages : mémoire au choix, demandes programmées, fichiers reçus', as
     const card = await win.$('#memList li[data-id]');
     if (card) {
       await card.click();
-      await win.waitForSelector('#memEdit:not([hidden]) [name=note]');
+      // une session fermée plus tôt a pu être analysée entre-temps (5 s) : la fiche est alors une fiche de mémoire IA, sans « À retenir »
+      const ai = await win.inputValue('#memSrc') === 'ai';
+      await win.waitForSelector(`#memEdit:not([hidden]) ${ai ? '[data-a=again]' : '[name=note]'}`); assert.ok(await win.inputValue('#memEdit [name=title]'), 'titre de la fiche');
+      if (process.env.CSM_TEST_VERBOSE) console.log('fiche ouverte, mémoire IA :', ai);
       if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-memoire.png') });
     }
     await win.fill('#memQ', 'zzz-introuvable');
@@ -1217,6 +1220,21 @@ test('barre latérale : état de la synchro sur sa propre ligne, jamais coupé',
   assert.notEqual(r.hist, 'none', 'libellé « Historique » de nouveau visible');
   await win.evaluate(() => { delete window.csmFeatures.syncMachine; window.dispatchEvent(new CustomEvent('csm:sync', { detail: { enabled: false } })); });
   await win.waitForFunction(() => !document.querySelector('#sideStatus .syncLine'));
+});
+
+test('barre latérale : session vide en double proposée, jamais retirée sans confirmation', async () => {
+  const r = await win.evaluate(async () => {
+    const real = window.confirm, calls = [], fetch0 = window.fetch; let asked = '';
+    window.fetch = (u, o) => { if (String(u).includes('/shells/')) calls.push(String(u)); return fetch0(u, o); };
+    const show = () => window.dispatchEvent(new CustomEvent('csm:sync', { detail: { enabled: true, lastOk: Date.now(), shells: [{ id: 'vide1', name: 'UTV', origin: 'MAC', twin: 'v2', twinOrigin: 'PC' }] } }));
+    try {
+      show(); const b = document.querySelector('#sideStatus .shells'), text = b.textContent, cut = b.scrollWidth > b.clientWidth + 1;
+      window.confirm = m => { asked = m; return false; }; b.click(); await new Promise(x => setTimeout(x, 200)); const refused = calls.length, hidden = !document.querySelector('#sideStatus .shells');
+      localStorage.removeItem('csm.shellsKept'); show(); window.confirm = () => true; document.querySelector('#sideStatus .shells').click(); await new Promise(x => setTimeout(x, 400));
+      return { text, cut, asked, refused, hidden, sent: calls, usage: document.querySelector('#dlgUsage').open };
+    } finally { window.confirm = real; window.fetch = fetch0; window.dispatchEvent(new CustomEvent('csm:sync', { detail: { enabled: false } })); }
+  });
+  assert.equal(r.text, '1 session vide en double'); assert.equal(r.cut, false); assert.match(r.asked, /« UTV » \(MAC\)/); assert.match(r.asked, /toutes tes machines/); assert.equal(r.refused, 0, 'annulé : rien d’envoyé'); assert.equal(r.hidden, true, 'gardée : plus proposée'); assert.equal(r.sent.length, 1); assert.match(r.sent[0], /shells\/vide1\/remove$/); assert.equal(r.usage, false);
 });
 
 test('synchro : guide de première utilisation, champ du code prêt à la saisie (curseur, collage, bien visible)', async () => {

@@ -55,6 +55,7 @@ Do this if someone else knows your code, or if a computer is lost.
 
 - **“code de synchro refusé” (sync code refused)**: it has probably changed. Copy the new one from another of your computers.
 - **A machine to approve**: go to **Settings › Security** on a computer already linked. Accept only if the two short codes are identical.
+- **“empty duplicate sessions”** at the bottom of the list: two sessions have the same name, and one is empty. Click it, then confirm to remove the empty one from all your computers. **Cancel** keeps it.
 
 ## Learn more
 

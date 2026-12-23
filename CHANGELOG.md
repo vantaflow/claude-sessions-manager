@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.132.2] — 2026-12-23
+### Corrigé
+- Synchro : une session vide du même nom qu'une vraie, venue d'un autre ordinateur, est signalée en bas de la liste ; un clic, puis une confirmation, la retire de toutes tes machines. Rien n'est retiré sans toi.
+
 ## [3.132.1] — 2026-12-23
 ### Sécurité
 - Moteur des fenêtres (Electron) mis à jour en 44.13.3 : corrige une faille importante connue.

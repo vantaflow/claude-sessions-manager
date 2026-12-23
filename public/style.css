@@ -533,6 +533,7 @@ a { color: var(--link); }
 .sideStatus .qbar i { display: block; height: 4px; border-radius: 2px; background: var(--ok); }
 .sideStatus .qbar i.hi { background: var(--work); } .sideStatus .qbar i.max { background: var(--warn); }
 .sideStatus .syncLine { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
+.sideStatus .shells { background: none; border: 0; padding: 0; font: inherit; color: var(--work); cursor: pointer; text-align: left; text-decoration: underline; }
 .sideStatus .syncLine b { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
 .sideStatus .syncLine span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sideStatus .syncLine.bad b { background: var(--warn); } .sideStatus .syncLine.bad { color: var(--warn); }
