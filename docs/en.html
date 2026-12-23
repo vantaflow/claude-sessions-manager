@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalyxo Sessions — all your Claude Code sessions in one window</title>
+<meta name="description" content="Free app for Windows and macOS: run all your Claude Code sessions in one window. See which ones are working, done or waiting for you.">
+<link rel="icon" href="icon.svg">
+<link rel="alternate" hreflang="fr" href="https://csm.kalyxo.cc/">
+<link rel="alternate" hreflang="en" href="https://csm.kalyxo.cc/en.html">
+<meta property="og:title" content="Kalyxo Sessions">
+<meta property="og:description" content="All your Claude Code sessions in one window. Windows & macOS, free.">
+<meta property="og:image" content="https://csm.kalyxo.cc/og.png">
+<meta name="theme-color" content="#111214">
+<link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url(fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 500; font-display: swap; src: url(fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600 700; font-display: swap; src: url(fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500 700; font-display: swap; src: url(fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2"); }
+
+/* « Atelier » : graphite et argile (sombre), ivoire (clair) — les couleurs de l'application */
+:root {
+  --bg: #111214; --panel: #16171a; --panel2: #1c1d21; --line: #2a2b30; --fg: #ecebe8; --dim: #9a9993;
+  --accent: #d97757; --accent-fg: #1a120e; --ok: #3fb8a5; --work: #e3a33b; --warn: #e5734e;
+  --sans: "IBM Plex Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  --shadow: 0 40px 100px rgba(0,0,0,.45); color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { --bg: #f7f6f3; --panel: #ffffff; --panel2: #efede8; --line: #e2dfd8; --fg: #1d1c1a; --dim: #6c6a64;
+    --accent: #b8552f; --accent-fg: #fff; --ok: #1f8a7a; --work: #b5760f; --warn: #c2502b; --shadow: 0 30px 80px rgba(60,40,20,.16); color-scheme: light; }
+}
+:root[data-theme="light"] { --bg: #f7f6f3; --panel: #ffffff; --panel2: #efede8; --line: #e2dfd8; --fg: #1d1c1a; --dim: #6c6a64;
+  --accent: #b8552f; --accent-fg: #fff; --ok: #1f8a7a; --work: #b5760f; --warn: #c2502b; --shadow: 0 30px 80px rgba(60,40,20,.16); color-scheme: light; }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+code, kbd { font-family: var(--mono); font-size: .86em; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* en-tête */
+header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+header .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--fg); white-space: nowrap; }
+.brand img { width: 28px; height: 28px; } .brand:hover { text-decoration: none; }
+header nav { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 14px; }
+header nav a { color: var(--dim); } header nav a:hover { color: var(--fg); text-decoration: none; }
+.themeBtn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; }
+.themeBtn:hover { color: var(--fg); }
+.navDl { padding: 7px 14px; border-radius: 10px; background: var(--accent); color: var(--accent-fg) !important; font-weight: 600; }
+
+/* héros */
+.hero { padding: 76px 0 24px; text-align: center; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 13.5px; color: var(--dim); margin-bottom: 22px; }
+.pill b { color: var(--accent); font-weight: 600; }
+.hero h1 { font-size: clamp(34px, 6vw, 62px); line-height: 1.05; margin: 0 0 18px; letter-spacing: -.03em; font-weight: 600; }
+.hero h1 span { color: var(--accent); }
+.hero p.lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--dim); max-width: 720px; margin: 0 auto 30px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 12px; font-weight: 600; border: 1px solid var(--line); background: var(--panel); color: var(--fg); }
+.btn:hover { text-decoration: none; border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn small { font-weight: 400; opacity: .8; }
+.meta { margin-top: 14px; font-size: 13px; color: var(--dim); }
+
+/* captures dans un cadre de fenêtre */
+.window { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
+.window .tb { height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--panel2); }
+.window .tb i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+.window .tb span { margin-left: 8px; color: var(--dim); font-size: 12px; }
+.window img { display: block; width: 100%; height: auto; }
+.heroShot { margin: 52px auto 0; max-width: 1100px; }
+.themed .light { display: none; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .themed .dark { display: none; } :root:not([data-theme="dark"]) .themed .light { display: block; } }
+:root[data-theme="light"] .themed .dark { display: none; } :root[data-theme="light"] .themed .light { display: block; }
+
+/* sections */
+section { padding: 88px 0 16px; }
+.eyebrow { font: 500 12.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 12px; }
+h2 { font-size: clamp(26px, 3.6vw, 38px); line-height: 1.15; margin: 0 0 10px; letter-spacing: -.02em; font-weight: 600; }
+.sub { color: var(--dim); margin: 0 0 36px; max-width: 740px; font-size: 17px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.card h3 { margin: 0 0 6px; font-size: 16.5px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.card h3 .i { color: var(--accent); }
+.grid.g3 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.card p { margin: 0; color: var(--dim); font-size: 15px; }
+.card h4 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.rels { display: grid; gap: 14px; }
+/* rangées de boîtes : une seule ligne qui défile (doigt, molette, flèches du clavier ou boutons ajoutés par le script) */
+.slide { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 3 * 14px) / 4); gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: 3px; margin: -3px; }
+.slide::-webkit-scrollbar { display: none; } .slide > * { scroll-snap-align: start; scroll-margin-left: 3px; min-width: 0; } .slide:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 14px; }
+.rels.slide { grid-auto-columns: calc((100% - 2 * 14px) / 3); }
+@media (max-width: 1080px) { .slide { grid-auto-columns: calc((100% - 2 * 14px) / 3); } }
+@media (max-width: 820px) { .slide, .rels.slide { grid-auto-columns: calc((100% - 14px) / 1.6); } }
+@media (max-width: 560px) { .slide, .rels.slide { grid-auto-columns: 84%; } }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; } .plan { display: flex; flex-direction: column; gap: 8px; } .plan .amount b { font-size: 28px; } .planBtn { margin-top: auto; text-align: center; padding: 10px 16px; border-radius: 10px; background: #a8481f; color: #fff; font-weight: 650; text-decoration: none; } .planBtn:hover { background: #8f3c19; } .planNote { font-size: 14px; margin-top: 14px; }
+.arrows { display: flex; gap: 8px; justify-content: flex-end; margin: 0 0 10px; } .theme + .arrows { margin-top: -46px; height: 46px; align-items: center; } .arrows[hidden] { display: none; }
+.arrows button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font-size: 17px; line-height: 1; } .arrows button:hover:not(:disabled) { border-color: var(--accent); } .arrows button:disabled { opacity: .35; cursor: default; }
+.rel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+.rel.last { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.rel h3 { margin: 0 0 8px; font-size: 17px; } .rel time { color: var(--dim); font-size: 13.5px; font-weight: 400; margin-left: 6px; }
+.rel ul { margin: 0; padding-left: 18px; color: var(--dim); font-size: 15px; display: grid; gap: 6px; }
+.more { margin: 16px 0 0; } .themes { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.themes a { border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; font-size: 14.5px; text-decoration: none; color: inherit; } .themes a:hover { border-color: var(--accent); }
+.theme { display: flex; align-items: center; gap: 10px; margin: 28px 0 12px; font-size: 19px; scroll-margin-top: 76px; } .theme .i { color: var(--accent); }
+.tag { margin-left: auto; font: 500 11px/1 var(--mono); padding: 4px 7px; border-radius: 6px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* vitrines : texte + capture */
+.feature { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; padding: 40px 0; }
+.feature.rev { grid-template-columns: 7fr 5fr; } .feature.rev .txt { order: 2; }
+.feature h3 { font-size: clamp(22px, 2.6vw, 28px); margin: 0 0 12px; letter-spacing: -.015em; font-weight: 600; line-height: 1.2; }
+.feature p { color: var(--dim); margin: 0 0 14px; }
+.feature ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.feature li { display: flex; gap: 10px; color: var(--fg); font-size: 15px; }
+.feature li::before { content: ""; flex: none; width: 7px; height: 7px; margin-top: 9px; border-radius: 50%; background: var(--accent); }
+.feature .kbds { margin: 16px 0 0; font-size: 13.5px; color: var(--dim); }
+
+/* états */
+.states { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 26px; }
+.state { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.dot.ok { background: var(--ok); } .dot.work { background: var(--work); animation: pulse 1.1s infinite; } .dot.warn { background: var(--warn); animation: ring 1.4s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn) 70%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+@media (prefers-reduced-motion: reduce) { .dot.work, .dot.warn { animation: none; } html { scroll-behavior: auto; } }
+
+/* synchro */
+.syncBox { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.syncList { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 18px; }
+.syncList h3 { font-size: 15px; margin: 12px 0 4px; color: var(--dim); font-weight: 500; }
+.row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.row .i { color: var(--ok); margin-top: 2px; }
+.row b { display: block; font-weight: 600; font-size: 15px; } .row span { color: var(--dim); font-size: 14px; }
+.rules { display: grid; gap: 12px; align-content: start; }
+.rule { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.rule b { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; font-weight: 600; } .rule b .i { color: var(--accent); }
+.rule p { margin: 0; color: var(--dim); font-size: 14.5px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { color: var(--dim); font: 500 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.tablebox { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+table.settings ul { margin: 0; padding-left: 18px; } table.settings li { margin: 3px 0; } table.settings td:first-child { white-space: nowrap; }
+details.more { margin-top: 12px; }
+details.more summary { cursor: pointer; color: var(--accent); font-weight: 500; padding: 6px 0; }
+.note { font-size: 14px; color: var(--dim); background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 16px; }
+pre.cli { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; font: 13.5px/1.65 var(--mono); }
+
+.dlGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.dl { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; color: var(--fg); }
+.dl:hover { border-color: var(--accent); text-decoration: none; }
+.dl b { font-size: 17px; font-weight: 600; } .dl span { color: var(--dim); font-size: 14px; }
+.dl code { align-self: flex-start; margin-top: 4px; color: var(--accent); word-break: break-all; }
+
+footer { margin-top: 88px; border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--dim); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+
+@media (max-width: 980px) { header nav a.opt { display: none; } }
+@media (max-width: 860px) {
+  .feature, .feature.rev { grid-template-columns: 1fr; gap: 22px; } .feature.rev .txt { order: 0; }
+  .syncBox { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  header nav a:not(.navDl) { display: none; }
+  .hero { padding-top: 48px; } section { padding-top: 64px; }
+  table.stack thead { display: none; } table.stack tr, table.stack td { display: block; } table.stack td:first-child { white-space: normal; padding-bottom: 0; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M3 12h18"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M9 3h6v3a2 2 0 1 0 4 0V3h2v6h-3a2 2 0 1 0 0 4h3v8h-8v-3a2 2 0 1 0-4 0v3H3v-8h3a2 2 0 1 0 0-4H3V3z"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12A9 9 0 0 1 18.5 5.8L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-badge" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="13" rx="3"/><circle cx="18" cy="6" r="3.5" fill="currentColor"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c0 5 4 8 7 9M11 5c0 4-3 8-7 10"/><path d="m13 21 4-9 4 9M14.5 18h5"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 4-11 7"/></symbol>
+  <symbol id="i-diff" viewBox="0 0 24 24"><path d="M12 3v12M6 9h12M6 21h12"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V6a2 2 0 0 0-3-2z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 14 4-5"/></symbol>
+  <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m17 15 3 3-3 3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></symbol>
+  <symbol id="i-machine" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15A8 8 0 1 1 9 4a6.5 6.5 0 0 0 11 11z"/></symbol>
+</svg>
+<script>
+// thème du site : celui du système, ou celui choisi avec le bouton (mémorisé si possible)
+try { const t = localStorage.getItem('csm-site-theme'); if (t) document.documentElement.dataset.theme = t; } catch { }
+</script>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="en.html"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
+    <nav aria-label="Main navigation">
+      <a href="#features">Features</a>
+      <a href="#sync">Sync</a>
+      <a href="#pricing">Pricing</a>
+      <a class="opt" href="#security">Security</a>
+      <a class="opt" href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a>
+      <a href="./" lang="fr" hreflang="fr">Français</a>
+      <button class="themeBtn" id="themeBtn" type="button" aria-label="Switch between light and dark"><svg class="i"><use href="#i-moon"/></svg></button>
+      <a class="btn primary" href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <h1>All your Claude Code sessions,<br><span>in one window.</span></h1>
+    <p class="lead">See at a glance which sessions are working, which are done, and which are waiting for you. They keep running when you close the window and come back after a reboot.</p>
+    <div class="cta" id="cta">
+      <a class="btn primary" id="dl-main" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><svg class="i"><use href="#i-download"/></svg>Download <small id="dl-main-os"></small></a>
+      <a class="btn" href="https://github.com/vantaflow/kalyxo-sessions">Source code</a>
+    </div>
+    <div class="meta"><span id="ver">Windows 10/11 · macOS (Apple Silicon and Intel)</span> · free, public source code</div>
+    <div class="states" aria-label="Session states">
+      <span class="state"><span class="dot work"></span>working</span>
+      <span class="state"><span class="dot warn"></span>waiting for you</span>
+      <span class="state"><span class="dot ok"></span>ready · done</span>
+    </div>
+    <div class="window heroShot themed">
+      <div class="tb"><i></i><i></i><i></i><span>Kalyxo Sessions</span></div>
+      <img class="dark" src="img/en/app-dark.png" width="1440" height="900" alt="Kalyxo Sessions, dark theme: sessions in groups with their status, the active terminal, 5-hour and 7-day usage at the bottom left">
+      <img class="light" src="img/en/app-light.png" width="1440" height="900" alt="Kalyxo Sessions, light theme" loading="lazy">
+    </div>
+  </div>
+
+  <section id="tour" aria-label="Tour">
+    <div class="feature">
+      <div class="txt">
+        <p class="eyebrow">Attention center</p>
+        <h3>Everything waiting for you, in one place</h3>
+        <p>Permission requests and finished work from every session show up in one list. Approve, answer or review without switching sessions.</p>
+        <ul>
+          <li>A notification when a session needs you</li>
+          <li>Risky permissions are flagged</li>
+          <li>View the changes before you answer</li>
+        </ul>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>To handle</span></div><img class="dark" src="img/en/attention.png" width="1440" height="900" loading="lazy" alt="List of requests from all sessions, with Allow and Reject buttons"><img class="light" src="img/en/attention-light.png" width="1440" height="900" loading="lazy" alt="List of requests from all sessions, with Allow and Reject buttons"></div>
+    </div>
+    <div class="feature rev">
+      <div class="txt">
+        <p class="eyebrow">Split view</p>
+        <h3>Up to four sessions side by side</h3>
+        <p>Two columns, two rows or a grid. Send one message to every visible pane, now or when each session is free.</p>
+        <ul>
+          <li>Drag a session onto a pane</li>
+          <li>Answer Yes, Always or No right in the pane</li>
+          <li>Switch panes from the keyboard</li>
+        </ul>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>2×2 split view</span></div><img class="dark" src="img/en/split.png" width="1440" height="900" loading="lazy" alt="Grid of four sessions with one message bar at the bottom"><img class="light" src="img/en/split-light.png" width="1440" height="900" loading="lazy" alt="Grid of four sessions with one message bar at the bottom"></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <p class="eyebrow">Features</p>
+    <h2>Made for working in parallel</h2>
+    <p class="sub">Each session is the real Claude Code, with your own settings, hooks, plugins and MCP servers.</p>
+    <div class="grid g3">
+      <div class="card"><h3><svg class="i"><use href="#i-restart"/></svg>Sessions that last</h3><p>Closing the window stops nothing. After a reboot, each session comes back with its conversation.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-branch"/></svg>One worktree per session</h3><p>Give a session its own branch and folder, so two sessions never edit the same files. Merge when it’s ready.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-diff"/></svg>Changes panel</h3><p>Changed files with a colored diff. Undo a file, or commit with a suggested message.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-dot"/></svg>Usage limits</h3><p>Your 5-hour and 7-day usage stays visible. Set a limit per session: Claude is asked to save its progress, then the session pauses.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-brain"/></svg>Session notes</h3><p>One short note per topic: where you are, what’s next, what was decided. Shown again when you resume.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-queue"/></svg>Queue and prompts</h3><p>Line up requests that go out when Claude is done, and keep the prompts you use often.</p></div>
+    </div>
+  </section>
+
+  <section id="sync">
+    <p class="eyebrow">Sync, optional</p>
+    <h2>Start on the Mac, continue on the PC</h2>
+    <p class="sub">Sync is off by default. Turn it on and your sessions and conversations follow you, encrypted on your computer before they leave it. Host the server yourself for free, or let us run it.</p>
+    <h3 class="theme" id="pricing"><svg class="i"><use href="#i-sync"/></svg>Hosted sync: plans</h3>
+    <p class="sub">The app itself is free. <b>Launch offer until January 31, 2027:</b> subscribe before then and keep your price for as long as your subscription stays active.</p>
+    <div class="plans">
+      <div class="card plan"><h4>Solo</h4><p class="amount"><b>€9</b> per month</p><p>2 computers. €12 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_6BLRR5cHMFIxVbPhF1Jmfh">Subscribe</a></div>
+      <div class="card plan"><h4>Pro</h4><p class="amount"><b>€19</b> per month</p><p>5 computers. €25 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_14JmbJKE1msPmwKPVcWW9F">Subscribe</a></div>
+      <div class="card plan"><h4>Team</h4><p class="amount"><b>€45</b> per month</p><p>10 computers. €59 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_3vuukBjsnZpZX0bt85Hii3">Subscribe</a></div>
+    </div>
+    <p class="planNote">VAT and payment fees included. Cancel anytime. Claude subscription not included. <a href="tarifs.html#en">Plan details</a> · <a href="conditions.html#en">Terms of sale</a> · <a href="mailto:hello@kalyxo.cc">hello@kalyxo.cc</a></p>
+  </section>
+
+  <section id="download">
+    <p class="eyebrow">Download</p>
+    <h2>Installed in a minute</h2>
+    <p class="sub">You only need <a href="https://docs.claude.com/claude-code">Claude Code</a> installed. The interface is in English or French, following your system.</p>
+    <div class="dlGrid">
+      <a class="dl" data-asset="Setup" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Windows 10 / 11</b><span>One-click install, no admin rights needed.</span><code data-name>Kalyxo-Sessions-Setup.exe</code></a>
+      <a class="dl" data-asset="arm64.dmg" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Mac, Apple Silicon</b><span>Open, then drag to Applications.</span><code data-name>Kalyxo-Sessions-arm64.dmg</code></a>
+      <a class="dl" data-asset="x64.dmg" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Mac, Intel</b><span>Open, then drag to Applications.</span><code data-name>Kalyxo-Sessions-x64.dmg</code></a>
+    </div>
+    <div class="note">
+      <b>First launch.</b> The app isn’t code-signed yet, so your system will warn you.<br>
+      Windows: “Windows protected your PC” → <i>More info</i> → <i>Run anyway</i>.<br>
+      macOS: System Settings › Privacy &amp; Security › <i>Open Anyway</i>.
+    </div>
+  </section>
+
+  <section id="security">
+    <p class="eyebrow">Security</p>
+    <h2>Local, no telemetry, no account</h2>
+    <p class="sub">With sync off, only Claude Code talks to Anthropic, as usual.</p>
+    <div class="grid g3">
+      <div class="card"><h3><svg class="i"><use href="#i-lock"/></svg>Local server only</h3><p>It listens on <code>127.0.0.1</code> and requires a random token.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-sync"/></svg>Encrypted sync</h3><p>AES-256-GCM on your computer. The server only keeps a fingerprint of your access key. Shared memory search is a separate option, off by default: it lets the server read your notes.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-download"/></svg>Public builds</h3><p>Installers are built by GitHub Actions from the published code, never on someone’s computer.</p></div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <p class="eyebrow">Questions</p>
+    <h2>Good to know</h2>
+    <div class="grid g3">
+      <div class="card"><h3>Is it open source?</h3><p>The source is public under the FSL license: use it, change it and host it, at work too. You just can’t sell a competing product with it. Each version becomes MIT after two years.</p></div>
+      <div class="card"><h3>Is there a Linux version?</h3><p>Not yet. <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Tell us</a> if you’d use it.</p></div>
+      <div class="card"><h3>Is it made by Anthropic?</h3><p>No. Kalyxo Sessions is independent. Claude and Claude Code are trademarks of Anthropic.</p></div>
+      <div class="card"><h3>Where is the guide?</h3><p>The <a href="guide.html" hreflang="fr">full guide</a> is in French for now. Questions in English are welcome on GitHub or by <a href="mailto:hello@kalyxo.cc">email</a>.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Kalyxo Sessions is independent software that works with Claude Code. It is not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.</span>
+    <span>© 2026 Kalyxo · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">FSL license</a> · IBM Plex Sans and JetBrains Mono fonts (OFL)</span>
+    <span><a href="./" lang="fr" hreflang="fr">Français</a> · <a href="tarifs.html#en">Pricing</a> · <a href="conditions.html#en">Terms of sale</a> · <a href="privacy.html">Privacy</a> · <a href="mailto:hello@kalyxo.cc">Contact</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/releases">Releases</a></span>
+  </div>
+</footer>
+
+<script>
+// Bouton de thème : bascule clair / sombre (sinon, celui du système)
+(() => {
+  const root = document.documentElement, btn = document.getElementById('themeBtn');
+  const dark = () => (root.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
+  const paint = () => btn.querySelector('use').setAttribute('href', dark() ? '#i-sun' : '#i-moon');
+  btn.onclick = () => { root.dataset.theme = dark() ? 'light' : 'dark'; try { localStorage.setItem('csm-site-theme', root.dataset.theme); } catch { } paint(); };
+  paint();
+})();
+// Liens directs vers les fichiers de la dernière version (repli : page des versions).
+(async () => {
+  const mac = /Mac/i.test(navigator.platform || navigator.userAgent);
+  const win = /Win/i.test(navigator.platform || navigator.userAgent);
+  let arm = false;
+  try { const h = await navigator.userAgentData?.getHighEntropyValues?.(['architecture']); arm = h?.architecture === 'arm'; } catch { }
+  if (mac && !navigator.userAgentData) arm = true; // Safari ne l'indique pas : la plupart des Mac récents sont Apple Silicon
+  document.getElementById('dl-main-os').textContent = win ? 'for Windows' : mac ? 'for macOS' : '';
+  try {
+    const r = await fetch('https://api.github.com/repos/vantaflow/kalyxo-sessions/releases/latest');
+    if (!r.ok) return;
+    const rel = await r.json();
+    const find = key => rel.assets.find(a => a.name.includes(key) && !a.name.endsWith('.blockmap'));
+    document.querySelectorAll('[data-asset]').forEach(a => {
+      const f = find(a.dataset.asset); if (!f) return;
+      a.href = f.browser_download_url; const n = a.querySelector('[data-name]'); if (n) n.textContent = f.name;
+    });
+    const main = win ? find('Setup') : mac ? find(arm ? 'arm64.dmg' : 'x64.dmg') : null;
+    if (main) document.getElementById('dl-main').href = main.browser_download_url;
+    document.getElementById('ver').textContent = `Version ${rel.tag_name.replace(/^v/, '')} · Windows 10/11 · macOS (Apple Silicon and Intel)`;
+  } catch { }
+})();
+</script>
+<script>
+// rangées de boîtes en bandes horizontales : sans ce script, elles restent des grilles
+(() => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  for (const row of document.querySelectorAll('.grid')) {
+    row.classList.add('slide'); row.tabIndex = 0; row.setAttribute('role', 'region');
+    const head = row.closest('section')?.querySelector('h2'), theme = row.previousElementSibling?.matches('h3') ? row.previousElementSibling : null;
+    row.setAttribute('aria-label', (theme || head)?.textContent.trim() || 'Features');
+    const nav = document.createElement('div'); nav.className = 'arrows';
+    const [prev, next] = [['‹', 'Previous', -1], ['›', 'Next', 1]].map(([text, label, dir]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-label', label);
+      b.onclick = () => row.scrollBy({ left: dir * row.clientWidth * 0.9, behavior: still.matches ? 'auto' : 'smooth' });
+      nav.append(b); return b;
+    });
+    row.before(nav);
+    const sync = () => { const max = row.scrollWidth - row.clientWidth; nav.hidden = max < 8; prev.disabled = row.scrollLeft < 8; next.disabled = row.scrollLeft > max - 8; };
+    row.addEventListener('scroll', sync, { passive: true }); new ResizeObserver(sync).observe(row); sync();
+  }
+})();
+</script>
+</body>
+</html>

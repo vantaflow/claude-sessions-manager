@@ -1,0 +1,140 @@
+<header>
+  <div class="wrap">
+    <a class="brand" href="en.html"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
+    <nav aria-label="Main navigation">
+      <a href="#features">Features</a>
+      <a href="#sync">Sync</a>
+      <a href="#pricing">Pricing</a>
+      <a class="opt" href="#security">Security</a>
+      <a class="opt" href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a>
+      <a href="./" lang="fr" hreflang="fr">Français</a>
+      <button class="themeBtn" id="themeBtn" type="button" aria-label="Switch between light and dark"><svg class="i"><use href="#i-moon"/></svg></button>
+      <a class="btn primary" href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <h1>All your Claude Code sessions,<br><span>in one window.</span></h1>
+    <p class="lead">See at a glance which sessions are working, which are done, and which are waiting for you. They keep running when you close the window and come back after a reboot.</p>
+    <div class="cta" id="cta">
+      <a class="btn primary" id="dl-main" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><svg class="i"><use href="#i-download"/></svg>Download <small id="dl-main-os"></small></a>
+      <a class="btn" href="https://github.com/vantaflow/kalyxo-sessions">Source code</a>
+    </div>
+    <div class="meta"><span id="ver">Windows 10/11 · macOS (Apple Silicon and Intel)</span> · free, public source code</div>
+    <div class="states" aria-label="Session states">
+      <span class="state"><span class="dot work"></span>working</span>
+      <span class="state"><span class="dot warn"></span>waiting for you</span>
+      <span class="state"><span class="dot ok"></span>ready · done</span>
+    </div>
+    <div class="window heroShot themed">
+      <div class="tb"><i></i><i></i><i></i><span>Kalyxo Sessions</span></div>
+      <img class="dark" src="img/en/app-dark.png" width="1440" height="900" alt="Kalyxo Sessions, dark theme: sessions in groups with their status, the active terminal, 5-hour and 7-day usage at the bottom left">
+      <img class="light" src="img/en/app-light.png" width="1440" height="900" alt="Kalyxo Sessions, light theme" loading="lazy">
+    </div>
+  </div>
+
+  <section id="tour" aria-label="Tour">
+    <div class="feature">
+      <div class="txt">
+        <p class="eyebrow">Attention center</p>
+        <h3>Everything waiting for you, in one place</h3>
+        <p>Permission requests and finished work from every session show up in one list. Approve, answer or review without switching sessions.</p>
+        <ul>
+          <li>A notification when a session needs you</li>
+          <li>Risky permissions are flagged</li>
+          <li>View the changes before you answer</li>
+        </ul>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>To handle</span></div><img class="dark" src="img/en/attention.png" width="1440" height="900" loading="lazy" alt="List of requests from all sessions, with Allow and Reject buttons"><img class="light" src="img/en/attention-light.png" width="1440" height="900" loading="lazy" alt="List of requests from all sessions, with Allow and Reject buttons"></div>
+    </div>
+    <div class="feature rev">
+      <div class="txt">
+        <p class="eyebrow">Split view</p>
+        <h3>Up to four sessions side by side</h3>
+        <p>Two columns, two rows or a grid. Send one message to every visible pane, now or when each session is free.</p>
+        <ul>
+          <li>Drag a session onto a pane</li>
+          <li>Answer Yes, Always or No right in the pane</li>
+          <li>Switch panes from the keyboard</li>
+        </ul>
+      </div>
+      <div class="window themed"><div class="tb"><i></i><i></i><i></i><span>2×2 split view</span></div><img class="dark" src="img/en/split.png" width="1440" height="900" loading="lazy" alt="Grid of four sessions with one message bar at the bottom"><img class="light" src="img/en/split-light.png" width="1440" height="900" loading="lazy" alt="Grid of four sessions with one message bar at the bottom"></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <p class="eyebrow">Features</p>
+    <h2>Made for working in parallel</h2>
+    <p class="sub">Each session is the real Claude Code, with your own settings, hooks, plugins and MCP servers.</p>
+    <div class="grid g3">
+      <div class="card"><h3><svg class="i"><use href="#i-restart"/></svg>Sessions that last</h3><p>Closing the window stops nothing. After a reboot, each session comes back with its conversation.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-branch"/></svg>One worktree per session</h3><p>Give a session its own branch and folder, so two sessions never edit the same files. Merge when it’s ready.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-diff"/></svg>Changes panel</h3><p>Changed files with a colored diff. Undo a file, or commit with a suggested message.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-dot"/></svg>Usage limits</h3><p>Your 5-hour and 7-day usage stays visible. Set a limit per session: Claude is asked to save its progress, then the session pauses.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-brain"/></svg>Session notes</h3><p>One short note per topic: where you are, what’s next, what was decided. Shown again when you resume.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-queue"/></svg>Queue and prompts</h3><p>Line up requests that go out when Claude is done, and keep the prompts you use often.</p></div>
+    </div>
+  </section>
+
+  <section id="sync">
+    <p class="eyebrow">Sync, optional</p>
+    <h2>Start on the Mac, continue on the PC</h2>
+    <p class="sub">Sync is off by default. Turn it on and your sessions and conversations follow you, encrypted on your computer before they leave it. Host the server yourself for free, or let us run it.</p>
+    <h3 class="theme" id="pricing"><svg class="i"><use href="#i-sync"/></svg>Hosted sync: plans</h3>
+    <p class="sub">The app itself is free. <b>Launch offer until January 31, 2027:</b> subscribe before then and keep your price for as long as your subscription stays active.</p>
+    <div class="plans">
+      <div class="card plan"><h4>Solo</h4><p class="amount"><b>€9</b> per month</p><p>2 computers. €12 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_6BLRR5cHMFIxVbPhF1Jmfh">Subscribe</a></div>
+      <div class="card plan"><h4>Pro</h4><p class="amount"><b>€19</b> per month</p><p>5 computers. €25 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_14JmbJKE1msPmwKPVcWW9F">Subscribe</a></div>
+      <div class="card plan"><h4>Team</h4><p class="amount"><b>€45</b> per month</p><p>10 computers. €59 for new subscribers from February 1, 2027.</p><a class="planBtn" href="https://www.creem.io/product/prod_3vuukBjsnZpZX0bt85Hii3">Subscribe</a></div>
+    </div>
+    <p class="planNote">VAT and payment fees included. Cancel anytime. Claude subscription not included. <a href="tarifs.html#en">Plan details</a> · <a href="conditions.html#en">Terms of sale</a> · <a href="mailto:hello@kalyxo.cc">hello@kalyxo.cc</a></p>
+  </section>
+
+  <section id="download">
+    <p class="eyebrow">Download</p>
+    <h2>Installed in a minute</h2>
+    <p class="sub">You only need <a href="https://docs.claude.com/claude-code">Claude Code</a> installed. The interface is in English or French, following your system.</p>
+    <div class="dlGrid">
+      <a class="dl" data-asset="Setup" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Windows 10 / 11</b><span>One-click install, no admin rights needed.</span><code data-name>Kalyxo-Sessions-Setup.exe</code></a>
+      <a class="dl" data-asset="arm64.dmg" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Mac, Apple Silicon</b><span>Open, then drag to Applications.</span><code data-name>Kalyxo-Sessions-arm64.dmg</code></a>
+      <a class="dl" data-asset="x64.dmg" href="https://github.com/vantaflow/kalyxo-sessions/releases/latest"><b>Mac, Intel</b><span>Open, then drag to Applications.</span><code data-name>Kalyxo-Sessions-x64.dmg</code></a>
+    </div>
+    <div class="note">
+      <b>First launch.</b> The app isn’t code-signed yet, so your system will warn you.<br>
+      Windows: “Windows protected your PC” → <i>More info</i> → <i>Run anyway</i>.<br>
+      macOS: System Settings › Privacy &amp; Security › <i>Open Anyway</i>.
+    </div>
+  </section>
+
+  <section id="security">
+    <p class="eyebrow">Security</p>
+    <h2>Local, no telemetry, no account</h2>
+    <p class="sub">With sync off, only Claude Code talks to Anthropic, as usual.</p>
+    <div class="grid g3">
+      <div class="card"><h3><svg class="i"><use href="#i-lock"/></svg>Local server only</h3><p>It listens on <code>127.0.0.1</code> and requires a random token.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-sync"/></svg>Encrypted sync</h3><p>AES-256-GCM on your computer. The server only keeps a fingerprint of your access key. Shared memory search is a separate option, off by default: it lets the server read your notes.</p></div>
+      <div class="card"><h3><svg class="i"><use href="#i-download"/></svg>Public builds</h3><p>Installers are built by GitHub Actions from the published code, never on someone’s computer.</p></div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <p class="eyebrow">Questions</p>
+    <h2>Good to know</h2>
+    <div class="grid g3">
+      <div class="card"><h3>Is it open source?</h3><p>The source is public under the FSL license: use it, change it and host it, at work too. You just can’t sell a competing product with it. Each version becomes MIT after two years.</p></div>
+      <div class="card"><h3>Is there a Linux version?</h3><p>Not yet. <a href="https://github.com/vantaflow/kalyxo-sessions/issues">Tell us</a> if you’d use it.</p></div>
+      <div class="card"><h3>Is it made by Anthropic?</h3><p>No. Kalyxo Sessions is independent. Claude and Claude Code are trademarks of Anthropic.</p></div>
+      <div class="card"><h3>Where is the guide?</h3><p>The <a href="guide.html" hreflang="fr">full guide</a> is in French for now. Questions in English are welcome on GitHub or by <a href="mailto:hello@kalyxo.cc">email</a>.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Kalyxo Sessions is independent software that works with Claude Code. It is not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.</span>
+    <span>© 2026 Kalyxo · <a href="https://github.com/vantaflow/kalyxo-sessions/blob/main/LICENSE">FSL license</a> · IBM Plex Sans and JetBrains Mono fonts (OFL)</span>
+    <span><a href="./" lang="fr" hreflang="fr">Français</a> · <a href="tarifs.html#en">Pricing</a> · <a href="conditions.html#en">Terms of sale</a> · <a href="privacy.html">Privacy</a> · <a href="mailto:hello@kalyxo.cc">Contact</a> · <a href="https://github.com/vantaflow/kalyxo-sessions/releases">Releases</a></span>
+  </div>
+</footer>

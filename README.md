@@ -1,5 +1,26 @@
 # Kalyxo Sessions
 
+**English** · [Français](#français)
+
+One window for all your [Claude Code](https://docs.claude.com/claude-code) sessions, instead of a pile of terminal tabs. **Windows and macOS · free, public source code.**
+
+![Kalyxo Sessions: sessions in groups with their status, the active terminal, usage at the bottom left](docs/img/en/app-dark.png)
+
+- **Live status**: working, waiting for you, or done, with a notification when a session needs you.
+- **Sessions that last**: they keep running when you close the window and come back after a reboot.
+- **One git worktree per session**, so two sessions never edit the same files.
+- **Usage always visible**, with an optional limit per session.
+- **Session notes**: where you are, what's next, what was decided.
+- **Optional encrypted sync** between your computers: [host it yourself](sync-worker/) or use the [hosted plans](https://csm.kalyxo.cc/tarifs.html#en).
+
+**[Website](https://csm.kalyxo.cc/en.html) · [Download](https://github.com/vantaflow/kalyxo-sessions/releases/latest)**. You need Claude Code installed. The app isn't code-signed yet, so expect a warning on first launch: on Windows, *More info* → *Run anyway*; on macOS, *System Settings › Privacy & Security › Open Anyway*.
+
+The app is in English and French. The detailed guide below is in French for now; issues in English are welcome. No telemetry, no account. [FSL-1.1-MIT](LICENSE) license: any use except a competing product, and each version becomes MIT after two years. Not affiliated with Anthropic.
+
+---
+
+<a id="français"></a>
+
 Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.claude.com/claude-code) au lieu d'une pile d'onglets de terminal. **Windows et macOS · gratuit, code source public.**
 
 **Site et guide : https://csm.kalyxo.cc/** · [Guide détaillé en ligne](https://csm.kalyxo.cc/guide.html) · [Journal des versions](CHANGELOG.md)
