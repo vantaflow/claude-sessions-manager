@@ -31,7 +31,7 @@
     "test": "npm run lint && node --test --test-concurrency=1 --test-force-exit test/sync.test.js test/memory.test.js test/memai.test.js test/vault.test.js test/remote.test.js test/copytext.test.js test/convsearch.test.js test/skills.test.js test/hookdata.test.js test/updater.test.js test/saferm.test.js test/wipe.test.js test/psenv.test.js test/site.test.js test/tz.test.js test/statusline.test.js test/sleep.test.js test/startwatch.test.js test/sysmem.test.js test/envintel.test.js test/engineering.test.js test/extupdate.test.js test/server.test.js test/party.test.js test/machineid.test.js test/icone.test.js test/tracer.test.js test/collabsync.test.js",
     "test:amis": "node --test --test-force-exit test/salons-live.test.js",
     "test:app": "node --test --test-concurrency=1 --test-force-exit test/app.test.js test/firstrun.test.js",
-    "guide": "node scripts/build-guide.js",
+    "guide": "node scripts/build-guide.js && node scripts/build-aide.js",
     "site": "node scripts/build-site.js && node scripts/build-en.js",
     "dist:store": "electron-builder --win appx --publish never",
     "bench": "node test/bench.js"

@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Généré par scripts/build-aide.js à partir de aide/*.md : ne pas modifier à la main. -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Voir et annuler les changements — Aide de Kalyxo Sessions</title><meta name="description" content="Vérifier ce que Claude a modifié, revenir en arrière et isoler le travail de chaque session."><link rel="canonical" href="https://csm.kalyxo.cc/aide/changements.html"><link rel="icon" href="../icon.svg"><style>:root{--bg:#16181c;--panel:#1d2026;--line:#2f343e;--fg:#e6e6e6;--dim:#9aa2b0;--accent:#e08a6b}@media(prefers-color-scheme:light){:root{--bg:#faf8f5;--panel:#fff;--line:#e3ddd4;--fg:#1f1b18;--dim:#6b6560;--accent:#a8481f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif}a{color:var(--accent)}.wrap{max-width:820px;margin:0 auto;padding:0 20px}header{border-bottom:1px solid var(--line)}header .wrap{display:flex;align-items:center;gap:16px;height:60px}header a{color:var(--fg);text-decoration:none;font-weight:650;display:flex;align-items:center;gap:10px}header img{width:28px;height:28px}header .r{margin-left:auto;font-weight:500;font-size:15px;color:var(--accent)}
+main.wrap{padding-top:36px;padding-bottom:64px}h1{font-size:32px;line-height:1.2;margin:0 0 6px}h2{font-size:22px;margin:36px 0 10px}h3{font-size:18px}.lead{color:var(--dim);margin:0 0 24px}li{margin:6px 0}ol,ul{padding-left:26px}code{font:.92em Consolas,Menlo,monospace;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px}.tb{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;width:100%;font-size:16px}th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:12px 0 0}.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--fg)}.card:hover{border-color:var(--accent)}.card b{display:block}.card small{color:var(--dim);line-height:1.45;display:block;margin-top:4px}input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.nav{display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--line);margin-top:44px;padding-top:18px}[hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style></head>
+<body><header><div class="wrap"><a href="../"><img src="../icon.svg" alt="">Kalyxo Sessions</a><a class="r" href="./">Toute l’aide</a></div></header><main class="wrap">
+<h1>Voir et annuler les changements</h1>
+<p class="lead">Vérifier ce que Claude a modifié, revenir en arrière et isoler le travail de chaque session.</p>
+<p>Kalyxo te montre chaque fichier modifié par Claude. Tu peux vérifier, enregistrer ou revenir en arrière. Ton dossier doit être suivi par <b>git</b>, l'outil qui garde l'historique d'un projet.</p>
+<h2 id="voir-ce-qui-a-change">Voir ce qui a changé</h2>
+<ol><li>Ouvre la session.</li><li>Clique sur l'icône <b>Fichiers modifiés par la session</b>, en haut. Raccourci : Ctrl+Alt+G, ou Ctrl+Option+G sur Mac.</li><li>Clique sur un fichier. Les lignes ajoutées et retirées apparaissent en couleur.</li></ol>
+<p>L'onglet <b>Chronologie</b> liste ce que Claude a lu, modifié et lancé, dans l'ordre.</p>
+<h2 id="enregistrer-une-etape">Enregistrer une étape</h2>
+<p>Un <b>commit</b> est une étape enregistrée dans l'historique du projet.</p>
+<ol><li>Clique sur <b>Relire</b> pour que Claude cherche les erreurs. Rien n'est modifié.</li><li>Relis le message proposé, ou clique sur <b>Proposer un message</b>.</li><li>Clique sur <b>Committer tout</b>.</li></ol>
+<p>Le commit reste sur ton ordinateur tant que tu ne l'envoies pas.</p>
+<h2 id="revenir-en-arriere">Revenir en arrière</h2>
+<p><b>Un seul fichier</b> : clique sur ↺ à côté de son nom, puis confirme. Ses modifications non enregistrées sont perdues.</p>
+<p><b>Tout ce qui a suivi une demande</b> :</p>
+<ol><li>Attends que Claude ait fini.</li><li>Ouvre l'onglet <b>Prompts</b>.</li><li>À côté de la demande, clique sur <b>Revenir avant</b>.</li><li>Lis la liste des fichiers touchés, puis confirme.</li></ol>
+<p>Tu as changé d'avis ? Clique sur <b>Annuler le dernier retour</b>.</p>
+<h2 id="faire-travailler-deux-sessions-sur-le-meme-projet">Faire travailler deux sessions sur le même projet</h2>
+<p>Deux sessions dans un même dossier peuvent se gêner. Un <b>worktree</b> est une copie de travail du projet, réservée à une session.</p>
+<ol><li>Clique sur <b>+ Nouvelle</b> et choisis le dossier du projet.</li><li>Coche <b>Travailler dans un worktree git dédié</b>, puis clique sur <b>Lancer la session</b>.</li><li>Quand le travail est prêt, fais un commit.</li><li>Clique sur <b>Fusionner dans…</b> pour ramener le travail dans le projet.</li></ol>
+<p>À la fermeture, Kalyxo te demande quoi faire de cette copie. <b>Fermer et garder le worktree</b> est le choix sans risque.</p>
+<h2 id="si-ca-ne-marche-pas">Si ça ne marche pas</h2>
+<ul><li><b>« n'est pas un dépôt git »</b> : demande à Claude « initialise git dans ce dossier ».</li><li><b>Pas de bouton Revenir avant</b> : il faut git 2.40 ou plus récent. Les 40 dernières demandes sont gardées.</li><li><b>La fusion est refusée</b> : lis la raison affichée. Souvent, il manque un commit. En cas de conflit, rien n'est changé.</li></ul>
+<h2 id="pour-aller-plus-loin">Pour aller plus loin</h2>
+<ul><li><a href="../guide.html#g8-panneau-modifications-chronologie-consommation">Panneau Modifications</a></li><li><a href="../guide.html#g7-worktrees-git-plusieurs-claude-sur-le-meme-depot">Worktrees</a></li></ul>
+<nav class="nav" aria-label="Autres pages"><a href="notifications.html">← Être prévenu au bon moment</a><a href="limites-claude.html">Suivre tes limites Claude →</a></nav>
+</main></body></html>

@@ -226,7 +226,7 @@
   $('#coJoin').onsubmit = async e => {
     e.preventDefault();
     const f = e.target;
-    try { const r = await api('POST', '/api/salons/join', { code: f.code.value }); f.code.value = ''; $('#coAddBox').hidden = true; toast(`${r.peer?.name || t('Contact')} ${t('ajouté à tes contacts')}`); } catch (err) { alert(err.message); }
+    try { const r = await api('POST', '/api/salons/join', { code: f.code.value }); f.code.value = ''; $('#coAddBox').hidden = true; toast(`${t('Demande envoyée à')} ${r.peer?.name || t('Contact')} : ${t('ton contact doit maintenant l’accepter')}`); } catch (err) { alert(err.message); }
     render().catch(() => { });
   };
   window.addEventListener('csm:settings-page', e => { if (e.detail === 'friends') render().catch(() => { }); }); // aussi ouvert depuis un menu

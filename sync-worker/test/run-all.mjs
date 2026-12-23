@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 {
   console.log('\n=== tests unitaires ===');
-  const r = spawnSync(process.execPath, ['--test', 'test/google-mock.test.js', 'test/gdrive.test.js', 'test/gdrive-config.test.js', 'test/gdrive-schema.test.js', 'test/mirror.test.js', 'test/account-page.test.js', 'test/memory-schema.test.js', 'test/memory-sign.test.js', 'test/memory-routes.test.js', 'test/memory-purge.test.js', 'test/memory-mcp.test.js', 'test/oauth.test.js', 'test/oauth-page.test.js', 'test/limits.test.js', 'test/devices.test.js', 'test/signup.test.js', 'test/billing.test.js', 'test/security-schema.test.js', 'test/turso-statements.test.js'], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, ['--test', 'test/google-mock.test.js', 'test/gdrive.test.js', 'test/gdrive-config.test.js', 'test/gdrive-schema.test.js', 'test/mirror.test.js', 'test/account-page.test.js', 'test/serve.test.js', 'test/memory-schema.test.js', 'test/memory-sign.test.js', 'test/memory-routes.test.js', 'test/memory-purge.test.js', 'test/memory-mcp.test.js', 'test/oauth.test.js', 'test/oauth-page.test.js', 'test/limits.test.js', 'test/devices.test.js', 'test/signup.test.js', 'test/billing.test.js', 'test/security-schema.test.js', 'test/turso-statements.test.js'], { stdio: 'inherit' });
   if (r.status) process.exit(r.status);
 }
 {

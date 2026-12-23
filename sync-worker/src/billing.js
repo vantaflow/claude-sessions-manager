@@ -88,10 +88,10 @@ export function codeMail(code, machines, contact) {
   const thanksEn = `Thank you for your <b>${esc(team)}</b> subscription (${Number(machines)} computers). Your access code is above.`;
   const help = contact ? `\nUne question ? / Need help? ${contact}\n` : '';
   const inner = `${para(thanks)}${badge(code)}
-${steps(['Installez ' + link('https://csm.kalyxo.cc/#telecharger', 'Kalyxo Sessions') + '.', 'Ouvrez <b>Réglages › Synchronisation</b> et créez votre code de synchro.', 'Collez le code d’accès ci-dessus quand il est demandé.'])}
+${steps(['Installez ' + link('https://csm.kalyxo.cc/#telecharger', 'Kalyxo Sessions') + '.', 'Ouvrez <b>Réglages › Synchronisation</b> et collez le code d’accès ci-dessus.', 'Cliquez sur <b>Créer un code</b> : votre code de synchro s’affiche. Il servira pour vos autres ordinateurs.'])}
 ${para('Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.')}${para('Pour gérer ou arrêter l’abonnement, utilisez le lien reçu de Creem.')}${rule}
 <h2 style="margin:0 0 14px;font:700 17px/1.3 Arial,Helvetica,sans-serif;color:#1f1b18">In English</h2>${para(thanksEn)}
-${steps(['Install ' + link('https://csm.kalyxo.cc/en.html#download', 'Kalyxo Sessions') + '.', 'Open <b>Settings › Sync</b> and create your sync code.', 'Paste the access code when asked.'])}
+${steps(['Install ' + link('https://csm.kalyxo.cc/en.html#download', 'Kalyxo Sessions') + '.', 'Open <b>Settings › Sync</b> and paste the access code above.', 'Click <b>Create a code</b>: your sync code appears. You will need it on your other computers.'])}
 ${para('It works once. Your sync code cannot be recovered, so keep it somewhere safe. To manage or cancel your subscription, use the link you received from Creem.')}`;
   const foot = contact ? `Une question ? / Need help? ${esc(contact)}` : '';
   return { subject: 'Votre code d’accès Kalyxo Sync / Your Kalyxo Sync access code', text: `Merci pour votre abonnement ${offer} (${machines} ordinateurs).
@@ -101,8 +101,8 @@ Votre code d’accès :
 ${code}
 
 1. Installez Kalyxo Sessions : https://csm.kalyxo.cc/#telecharger
-2. Ouvrez Réglages › Synchronisation et créez votre code de synchro.
-3. Collez le code d’accès ci-dessus quand il est demandé.
+2. Ouvrez Réglages › Synchronisation et collez le code d’accès ci-dessus.
+3. Cliquez sur « Créer un code » : votre code de synchro s’affiche. Il servira pour vos autres ordinateurs.
 
 Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.
 
@@ -113,8 +113,8 @@ Pour gérer ou arrêter l’abonnement, utilisez le lien reçu de Creem.
 Thank you for your ${team} subscription (${machines} computers). Your access code is above.
 
 1. Install Kalyxo Sessions: https://csm.kalyxo.cc/en.html#download
-2. Open Settings › Sync and create your sync code.
-3. Paste the access code when asked.
+2. Open Settings › Sync and paste the access code above.
+3. Click “Create a code”: your sync code appears. You will need it on your other computers.
 
 It works once. Your sync code cannot be recovered, so keep it somewhere safe.
 To manage or cancel your subscription, use the link you received from Creem.
@@ -321,8 +321,8 @@ async function thanks(req, env, url, ctx) {
   if (over) return over;
   const code = await showCode(env, sub);
   return page('Merci, voici ton code', `<p>Offre ${esc(offerOf(b.machines))} : ${b.machines} ordinateurs.</p><div class="code"><b id="k">${code}</b><button type="button" id="c">Copier</button></div>
-<ol><li>Installe <a href="https://csm.kalyxo.cc/#telecharger" rel="noreferrer">Kalyxo Sessions</a> (3.129 ou plus récent).</li><li>Ouvre Réglages › Synchronisation, puis crée ton code de synchro.</li><li>Colle ce code d’invitation quand il est demandé.</li></ol>
-${mailOn(env) && MAIL.test(b.email) ? '<p class="mut">Nous te l’envoyons aussi par e-mail. / We also email it to you.</p>' : ''}<p class="mut">Garde cette page jusque-là : ce code sert une seule fois. Ton code de synchro, lui, ne se récupère pas : note-le en lieu sûr.</p><p class="mut" lang="en">Install the app, open Settings › Sync, create your sync code and paste this invitation code. It works once. Keep your sync code safe: it cannot be recovered.</p>${help(env)}`, { script: COPY });
+<ol><li>Installe <a href="https://csm.kalyxo.cc/#telecharger" rel="noreferrer">Kalyxo Sessions</a> (3.129 ou plus récent).</li><li>Ouvre Réglages › Synchronisation et colle ce code d’accès.</li><li>Clique sur « Créer un code » : ton code de synchro s’affiche. Il servira pour tes autres ordinateurs.</li></ol>
+${mailOn(env) && MAIL.test(b.email) ? '<p class="mut">Nous te l’envoyons aussi par e-mail. / We also email it to you.</p>' : ''}<p class="mut">Garde cette page jusque-là : ce code sert une seule fois. Ton code de synchro, lui, ne se récupère pas : note-le en lieu sûr.</p><p class="mut" lang="en">Install the app, open Settings › Sync, paste this access code, then click “Create a code”. It works once. Keep your sync code safe: it cannot be recovered.</p>${help(env)}`, { script: COPY });
 }
 // code en clair d'un abonnement pas encore utilisé ; son empreinte est refaite si le secret a changé depuis
 async function showCode(env, sub) {

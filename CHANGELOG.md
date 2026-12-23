@@ -3,6 +3,13 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté
+- Aide simple en ligne : une page courte par besoin (csm.kalyxo.cc/aide), avec une recherche.
+
+### Modifié
+- Réglages › Synchronisation : le champ s'appelle « Code d'accès », comme dans l'e-mail et sur la page des tarifs.
+- Collaboration : après avoir saisi un code, Kalyxo dit que l'autre doit encore accepter la demande.
+
 ### Auto-hébergement
 - Paiements Creem : bonne adresse pour relire un abonnement (la clé a besoin du droit de lecture des abonnements).
 

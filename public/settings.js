@@ -456,7 +456,7 @@
   $('#syncJoin').onclick = async () => {
     const code = $('#syncJoinCode').value.trim();
     if (!code) return $('#syncJoinCode').focus();
-    if (code.replace(/[^0-9a-z]/gi, '').length === 16) return toast(t('C’est un code d’invitation (16 caractères) : colle-le au-dessus, dans « Code d’invitation », puis « Créer un code ». Le code de synchro, lui, en a 20.'), true);
+    if (code.replace(/[^0-9a-z]/gi, '').length === 16) return toast(t('C’est un code d’accès (16 caractères) : colle-le au-dessus, dans « Code d’accès », puis « Créer un code ». Le code de synchro, lui, en a 20.'), true);
     await useCode(code);
     if (!$('#syncOn').hidden) $('#syncJoinCode').value = '';
   };
