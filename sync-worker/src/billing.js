@@ -59,7 +59,10 @@ async function paid(env, ctx, req, o) {
 }
 // remboursement ou litige : l'accès s'arrête. Un remboursement partiel ne fait que prévenir
 async function stopped(env, ctx, req, o, why) {
-  const t = o.transaction || {}, sub = String(o.subscription?.id || o.subscription || t.subscription || ''), full = why === 'litige' || Number(t.refunded_amount) >= Number(t.amount_paid);
+  const t = o.transaction || {}, sub = String(o.subscription?.id || o.subscription || t.subscription || ''), 
+    // vu en vrai : transaction.refunded_amount encore vide à l'envoi, le montant est dans refund_amount
+    back = Math.max(Number(o.refund_amount) || 0, Number(t.refunded_amount) || 0), full = why === 'litige' || (back > 0 && back >= Number(t.amount_paid));
+  if (why !== 'litige' && /^(failed|cancell?ed)$/.test(String(o.status))) return json({ ok: true, ignored: 'remboursement échoué' });
   if (!SUB.test(sub)) return json({ ok: true, ignored: 'sans abonnement' });
   const b = await env.DB.prepare('SELECT person, until FROM csm_billing WHERE sub = ?').bind(sub).first();
   if (!b) return json({ ok: true, ignored: 'inconnu' });

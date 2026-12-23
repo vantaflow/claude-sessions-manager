@@ -72,8 +72,10 @@ test('changement d’offre, puis de code de synchro : le compte en service suit 
 test('remboursement complet ou litige : accès terminé, jamais rouvert par un événement en retard ; partiel ou d’un ancien mois : prévient seulement', async () => {
   const x = shop(), end = Date.now() + 30 * DAY; await x.pay(SUB, end); const a = await x.join(await x.code(SUB)), until = () => x.one('SELECT until FROM csm_accounts WHERE space = ?', a.space).until;
   const refund = (o, type = 'refund.created') => x.event(type, { id: 'ref_1', subscription: { id: SUB }, transaction: { amount_paid: 900, refunded_amount: 900, period_end: end, ...o } });
+  const real = (o, t = {}) => x.event('refund.created', { id: 'ref_2', object: 'refund', status: 'succeeded', subscription: { id: SUB }, transaction: { amount_paid: 900, refunded_amount: null, period_end: end, ...t }, ...o }); // forme reçue de Creem le 23/12/2026
+  await real({ refund_amount: 900, status: 'failed' }); await real({ refund_amount: 300 }); assert.ok(near(until(), end + 3 * DAY), 'échoué ou partiel, forme réelle');
   await refund({ refunded_amount: 300 }); assert.ok(near(until(), end + 3 * DAY), 'partiel'); await refund({ period_end: end - 30 * DAY }); assert.ok(near(until(), end + 3 * DAY), 'mois précédent');
-  await refund({}); assert.ok(until() <= Date.now()); await x.pay(SUB, end); assert.ok(until() <= Date.now(), 'même période : pas rouvert'); await x.pay(SUB, end + 30 * DAY); assert.ok(until() > end, 'nouveau mois payé : rouvert');
+  await real({ refund_amount: 900 }); assert.ok(until() <= Date.now(), 'complet, forme réelle'); await x.pay(SUB, end); assert.ok(until() <= Date.now(), 'même période : pas rouvert'); await x.pay(SUB, end + 30 * DAY); assert.ok(until() > end, 'nouveau mois payé : rouvert');
   const y = shop(); await y.pay(SUB, end); const c = await y.code(SUB); await y.event('dispute.created', { id: 'disp_1', transaction: { subscription: SUB, amount_paid: 900, period_end: end } });
   assert.equal(await y.code(SUB), undefined); assert.match((await y.send('GET', y.back(SUB))).text, /plus valable/); const j = await y.join(c); assert.ok(j.status !== 200 || y.one('SELECT until FROM csm_accounts WHERE space = ?', j.space).until <= Date.now(), 'code gardé : aucun accès');
 });
