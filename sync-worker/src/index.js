@@ -50,7 +50,7 @@ import { store, storeKind, blobHandler } from './store.js';
 import { ipOf, jsonBody, count, room, NO_ROOM, spaceMax, totalMax, spaceLimit, EXTRA, TOTAL, ROW_COST, NEW_IP, rowsStmt } from './limits.js';
 import { readBody } from './read-body.js';
 import { salonRoutes } from './salon.js';
-import { gate, wipeRoutes, wipeDone, adminRoutes, accountRoutes, audit, alert, blockedStop, eachSalon } from './security.js';
+import { gate, wipeRoutes, wipeDone, wipeAnswer, wipeReport, adminRoutes, accountRoutes, audit, alert, blockedStop, eachSalon } from './security.js';
 import { whoIs, devOf, deviceKeyRoute, browserSession, cutSockets } from './devices.js';
 import { ACCOUNT_PAGE } from './account-page.js';
 import { gdriveConnect, gdriveCallback, gdriveDisconnect, gdriveForget } from './gdrive-routes.js';
@@ -432,16 +432,20 @@ async function spaceOf(req, env) {
   return row ? h : null;
 }
 
-// machine à effacer dont le code a été changé ou supprimé depuis : elle reçoit encore son ordre, et peut le confirmer
+// machine à effacer dont le code a été changé ou supprimé depuis : elle reçoit encore son ordre, et peut le confirmer ; aussi
+// après une interruption (effacement commencé, compte rendu jamais reçu)
 async function revokedRoute(req, env, url, ctx) {
   const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim(), dev = devOf(req);
   if (!HEX64.test(key) || !dev) return null;
-  const w = await env.DB.prepare('SELECT r.space, w.at FROM csm_revoked r JOIN csm_wipes w ON w.space = r.space AND w.dev = ? AND w.done IS NULL WHERE r.h = ?').bind(dev, await sha256(key)).first();
+  const w = await env.DB.prepare('SELECT r.space, w.at FROM csm_revoked r JOIN csm_wipes w ON w.space = r.space AND w.dev = ? WHERE r.h = ? AND (w.done IS NULL OR EXISTS (SELECT 1 FROM csm_wipe_orders o WHERE o.space = w.space AND o.dev = w.dev AND o.state = \'started\'))').bind(dev, await sha256(key)).first();
   if (!w) return null;
-  return url.pathname === '/wipe/done' ? await gate(req, env, w.space, ctx) || wipeDone(req, env, w.space, ctx) : json({ error: 'effacement de cette machine demandé', wipe: true, at: w.at }, 410);
+  return url.pathname === '/wipe/done' ? await gate(req, env, w.space, ctx) || wipeDone(req, env, w.space, ctx) : wipeAnswer(env, w.space, dev, w.at);
 }
 
 // serveur privé (SIGNUP, src/signup.js) : { auth, invite }, ou l'ancienne clé d'accès dans Authorization (changement de code)
+// tables du code de secours pas encore créées (migration oubliée) : le reste continue
+const noRescue = e => { if (!/no such table/i.test(e?.message || '')) throw e; return null; };
+const hasRescue = (env, space) => env.DB.prepare('SELECT 1 AS x FROM csm_rescue WHERE space = ?1 UNION ALL SELECT 1 FROM csm_rescue_old WHERE space = ?1 LIMIT 1').bind(space).first().catch(noRescue);
 async function createSpace(req, env, ctx) {
   const got = await jsonBody(req);
   if (got.big) return json({ error: 'requête trop grosse' }, 413);
@@ -453,7 +457,7 @@ async function createSpace(req, env, ctx) {
   if (!old && HEX64.test(bearer(req))) { const said = await confirmNext(env, await sha256(bearer(req)), body.auth); if (said) return said; }
   if (await env.DB.prepare('SELECT 1 AS x FROM csm_revoked WHERE h = ?').bind(body.auth).first()) return json({ error: 'ce code a été changé ou supprimé : crée un nouveau code', revoked: true }, 409);
   // changement de code (3.129) : le compte suit ; une machine coupée, refusée ou à effacer est arrêtée par gate
-  const follow = old && old !== body.auth && (managed(env) || await env.DB.prepare('SELECT 1 AS x FROM csm_accounts WHERE space = ?').bind(old).first());
+  const follow = old && old !== body.auth && (managed(env) || await env.DB.prepare('SELECT 1 AS x FROM csm_accounts WHERE space = ?').bind(old).first() || await hasRescue(env, old)); // code de secours posé : le lien doit être noté, il suivra le compte
   if (follow) { const stop = await gate(req, env, old, ctx); if (stop) return stop; }
   else if (managed(env)) {
     if (modeOf(env) !== 'invite' || typeof body.invite !== 'string' || !body.invite.trim()) return needInvite(env);
@@ -625,7 +629,7 @@ async function sha256Hex(h) {
 
 // salons : 'close' (espace supprimé), 'move' (changement de code : ils suivent l'espace next), sinon laissés (changement de
 // code d'une ancienne version, qui ne dit pas vers où)
-async function clearSpace(env, space, { keepAccess = false, ctx, salons = '', next = '', keepRight = false, suite = '' } = {}) {
+async function clearSpace(env, space, { keepAccess = false, ctx, salons = '', next = '', keepRight = false, suite = '', heir = '' } = {}) {
   if (!keepAccess && salons === 'close') {
     await eachSalon(env, space, 'admin-close');
     await env.DB.batch([
@@ -634,6 +638,10 @@ async function clearSpace(env, space, { keepAccess = false, ctx, salons = '', ne
     ]);
   }
   if (salons === 'move') await env.DB.prepare('UPDATE csm_salons SET space = ?2 WHERE space = ?1 AND EXISTS (SELECT 1 FROM csm_spaces WHERE space = ?2)').bind(space, next).run();
+  // changement de code : les codes de secours suivent le compte (heir : nouvel espace, successeur prouvé par la route)
+  if (heir) await env.DB.batch([env.DB.prepare('INSERT INTO csm_rescue_old (space, h, at, until) SELECT ?2, h, at, until FROM csm_rescue_old WHERE space = ?1 ON CONFLICT(space, h) DO NOTHING').bind(space, heir),
+    env.DB.prepare('INSERT INTO csm_rescue (space, h, at) SELECT ?2, h, at FROM csm_rescue WHERE space = ?1 ON CONFLICT(space) DO NOTHING').bind(space, heir)]).catch(noRescue);
+  if (!keepAccess) await env.DB.batch(['csm_rescue', 'csm_rescue_old'].map(n => env.DB.prepare(`DELETE FROM ${n} WHERE space = ?`).bind(space))).catch(noRescue);
   // copie Google Drive (ADV-8) : jeton lu, lignes effacées, puis corbeille et révocation au mieux, sans les attendre
   // (ADV-4 : ctx.waitUntil si disponible, sinon lancées et avalées ; jamais d'erreur Google)
   try {
@@ -716,6 +724,8 @@ export default {
     // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
     const openSpace = async (r, e) => { const sp = await spaceOf(r, e); return sp && !(await gate(r, e, sp, ctx)) ? sp : null; };
     if (url.pathname === '/salons' || url.pathname === '/invites' || url.pathname === '/salon' || url.pathname.startsWith('/salon/')) return salonRoutes(req, env, url, openSpace, sha256);
+    // compte rendu d'une machine effacée, avec sa preuve seule (src/security.js)
+    if (url.pathname === '/wipe/report') return wipeReport(req, env, ctx, spaceOf);
     // « rester connecté » de la page Mon compte (src/devices.js) : cookie pour relire ou oublier, clé d'accès pour créer
     if (url.pathname === '/account/session') {
       const sp = req.method === 'POST' ? await spaceOf(req, env) : '';
@@ -724,8 +734,8 @@ export default {
     const tx = url.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32})(?:\/(code|open))?)?$/);
     const wr = /^\/web-request(\/done)?$/.test(url.pathname);
-    const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
-    const acc = memAcc || /^\/account(\/(block|device|device-approve|browsers-close|wipe|web|device-name|forget|salons|salon-close|log|delete-space|gdrive\/connect|gdrive\/disconnect))?$/.test(url.pathname);
+    const wp = /^\/wipe(\/([0-9a-f]{12}|done|rescue))?$/.test(url.pathname);
+    const acc = memAcc || /^\/account(\/(block|device|device-approve|browsers-close|wipe|wipe-card|web|device-name|forget|salons|salon-close|log|delete-space|gdrive\/connect|gdrive\/disconnect))?$/.test(url.pathname);
     if (!['/sessions', '/usage', '/space', '/live', '/relay', '/device'].includes(url.pathname) && !tx && !wa && !wr && !wp && !acc && !mem) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
     if (!space) return await revokedRoute(req, env, url, ctx) || json({ error: 'unauthorized' }, 401);
@@ -762,11 +772,16 @@ export default {
       if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);
       // why : raison donnée par l'app (3.128) ; next : espace du nouveau code, où vont les salons
       const { b } = await jsonBody(req), why = b?.why === 'changement' ? 'changement de code' : b?.why === 'effacement' ? 'effacement demandé sur une machine' : 'demandé par une machine';
+      // successeur prouvé : créé par ce compte-ci (POST /spaces avec l'ancienne clé, src/signup.js), demande d'une machine reconnue. Lu avant
+      // removable, qui relie aussi, sur un serveur ouvert, un espace quelconque : un compte jetable y imposerait son code de secours. Encore vide :
+      // jamais un compte en service, même si deux demandes se croisent
+      const heir = b?.why !== 'effacement' && HEX64.test(b?.next || '') && whoIs(req).trusted && await env.DB.prepare(`SELECT 1 AS x FROM csm_accounts n WHERE n.space = ?2 AND n.trusted > 0 AND (n.prev = ?1 OR EXISTS (SELECT 1 FROM csm_accounts o WHERE o.space = ?1 AND o.next = ?2))
+        AND NOT EXISTS (SELECT 1 FROM csm_devices WHERE space = ?2) AND NOT EXISTS (SELECT 1 FROM csm_device_keys WHERE space = ?2) AND NOT EXISTS (SELECT 1 FROM csm_sessions WHERE space = ?2)`).bind(space, b.next).first() ? b.next : '';
       // changement de code : rien n'est effacé si le nouvel espace n'existe plus (expiré, remplacé par un autre changement)
       if (b?.why !== 'effacement' && b?.next !== undefined && !(HEX64.test(b.next) && await removable(req, env, ctx, space, b.next, whoIs(req).trusted))) return json({ error: 'le nouvel espace n’existe plus : rien n’est effacé, recommence le changement de code', next: 'absent' }, 409);
       await audit(env, null, req, 'machine', `espace effacé (${why})`, { space, dev: devOf(req) });
       void alert(env, ctx, `espace ${space.slice(0, 12)}… effacé (${why})`, space);
-      await clearSpace(env, space, { ctx, keepRight: true, suite: b?.why !== 'effacement' && HEX64.test(b?.next || '') ? b.next : '', ...(b?.why === 'effacement' ? { salons: 'close' } : HEX64.test(b?.next || '') && (whoIs(req).verified || !whoIs(req).keyed) ? { salons: 'move', next: b.next } : {}) });
+      await clearSpace(env, space, { ctx, heir, keepRight: true, suite: b?.why !== 'effacement' && HEX64.test(b?.next || '') ? b.next : '', ...(b?.why === 'effacement' ? { salons: 'close' } : HEX64.test(b?.next || '') && (whoIs(req).verified || !whoIs(req).keyed) ? { salons: 'move', next: b.next } : {}) });
       return json({ ok: true });
     }
 
@@ -875,6 +890,7 @@ export default {
       env.DB.prepare("DELETE FROM csm_rate WHERE at < ? AND k <> 'admin-totp'").bind(Date.now() - 2 * DAY),
       env.DB.prepare('DELETE FROM csm_browser_sessions WHERE exp < ?').bind(Date.now()),
       env.DB.prepare('DELETE FROM csm_wipes WHERE at < ? AND space IN (SELECT space FROM csm_revoked)').bind(Date.now() - 365 * DAY),
+      env.DB.prepare('DELETE FROM csm_wipe_orders WHERE NOT EXISTS (SELECT 1 FROM csm_wipes w WHERE w.space = csm_wipe_orders.space AND w.dev = csm_wipe_orders.dev)'),
     ]);
     // connexions OAuth de la mémoire (S-07) : codes, connexions et applications périmés (aussi purgés à chaque écriture)
     try { await purgeOauth(env); } catch { }

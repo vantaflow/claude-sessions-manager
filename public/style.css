@@ -911,8 +911,9 @@ body.compact .palRow .palHint { width: 100%; }
 .svText { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 @media (max-width: 700px) { .svCols { grid-template-columns: 1fr; } .svMsg { max-width: 95%; } }
 /* Autodestruction (public/wipe.js) */
-.wipeOverlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.85); color: #fff; font-size: 18px; }
-#wipeMachines .warn { color: var(--warn, #e0a040); }
+.wipeOverlay { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; gap: 16px; padding: 24px; text-align: center; align-items: center; justify-content: center; background: rgba(0,0,0,.85); color: #fff; font-size: 18px; }
+#dlgWipe ul { margin: 0 0 12px; padding-left: 20px; }
+#wipeMachines .warn, #dlgWipe .warn { color: var(--warn, #e0a040); }
 
 /* 3.93 : choix des sessions par recherche (Réglages › Amis), mode d'emploi, question du nom */
 .sessPick { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 6px; position: relative; max-width: 560px; }

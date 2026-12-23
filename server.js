@@ -741,6 +741,7 @@ function claudeTooOld(bin) {
   return !!claudeBest && (!v || verCmp(v, claudeBest) < 0);
 }
 function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
+  if (ctx.isWiping?.()) return; // effacement en cours (lib/wipe.js) : aucun claude n'est relancé
   // attendre la fin de la mise à jour de Claude Code : nouvel essai toutes les 3 s, au plus CLAUDE_WAIT_MS
   const waitClaude = () => {
     const since = waitedSince || Date.now();
@@ -1463,6 +1464,8 @@ const server = http.createServer(async (req, res) => {
     await new Promise(r => { req.on('end', r); req.on('error', r); req.resume(); });
     return json(res, 423, { error: 'csm-master' });
   }
+  // effacement en cours (lib/wipe.js) : plus rien ne se crée ni ne se change
+  if (ctx.isWiping?.() && req.method !== 'GET' && !['/api/shutdown', '/api/wipe/continue'].includes(p)) return json(res, 409, { error: 'effacement en cours' });
   // pilotage à distance (lib/remote/host.js) : ce qui reste réservé à la machine elle-même
   if (req.headers['x-csm-remote'] || req.headers['x-csm-remote-kind'] || req.headers['x-csm-remote-key']) {
     if (!safeEqual(String(req.headers['x-csm-remote-key'] || ''), REMOTE_KEY)) return json(res, 403, { error: 'requête à distance non signée par le relais' });
@@ -1690,6 +1693,7 @@ server.on('upgrade', (req, sock, head) => {
     // versions) : tout, comme avant.
     ws.lazy = url.searchParams.get('lazy') === '1'; ws.sub = new Set(); ws.actAt = new Map();
     ws.send(JSON.stringify({ t: 'sessions', list: [...sessions.values()].map(publicView) }));
+    if (ctx.isWiping?.()) ws.send(JSON.stringify(ctx.wipeState?.() || { t: 'wipe', phase: 'start' }));
     if (!ws.lazy) for (const s of sessions.values()) if (s.buf && !s.lock) ws.send(JSON.stringify({ t: 'replay', id: s.id, d: s.buf }));
     ws.on('message', raw => {
       let m; try { m = JSON.parse(raw); } catch { return; }
@@ -1909,6 +1913,8 @@ ctx.relaunchForArgs = s => {
 ctx.settingsStale = s => !!(s.pty && s.settingsFile && s.settingsFile !== settingsFor(s));
 Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // chemin toujours à jour (installé après coup)
 ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
+// effacement interrompu (lib/wipemark.js) : connu avant tout module, rien n'est synchronisé, relancé ni écrit
+if (require('./lib/wipemark').read(DATA)) ctx.isWiping = () => true;
 for (const mod of ['csmcontext', 'lock', 'master', 'git', 'checkpoints', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'conflicts', 'projectcard', 'tests', 'preview', 'board', 'tokenopt-remove', 'sleep', 'startwatch', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait', 'claudeclean', 'engineering']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
@@ -1921,7 +1927,7 @@ server.on('error', e => { console.error('écoute impossible', e.message); proces
 server.listen(PORT, HOST, () => {
   fs.writeFileSync(path.join(DATA, 'server.pid'), String(process.pid));
   console.log(`Kalyxo Sessions -> http://${HOST}:${PORT}  (claude: ${CLAUDE})`);
-  restoreSessions();
+  if (ctx.isWiping?.()) ctx.resumeWipe?.(); else restoreSessions();
 });
 
 // Arrêt (mise à jour, Quitter et arrêter, Redémarrer le serveur, extinction) : dernière synchro avant de sortir,

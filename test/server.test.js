@@ -21,6 +21,8 @@ const ENV = {
   CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_SYNC_NET_WAIT_MS: '100', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_EXT_ALLOW_LOCAL: '1', CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_CHECKPOINT_MAX_FILES: '40', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
   CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
   CSM_MEMAI_CENTRAL_COOLDOWN: '1500', CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
+  // effacement : claude, trousseau, désinstalleur et arrêt de processus faux ; ces tests refusent de démarrer hors cage et CI
+  CSM_WIPE_DEPS: path.join(__dirname, 'fake-wipe-deps.js'), CSM_WIPE_LOG: path.join(TMP, 'effacement.jsonl'),
   CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
   // mode party : faux CLI Claude et Vibe (aucune vraie CLI appelée par les tests)
   CSM_PARTY_CLAUDE: `"${process.execPath}" ${path.join(__dirname, 'fake-party-cli.js')}`, CSM_PARTY_VIBE: `"${process.execPath}" ${path.join(__dirname, 'fake-party-cli.js')}`,
@@ -79,6 +81,8 @@ function wsClient() {
   return new Promise(r => ws.on('open', () => r({ ws, out, input: (id, d) => ws.send(JSON.stringify({ t: 'input', id, d })) })));
 }
 const session = async id => (await api('GET', '/api/sessions')).find(s => s.id === id);
+// ticket à usage unique, comme l'app (lib/wipe.js)
+const wipeTicket = async (kind = 'local', verified = false) => (await api('POST', '/api/wipe/ticket', { app: fs.readFileSync(path.join(DATA, 'app-key'), 'utf8').trim(), kind, verified })).ticket;
 const idle = id => waitFor(async () => { const s = await session(id); return s && s.status === 'idle' && s.claudeSessionId ? s : null; }, 15000, 'session prête');
 // jeton propre à une session (S-06), tel que son claude l'a reçu (CSM_TOKEN, noté par test/fake-claude.js) ; « not » : attendre un autre
 const tokenOf = (id, not = '') => waitFor(() => { try { const t = fs.readFileSync(path.join(HOME, '.fake-tokens', id), 'utf8'); return t && t !== not ? t : null; } catch { return null; } }, 15000, 'jeton de la session');
@@ -6765,6 +6769,7 @@ test('fenêtre à la demande (lazy) : texte des seuls terminaux demandés, relec
 
 // En dernier : l'effacement vide le dossier de données du serveur de test (relancé vierge ensuite).
 test('autodestruction : ordre à distance (serveur de synchro, cette machine seule), puis « Tout effacer » ici ; dossiers de code intacts', async () => {
+  require('./wipe-guard').guard({ home: HOME, root: TMP, targets: [DATA] });
   const { encodeCode } = require('../lib/sync');
   const KEY = 'w'.repeat(32), fake = await fakeSyncServer([KEY]);
   let c = await wsClient();
@@ -6779,7 +6784,7 @@ test('autodestruction : ordre à distance (serveur de synchro, cette machine seu
     const conv = (await session(S.id)).claudeSessionId;
     await waitFor(() => convOf(conv), 10000, 'conversation écrite');
     fs.writeFileSync(path.join(WORK, 'code-a-garder.txt'), 'x');
-    assert.equal((await req('POST', '/api/wipe', { confirm: 'oui' })).status, 400, 'confirmation exigée');
+    assert.equal((await req('POST', '/api/wipe', { confirm: 'oui', ticket: await wipeTicket() })).status, 400, 'confirmation exigée');
     // ordre posé sur le serveur de synchro pour CETTE machine : exécuté à la prochaine requête
     await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'portable-vole' });
     await waitFor(() => fake.devices.size > 0, 15000, 'machine vue par le serveur');
@@ -6800,7 +6805,7 @@ test('autodestruction : ordre à distance (serveur de synchro, cette machine seu
     const S2 = await api('POST', '/api/sessions', { cwd: WORK, name: 'autre' });
     await idle(S2.id);
     server = null;
-    assert.equal((await req('POST', '/api/wipe', { confirm: 'EFFACER' })).status, 200);
+    assert.equal((await req('POST', '/api/wipe', { confirm: 'EFFACER', ticket: await wipeTicket() })).status, 200);
     await down();
     assert.deepEqual(left(), []);
     assert.ok(fs.existsSync(path.join(WORK, 'code-a-garder.txt')));
@@ -7045,6 +7050,7 @@ test('synchro : code masqué partout pour un pilote ; changement de code : raiso
 });
 
 test('« Tout effacer » avec les données en ligne : espace effacé sur le serveur, clé de cette machine retirée du stockage sûr', { timeout: 60000 }, async () => {
+  require('./wipe-guard').guard({ home: HOME, root: TMP, targets: [DATA] });
   const { encodeCode } = require('../lib/sync'), KEY = 'ka'.repeat(16), fake = await fakeSyncServer([KEY]);
   fake.device.on = true;
   try {
@@ -7052,7 +7058,7 @@ test('« Tout effacer » avec les données en ligne : espace effacé sur le serv
     await api('POST', '/api/sync/now'); assert.ok(valuesFile().csmdevicekey);
     const before = fs.readFileSync(path.join(DATA, 'machine-id'), 'utf8');
     server = null; // arrêt attendu
-    const r = await req('POST', '/api/wipe', { confirm: 'EFFACER', online: true });
+    const r = await req('POST', '/api/wipe', { confirm: 'EFFACER', online: true, ticket: await wipeTicket() });
     assert.deepEqual([r.status, r.body.failed], [200, []]); assert.deepEqual(fake.device.space, [{ why: 'effacement' }]);
     await waitFor(async () => { try { await req('GET', '/'); return false; } catch { return true; } }, 15000, 'arrêt');
     assert.ok(!fs.existsSync(path.join(DATA, 'vault-values.json')));

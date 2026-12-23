@@ -369,6 +369,22 @@
   </form>
 </dialog>
 
+<dialog id="dlgWipe" aria-labelledby="wipeTitle">
+  <form method="dialog">
+    <h2 id="wipeTitle"></h2>
+    <p id="wipeInUse" class="warn" hidden>Cette machine est allumée en ce moment : vérifie que ce n'est pas celle que quelqu'un utilise.</p>
+    <p id="wipeUnknown" class="warn" hidden>Son nom vient du serveur et n'est pas vérifié.</p>
+    <p>À sa prochaine connexion :</p>
+    <ul id="wipeList"></ul>
+    <p class="hint">Pas touchés : tes dossiers de code, les autres logiciels, tes autres machines. Ce qui n'a pas pu être effacé te sera signalé. Ce n'est pas un effacement sécurisé du disque : FileVault ou BitLocker protègent ce qui pourrait être récupéré.</p>
+    <label><span>Tape le nom de la machine</span> <input id="wipeName" autocomplete="off"></label>
+    <label><span>Tape EFFACER pour confirmer</span> <input id="wipeWord" autocomplete="off" placeholder="EFFACER"></label>
+    <label id="wipePassRow" hidden><span>Mot de passe maître</span> <input id="wipePass" type="password" autocomplete="off"></label>
+    <p class="hint" id="wipeBio" hidden></p>
+    <p class="warn" id="wipeNoProof" hidden>Pour effacer entièrement une autre machine, prouve que c'est toi : pose un mot de passe maître (Réglages › Sécurité), ou active Touch ID ou Windows Hello. En attendant, coupe son accès depuis la page Mon compte.</p>
+    <menu><button value="cancel">Annuler</button><button value="ok" id="wipeOk" class="danger" disabled>Effacer à distance</button></menu>
+  </form>
+</dialog>
 <dialog id="dlgCloseWt">
   <form method="dialog">
     <h2 id="cwTitle">Fermer la session</h2>
@@ -663,15 +679,28 @@
         <div class="setCard" id="masterCard"></div>
         <div class="setCard">
           <h3>Ordinateur perdu ou volé</h3>
-          <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : elle s'efface à sa prochaine connexion (données de Kalyxo et conversations de ses sessions), les autres ne sont pas touchées. Nécessite la synchronisation.</p>
+          <p class="hint">Depuis une autre de tes machines, efface celle qui t'a été prise : à sa prochaine connexion, elle efface ses données Kalyxo, son dossier CSM Partage et <code>~/.claude</code>, déconnecte le compte Claude, retire Claude Code et désinstalle Kalyxo (3.130 ou plus récent ; avant, ses données Kalyxo seulement). Les autres ne sont pas touchées. Nécessite la synchronisation.</p>
           <ul id="wipeMachines" class="results"></ul>
+          <div id="rescueBox" hidden>
+            <h4>Code de secours</h4>
+            <p class="hint">Pour effacer un ordinateur perdu quand tu n'en as plus aucun autre : depuis n'importe quel navigateur, sur la page Mon compte, avec ton code de synchro <b>et</b> ce code. Il n'est montré qu'une fois. Garde-le hors de tes ordinateurs : sur papier, ou dans le gestionnaire de mots de passe de ton téléphone.</p>
+            <p class="hint">Après un vol, sers-toi du code que tu avais déjà : n'en crée pas un nouveau avant.</p>
+            <p class="hint"><b id="rescueState"></b></p>
+            <div class="row"><input type="password" id="rescuePass" aria-label="Mot de passe maître" placeholder="Mot de passe maître" autocomplete="off" hidden> <button id="rescueNew"></button> <button id="rescueDrop" class="danger" hidden>Retirer</button></div>
+            <div id="rescueShown" hidden><p class="hint">Note ce code maintenant : il ne sera plus jamais affiché.</p><p><code id="rescueCode"></code></p><div class="row"><button id="rescueCopy">Copier</button> <button id="rescueOk">Je l'ai noté</button></div></div>
+          </div>
           <p class="hint" id="accountHint" hidden><span>Plus aucune machine sous la main ? Depuis n'importe quel navigateur, avec ton code de synchro : coupe l'accès d'une machine ou bloque tout ton espace.</span> <a id="accountLink" target="_blank" rel="noopener">Ouvrir la page Mon compte</a></p>
         </div>
         <details class="setAdv danger">
           <summary>Tout effacer sur cette machine</summary>
           <div class="setCard">
-            <p class="hint">Efface uniquement cette machine : sessions, conversations Claude Code de ces sessions, coffre (et les secrets que Kalyxo a rangés dans le trousseau ou les variables), mémoire, salons, identité, code de synchro, journaux. Tes dossiers de code, ta connexion à Claude et le reste de <code>~/.claude</code> ne sont pas touchés. Irréversible.</p>
+            <p class="hint">Efface seulement cette machine (<b id="wipeHere"></b>) : sessions et leurs conversations, coffre et secrets posés par Kalyxo, mémoire, salons, identité, code de synchro, journaux. Les sessions en cours s'arrêtent : le travail non enregistré est perdu. Irréversible.</p>
+            <label class="check"><input type="checkbox" id="wipeShare" checked> <span><b>Dossier CSM Partage</b><small class="setHint" id="wipeShareDir"></small></span></label>
+            <label class="check"><input type="checkbox" id="wipeClaude" checked> <span><b>Dossier de Claude Code</b><small class="setHint"><code id="wipeClaudeDir">~/.claude</code> <span>et ~/.claude.json : toutes les conversations, skills, règles, réglages, même hors Kalyxo</span> <span id="wipeClaudeWhy"></span></small></span></label>
+            <label class="check"><input type="checkbox" id="wipeAccount" checked> <span><b>Déconnecter le compte Claude</b></span></label>
+            <label class="check"><input type="checkbox" id="wipeUninstall"> <span><b>Désinstaller aussi Kalyxo</b><small class="setHint">Avec « Dossier de Claude Code » coché : le programme Claude Code est retiré aussi</small><small class="setHint" id="wipeAppHint"></small></span></label>
             <label class="check"><input type="checkbox" id="wipeOnline"> <span>Effacer aussi mes données en ligne (toutes mes machines perdent alors la synchronisation de ces données)</span></label>
+            <p class="hint">Pas touchés : tes dossiers de code, les autres logiciels, tes autres machines. Ce qui n'a pas pu être effacé te sera signalé. Ce n'est pas un effacement sécurisé du disque : FileVault ou BitLocker protègent ce qui pourrait être récupéré.</p>
             <div class="row"><input id="wipeConfirm" aria-label="Confirmation : tape EFFACER" placeholder="Tape EFFACER" autocomplete="off"> <button id="wipeGo" class="danger" disabled>Tout effacer sur cette machine</button></div>
           </div>
         </details>

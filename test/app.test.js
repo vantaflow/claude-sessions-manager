@@ -724,6 +724,39 @@ test('synchro : serveur privé, code d’invitation demandé puis envoyé ; mach
   }
 });
 
+// rien n'est effacé ici : le serveur est faux et l'ordre vise une machine imaginaire ; « Tout effacer » n'est jamais cliqué
+test('effacer à distance : machine sans fiche chiffrée → ordre limité, nom signalé ; ticket seulement par l’app ; cases sur place', async () => {
+  const orders = [], dev = 'abcdefabcdef', auths = new Set(), sha = x => require('crypto').createHash('sha256').update(x).digest('hex');
+  const srv = require('http').createServer((q, r) => {
+    const send = (c, v) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(JSON.stringify(v)); };
+    let b = ''; q.on('data', c => { b += c; }); q.on('end', () => {
+      if (q.method === 'POST' && q.url === '/spaces') { auths.add(JSON.parse(b || '{}').auth); return send(200, { ok: true }); }
+      if (!auths.has(sha((q.headers.authorization || '').replace(/^Bearer /, '')))) return send(401, {});
+      if (q.url === '/wipe' && q.method === 'POST') { orders.push(JSON.parse(b)); return send(200, { ok: true }); }
+      if (q.url === '/wipe') return send(200, { devices: [{ dev, name: 'Portable', seen: Date.now(), ver: '3.130.0' }], wipes: [{ dev: '0123456789ab', at: 1, done: 2, reported: 3, state: 'partial', full: 1, scope: 'csm', failed: 'share-cloud uninstall-admin' }], blocks: [], pending: [] });
+      send(200, q.method === 'GET' ? (q.url.startsWith('/transcripts') ? { items: [] } : { rev: 0, items: [] }) : { rev: 0, applied: 0 });
+    });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  try {
+    await win.evaluate(url => saveSettings({ syncServer: url, syncCode: '' }), `http://127.0.0.1:${srv.address().port}`);
+    await win.evaluate(() => window.csmFeatures.openSettings('sync')); await win.click('#syncNew'); await win.waitForSelector('#syncOn:not([hidden])');
+    await win.click('.setNav [data-st=security]'); await win.waitForSelector(`#wipeMachines li[data-dev="${dev}"] [data-a=wipe]`);
+    assert.match(await win.textContent('#wipeMachines'), /effacement incomplet.*n’a pas confirmé tout effacer.*gardé : dans un dossier synchronisé.*droits administrateur/s); assert.match(await win.textContent('#wipeMachines'), /nom donné par le serveur, non vérifié/);
+    await win.waitForFunction(() => document.querySelector('#wipeHere').textContent);
+    assert.deepEqual(await win.evaluate(() => ['wipeShare', 'wipeClaude', 'wipeAccount', 'wipeUninstall', 'wipeOnline'].map(i => document.getElementById(i).checked)), [true, true, true, false, false]);
+    assert.match(await win.evaluate(() => window.csmNative.wipeTicket('local', false).then(r => r.ticket)), /^[0-9a-f]{48}$/); assert.equal(await win.evaluate(() => api('POST', '/api/wipe/ticket', { app: 'x', kind: 'local' }).then(() => 'ok', e => e.message)), 'réservé à l’application');
+    await win.click(`#wipeMachines li[data-dev="${dev}"] [data-a=wipe]`);
+    assert.match(await win.textContent('#wipeTitle'), /Portable/); assert.match(await win.textContent('#wipeList'), /travail non enregistré est perdu.*ne sait pas effacer plus/s); assert.ok(await win.isVisible('#wipeInUse') && await win.isVisible('#wipeUnknown') && !(await win.isVisible('#wipeNoProof')));
+    await win.fill('#wipeWord', 'EFFACER'); assert.ok(await win.isDisabled('#wipeOk')); await win.fill('#wipeName', 'portable'); assert.ok(await win.isDisabled('#wipeOk')); await win.fill('#wipeName', 'Portable'); await win.click('#wipeOk');
+    for (let i = 0; i < 50 && !orders.length; i++) await new Promise(r => setTimeout(r, 100));
+    assert.deepEqual(orders, [{ dev }], 'ordre limité, sans signature');
+  } finally {
+    await win.evaluate(() => { saveSettings({ syncServer: '', syncCode: '' }); document.querySelector('#dlgSettings').close(); });
+    srv.close();
+  }
+});
+
 test('synchro : créer un code l’affiche en clair, prêt à copier', async () => {
   const http = require('http');
   const auths = new Set(), sha = x => require('crypto').createHash('sha256').update(x).digest('hex');

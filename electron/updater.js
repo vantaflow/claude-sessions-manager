@@ -50,7 +50,7 @@ function attemptFile() { try { return path.join(app.getPath('userData'), 'update
 function readAttempt() { try { return JSON.parse(fs.readFileSync(attemptFile(), 'utf8')); } catch { return null; } }
 function writeAttempt(a) { try { fs.writeFileSync(attemptFile(), JSON.stringify(a)); } catch { } }
 
-module.exports = function setupUpdater({ enabled, canRestart = async () => false, beforeInstall, onState, log }) {
+module.exports = function setupUpdater({ enabled, canRestart = async () => false, beforeInstall, onState, log, locked = () => false }) {
   const state = { status: 'idle', version: null, url: `https://github.com/${REPO}/releases/latest`, error: null };
   const BOOT = Date.now();
   // installation précédente : réussie (version atteinte) ou pas (toujours dans la version d'origine)
@@ -280,6 +280,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     return inFlight;
   }
   async function doInstall(auto, relaunch) {
+    if (locked()) throw new Error('effacement de cette machine en cours : pas de mise à jour'); // la reprise reconnaît l'application installée
     if (process.platform === 'darwin' && state.status === 'ready' && staged && bundle()) { await installMac(auto, relaunch); return true; }
     if (updater && state.status === 'ready') {
       await beforeInstall({ auto }); // arrêt propre du serveur : il redémarre avec le nouveau code, sessions restaurées
@@ -300,7 +301,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
   // Sur macOS, seulement si l'app peut être remplacée sans mot de passe (sinon personne n'est là pour le taper).
   let installing = false;
   setInterval(async () => {
-    if (installing || state.status !== 'ready' || state.later === state.version) return;
+    if (installing || locked() || state.status !== 'ready' || state.later === state.version) return;
     if (failedHere() && failed.tries >= ATTEMPT_MAX) return; // déjà ratée deux fois : seulement à la main
     if (process.platform === 'darwin' && !(staged && bundle() && macMode(bundle()) !== 'admin')) return; // (3.24 → 3.46 : macWritable inexistant, l'installation automatique ne partait jamais)
     try {
@@ -311,7 +312,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     } catch (e) { installing = false; log(`[maj] installation automatique : ${e.message}`); }
   }, 60e3);
   // installable sans personne pour taper un mot de passe (macOS : app modifiable par l'utilisateur)
-  const silentOk = () => state.status === 'ready' && (process.platform !== 'darwin' || !!(staged && bundle() && macMode(bundle()) !== 'admin'));
+  const silentOk = () => !locked() && state.status === 'ready' && (process.platform !== 'darwin' || !!(staged && bundle() && macMode(bundle()) !== 'admin'));
   atLaunch = async () => {
     if (installing || !silentOk() || failedHere()) return; // ratée juste avant : jamais en boucle au lancement
     try {

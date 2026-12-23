@@ -3,6 +3,7 @@
 // compte : Accueil (ce qui demande une action), Comptes (liste, puis détail avec empreinte et machines), Machines (toutes),
 // Invitations, Salons, Journal, Entretien (comptes inactifs). Actions rangées dans « Gérer », avec fenêtre de confirmation.
 // Thème clair ou sombre selon le système.
+import { WIPE_FAILS } from './wipe-labels.js';
 export const ADMIN_PAGE = (configured, withPassword = true) => String.raw`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Administration · Kalyxo Sessions</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -245,6 +246,13 @@ function endTag(a) {
   var left = a.until - Date.now();
   return left > 14 * DAY ? '' : left > 0 ? '<span class="tag warn">Accès jusqu’au ' + day(a.until) + '</span>' : left > -30 * DAY ? '<span class="tag bad">Lecture seule jusqu’au ' + day(a.until + 30 * DAY) + '</span>' : '<span class="tag bad">Accès terminé : à prolonger ou supprimer</span>';
 }
+// compte rendu de la machine (3.130) : état et codes, jamais de chemin ni de contenu
+var FAILS = ${JSON.stringify(WIPE_FAILS)};
+function wipeText(w) {
+  var t = w.state === 'started' ? 'Effacement commencé ' + ago(w.done) + ', sans compte rendu' : w.state === 'uninstalling' ? 'Effacée ' + ago(w.done) + ', désinstallation lancée (non confirmée)' : w.state === 'partial' ? 'Effacement incomplet ' + ago(w.done) : 'Effacée ' + ago(w.done);
+  if (w.full && w.scope !== 'all') t += ', tout effacer pas confirmé';
+  return t + (w.failed ? ' (à vérifier : ' + w.failed.split(' ').map(function (c) { return FAILS[c] || 'autre'; }).join(', ') + ')' : '');
+}
 function pending(s) { return s.wipes.filter(function (w) { return !w.done; }); }
 var DEV = {
   all: { label: 'Toutes', test: function () { return true; } },
@@ -284,7 +292,7 @@ function waitHtml(s, w, i, who) {
 }
 function devHtml(s, d, i, who) {
   var w = s.wipes.find(function (x) { return x.dev === d.dev; }), cut = cutOf(s, d);
-  var tags = (cut ? '<span class="tag bad">Accès coupé' + (cut.origin === 'compte' ? ' par son utilisateur' : '') + '</span> ' : '') + (w ? w.done ? '<span class="tag">Effacée ' + ago(w.done) + '</span> ' : '<span class="tag warn">Effacement en attente</span> ' : '') + (isOld(d) ? '<span class="tag warn">À mettre à jour</span>' : '');
+  var tags = (cut ? '<span class="tag bad">Accès coupé' + (cut.origin === 'compte' ? ' par son utilisateur' : '') + '</span> ' : '') + (w ? w.done ? '<span class="tag' + (w.failed || w.state === 'started' ? ' warn' : '') + '">' + esc(wipeText(w)) + '</span> ' : '<span class="tag warn">Effacement en attente</span> ' : '') + (isOld(d) ? '<span class="tag warn">À mettre à jour</span>' : '');
   return '<div class="dev"><span class="dot' + (online(d) ? ' on' : '') + '"></span><div class="grow"><b>' + esc(d.name || 'Machine') + '</b> ' + tags + '<div class="muted small">' + (who ? 'Compte ' + esc(who) + ' · ' : '') + (online(d) ? 'En ligne' : 'Vue ' + ago(d.seen)) + (d.ver ? ' · Kalyxo ' + esc(d.ver) : '') + (who ? '' : hard(s, d.dev) + ' · ' + esc(d.dev)) + '</div></div>'
     + menu([cut ? act('restore', i, 'Rétablir l’accès', 0, d.dev) : act('cut', i, 'Couper l’accès', 0, d.dev)].concat(w ? [] : ['<hr>', act('wipe', i, 'Effacer cette machine', 1, d.dev)])) + '</div>';
 }
@@ -403,7 +411,7 @@ document.querySelector('main').addEventListener('click', async function (e) {
     }
     if (a === 'wipe') {
       var dev = s.devices.find(function (d) { return d.dev === b.dataset.dev; }), dn = (dev && dev.name) || b.dataset.dev;
-      var r4 = await ask({ title: 'Effacer « ' + dn + ' » ?', text: 'À sa prochaine connexion, cette machine efface toutes les données de Kalyxo et les conversations de ses sessions, puis repart vierge. <b>Irréversible.</b> Les autres machines ne sont pas touchées.', input: { label: 'Tape EFFACER pour confirmer', placeholder: 'EFFACER', must: 'EFFACER' }, ok: 'Effacer la machine', danger: true });
+      var r4 = await ask({ title: 'Effacer « ' + dn + ' » ?', text: 'À sa prochaine connexion, cette machine efface toutes les données de Kalyxo et les conversations de ses sessions, puis repart vierge. Le dossier CSM Partage, <span class="code">~/.claude</span>, le compte Claude et l’application restent : seul le titulaire du compte peut les faire effacer. <b>Irréversible.</b> Les autres machines ne sont pas touchées.', input: { label: 'Tape EFFACER pour confirmer', placeholder: 'EFFACER', must: 'EFFACER' }, ok: 'Effacer la machine', danger: true });
       if (!r4) return; await api('wipe', { space: s.space, dev: b.dataset.dev }); toast('Effacement demandé pour ' + dn);
     }
     if (a === 'cut') {
@@ -447,7 +455,7 @@ document.querySelector('main').addEventListener('click', async function (e) {
       if (!r7) return; await api('quota', { space: s.space, mb: r7.value ? Number(r7.value) : null }); toast('Place enregistrée');
     }
     if (a === 'wipeall') {
-      var r5 = await ask({ title: 'Effacer toutes les machines de « ' + name + ' » ?', text: 'Chacune de ses ' + s.devices.length + ' machines s’efface à sa prochaine connexion. <b>Irréversible.</b>', input: { label: 'Tape EFFACER TOUT pour confirmer', placeholder: 'EFFACER TOUT', must: 'EFFACER TOUT' }, check: 'Effacer aussi ses données en ligne (conversations, sessions, coffre chiffrés)', ok: 'Tout effacer', danger: true });
+      var r5 = await ask({ title: 'Effacer toutes les machines de « ' + name + ' » ?', text: 'Chacune de ses ' + s.devices.length + ' machines efface les données de Kalyxo à sa prochaine connexion. <b>Irréversible.</b>', input: { label: 'Tape EFFACER TOUT pour confirmer', placeholder: 'EFFACER TOUT', must: 'EFFACER TOUT' }, check: 'Effacer aussi ses données en ligne (conversations, sessions, coffre chiffrés)', ok: 'Tout effacer', danger: true });
       if (!r5) return; await api('wipe', { space: s.space, dev: '*', online: r5.check }); toast('Effacement demandé pour ' + plural(s.devices.length, 'machine', 'machines'));
     }
     await load();

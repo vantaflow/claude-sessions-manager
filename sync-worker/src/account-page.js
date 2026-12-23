@@ -5,6 +5,7 @@
 // externe ; CSP stricte), tout le texte venu du serveur est échappé. Routes : /account (src/security.js).
 import { SYNC_CODE_JS } from './sync-code-script.js';
 
+import { WIPE_FAILS } from './wipe-labels.js';
 export const ACCOUNT_PAGE = String.raw`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Mon compte · Kalyxo Sessions</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -171,7 +172,7 @@ function toast(msg, kind) { var t = document.createElement('div'); t.className =
 
 /* ---- clé d'accès : même dérivation que l'app (HKDF-SHA256, sel « csm-auth », info « v2 », 32 octets) ---- */
 ${SYNC_CODE_JS}
-var key = '', data = null, wkey = null, ckey = null, webreqs = {}, storageErr = '', memToken = null; // memToken : jeton juste créé, gardé en mémoire tant qu'il est affiché
+var key = '', data = null, wkey = null, ckey = null, skey = null, webreqs = {}, storageErr = '', memToken = null; // memToken : jeton juste créé, gardé en mémoire tant qu'il est affiché
 /* ---- 3.99.2 : « Ouvrir » sans mot de passe. La machine dépose sa clé web chiffrée par une clé tirée du code (sel
    « csm-webcode », info « v1 ») ; la page la déchiffre et la remet à l'onglet de pilotage (même origine) ---- */
 async function codeKey(code) {
@@ -179,6 +180,18 @@ async function codeKey(code) {
   var base = await crypto.subtle.importKey('raw', te.encode(code), 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('csm-webcode'), info: te.encode('v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
 }
+/* ---- compte rendu d'effacement ---- */
+var FAILS = ${JSON.stringify(WIPE_FAILS)};
+function wipeState(w) {
+  var f = String(w.failed || '').split(' ').filter(Boolean).map(function (c) { return FAILS[c] || 'autre'; });
+  var s = w.state === 'started' ? 'Effacement commencé le ' + when(w.done) + ', pas encore de compte rendu (il ira jusqu’au bout, même après « Oublier »)' : w.state === 'uninstalling' ? 'Données effacées, désinstallation lancée (non confirmée) le ' + when(w.reported)
+    : w.state === 'done' ? 'Effacement terminé le ' + when(w.reported) : w.state === 'partial' ? 'Effacement incomplet le ' + when(w.reported) : 'Effacement déclaré par la machine le ' + when(w.done);
+  // ordre complet donné depuis l'app, et la machine n'a pas dit tout effacer
+  if (w.full && w.scope !== 'all') s += '. Elle n’a pas confirmé tout effacer : considère son dossier partagé, ~/.claude et le compte Claude comme toujours là';
+  if (w.full) s += '. Déconnecte-la aussi dans les réglages de ton compte Claude : une connexion copiée avant l’effacement resterait valable';
+  return s + (f.length ? '. À vérifier : ' + f.join(', ') : '');
+}
+/* ---- fin compte rendu d'effacement ---- */
 function openWeb(w) {
   var win = window.open('/web#' + w, '_blank'); // dans le clic (sinon bloqué) ; pas de noopener : la clé lui est remise
   if (!win) { toast('Fenêtre bloquée par le navigateur : autorise les fenêtres de cette page.', 'bad'); return; }
@@ -226,6 +239,77 @@ function askPassword(name) {
     dl.returnValue = ''; dl.showModal(); a.focus();
   });
 }
+// Effacement avec le code de secours. Clés tirées du code de synchro, non exportables : lire la fiche chiffrée d'une machine (même
+// format que lib/sync.js, seal) et signer un ordre complet (lib/sync.js, wipeSign). Le serveur n'a ni l'une ni l'autre.
+async function hkdf(code, salt, info, bytes) {
+  var te = new TextEncoder(), base = await crypto.subtle.importKey('raw', te.encode(code), 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: te.encode(salt), info: te.encode(info) }, base, bytes * 8));
+}
+function hexOf(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
+async function wipeKeys(code) {
+  return { card: await crypto.subtle.importKey('raw', (await hkdf(code, 'csm-transcripts', 'aes-256-gcm-v2', 64)).slice(0, 32), 'AES-GCM', false, ['decrypt']),
+    sign: await crypto.subtle.importKey('raw', await hkdf(code, 'csm-wipe', 'v1', 32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sync: hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code))) };
+}
+async function openCard(c) {
+  var bin = atob(c.data.e), n = bin.length, b = new Uint8Array(n); for (var i = 0; i < n; i++) b[i] = bin.charCodeAt(i);
+  var ct = new Uint8Array(n - 12); ct.set(b.subarray(28)); ct.set(b.subarray(12, 28), n - 28); // iv, étiquette, chiffré → chiffré, étiquette
+  var gz = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: new TextEncoder().encode('s|' + c.uid + '|' + c.updatedAt) }, skey.card, ct);
+  return JSON.parse(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
+// fiche chiffrée de la machine : son vrai nom, que le serveur ne peut pas changer (celui de la liste se renomme au code de synchro seul)
+async function wipeCard(dev, rescue) {
+  var c = (await api('/wipe-card', { dev: dev, rescue: rescue })).card, m = c ? await openCard(c) : null;
+  if (m && m.dev !== dev) throw new Error('La fiche de cette machine ne correspond pas : rien n’est demandé.');
+  return m;
+}
+async function signWipe(dev, m) {
+  if (!m) throw new Error('Fiche de cette machine introuvable : l’effacement complet ne peut pas être signé. « Données de Kalyxo seulement » reste possible, et tu peux couper son accès.');
+  if (!/^[0-9a-f]{32}$/.test(m.wipe || '')) throw new Error('Cette machine ne sait pas tout effacer (Kalyxo 3.130 ou plus récent). Choisis « Données de Kalyxo seulement ».');
+  var at = Date.now();
+  return { at: at, sig: hexOf(await crypto.subtle.sign('HMAC', skey.sign, new TextEncoder().encode('csm-wipe|2|all|' + dev + '|' + at + '|' + m.wipe))) };
+}
+function askRescue(name, inUse) {
+  return new Promise(function (resolve) {
+    var dl = $('#dlg'), f = $('#dlgForm'), must = inUse ? 'EFFACER ' + name.trim().toUpperCase() : 'EFFACER';
+    f.innerHTML = '<h2>Effacer « ' + esc(name) + ' » ?</h2>' + (inUse ? '<p><b>Cette machine est allumée en ce moment : vérifie que ce n’est pas celle que tu utilises.</b></p>' : '')
+      + '<p class="muted">À sa prochaine connexion à internet, elle s’efface. Ses sessions en cours s’arrêtent. <b>Irréversible.</b> Tes dossiers de code et tes autres machines ne sont pas touchés.</p>'
+      + '<div class="field"><label><input type="radio" name="scope" value="all" checked> <b>Tout</b> : données de Kalyxo, dossier CSM Partage, <span class="code">~/.claude</span>, compte Claude, Claude Code et l’application</label></div>'
+      + '<div class="field"><label><input type="radio" name="scope" value="csm"> <b>Données de Kalyxo seulement</b></label></div>'
+      + '<div class="field"><label for="rsc">Code de secours</label><input class="inp" id="rsc" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></div>'
+      + '<div class="field"><label for="dlgIn">Tape ' + esc(must) + ' pour confirmer</label><input class="inp" id="dlgIn" autocomplete="off"></div>'
+      + '<div class="row"><button class="btn ghost" value="no">Annuler</button><button class="btn badfill" id="dlgOk" value="ok" disabled>Effacer la machine</button></div>';
+    var code = f.querySelector('#rsc'), word = f.querySelector('#dlgIn'), ok = f.querySelector('#dlgOk');
+    var check = function () { ok.disabled = !/^[0-9A-Z]{20}$/.test(normalize(code.value)) || word.value.trim().toUpperCase() !== must; };
+    code.addEventListener('input', check); word.addEventListener('input', check);
+    dl.onclose = function () { var v = dl.returnValue === 'ok' && !ok.disabled ? { code: normalize(code.value), all: f.querySelector('[name=scope]:checked').value === 'all' } : null; code.value = ''; resolve(v); };
+    dl.returnValue = ''; dl.showModal(); code.focus();
+  });
+}
+function rescueKey(code) { return hkdf(code, 'csm-secours', 'v1', 32).then(hexOf); }
+function askCode(title, text) {
+  return new Promise(function (resolve) {
+    var dl = $('#dlg'), f = $('#dlgForm');
+    f.innerHTML = '<h2>' + esc(title) + '</h2><p class="muted">' + esc(text) + '</p><div class="field"><label for="rsc">Code de secours</label><input class="inp" id="rsc" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></div>'
+      + '<div class="row"><button class="btn ghost" value="no">Retour</button><button class="btn pri" value="ok">Continuer</button></div>';
+    var i = f.querySelector('#rsc'); dl.onclose = function () { var v = dl.returnValue === 'ok' && i.value.trim() ? normalize(i.value) : null; i.value = ''; resolve(v); };
+    dl.returnValue = ''; dl.showModal(); i.focus();
+  });
+}
+// geste permis à une machine autorisée ; sans elle, avec le code de secours. now : le demander d'emblée. → fait ?
+async function orRescue(path, body, title, text, now) {
+  if (!now) { try { await api(path, body); return true; } catch (er) { if (!(er.body && er.body.rescue) && !(er.status === 429 && (data.rescue || data.rescueOld))) throw er; } }
+  var c = await askCode(title, text); if (!c) return false;
+  await api(path, Object.assign({}, body, { rescue: await rescueKey(c) })); return true;
+}
+async function wipeWithRescue(dev, name, inUse) {
+  var r = await askRescue(name, inUse); if (!r) return;
+  if (hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(r.code))) === skey.sync) throw new Error('C’est ton code de synchro. Le code de secours est l’autre code, créé dans Réglages › Sécurité.');
+  var rescue = await rescueKey(r.code), m = await wipeCard(dev, rescue), order = r.all ? await signWipe(dev, m) : undefined, real = m && m.name ? String(m.name) : '';
+  var other = real && real.trim().toLowerCase() !== name.trim().toLowerCase();
+  if (!(await ask({ title: 'C’est bien cette machine ?', text: (real ? 'Nom donné par la machine elle-même : <b>' + esc(real) + '</b>' : '<b>Nom non vérifié</b> : ' + esc(name)) + '<br>Identifiant : <span class="code">' + esc(dev) + '</span>' + (m && m.seen ? '<br>Vue ' + ago(m.seen) : '')
+    + (other ? '<br><br><b>Attention : la liste l’appelle « ' + esc(name) + ' ». Elle a été renommée, ou quelqu’un a échangé les noms.</b>' : ''), ok: 'Oui, l’effacer', danger: true }))) return;
+  await api('/wipe', { dev: dev, rescue: rescue, order: order }); toast((r.all ? 'Effacement complet' : 'Effacement') + ' demandé pour ' + name);
+}
 async function createWeb(dev, name) {
   var pw = await askPassword(name); if (!pw) return;
   var R = window.csmRemoteCrypto, te = new TextEncoder(), link = data.web.find(function (l) { return l.dev === dev; });
@@ -264,6 +348,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
     key = await accessKey(code);
     wkey = await reqKey(code);
     ckey = await codeKey(code);
+    skey = await wipeKeys(code);
     data = await api('');
     await loadReqs();
     until = 0;
@@ -282,7 +367,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
 async function load() { try { data = await api(''); await loadReqs(); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
 // clés et données oubliées, retour à l'écran du code (déconnexion, départ vers Google)
-function resetSession() { key = ''; data = null; wkey = null; ckey = null; webreqs = {}; storageErr = ''; memToken = null; $('#memory').innerHTML = ''; $('#cards').innerHTML = ''; cards = { q: null, busy: false }; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
+function resetSession() { key = ''; data = null; wkey = null; ckey = null; skey = null; webreqs = {}; storageErr = ''; memToken = null; $('#memory').innerHTML = ''; $('#cards').innerHTML = ''; cards = { q: null, busy: false }; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
 // durée pendant laquelle ce navigateur garde l'espace ouvert (« Se souvenir de moi » : 30 jours)
 var until = 0;
 function leftText(ms) {
@@ -488,7 +573,7 @@ function render() {
       + (l ? '<button data-a="webnew"' + at + (wait ? ' disabled' : '') + '>Changer le mot de passe web…</button><button data-a="revoke" data-w="' + esc(l.w) + '">Retirer l’accès web…</button>' : '')
       + (online ? '' : '<button data-a="forget"' + at + '>Retirer de la liste…</button>') + '<hr>'
       + (b ? '' : '<button class="bad" data-a="cut"' + at + '>Couper l’accès…</button>')
-      + (w && !w.done ? '<button data-a="cancel"' + at + '>Annuler l’effacement</button>' : d.wipeHere === false ? '' : '<button class="bad" data-a="wipe"' + at + '>Effacer cette machine…</button>');
+      + (w && !w.done ? '<button data-a="cancel"' + at + '>Annuler l’effacement</button>' : d.wipeHere === false && !d.rescue && !d.rescueOld ? '' : '<button class="bad" data-a="wipe"' + at + '>Effacer cette machine…</button>');
     return '<div class="dev"><span class="dot' + (online ? ' on' : '') + '" title="' + (online ? 'En ligne' : 'Hors ligne') + '"></span><div class="grow"><b>' + esc(label(x)) + '</b> ' + tags + '<div class="muted small" title="Identifiant : ' + esc(x.dev) + '">' + info + '</div>' + st + '</div>'
       + main + '<details class="more"><summary class="btn sm" aria-label="Gérer ' + esc(label(x)) + '">Gérer</summary><div class="menu">' + menu + '</div></details></div>';
   }).join('') : '<div class="empty">Aucune machine vue récemment.</div>';
@@ -498,8 +583,8 @@ function render() {
     return '<div class="dev"><span class="dot"></span><div class="grow"><b>' + esc(x.name || 'Machine') + '</b> <span class="tag warn">' + (x.joined ? 'Ajoutée : à confirmer dans Kalyxo' : 'À approuver') + '</span><div class="muted small">Demande ' + ago(x.at) + ' · <span class="code">' + esc(x.dev) + '</span>. ' + (x.admin ? 'Nombre de machines atteint : elle attend l’accord du propriétaire du serveur.</div></div></div>' : 'N’approuve que si cette machine affiche le code <b class="code">' + esc(x.code || '?') + '</b> (Réglages › Synchronisation) ; sinon refuse-la et change de code.</div></div>'
       + '<button class="btn pri sm" data-a="approve" data-dev="' + esc(x.dev) + '">Approuver</button><button class="btn bad sm" data-a="cut" data-dev="' + esc(x.dev) + '">Refuser</button></div>');
   }).join('') + d.wipes.filter(function (w) { return w.done && here.indexOf(w.dev) < 0; }).map(function (w) {
-    return '<div class="dev"><span class="dot"></span><div class="grow"><b>Machine effacée</b> <span class="code">' + esc(w.dev) + '</span><div class="muted small">Effacement déclaré par la machine le ' + esc(when(w.done)) + '. Elle reste refusée ; perdue ou volée : change aussi de code.</div></div><button class="btn sm" data-a="readmit" data-dev="' + esc(w.dev) + '">Oublier</button></div>';
-  }).join('') + (d.wipeHere === false && d.devices.length ? '<div class="muted small" style="padding:10px 16px">Pour effacer une machine à distance : Kalyxo Sessions, sur une de tes machines, Réglages › Sécurité. D’ici, tu peux couper son accès tout de suite.</div>' : '');
+    return '<div class="dev"><span class="dot"></span><div class="grow"><b>Machine effacée</b> <span class="code">' + esc(w.dev) + '</span><div class="muted small">' + esc(wipeState(w)) + '. Elle reste refusée ; perdue ou volée : change aussi de code.</div></div><button class="btn sm" data-a="readmit" data-dev="' + esc(w.dev) + '">Oublier</button></div>';
+  }).join('') + (d.rescueOld ? '<div class="muted small" style="padding:10px 16px">Le code de secours a été remplacé ou retiré. Le précédent marche encore jusqu’au ' + esc(when(d.rescueOld)) + '. Si ce n’est pas toi, sers-t’en maintenant.</div>' : '') + (d.wipeHere === false && !d.rescue && !d.rescueOld && d.devices.length ? '<div class="muted small" style="padding:10px 16px">Pour effacer une machine d’ici, il faut un code de secours, créé à l’avance dans Kalyxo Sessions, Réglages › Sécurité. Sans lui, tu peux couper son accès tout de suite.</div>' : '');
   var names = {}; d.devices.forEach(function (x) { names[x.dev] = label(x); });
   $('#browsersBox').hidden = !d.browsers;
   $('#browsers').innerHTML = d.browsers ? '<div class="row"><div class="grow"><b>' + d.browsers + '</b> <span class="muted">navigateur(s) ouvrent cette page sans ressaisir le code</span></div><button class="btn sm" data-a="browsers">Tout déconnecter</button></div>' : '';
@@ -684,12 +769,23 @@ document.addEventListener('click', async function (e) {
   var a = b.dataset.a, dev = b.dataset.dev, x = dev && data.devices.find(function (d) { return d.dev === dev; }), name = x ? label(x) : dev;
   try {
     if (a === 'cut') { if (!(await ask({ title: 'Couper l’accès de « ' + name + ' » ?', text: 'Elle ne peut plus se synchroniser ni rien recevoir de tes autres machines, et les navigateurs restés connectés ici sont déconnectés. Ses données restent sur elle ; tu peux rétablir l’accès depuis Kalyxo Sessions sur une autre machine (Réglages › Sécurité). Tes machines en version antérieure à la 3.128 attendent leur mise à jour tant que cet accès est coupé.', ok: 'Couper l’accès', danger: true }))) return; await api('/device', { dev: dev, blocked: true }); toast('Accès coupé pour ' + name); }
-    if (a === 'approve') { await api('/device-approve', { dev: dev }); toast('Machine approuvée'); }
-    if (a === 'readmit') { await api('/forget', { dev: dev }); toast('Machine oubliée'); }
+    if (a === 'approve') { if (await orRescue('/device-approve', { dev: dev }, 'Approuver cette machine ?', 'Seulement si c’est la tienne. Sans autre machine autorisée, il faut ton code de secours.')) toast('Machine approuvée'); else return; }
+    if (a === 'readmit') { if (await orRescue('/forget', { dev: dev }, 'Oublier cette machine effacée ?', 'Elle pourra de nouveau rejoindre ton compte. Sans autre machine autorisée, il faut ton code de secours.')) toast('Machine oubliée'); else return; }
     if (a === 'browsers') { await api('/browsers-close', {}); forgetStore(); until = 0; toast('Navigateurs déconnectés'); }
     if (a === 'restore') { await api('/device', { dev: dev, blocked: false }); toast('Accès rétabli pour ' + name); }
-    if (a === 'wipe') { if (!(await ask({ title: 'Effacer « ' + name + ' » ?', text: 'À sa prochaine connexion, cette machine efface toutes les données de Kalyxo et les conversations de ses sessions, puis repart vierge. <b>Irréversible.</b> Tes autres machines ne sont pas touchées. Perdue ou volée : change aussi de code, dans Kalyxo (elle le connaît).', must: 'EFFACER', ok: 'Effacer la machine', danger: true }))) return; await api('/wipe', { dev: dev }); toast('Effacement demandé pour ' + name); }
-    if (a === 'cancel') { await api('/wipe', { dev: dev, cancel: true }); toast('Effacement annulé'); }
+    if (a === 'wipe') {
+      var inUse = !!(x && x.seen && Date.now() - x.seen < 75 * 60e3);
+      if (data.rescue || data.rescueOld) { await wipeWithRescue(dev, name, inUse); await load(); return; }
+      if (!(await ask({ title: 'Effacer « ' + name + ' » ?', text: (inUse ? '<b>Cette machine est allumée en ce moment : vérifie que ce n’est pas celle que tu utilises.</b><br><br>' : '')
+        + 'À sa prochaine connexion, elle efface les données de Kalyxo (sessions, coffre, mémoire, code de synchro) et les conversations de ses sessions. Ses sessions en cours s’arrêtent : le travail non enregistré est perdu. <b>Irréversible.</b><br><br>'
+        + 'D’ici, son dossier CSM Partage, <span class="code">~/.claude</span>, le compte Claude et l’application restent : pour tout effacer, passe par Kalyxo Sessions sur une autre de tes machines (Réglages › Sécurité). Pas touchés non plus : tes dossiers de code et tes autres machines. Perdue ou volée : change aussi de code, dans Kalyxo (elle le connaît).', must: inUse ? 'EFFACER ' + name.toUpperCase() : 'EFFACER', ok: 'Effacer la machine', danger: true }))) return;
+      await api('/wipe', { dev: dev }); toast('Effacement demandé pour ' + name);
+    }
+    if (a === 'cancel') {
+      var held = data.wipes.some(function (w) { return w.dev === dev && w.secours; });
+      if (!(await orRescue('/wipe', { dev: dev, cancel: true }, 'Annuler l’effacement de « ' + name + ' » ?', held ? 'Il a été demandé avec le code de secours : il ne s’annule qu’avec lui.' : 'Sans autre machine, il faut ton code de secours.', held))) return;
+      toast('Effacement annulé');
+    }
     if (a === 'block') { if (!(await ask({ title: 'Bloquer tout ton espace ?', text: 'Toutes tes machines perdent aussitôt l’accès au serveur (synchro, salons). Rien n’est effacé ; tu pourras débloquer ici avec ton code.', ok: 'Bloquer', danger: true }))) return; await api('/block', { blocked: true }); toast('Espace bloqué'); }
     if (a === 'unblock') { await api('/block', { blocked: false }); toast('Espace débloqué'); }
     if (a === 'rename') { var nn = await askText('Renommer « ' + name + ' »', 'Visible ici, dans Kalyxo (Réglages › Sécurité) et pour l’administrateur. Vide : nom d’origine.', (x && x.label) || ''); if (nn === null) return; await api('/device-name', { dev: dev, name: nn }); toast('Machine renommée'); }

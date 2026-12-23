@@ -3,8 +3,32 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+
+## [3.130.0] — 2026-12-23
+### Ajouté
+- « Tout effacer » et effacement à distance : aussi le dossier CSM Partage, `~/.claude`, la connexion au compte Claude et, au choix sur place, Kalyxo lui-même et le programme Claude Code (toujours à distance). Tes dossiers de code et tes autres machines ne sont pas touchés.
+- Code de secours (Réglages › Sécurité) : efface un ordinateur perdu depuis la page Mon compte, même entièrement, quand tu n'as plus aucune autre machine. Montré une seule fois, à garder hors de tes ordinateurs.
+- Effacement : compte rendu (« terminé » ou ce qui reste) dans Réglages › Sécurité, Mon compte et l'administration ; reprise après une coupure de courant.
+- Dossier dans iCloud, Dropbox, OneDrive ou un autre service, sur un autre disque, ou avec un dépôt git : gardé, et signalé.
+
 ### Modifié
+- « Tout effacer » se fait dans la fenêtre de l'app, plus depuis un navigateur ouvert sur l'adresse locale.
+- Effacer une autre machine : depuis l'app, en tapant son nom exact. Pour tout effacer : aussi le mot de passe maître, ou Touch ID ou Windows Hello s'il n'est pas posé.
+- Page Mon compte : effacer une machine y demande le code de secours, dès que ton compte a une machine récente.
 - Réglages › À propos : plus court, et sans l'ancienne mention de la licence MIT.
+
+### Corrigé
+- Effacement interrompu juste après avoir été confirmé au serveur : la machine reprend, au lieu de garder ses données en étant annoncée effacée.
+- Données de la version 1 : ne reviennent plus après « Tout effacer ».
+
+### Sécurité
+- Effacement complet à distance : ordre signé avec ton code de synchro, que le serveur ne peut pas fabriquer. Un ordre de l'administrateur n'efface que les données de Kalyxo.
+- Effacer demande le mot de passe maître, s'il est posé, même pour un programme qui parle directement au serveur local.
+- Pilotage à distance coupé dès le début d'un effacement.
+### Auto-hébergement
+- Migration `2026-12-23-effacement.sql` (ou `schema.sql`), à appliquer avant le Worker.
+### Limite connue
+- La déconnexion de Claude a été éprouvée avec un compte factice, sur Windows et macOS. Après un vol, déconnecte aussi tous les appareils depuis claude.ai.
 
 ## [3.129.8] — 2026-12-23
 ### Ajouté

@@ -8,11 +8,11 @@ const http = require('http');
 const { spawn, execFileSync } = require('child_process');
 const { ROOT, PORT, IS_WIN, IS_MAC, DATA, LEGACY_DATA, TASK_NAME, LAUNCHD_LABEL, APP_NAME } = require('../lib/config');
 
+const { psEnv } = require('../lib/psenv');
 const URL_ = `http://127.0.0.1:${PORT}/`;
 const SERVER = path.join(ROOT, 'server.js');
 const NODE = process.execPath;
 const PKG = require('../package.json');
-const { psEnv } = require('../lib/psenv');
 
 const HELP = `csm ${PKG.version} — Kalyxo Sessions
 

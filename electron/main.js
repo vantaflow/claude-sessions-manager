@@ -10,7 +10,7 @@ require('../lib/tz').alignTimezone(); // avant tout usage de Date : suivre le fu
 // Kalyxo Sessions — application de bureau (Windows / macOS).
 // La fenêtre n'est qu'une vue : les sessions vivent dans le serveur local (processus séparé), qui continue
 // de tourner quand on ferme ou quitte l'application.
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, dialog, ipcMain, session, screen, Notification, nativeTheme, powerMonitor, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, dialog, ipcMain, session, screen, Notification, nativeTheme, powerMonitor, powerSaveBlocker, systemPreferences } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -32,6 +32,13 @@ const START_INACTIVE = (() => { try { fs.unlinkSync(INACTIVE_ONCE); return true;
 const START_HIDDEN = process.argv.includes('--hidden') || (() => { try { fs.unlinkSync(HIDDEN_ONCE); return true; } catch { return false; } })();
 
 app.setName('Kalyxo Sessions');
+// Désinstallation (lib/uninstall.js) : lancée une dernière fois pour retirer son démarrage automatique, que seule l'app
+// peut retirer ; ni fenêtre, ni serveur, ni verrou.
+if (process.argv.includes('--csm-leave')) { app.dock?.hide?.(); if (IS_WIN) app.setAppUserModelId('com.claude-sessions.app'); app.whenReady().then(() => { try { setLoginItem(false); } catch { } app.exit(0); }); return; }
+// désinstallation en cours : l'app se ferme sans rien écrire ni relancer (le programme détaché attend sa fin)
+const { leaving, PROFILE, read: readMark } = require('../lib/wipemark');
+const leave = () => { if (!leaving(DATA)) return false; app.exit(0); return true; };
+if (leave()) return;
 // Autre port = instance séparée (tests, essais) : profil et verrou d'instance unique distincts.
 if (PORT !== 7890) app.setPath('userData', path.join(DATA, 'electron'));
 // profil de la fenêtre : dossier d'avant le changement de nom (3.129.4), gardé pour ne perdre ni réglages d'affichage ni verrou
@@ -135,6 +142,7 @@ function ensureServer() {
   return starting;
 }
 async function startServer() {
+  if (leave()) return false;
   if (await isUp()) return true;
   fs.mkdirSync(DATA, { recursive: true });
   // Electron lui-même en mode Node : aucune installation de Node.js requise. Détaché = survit à l'app.
@@ -175,6 +183,8 @@ function portTaken() {
 function watchServer() {
   let dead = 0, frozenSince = 0, busy = false;
   setInterval(async () => {
+    if (leave()) return;
+    resetProfile();
     if (busy || serverPaused || starting || quitting) return;
     busy = true;
     try {
@@ -415,6 +425,28 @@ function showWindow() {
 }
 const send = (action) => { showWindow(); win.webContents.send('csm:action', action); };
 
+// ---------------------------------------------------------------- effacement de la machine (lib/wipe.js)
+// Profil de la fenêtre (stockage local, cookies, cache) : vidé quand le serveur le demande par un fichier, retiré ensuite
+let clearing = false;
+async function resetProfile() {
+  const f = path.join(DATA, PROFILE); if (clearing || !fs.existsSync(f)) return;
+  clearing = true;
+  try { const s = session.defaultSession; await s.clearStorageData(); await s.clearCache(); await s.clearAuthCache(); await s.clearCodeCaches({}); fs.unlinkSync(f); }
+  catch (e) { updLog(`[effacement] profil de la fenêtre : ${e.message}`); } finally { clearing = false; }
+}
+const presence = require('./presence')({ prefs: systemPreferences });
+// Ticket à usage unique, demandé au serveur avec la clé que seul ce compte peut lire (DATA/app-key) : le jeton de la page ne
+// suffit pas pour effacer. bio : présence de l'utilisateur vérifiée ici, par le système
+async function wipeTicket(kind, bio) {
+  const read = f => { try { return fs.readFileSync(path.join(DATA, f), 'utf8').trim(); } catch { return ''; } };
+  const verified = kind !== 'local' && bio && await presence.verify(kind === 'rescue' ? L('régler ton code de secours', 'set your recovery code') : L('effacer entièrement une autre de tes machines', 'completely erase another of your machines'));
+  if (bio && !verified) return { error: 'identité non vérifiée' };
+  try {
+    const r = await fetch(`${ORIGIN}/api/wipe/ticket`, { method: 'POST', headers: { 'X-CSM-Token': read('token'), 'Content-Type': 'application/json' }, body: JSON.stringify({ app: read('app-key'), kind, verified }), signal: AbortSignal.timeout(5000) });
+    return await r.json();
+  } catch (e) { return { error: e.message }; }
+}
+
 // ---------------------------------------------------------------- sécurité de la session web
 function hardenSession() {
   const ses = session.defaultSession;
@@ -536,6 +568,9 @@ function registerIpc() {
     else if (action === 'later') updates.postpone?.();
     return updates.state;
   });
+  // effacement : seulement depuis la page de cette machine
+  ipcMain.handle('csm:wipe-ticket', (e, kind, bio) => (trusted(e) && ['local', 'remote', 'rescue'].includes(kind) ? wipeTicket(kind, bio === true) : null));
+  ipcMain.handle('csm:presence', e => (trusted(e) ? presence.kind() : ''));
   ipcMain.on('csm:app-version', e => { e.returnValue = trusted(e) ? app.getVersion() : ''; });
   ipcMain.handle('csm:restart-server', async e => {
     if (!trusted(e)) return false;
@@ -764,6 +799,7 @@ app.on('web-contents-created', (e, wc) => { wc.on('will-attach-webview', ev => e
 app.whenReady().then(async () => {
   // mise en veille (capot fermé) ou extinction : ce qui n'est pas encore parti est envoyé avant la coupure
   for (const ev of ['suspend', 'shutdown', 'lock-screen']) powerMonitor.on(ev, () => { serverPost('/api/sync/now').catch(() => { }); });
+  await resetProfile(); // demandé pendant que l'app était fermée
   keepAwakeForRemote();
   hardenSession();
   registerIpc();
@@ -784,6 +820,7 @@ app.whenReady().then(async () => {
 const QUIET_MS = Number(process.env.CSM_UPDATE_QUIET_MS) || 15 * 60000; // calme exigé avant une installation automatique
 function setupUpdates() {
   return require('./updater')({
+    locked: () => !!readMark(DATA), // effacement en cours (lib/wipemark.js)
     enabled: async () => ((await serverGet('/api/settings')) || {}).autoUpdate !== false,
     // redémarrage automatique : réglage actif, aucune session au travail, et fenêtre en arrière-plan (réduite,
     // cachée ou derrière une autre app) ou ordinateur inactif depuis 5 min

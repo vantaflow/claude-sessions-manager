@@ -11,7 +11,7 @@
 // Serveur privé (SIGNUP=invite ou closed) : nombre de machines, empreinte matérielle et approbation, src/signup.js.
 //
 // Limite : qui a le code de synchro a aussi les clés de chiffrement. Machine perdue : changer de code reste la vraie coupure.
-import { audit, alert, same, sha256 } from './security.js';
+import { audit, alert, same, sha256, wipeAnswer, unfinished } from './security.js';
 import { count, ipOf, plain } from './limits.js';
 import { policy, checkMachine, standing, keyStmts, retireStmts, trimPending, activate, expired, replacedReply, READS, HELD_MS, ADMIT, ASKS_PER_IP, fpOf, osOf, accessOf, banReply, SLOT, logged } from './signup.js';
 
@@ -56,9 +56,10 @@ export async function identify(req, env, space, { account, blocked, ctx }) {
   const pass = v => { known.set(req, { dev, verified: v, trusted: v && P?.need !== 'neuve', keyed: !!r.keyed, access: accessOf(P) }); return null; };
   // confirmation d'un effacement : toujours reçue (espace bloqué compris), mais seulement de la machine elle-même
   if (p === '/wipe/done') return r.h && !match ? json({ error: 'clé de cette machine absente ou refusée' }, 403) : null;
-  if (r.wipeAt) return json({ error: 'effacement de cette machine demandé', wipe: true, at: r.wipeAt }, 410);
+  if (r.wipeAt) return wipeAnswer(env, space, dev, r.wipeAt);
   if (!account && r.blockedBy) return blocked(r);
   if (r.cut) return json({ error: r.cut === 'compte' ? 'accès de cette machine coupé depuis la page Mon compte' : 'accès de cette machine coupé par l’administrateur', blocked: true, device: true, by: r.cut }, 403);
+  if (r.wiped && await unfinished(env, space, dev)) return wipeAnswer(env, space, dev, r.wiped);
   if (r.wiped) return json({ error: 'machine effacée à distance : une autre machine du compte doit la réadmettre', blocked: true, device: true, wiped: true, by: 'compte' }, 403);
   if (P && match && r.state === 'refused') return banReply('admin');
   // changement de code après un vol : l'ancien espace se supprime (et le nouveau se crée) aussi depuis une machine sans clé ou en attente
@@ -198,9 +199,10 @@ export const refuseDevice = async (env, space, dev) => (await env.DB.prepare(`UP
 // code seul (page Mon compte), un compteur à part de celui de chaque machine reconnue. null, ou la réponse à renvoyer
 const ACTS_PER_HOUR = 60;
 // couper et effacer (stop) ont un compteur par machine visée : les autres gestes ne peuvent pas les empêcher
-export async function mayAct(req, env, space, dev, stop = false) {
+export async function mayAct(req, env, space, dev, stop = false, proved = false) {
   const r = await env.DB.prepare(`SELECT ${['csm_devices', 'csm_device_keys', 'csm_device_blocks', 'csm_wipes'].map(t => `EXISTS (SELECT 1 FROM ${t} WHERE space = ?1 AND dev = ?2)`).join(' OR ')} AS x`).bind(space, dev).first();
   if (!r.x) return json({ error: 'machine inconnue de cet espace' }, 404);
+  if (proved) return null; // code de secours vérifié (src/security.js)
   const me = whoIs(req);
   return await count(env, `gestes:${space}:${me.verified ? me.dev : ''}${stop ? ':arret:' + dev : ''}`, 3600e3) > ACTS_PER_HOUR ? json({ error: 'trop de changements cette heure-ci, réessaie plus tard' }, 429) : null;
 }

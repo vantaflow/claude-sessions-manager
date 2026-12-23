@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('csmNative', {
   toTray: () => ipcRenderer.send('csm:to-tray'), // fenêtre rangée dans la zone de notification / barre des menus
   appVersion: () => ipcRenderer.sendSync('csm:app-version'),
   restartServer: () => ipcRenderer.invoke('csm:restart-server'),
+  // effacement (public/wipe.js) : ticket à usage unique, et preuve de présence disponible ('touchid', 'hello' ou '')
+  wipeTicket: (kind, bio) => ipcRenderer.invoke('csm:wipe-ticket', ['remote', 'rescue'].includes(kind) ? kind : 'local', !!bio),
+  presence: () => ipcRenderer.invoke('csm:presence'),
   update: action => ipcRenderer.invoke('csm:update', ['check', 'install', 'later', 'state'].includes(action) ? action : 'state'),
   onUpdate: cb => { const h = (e, st) => cb(st); ipcRenderer.on('csm:update-state', h); return () => ipcRenderer.removeListener('csm:update-state', h); },
   onAction: cb => {
