@@ -518,7 +518,10 @@ function userHasStatusLine(cwd) {
   if (cwd) files.push(path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json'));
   return files.some(f => { try { return !!JSON.parse(fs.readFileSync(f, 'utf8')).statusLine; } catch { return false; } });
 }
-const collabOf = s => !!ctx.salonsOf?.(s.id)?.length; // session partagée avec un contact : garde-fous (lib/salons.js)
+// session partagée avec un contact : garde-fous (lib/salons.js), gardés tant qu'un de ses messages est en cours ou dans la file,
+// même s'il ferme le partage entre-temps
+const FROM_CONTACT = 'Message de « ';
+const collabOf = s => !!ctx.salonsOf?.(s.id)?.length || !!s.collabTurn || !!s.queue?.some(x => x.text.startsWith(FROM_CONTACT));
 const settingsFor = s => sessionSettings(userHasStatusLine(s.cwd) ? 'relay' : ctx.getSettings?.().statusLine !== false, collabOf(s), s);
 
 // ---------------------------------------------------------------- sessions gérées
@@ -1511,11 +1514,13 @@ const server = http.createServer(async (req, res) => {
       // garde-fou d'une session partagée (3.96) : décision pour l'outil demandé, sans toucher à l'état de la session
       if (event === 'guard') { const g = ctx.collabGuard?.(s, data?.tool_name, data?.tool_input); return json(res, 200, g?.decision ? g : { none: true }); }
       // tour ouvert par le message d'un contact (lib/salons.js) : les garde-fous « demander » s'appliquent jusqu'à sa fin
-      if (event === 'working' && typeof data?.prompt === 'string') s.collabTurn = data.prompt.startsWith('Message de « ');
+      if (event === 'working' && typeof data?.prompt === 'string') s.collabTurn = data.prompt.startsWith(FROM_CONTACT);
       // demande envoyée : copie des fichiers du dépôt avant que Claude commence (« Revenir avant cette demande »,
       // lib/checkpoints.js) ; Claude Code attend la réponse du hook, la copie est donc faite avant ses modifications
       if (event === 'working' && typeof data?.prompt === 'string' && s.pty) await ctx.checkpointTake?.(s, data.prompt);
+      const contactTurn = s.collabTurn;
       if (event === 'idle' || event === 'end') s.collabTurn = false;
+      if (event === 'idle' && contactTurn && ctx.settingsStale(s)) s.applyOnIdle = true; // partage retiré pendant ce tour : relancée avec ses réglages habituels
       // hooks d'un claude déjà arrêté (arrivés après sa fin) : l'état de la session n'en dépend plus
       if (!s.pty && (event === 'working' || event === 'idle' || event === 'attention')) return json(res, 200, {});
       if (event === 'start') {
@@ -1552,7 +1557,7 @@ const server = http.createServer(async (req, res) => {
       else if (event === 'idle') {
         // analyse Sonar du code écrit pendant le tour (lib/sonar.js) : problèmes trouvés, Claude continue et les corrige
         const verdict = ctx.sonarStop ? await ctx.sonarStop(s, data || {}).catch(() => null) : null;
-        if (verdict?.block) { broadcast({ t: 'session', s: publicView(s) }); return json(res, 200, { block: true, reason: verdict.reason }); }
+        if (verdict?.block) { s.collabTurn = contactTurn; broadcast({ t: 'session', s: publicView(s) }); return json(res, 200, { block: true, reason: verdict.reason }); }
         setStatus(s, 'idle', 'terminé');
         if (verdict?.attention) setStatus(s, 'attention', verdict.attention);
         if (verdict?.message) hookOut = { message: verdict.message }; // bilan Sonar affiché dans le terminal

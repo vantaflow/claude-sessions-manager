@@ -13,6 +13,7 @@
 // le redonne. Le paiement, lui, n'en dépend jamais.
 //
 // Le code n'est jamais gardé : il se recalcule (HMAC du numéro d'abonnement), la base n'en a que l'empreinte.
+import { layout, para, badge, steps, link, rule } from './mail.js';
 import { audit, alert, sha256 } from './security.js';
 import { count, ipOf, plain } from './limits.js';
 import { readBody } from './read-body.js';
@@ -63,9 +64,20 @@ async function paid(env, ctx, req, o) {
 }
 const MAIL = /^[^\s@<>",;]{1,64}@[^\s@<>",;]{1,190}\.[^\s@<>",;.]{2,}$/;
 export const mailOn = env => !!env.RESEND_API_KEY && /@/.test(String(env.MAIL_FROM || ''));
-// texte seul, sans rien qui vienne du client : ni nom, ni lien autre que ceux du produit
+// texte et HTML (mail.js), sans rien qui vienne du client : ni nom, ni lien autre que ceux du produit
 export function codeMail(code, machines, contact) {
   const offer = offerOf(machines);
+  const team = offer === 'Équipe' ? 'Team' : offer;
+  const thanks = `Merci pour votre abonnement <b>${esc(offer)}</b> (${Number(machines)} ordinateurs). Voici votre code d’accès :`;
+  const thanksEn = `Thank you for your <b>${esc(team)}</b> subscription (${Number(machines)} computers). Your access code is above.`;
+  const help = contact ? `\nUne question ? / Need help? ${contact}\n` : '';
+  const inner = `${para(thanks)}${badge(code)}
+${steps(['Installez ' + link('https://csm.kalyxo.cc/#telecharger', 'Kalyxo Sessions') + '.', 'Ouvrez <b>Réglages › Synchronisation</b> et créez votre code de synchro.', 'Collez le code d’accès ci-dessus quand il est demandé.'])}
+${para('Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.')}${para('Pour gérer ou arrêter l’abonnement, utilisez le lien reçu de Creem.')}${rule}
+<h2 style="margin:0 0 14px;font:700 17px/1.3 Arial,Helvetica,sans-serif;color:#1f1b18">In English</h2>${para(thanksEn)}
+${steps(['Install ' + link('https://csm.kalyxo.cc/en.html#download', 'Kalyxo Sessions') + '.', 'Open <b>Settings › Sync</b> and create your sync code.', 'Paste the access code when asked.'])}
+${para('It works once. Your sync code cannot be recovered, so keep it somewhere safe. To manage or cancel your subscription, use the link you received from Creem.')}`;
+  const foot = contact ? `Une question ? / Need help? ${esc(contact)}` : '';
   return { subject: 'Votre code d’accès Kalyxo Sync / Your Kalyxo Sync access code', text: `Merci pour votre abonnement ${offer} (${machines} ordinateurs).
 
 Votre code d’accès :
@@ -82,7 +94,7 @@ Pour gérer ou arrêter l’abonnement, utilisez le lien reçu de Creem.
 
 ----------
 
-Thank you for your ${offer === 'Équipe' ? 'Team' : offer} subscription (${machines} computers). Your access code is above.
+Thank you for your ${team} subscription (${machines} computers). Your access code is above.
 
 1. Install Kalyxo Sessions: https://csm.kalyxo.cc/en.html#download
 2. Open Settings › Sync and create your sync code.
@@ -90,7 +102,8 @@ Thank you for your ${offer === 'Équipe' ? 'Team' : offer} subscription (${machi
 
 It works once. Your sync code cannot be recovered, so keep it somewhere safe.
 To manage or cancel your subscription, use the link you received from Creem.
-${contact ? `\nUne question ? / Need help? ${contact}\n` : ''}` };
+${help}`,
+  html: layout('Votre code d’accès Kalyxo Sync', inner, foot) };
 }
 // Envoi avec reprise : la liste à servir se déduit des abonnements récents dont le code n'a pas servi ; csm_billing_mail n'en garde
 // que l'avancement. Chaque essai est réservé (due) avant l'appel : deux événements ensemble n'envoient qu'une fois, et un arrêt en

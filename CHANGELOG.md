@@ -4,6 +4,28 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.130.1] — 2026-12-23
+### Ajouté
+- Collaboration : l'expéditeur voit ce que devient chaque message (livré, en attente, à valider, refusé). Un refus est annoncé à la session qui l'a écrit.
+- Collaboration : présence réelle du contact (« en ligne », « hors ligne, vu le… »), contact parti ou fermé affiché, messages en attente comptés.
+- Abonnement : e-mail du code d'accès mis en page, avec le logo ; la version texte reste jointe.
+
+### Corrigé
+- Collaboration : connexion morte après une veille ou un changement de réseau, refaite toute seule ; les messages manqués sont rattrapés.
+- Collaboration : messages perdus quand les deux côtés écrivent en même temps, ou pendant une reconnexion.
+- Collaboration : message pour une session verrouillée, occupée ou arrêtée, remis dès que possible, même après un redémarrage de Kalyxo.
+- Collaboration : texte envoyé avec un fichier, livré à la session ; elle apprend aussi où le fichier est enregistré.
+- Collaboration : message trop long refusé avec une explication, au lieu d'être coupé en silence.
+- Collaboration : réponse du serveur perdue, message réessayé sans être reçu deux fois.
+- Collaboration : retrait d'un contact sans réseau, annoncé dès le retour du réseau.
+
+### Sécurité
+- Collaboration : les garde-fous d'une session restent actifs jusqu'à la fin d'un message de contact, même si le partage est fermé, retiré ou coupé entre-temps.
+- Collaboration : le nom choisi par un contact ne peut plus contenir de saut de ligne ni de guillemets.
+
+### Auto-hébergement
+- Worker à mettre à jour (ordre des messages). Aucune migration.
+
 ## [3.130.0] — 2026-12-23
 ### Ajouté
 - « Tout effacer » et effacement à distance : aussi le dossier CSM Partage, `~/.claude`, la connexion au compte Claude et, au choix sur place, Kalyxo lui-même et le programme Claude Code (toujours à distance). Tes dossiers de code et tes autres machines ne sont pas touchés.

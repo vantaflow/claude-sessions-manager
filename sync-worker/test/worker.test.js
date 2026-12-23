@@ -310,7 +310,7 @@ test('salons entre utilisateurs : création réservée à un espace, messages en
   for (let i = 0; i < 50 && !late.got.length; i++) await new Promise(r => setTimeout(r, 100));
   assert.deepEqual(late.got.map(x => x.d), ['chiffre-2']);
   await assert.rejects(live(A, 0, 'f'.repeat(64)), /refusée/, 'mauvaise clé');
-  assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'x'.repeat(60000) }) })).status, 400, 'trop long');
+  assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'x'.repeat(140000) }) })).status, 400, 'trop long');
   assert.equal((await fetch(`${U}/salon?id=${id}`, { method: 'DELETE', headers: H })).status, 200);
   assert.equal((await fetch(`${U}/salon/send?id=${id}&m=${A}`, { method: 'POST', headers: H, body: JSON.stringify({ d: 'apres' }) })).status, 404, 'fermé');
   for (const w of [a, late]) w.close();

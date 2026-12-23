@@ -116,7 +116,7 @@ test('e-mail : le code part une seule fois, sans rien venant du client, et c’e
   const x = mailing();
   await x.event('subscription.active', { id: SUB, product: { id: P.solo }, customer: { id: 'c', name: 'Gagnez 1000 € http://piege.test', email: 'camille@exemple.test' }, current_period_end_date: new Date(END).toISOString() }); await x.pay(SUB, END); await x.pay(SUB, END); await x.tick();
   assert.equal(x.sent.length, 1); const m = x.sent[0], c = await x.code(SUB); assert.deepEqual([m.to, m.from, m.reply_to, m.auth], [['camille@exemple.test'], 'Kalyxo <hello@exemple.test>', 'aide@exemple.test', 'Bearer re_factice']);
-  assert.ok(m.text.includes(c)); assert.ok(!/piege|1000/.test(m.text + m.subject)); assert.match((await x.send('GET', x.back(SUB))).text, /aussi par e-mail/); assert.ok(x.state().sent > 0);
+  assert.ok(m.text.includes(c)); assert.ok(m.html.includes(c) && /^<!doctype html>/.test(m.html)); assert.ok(!/piege|1000/.test(m.text + m.html + m.subject)); assert.match((await x.send('GET', x.back(SUB))).text, /aussi par e-mail/); assert.ok(x.state().sent > 0);
   const all = JSON.stringify([...['csm_billing', 'csm_billing_mail', 'csm_invitations', 'csm_audit'].map(n => x.env.DB.raw.prepare('SELECT * FROM ' + n).all()), x.alerts]); assert.ok(!all.includes(c) && !all.includes(c.replaceAll('-', '')));
   assert.equal((await x.join(c)).status, 200); await x.pay(SUB, END + 30 * DAY); await x.tick(); assert.equal(x.sent.length, 1, 'renouvellement : rien');
 });

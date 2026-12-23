@@ -46,6 +46,17 @@
   const contactOf = s => s.peer?.name || '';
   const isRequest = s => s.peer?.joined && !s.peer.allowed && !s.closed; // il a saisi mon code : à accepter
   const isWaiting = s => s.host && !s.peer?.joined && !s.closed; // mon code pas encore utilisé
+  const isClosed = s => s.closed && s.peer?.joined; // fermé par l'autre : montré jusqu'à ce qu'on le retire
+  const isJoining = s => !s.host && !s.peer?.joined && !s.closed; // son code saisi, pas encore de réponse de sa part
+  const when = ts => new Date(ts).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  // présence du contact lui-même, pas celle de notre connexion au serveur
+  function presence(s) {
+    if (s.peer.left) return t('a quitté : il ne reçoit plus rien');
+    if (s.paused) return t('en pause');
+    if (!s.online) return t('connexion au serveur en cours…');
+    if (s.peer.here) return t('en ligne');
+    return s.peer.seenAt ? `${t('hors ligne, vu le')} ${when(s.peer.seenAt)}` : t('hors ligne');
+  }
   const contacts = () => (D?.list || []).filter(s => s.peer?.joined && s.peer.allowed && !s.closed);
   // sessions partagées par contact (marque 🤝 dans la liste, menus)
   window.csmFeatures = window.csmFeatures || {};
@@ -128,17 +139,19 @@
     // contacts, puis codes en attente
     const sessName = id => sessions.get(id)?.name || id;
     const cards = contacts().map(s => {
-      const state = s.paused ? t('en pause') : s.online ? t('connecté') : t('hors ligne');
+      const state = presence(s);
       const theirs = (s.peer.sessions || []).map(x => `<span class="coChip">${esc(x.name)}</span>`).join('') || `<small class="hint">${t('aucune pour l\'instant')}</small>`;
       const mine = s.sessionIds.map(id => `<span class="coChip">${esc(sessName(id))}<button type="button" data-unshare="${esc(id)}" aria-label="${esc(t('Ne plus partager'))}">✕</button></span>`).join('') || `<small class="hint">${t('aucune : clic droit sur une session › Partager avec…')}</small>`;
       return `<li class="coCard" data-id="${esc(s.id)}">
-        <div class="coTop"><span class="svDot ${s.online && !s.paused ? 'idle' : 'off'}"></span><b>${esc(s.peer.name)}</b>
+        <div class="coTop"><span class="svDot ${s.online && s.peer.here && !s.paused && !s.peer.left ? 'idle' : 'off'}"></span><b>${esc(s.peer.name)}</b>
           ${s.peer.verified ? `<span class="coBadge ok">${t('vérifié')}</span>` : `<button type="button" class="coBadge" data-a="verify" title="${esc(t('Après avoir comparé vos empreintes de vive voix'))}">${t('non vérifié')}</button>`}
           <small>${state}</small><span class="grow"></span>
-          <button type="button" data-a="send" title="${esc(t('Envoyer un fichier (100 Mo au plus) ; tu peux aussi le glisser sur cette fiche'))}">📎 ${t('Envoyer un fichier…')}</button>
+          <button type="button" data-a="send" ${s.peer.left ? 'disabled' : ''} title="${esc(t('Envoyer un fichier (100 Mo au plus) ; tu peux aussi le glisser sur cette fiche'))}">📎 ${t('Envoyer un fichier…')}</button>
           <button type="button" data-a="view">${t('Échanges')}</button>
           <button type="button" data-a="more" aria-label="${esc(t('Plus'))}">⋯</button></div>
         ${s.alert ? `<small class="warn">⚠ ${esc(s.alert)} <button type="button" data-a="ack">${t('OK')}</button></small>` : ''}
+        ${s.blocked ? `<small class="warn">⚠ ${esc(t(s.blocked))}</small>` : ''}
+        ${s.pending ? `<small class="warn">${s.pending} ${t('message(s) reçu(s) en attente : session verrouillée, occupée ou arrêtée. Ils lui seront remis dès que possible.')}</small>` : ''}
         <div class="coRow"><small>${t('Tu partages')}</small><div class="coChips">${mine}</div></div>
         <div class="coRow"><small>${t('Partagé avec toi')}</small><div class="coChips">${theirs}</div></div>
       </li>`;
@@ -146,7 +159,15 @@
     const waiting = d.list.filter(isWaiting).map(s => `<li class="coCard wait" data-id="${esc(s.id)}"><div class="coTop"><b>${t('Code en attente')}</b>
         ${s.short ? `<span class="coCode">${esc(s.short)}</span><button type="button" data-copy="${esc(s.short)}">${t('Copier')}</button>` : `<button type="button" data-copy="${esc(s.code)}">${t('Copier le code long')}</button>`}
         <span class="grow"></span><button type="button" data-a="del" class="danger">${t('Annuler')}</button></div><small class="hint">${t('Ton contact le saisit dans « J\'ai reçu un code ».')}</small></li>`);
-    $('#coList').innerHTML = cards.length || waiting.length ? [...cards, ...waiting].join('') : `<li class="empty"><small>${d.on ? t('Aucun contact pour l\'instant : « + Ajouter un contact ».') : t('Coche « Collaborer avec d\'autres utilisateurs de Kalyxo » pour commencer.')}</small></li>`;
+    const viewBtn = `<button type="button" data-a="view">${t('Échanges')}</button>`;
+    const card2 = (s, title, hint, label, view) => `<li class="coCard wait" data-id="${esc(s.id)}"><div class="coTop"><b>${title}</b><span class="grow"></span>
+        ${view}<button type="button" data-a="del" class="danger">${label}</button></div><small class="hint">${hint}</small></li>`;
+    const others = [
+      ...d.list.filter(isJoining).map(s => card2(s, `${t('En attente de')} ${esc(s.peer?.name || '')}`, t('Ton contact te verra dès qu\'il ouvrira Kalyxo, et devra accepter ta demande.'), t('Annuler'), '')),
+      ...d.list.filter(isClosed).map(s => card2(s, `${esc(s.peer.name)} — ${t('contact fermé')}`, t('Ton contact l\'a fermé : vos sessions ne s\'écrivent plus. Pour recommencer, échangez un nouveau code.'), t('Retirer'), viewBtn)),
+    ];
+    const none = d.on ? t('Aucun contact pour l\'instant : « + Ajouter un contact ».') : t('Coche « Collaborer avec d\'autres utilisateurs de Kalyxo » pour commencer.');
+    $('#coList').innerHTML = [...cards, ...waiting, ...others].join('') || `<li class="empty"><small>${none}</small></li>`;
     $('#coList').querySelectorAll('[data-copy]').forEach(b => { b.onclick = () => { void navigator.clipboard.writeText(b.dataset.copy); toast(t('Code copié')); }; });
     $('#coList').querySelectorAll('.coCard').forEach(li => {
       const id = li.dataset.id, s = d.list.find(x => x.id === id);
@@ -273,9 +294,18 @@
   // ---- vue du salon : les sessions des deux côtés, ce qu'elles font, le fil de leurs échanges
   const sv = $('#dlgSalon');
   let svId = null, svTimer = null;
-  const hm = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const dot = st => `<i class="svDot ${/travaille/.test(st) ? 'work' : /attend/.test(st) ? 'att' : /prête/.test(st) ? 'idle' : 'off'}"></i>`;
   const card = (x, mineSide) => `<div class="svSess" ${mineSide ? `data-open="${esc(x.id)}" title="${t('Ouvrir la session')}"` : ''}>${dot(x.state)}<div><b>${esc(x.name)}</b><small>${esc(x.state || t('activité inconnue'))}${x.message ? ' · ' + esc(x.message) : ''}</small></div></div>`;
+  // suite donnée au message par l'autre côté (accusé), ou message mis de côté ici
+  function logState(e) {
+    if (e.held) return ` · <b class="warn">${t('mis de côté (pas autorisé)')}</b>`;
+    if (!e.stateText) return '';
+    return e.state === 'delivered' ? ` · ✓ ${t(e.stateText)}` : ` · <b class="warn">${t(e.stateText)}</b>`;
+  }
+  function logLine(e, peer) {
+    const from = e.from || (e.dir === 'out' ? t('moi') : peer);
+    return `<div class="svMsg ${e.dir}"><small>${when(e.at)} · ${esc(from)} → ${esc(e.to || '?')}${logState(e)}</small><div class="svText">${esc(e.text)}</div></div>`;
+  }
   async function renderSalon() {
     if (!svId || !sv.open) return;
     let d; try { d = await api('GET', `/api/salons/${svId}/feed`); } catch (e) { $('#svLog').textContent = e.message; return; }
@@ -285,11 +315,10 @@
     $('#svMine').innerHTML = d.mine.length ? d.mine.map(x => card(x, true)).join('') : `<small class="hint">${t('Aucune session partagée : ajoute-les dans Réglages › Collaboration.')}</small>`;
     $('#svTheirsTitle').textContent = `${t('Sessions de')} ${peer}`;
     $('#svTheirs').innerHTML = d.theirs.length ? d.theirs.map(x => card(x, false)).join('') : `<small class="hint">${t('Aucune session partagée par ton ami.')}</small>`;
-    $('#svSeen').textContent = d.activityAt ? `${t('activité reçue à')} ${hm(d.activityAt)}` : t('pas d\'activité reçue (partage désactivé chez ton ami, ou hors ligne)');
+    $('#svSeen').textContent = d.activityAt ? `${t('activité reçue le')} ${when(d.activityAt)}` : t('pas d\'activité reçue (partage désactivé chez ton ami, ou hors ligne)');
     $('#svShare').checked = d.shareActivity;
     const log = $('#svLog'), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    log.innerHTML = d.log.length ? d.log.map(e => `<div class="svMsg ${e.dir}"><small>${hm(e.at)} · ${esc(e.from || (e.dir === 'out' ? t('moi') : peer))} → ${esc(e.to || '?')}${e.held ? ` · <b class="warn">${t('mis de côté (pas autorisé)')}</b>` : ''}</small><div class="svText">${esc(e.text)}</div></div>`).join('')
-      : `<small class="hint">${t('Pas encore d\'échange entre vos sessions.')}</small>`;
+    log.innerHTML = d.log.map(e => logLine(e, peer)).join('') || `<small class="hint">${t('Pas encore d\'échange entre vos sessions.')}</small>`;
     if (atEnd) log.scrollTop = log.scrollHeight;
     sv.querySelectorAll('[data-open]').forEach(el => { el.onclick = () => { sv.close(); dlg.close(); window.select?.(el.dataset.open); }; });
   }

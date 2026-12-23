@@ -28,7 +28,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 export const SALON_ID = /^[0-9a-f]{32}$/;
 export const MEMBER = /^[0-9a-f]{16}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
-const KEEP = 500, KEEP_MS = 30 * 86400e3, MSG_MAX = 48 * 1024, PER_HOUR = 300, SOCKETS = 8;
+const KEEP = 500, KEEP_MS = 30 * 86400e3, MSG_MAX = 128 * 1024, PER_HOUR = 300, SOCKETS = 8;
 const EPH_MAX = 4096, EPH_PER_HOUR = 1500;
 const CHUNK_MAX = 1024 * 1024 + 64, FILE_MAX = 100 * 1024 * 1024, FILES_MAX = 300 * 1024 * 1024, FILE_TTL = 24 * 3600e3; // fichiers (3.97)
 const FILE_ID = /^[0-9a-f]{32}$/;
@@ -112,12 +112,19 @@ export class Salon {
     for (const old of this.state.getWebSockets('m:' + m)) try { old.close(4409, 'remplacé'); } catch { } // une connexion par membre
     if (this.state.getWebSockets().length >= SOCKETS) return json({ error: 'trop de connexions' }, 429);
     const [client, server] = Object.values(new WebSocketPair());
-    this.state.acceptWebSocket(server, ['m:' + m]);
     const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
-    const { results } = await this.db.prepare('SELECT seq, at, m, d FROM csm_salon_msgs WHERE id = ? AND seq > ? ORDER BY seq LIMIT ?').bind(this.id, after, KEEP).all();
-    for (const r of results) {
-      try { server.send(JSON.stringify({ t: 'msg', seq: r.seq, at: r.at, m: r.m, d: r.d })); } catch { }
-    }
+    // rattrapage avant le direct : un message arrivé pendant la lecture attend sa fin (inOrder)
+    await this.inOrder(async () => {
+      this.state.acceptWebSocket(server, ['m:' + m]);
+      for (let last = after; ;) {
+        const { results } = await this.db.prepare('SELECT seq, at, m, d FROM csm_salon_msgs WHERE id = ? AND seq > ? ORDER BY seq LIMIT ?').bind(this.id, last, KEEP).all();
+        if (!results.length) break;
+        for (const r of results) {
+          try { server.send(JSON.stringify({ t: 'msg', seq: r.seq, at: r.at, m: r.m, d: r.d })); } catch { }
+          last = r.seq;
+        }
+      }
+    });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -203,12 +210,24 @@ export class Salon {
     const recent = (await this.db.prepare('SELECT COUNT(*) AS n FROM csm_salon_msgs WHERE id = ? AND at > ?').bind(this.id, now - 3600e3).first()).n;
     if (recent >= PER_HOUR) return json({ error: `limite de ${PER_HOUR} messages par heure atteinte` }, 429);
     // numéro suivant calculé dans la même requête : deux envois simultanés ne prennent pas le même
-    const row = await this.db.prepare('INSERT INTO csm_salon_msgs (id, seq, at, m, d) SELECT ?1, COALESCE(MAX(seq), 0) + 1, ?2, ?3, ?4 FROM csm_salon_msgs WHERE id = ?1 RETURNING seq').bind(this.id, now, m, d).first();
-    const seq = row.seq;
-    await this.db.prepare('DELETE FROM csm_salon_msgs WHERE id = ? AND (seq <= ? OR at < ?)').bind(this.id, seq - KEEP, now - KEEP_MS).run();
-    const frame = JSON.stringify({ t: 'msg', seq, at: now, m, d });
-    for (const ws of this.state.getWebSockets()) try { ws.send(frame); } catch { }
+    const seq = await this.inOrder(async () => {
+      const row = await this.db.prepare('INSERT INTO csm_salon_msgs (id, seq, at, m, d) SELECT ?1, COALESCE(MAX(seq), 0) + 1, ?2, ?3, ?4 FROM csm_salon_msgs WHERE id = ?1 RETURNING seq').bind(this.id, now, m, d).first();
+      const frame = JSON.stringify({ t: 'msg', seq: row.seq, at: now, m, d });
+      for (const ws of this.state.getWebSockets()) try { ws.send(frame); } catch { }
+      return row.seq;
+    });
+    // ménage : son échec ne doit pas faire croire que le message n'est pas parti
+    await this.db.prepare('DELETE FROM csm_salon_msgs WHERE id = ? AND (seq <= ? OR at < ?)').bind(this.id, seq - KEEP, now - KEEP_MS).run().catch(e => console.error('salon : ménage', e.message));
     return json({ seq });
+  }
+
+  // numéros et diffusion dans le même ordre : un message diffusé avant un plus ancien le ferait ignorer par l'app
+  inOrder(fn) {
+    const before = this.tail || Promise.resolve(), run = before.then(fn);
+    // base qui ne répond pas : la suite n'attend pas plus de 8 s (l'app redemande un numéro manquant)
+    let timer; const late = before.then(() => new Promise(r => { timer = setTimeout(r, 8000); }));
+    this.tail = Promise.race([run.catch(() => { }), late]).finally(() => clearTimeout(timer));
+    return run;
   }
 
   webSocketMessage() { } // seul « ping » est attendu (réponse automatique)

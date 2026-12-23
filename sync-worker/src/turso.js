@@ -43,7 +43,7 @@ export function tursoDb(env, fetchImpl = fetch) {
     const r = await fetchImpl(`${base}/v2/pipeline`, {
       method: 'POST',
       headers: { authorization: `Bearer ${env.TURSO_TOKEN}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ requests: [...requests, { type: 'close' }] }),
+      body: JSON.stringify({ requests: [...requests, { type: 'close' }] }), signal: AbortSignal.timeout(20000),
     });
     if (!r.ok) throw fail({ message: `HTTP ${r.status} ${(await r.text().catch(() => '')).slice(0, 200)}` });
     const j = await r.json();
