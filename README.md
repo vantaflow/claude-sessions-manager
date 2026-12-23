@@ -621,7 +621,8 @@ Par défaut, la mémoire IA voyage chiffrée et le serveur de synchro ne peut pa
 - **Ce qui part** : les résumés et observations des sessions. Les secrets reconnus (motifs connus, valeurs du coffre) sont masqués, sans garantie de tout reconnaître ; les sessions verrouillées sont exclues, et retirées du serveur si tu les verrouilles après coup.
 - **Autres IA, en lecture seule** : ChatGPT et Claude.ai se branchent comme un connecteur personnalisé (serveur MCP), avec l'adresse donnée dans Mon compte et ton accord sur une page du serveur ; Vibe ou un script, avec un **jeton** créé dans Mon compte. Chaque accès se révoque d'un clic. **Les résultats partent chez le fournisseur de cette IA.**
 - **Limites** : 10 jetons et 10 applications par compte ; 60 requêtes par minute et par accès, 120 par compte ; 2 Mo par fiche, 300 Mo (index compris) et 10 000 fiches par compte. Au-delà, Réglages › Mémoire le signale et les nouvelles fiches restent sur tes machines.
-- **Désactiver** (Mon compte) efface du serveur toutes les fiches et leur index, et révoque tous les accès ; si le service est en panne, l'effacement est repris tout seul. Supprimer son espace ou changer de code fait de même. Décocher la case de l'app arrête seulement l'envoi. Ce qu'une autre IA a déjà lu ne peut pas être repris.
+- **Dans CSM comme dans Mon compte** : la case et la page règlent la même option, et montrent la même carte (fiches, applications connectées, jetons). *Mon compte › Mémoire › Mes fiches* permet de chercher et de lire les fiches envoyées.
+- **Désactiver** (dans CSM ou dans Mon compte) efface du serveur toutes les fiches et leur index, et révoque tous les accès ; si le service est en panne, l'effacement est repris tout seul. Supprimer son espace ou changer de code fait de même. Décocher la case de l'app arrête seulement l'envoi. Ce qu'une autre IA a déjà lu ne peut pas être repris.
 
 #### Mémoire intégrée (relevé des sessions)
 

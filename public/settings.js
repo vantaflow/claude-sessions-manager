@@ -109,23 +109,28 @@
   // mémoire lisible par le serveur (chantier « mémoire IA centralisée », S-03) : accord de cette machine, confirmé
   // en nommant le serveur ; l'option du compte (Mon compte) est le second accord
   let syncServerHost = '';
+  const memRefresh = () => api('GET', '/api/sync').then(renderMemServer).catch(() => { });
   $('#memServerChk').addEventListener('change', async e => {
-    const el = e.currentTarget;
-    if (el.checked) {
-      // serveur lu avant la boîte : elle le nomme (pas « ton serveur de synchro » faute d'avoir encore lu /api/sync)
-      if (!syncServerHost) await api('GET', '/api/sync').then(renderMemServer).catch(() => { });
-      if (!confirm(t('Activer la mémoire commune ? Tes autres IA pourront y chercher si tu les connectes. L’administrateur de {host} pourra lire la mémoire de ce compte (secrets masqués, sessions verrouillées exclues). Tes autres machines demanderont ton accord avant d’envoyer la leur.').replace('{host}', syncServerHost || t('ton serveur de synchro')))) { el.checked = false; return; }
-    } else if (SETTINGS.memorySemantic !== false && !confirm(t('Ne plus envoyer la mémoire ? La recherche se fera de nouveau sur cette machine seulement : son index par le sens sera reconstruit (modèle téléchargé une fois s’il manque).'))) { el.checked = true; return; }
-    // hôte nommé par la boîte envoyé avec la confirmation : le consentement ne vaut que pour lui (revue sécurité S-04)
-    await saveSettings({ memoryServer: el.checked, ...(el.checked ? { memoryServerHost: syncServerHost } : {}) });
-    if (el.checked) await memAccountOn(); // une seule confirmation : la case active aussi l'option du compte
-    api('GET', '/api/sync').then(renderMemServer).catch(() => { });
+    const el = e.currentTarget, on = el.checked;
+    // serveur lu avant la boîte : elle le nomme (pas « ton serveur de synchro » faute d'avoir encore lu /api/sync)
+    if (on && !syncServerHost) await memRefresh();
+    const ask = on ? t('Activer la mémoire commune ? Tes autres IA pourront y chercher si tu les connectes. L’administrateur de {host} pourra lire la mémoire de ce compte (secrets masqués, sessions verrouillées exclues). Tes autres machines demanderont ton accord avant d’envoyer la leur.')
+      : t('Désactiver la mémoire commune pour ton compte ? Les fiches et leur index sont effacés de {host}, et les accès de tes autres IA sont coupés. Tes machines gardent leur mémoire.');
+    if (!confirm(ask.replace('{host}', syncServerHost || t('ton serveur de synchro')))) { el.checked = !on; return; }
+    el.disabled = true;
+    try {
+      // hôte nommé par la boîte envoyé avec la confirmation : le consentement ne vaut que pour lui (revue sécurité S-04)
+      if (on) await saveSettings({ memoryServer: true, memoryServerHost: syncServerHost });
+      await api('POST', '/api/sync/memory-account', { on });
+    } catch (err) { toast(t(err.message), true); }
+    el.disabled = false;
+    memRefresh();
   });
-  const memAccountOn = () => api('POST', '/api/sync/memory-account').catch(e => toast(t(e.message), true));
-  $('#memServerAccount').onclick = async () => { await memAccountOn(); api('GET', '/api/sync').then(renderMemServer).catch(() => { }); };
   function renderMemServer(st) {
     const el = $('#memServerState'), ms = st?.memoryServer;
-    $('#memServerGo').hidden = !(st?.enabled && SETTINGS.memoryServer === true && ms?.state === 'off');
+    // la case dit l'état du compte : coupée dans Mon compte, elle se décoche ; réactivée là-bas, elle revient
+    $('#memServerChk').checked = SETTINGS.memoryServer === true && ms?.state !== 'off';
+    window.renderMemPanel?.(!!st?.enabled && SETTINGS.memoryServer === true && ['on', 'full', 'waiting', 'vault'].includes(ms?.state));
     try { syncServerHost = st?.server ? new URL(st.server).host : ''; } catch { syncServerHost = ''; }
     if (!el) return;
     // serveur de synchro changé depuis la confirmation (revue sécurité S-04) : case décochée, rien ne part vers le nouvel
@@ -143,7 +148,7 @@
     if (st?.enabled && ms && SETTINGS.memoryServer !== true && SETTINGS.memoryServerChosenAt > 0) { el.textContent = t('Les fiches déjà envoyées restent sur le serveur tant que l’option n’est pas coupée dans Mon compte.'); return; }
     if (!st?.enabled || !ms || SETTINGS.memoryServer !== true) { el.textContent = ''; return; }
     const line = { 'local-off': t('Partage de la mémoire des sessions coupé : rien n’est envoyé.'), absent: t('Ce serveur de synchro n’a pas de mémoire centrale.'),
-      unavailable: t('Service mémoire du serveur indisponible : nouvel essai au prochain tour.'), off: t('Pas encore active pour ton compte : rien n’est envoyé.'),
+      unavailable: t('Service mémoire du serveur indisponible : nouvel essai au prochain tour.'), off: t('Coupée pour ton compte : rien n’est envoyé.'),
       full: t('Mémoire du serveur pleine pour ce compte : les nouvelles fiches restent sur tes machines.'),
       vault: t('En attente du coffre (lecture des secrets à masquer).'), waiting: t('En attente : trop d’envois, reprise dans une minute.'),
       on: `${t('Active')} : ${ms.sent} ${t('fiches sur le serveur')}` }[ms.state] || '';
@@ -429,7 +434,16 @@
   };
   $('#syncInvite').addEventListener('keydown', e => { if (e.key === 'Enter') $('#syncNew').click(); });
   $('#syncJoinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#syncJoin').click(); });
-  window.addEventListener('csm:sync', e => { if (dlg.open) renderSync(e.detail); else renderAccess(e.detail); });
+  window.addEventListener('csm:sync', e => { if (dlg.open) renderSync(e.detail); else renderAccess(e.detail); memAsk(e.detail?.memoryServer); });
+  // mémoire commune activée dans Mon compte : cette machine demande l'accord une fois, sans rien envoyer avant
+  let memAsked = false;
+  function memAsk(ms) {
+    if (ms?.state !== 'à confirmer' || ms.why !== 'compte') { if (ms) memAsked = false; return; }
+    if (memAsked || dlg.open) return;
+    memAsked = true;
+    const body = t('Mémoire commune activée dans Mon compte : pour l’activer aussi ici, coche la case dans Réglages › Mémoire.');
+    if (window.csmNative?.notify) window.csmNative.notify('CSM', body, ''); else toast(body);
+  }
   window.addEventListener('csm:ready', () => api('GET', '/api/sync').then(st => { F.syncMachine = st.machine; render(); }).catch(() => { }));
 
   // ---------------------------------------------------------------- diagnostic et journaux

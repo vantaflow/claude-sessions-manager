@@ -2,6 +2,18 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.129.2] — 2026-12-23
+### Ajouté
+- Réglages › Mémoire : la carte de la mémoire commune, comme dans Mon compte (fiches sur le serveur, applications connectées, jetons, adresse à donner aux autres IA).
+
+### Modifié
+- Mémoire commune : la case de CSM et le bouton de Mon compte règlent la même option, dans les deux sens. Une machine qui n'a jamais donné son accord le demande une fois.
+- Mon compte : page refaite, en rubriques (Accueil, Mes machines, Mémoire, Stockage, Salons, Sécurité). L'accueil dit ce qui demande une action ; chaque machine n'apparaît qu'une fois, avec ses actions dans « Gérer ».
+- Mon compte › Mémoire : « Mes fiches », pour chercher et lire les fiches envoyées au serveur.
+
+### Corrigé
+- Mon compte : « Rester connecté » rouvre l'espace même quand le gestionnaire de mots de passe a déjà rempli le code.
+
 ## [3.129.1] — 2026-12-23
 ### Modifié
 - Réglages › Mémoire : « Mémoire lisible par le serveur » devient « Mémoire commune : toutes tes machines et tes autres IA », avec ce qu'elle apporte et ce qu'elle implique. Cocher la case active aussi l'option du compte : une seule confirmation.

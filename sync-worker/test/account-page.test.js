@@ -126,7 +126,7 @@ test('page Mon compte : désactiver annonce que les fiches sont effacées du ser
 
 test('carte Mémoire IA : jetons — avertissement fournisseur, adresse MCP, liste avec dernier usage, révoquer, plafond', () => {
   const f = loadMemory(), h = f({ ...MON, tokens: [TOK, { ...TOK, id: 'fedcba9876543210', label: 'Script', lastUsed: Date.now() - 5 * 60e3 }] }, { host: HOST });
-  assert.match(text(h), /les résultats partent chez le fournisseur de cette IA/i);
+  assert.match(text(h), /ce qu’une autre IA y trouve part chez son fournisseur/i);
   assert.ok(h.includes(MCP_URL), 'adresse MCP');
   assert.match(text(h), /lecture seule/);
   assert.match(text(h), /jamais utilisé/); assert.match(text(h), /il y a 5 min/);

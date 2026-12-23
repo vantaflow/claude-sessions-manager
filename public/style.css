@@ -1384,3 +1384,14 @@ details.syncDanger .setRowBtn { display: flex; gap: 8px; padding: 0 14px 14px; m
 .typeView .lv-ko .tvVIcon { background: color-mix(in srgb, #d0453a 18%, transparent); color: #d0453a; }
 .typeView .tvVerdict.lv-ok .tvVMain p { color: var(--ok); font-weight: 600; }
 .typeView .tvVerdict.lv-ko .tvVMain p { color: #d0453a; font-weight: 600; }
+
+/* Réglages › Mémoire : mémoire commune (public/memserver.js) */
+.mcmPanel { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 6px 0 12px; display: grid; gap: 12px; }
+.mcmPanel[hidden] { display: none; }
+.mcmPanel p, .mcmPanel h4 { margin: 0; } .mcmPanel h4 { font-size: 13px; }
+.mcmHead, .mcmAddr, .mcmLine { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mcmHead > span, .mcmLine > div { flex: 1; min-width: 160px; } .mcmHead small, .mcmLine small { display: block; color: var(--dim); font-size: 12px; }
+.mcmAddr small { flex-basis: 100%; color: var(--dim); font-size: 12px; } .mcmAddr code { flex: 1; min-width: 200px; overflow-wrap: anywhere; }
+.mcmCols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 20px; }
+.mcmCols section { display: grid; gap: 8px; align-content: start; min-width: 0; } .mcmCols .row input, .mcmNew input { flex: 1; min-width: 0; width: 100%; }
+.mcmNew { display: grid; gap: 8px; } .mcmPanel summary { cursor: pointer; font-size: 12px; color: var(--dim); }

@@ -1430,6 +1430,8 @@ function fakeSyncServer(keys, { liveDelay = 0 } = {}) {
       // S-04 : recherche (POST /memory/search), détail et chronologie, mêmes textes que le service (format.js) ;
       // format : version annoncée par status ; mode 'slow' (lectures en 5 s), 'down' (connexion coupée sans réponse),
       // 'garbage' (réponse hors forme), '429read' (lectures refusées avec retry-after)
+      if (u.pathname === '/account' && q.method === 'GET') return send(200, { memory: { on: memOf(sp).on } });
+      if (/^\/account\/memory\/(tokens|revoke)$/.test(u.pathname)) { const M = memOf(sp), d = JSON.parse(b); (M.account ||= []).push([u.pathname.split('/')[3], d]); return send(200, { ok: true, ...d }); }
       if (u.pathname === '/account/memory' && q.method === 'POST') { const M = memOf(sp); M.on = JSON.parse(b).on === true; return send(200, { on: M.on }); }
       if (u.pathname.startsWith('/memory/')) {
         const M = memOf(sp);
@@ -2240,6 +2242,13 @@ test('mémoire commune : la case de l’app active aussi l’option du compte ; 
     assert.equal((await req('POST', '/api/sync/memory-account', undefined, { headers: { 'x-csm-remote': '1' } })).status, 403); assert.equal(M.on, false);
     await api('POST', '/api/sync/memory-account'); assert.equal(M.on, true);
     await waitFor(async () => { await api('POST', '/api/sync/now'); return (await msView()).state === 'on'; }, 15000, 'mémoire active');
+    // carte du compte, jetons, puis arrêt et reprise dans les deux sens
+    assert.equal((await api('GET', '/api/sync/memory-account')).memory.on, true);
+    assert.equal((await api('POST', '/api/sync/memory-account/tokens', { label: '  Vibe  ' })).label, 'Vibe'); await api('POST', '/api/sync/memory-account/revoke', { id: 'abc' }); assert.deepEqual(M.account, [['tokens', { label: 'Vibe' }], ['revoke', { id: 'abc' }]]);
+    for (const [m, p] of [['GET', ''], ['POST', '/tokens'], ['POST', '/revoke']]) assert.equal((await req(m, '/api/sync/memory-account' + p, undefined, { headers: { 'x-csm-remote': '1' } })).status, 403, p);
+    await api('POST', '/api/sync/memory-account', { on: false }); assert.equal(M.on, false); assert.equal((await msView()).state, 'off');
+    M.on = true; await waitFor(async () => { await api('POST', '/api/sync/now'); return (await msView()).state === 'on'; }, 15000, 'réactivée depuis Mon compte : reprise ici, accord déjà donné');
+    M.on = false; await waitFor(async () => { await api('POST', '/api/sync/now'); return (await msView()).state === 'off'; }, 15000, 'coupée depuis Mon compte : coupée ici');
   } finally { await msReset(); fake.srv.close(); }
 });
 

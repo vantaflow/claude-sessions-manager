@@ -639,6 +639,37 @@ test('sous-groupes : créer, ranger une session, replier le parent, renommer, su
   await win.evaluate(() => { delete window.confirm; });
 });
 
+test('mémoire commune : une case pour le compte, dans les deux sens ; carte avec applications et jetons', async () => {
+  const http = require('http'), M = { on: false, calls: [], tokens: [] };
+  const srv = http.createServer((q, r) => {
+    let b = ''; q.on('data', c => { b += c; }).on('end', () => {
+      const send = o => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); }, u = q.url.split('?')[0], d = b && u.startsWith('/account') ? JSON.parse(b) : {};
+      if (u === '/memory/status') return send({ on: M.on, since: 1, format: 1 });
+      if (u === '/memory/items') return send([]);
+      if (u === '/account') return send({ memory: { on: M.on, since: Date.now(), items: 42, bytes: 3e6, max: 10, mcpUrl: 'https://exemple.test/memory/mcp', tokens: M.tokens, apps: [{ id: 'a1', label: '<img src=x>', host: 'chatgpt.com', lastUsed: null }] } });
+      if (u.startsWith('/account/memory')) { M.calls.push([u.slice(15), d]); if (u === '/account/memory') M.on = d.on; if (u.endsWith('/tokens')) { M.tokens.push({ id: 't1', label: d.label }); return send({ id: 't1', token: 'mem_valeur', label: d.label }); } return send({ ok: true, on: M.on }); }
+      send(q.method === 'GET' ? (u.startsWith('/transcripts') ? { items: [] } : { rev: 0, items: [], devices: [], wipes: [], blocks: [], pending: [] }) : { ok: true, rev: 0, applied: 0 });
+    });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const box = () => win.isChecked('#memServerChk'), sync = () => win.evaluate(() => api('POST', '/api/sync/now').catch(() => { }));
+  try {
+    const { encodeCode } = require('../lib/sync');
+    await win.evaluate(c => { window.confirm = m => { window.lastAsk = m; return true; }; return saveSettings({ syncCode: c, syncSessionMemory: true }); }, encodeCode(`http://127.0.0.1:${srv.address().port}`, 'n'.repeat(32)));
+    await win.evaluate(() => window.csmFeatures.openSettings('memory')); assert.equal(await box(), false);
+    await win.click('#memServerChk'); await win.waitForSelector('#memServerPanel:not([hidden]) .mcmCols', { timeout: 15000 });
+    assert.match(await win.evaluate(() => window.lastAsk), /L’administrateur de 127\.0\.0\.1:\d+ pourra lire/); assert.deepEqual(M.calls, [['', { on: true }]]); assert.equal(await box(), true);
+    const text = await win.textContent('#memServerPanel'); assert.match(text, /42 fiches/); assert.match(text, /exemple\.test\/memory\/mcp/); assert.equal(await win.locator('#memServerPanel img').count(), 0, 'nom d’application jamais interprété');
+    await win.fill('#memServerPanel .mcmCols input', 'Vibe'); await win.press('#memServerPanel .mcmCols input', 'Enter'); await win.waitForSelector('#memServerPanel .mcmNew'); assert.equal(await win.inputValue('#memServerPanel .mcmNew input'), 'mem_valeur');
+    await win.click('#memServerPanel .mcmNew button:not(.primary)'); await win.waitForFunction(() => /Vibe/.test(document.querySelector('#memServerPanel').textContent) && !/mem_valeur/.test(document.querySelector('#memServerPanel').innerHTML));
+    M.on = false; await sync(); await win.waitForFunction(() => !document.querySelector('#memServerChk').checked && document.querySelector('#memServerPanel').hidden, null, { timeout: 15000 }); // coupée dans Mon compte
+    M.on = true; await sync(); await win.waitForFunction(() => document.querySelector('#memServerChk').checked, null, { timeout: 15000 }); // réactivée là-bas
+    await win.click('#memServerChk'); await win.waitForFunction(() => document.querySelector('#memServerPanel').hidden, null, { timeout: 15000 }); assert.equal(M.on, false); assert.equal(await box(), false);
+  } finally {
+    await win.evaluate(() => { document.querySelector('dialog[open]')?.close(); return saveSettings({ syncCode: '', memoryServer: false }); }); srv.close();
+  }
+});
+
 test('synchro : serveur privé, code d’invitation demandé puis envoyé ; machine en attente et fin d’accès affichées', async () => {
   const sent = [], sha = x => require('crypto').createHash('sha256').update(x).digest('hex'), auths = new Set();
   let access = null;
@@ -745,6 +776,8 @@ test('réglages : mémoire au choix, demandes programmées, fichiers reçus', as
     await win.click('.setNav [data-st=memory]');
     await win.waitForFunction(() => document.querySelectorAll('#memList li').length > 0);
     if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-memoire-liste.png') });
+    // liste au repos : un réglage changé juste avant (test précédent) la recharge encore une fois
+    await win.waitForFunction(() => { const x = document.querySelector('#memList li'), w = window; if (w.memSeen !== x) { w.memSeen = x; w.memAt = Date.now(); } return x && Date.now() - w.memAt > 800; });
     // un seul défilement (la page) ; explication et filtres épinglés en haut
     const pin = await win.evaluate(async () => {
       const ul = document.querySelector('#memList'), extra = [];

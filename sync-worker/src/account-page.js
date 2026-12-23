@@ -34,7 +34,19 @@ button,input{font:inherit;color:inherit}
 .note{margin-top:18px;font-size:12px;color:var(--mut)}
 header.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 20px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 header.top .grow{flex:1}
-main{max-width:920px;margin:0 auto;padding:20px;display:grid;gap:16px}
+.shell{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:210px minmax(0,1fr);gap:8px 24px;padding:20px}
+.shell>main{display:grid;gap:16px;align-content:start;min-width:0;max-width:none!important;margin:0!important;padding:0!important}#banner:empty{display:none}.view{display:grid;gap:16px}.view[hidden]{display:none}
+.side{position:sticky;top:76px;align-self:start;display:grid;gap:4px}.nv{display:flex;align-items:center;gap:12px;padding:11px 14px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--mut);font-weight:600;cursor:pointer;text-align:left;white-space:nowrap}
+.nv:hover{color:var(--fg);background:var(--panel2)}.nv[aria-current=page]{color:var(--fg);background:var(--panel2);border-color:var(--line)}.nv[aria-current=page] svg{color:var(--acc)}
+.nv svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}.nv span{flex:1}.nv i{font-style:normal;font-size:11px;font-weight:800;min-width:19px;text-align:center;padding:1px 6px;border-radius:99px;background:var(--warn);color:#1a1405}
+.lead{margin:0;color:var(--mut)}.help{color:var(--mut);font-size:13px}.help summary{cursor:pointer}.help p{margin:8px 0 0}.steps{margin:0;padding-left:20px;display:grid;gap:8px}
+button.stat{text-align:left;cursor:pointer;color:inherit}button.stat:hover{border-color:var(--acc)!important}
+.okline{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.more{position:relative}.more>summary{list-style:none}.more>summary::-webkit-details-marker{display:none}.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:4;display:grid;min-width:230px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--sh)}
+.menu button{border:0;background:transparent;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:600}.menu button:hover{background:var(--panel2)}.menu button.bad{color:var(--bad)}.menu hr{width:100%;border:0;border-top:1px solid var(--line);margin:4px 0}
+.box:has(.more[open]){overflow:visible}.find{display:flex;gap:10px}.find .inp{flex:1;min-width:0}
+.cardrow{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;padding:12px 4px;cursor:pointer}.cardrow:first-child{border-top:0}.cardrow:hover b{color:var(--acc)}.cardrow b{display:block;font-weight:600}
+.cardtext{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font:inherit;font-size:13px;line-height:1.550}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .box h2{margin:0;font-size:15px;padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
 .box h2 .grow{flex:1}
@@ -55,6 +67,10 @@ main{max-width:920px;margin:0 auto;padding:20px;display:grid;gap:16px}
 .empty{padding:20px 16px;color:var(--mut)}
 .parts{display:grid;gap:4px;margin-top:10px;font-size:12px;color:var(--mut)}.parts div{display:flex;justify-content:space-between;gap:8px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}.row:first-child{border-top:0}.row .grow{flex:1;min-width:200px}
+.memtop,.memaddr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}.memtop .grow,.memaddr .grow{flex:1;min-width:200px}.memn{font-size:18px;font-weight:700;line-height:1.3}
+.memaddr{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}.memaddr .code{overflow-wrap:anywhere;margin-top:2px}
+.memcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}.mempane{display:grid;gap:12px;align-content:start;padding:14px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.memlist .row{padding:10px 0}.memnone{margin:0;padding:10px 12px;border:1px dashed var(--line);border-radius:9px;color:var(--mut);font-size:13px}.mempane summary{cursor:pointer}
 .danger{border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
 a.btn{text-decoration:none}
 .linkbtn{border:0;background:transparent;color:var(--mut);cursor:pointer;font-size:12px;text-decoration:underline;padding:0 4px}
@@ -65,7 +81,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 #toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:50}
 .toast{padding:11px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh);font-weight:600;font-size:13px}
 .pill{padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:12px;color:var(--mut);white-space:nowrap}.toast.ok{border-left:4px solid var(--ok)}.toast.bad{border-left:4px solid var(--bad)}
-@media (max-width:700px){.stats{grid-template-columns:1fr}main{padding:12px}header.top{padding:10px 12px}}
+@media (max-width:820px){.shell{grid-template-columns:minmax(0,1fr);padding:12px}.side{position:static;display:flex;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 4px}.nv{padding:9px 12px;gap:8px}}
+@media (max-width:700px){.stats{grid-template-columns:1fr}header.top{padding:10px 12px}header.top .pill{display:none}}
 :root{--glass:rgba(255,255,255,.04);--glassl:rgba(255,255,255,.09)}@media (prefers-color-scheme:light){:root{--glass:rgba(255,255,255,.7);--glassl:rgba(0,0,0,.08)}}.card,.box,.stat,dialog{background:var(--glass)!important;border-color:var(--glassl)!important;border-radius:18px!important;box-shadow:0 20px 60px rgba(0,0,0,.25)}.card{max-width:460px;padding:34px}.brand h1{font-size:22px;letter-spacing:-.3px}.btn{border-radius:11px;transition:.15s}.btn:hover{transform:translateY(-1px)}.btn.pri{background:linear-gradient(135deg,#e0ac4a,#b97f22)!important;border:0!important;color:#1a1205!important}.inp{border-radius:11px;background:var(--glass);border-color:var(--glassl)}header.top{background:rgba(10,12,16,.55)!important;border-bottom-color:var(--glassl)!important}@media (prefers-color-scheme:light){header.top{background:rgba(246,244,239,.7)!important}}.box h2{border-bottom-color:var(--glassl)!important}.stat b{font-size:26px}main{max-width:none!important;width:100%;padding:22px clamp(16px,3vw,48px)!important}.stats{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}#login{background:radial-gradient(700px 380px at 50% 0%,rgba(224,172,74,.22),transparent 70%)}#login .card{max-width:480px;padding:40px 38px;text-align:left}#login .brand{flex-direction:column;align-items:flex-start;gap:14px;margin-bottom:26px}#login .logo,#login .logo img{width:56px;height:56px}#login .brand h1{font-size:28px;letter-spacing:-.6px;background:linear-gradient(90deg,#e0ac4a,#f5cd7c);-webkit-background-clip:text;background-clip:text;color:transparent}#login .brand p{font-size:14px}#login .btn.pri{width:100%;justify-content:center;padding:12px 16px;font-size:15px}#login .inp{padding:12px 14px;font-size:15px}</style></head><body>
 
 <section id="login">
@@ -82,32 +99,53 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 </section>
 
 <section id="app" hidden>
-  <header class="top"><a class="back" href="/">← Accueil</a>
+  <header class="top"><a class="back" href="/" title="Page d’accueil du serveur" style="white-space:nowrap">← Site</a>
     <img src="/favicon.svg" alt="" style="width:30px;height:30px">
     <b id="who">Mon compte</b><span class="grow"></span>
     <span class="pill" id="left" title="Durée pendant laquelle ce navigateur garde l'espace ouvert"></span>
     <button class="btn ghost sm" id="refresh">Actualiser</button>
     <button class="btn sm" id="logout">Fermer</button>
   </header>
+  <div class="shell">
+  <nav class="side" aria-label="Rubriques"><button type="button" class="nv" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i id="nb-accueil" hidden></i></button><button type="button" class="nv" data-v="machines"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Mes machines</span><i id="nb-machines" hidden></i></button><button type="button" class="nv" data-v="memoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Mémoire</span><i id="nb-memoire" hidden></i></button><button type="button" class="nv" data-v="stockage"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span>Stockage</span><i id="nb-stockage" hidden></i></button><button type="button" class="nv" data-v="salons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Salons</span><i id="nb-salons" hidden></i></button><button type="button" class="nv" data-v="securite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.300-7-4.500-7-9V6z"/></svg><span>Sécurité</span><i id="nb-securite" hidden></i></button></nav>
   <main>
     <div id="banner"></div>
-    <div class="stats" id="stats"></div>
-    <section class="box" id="storageBox" hidden><h2><span class="grow">Stockage</span></h2><div class="pad stack" id="storage"></div></section>
-    <section class="box" id="memoryBox" hidden><h2><span class="grow">Mémoire commune : toutes tes machines et tes autres IA</span></h2><div class="pad stack" id="memory"></div></section>
-    <section class="box"><h2><span class="grow">Mes machines</span></h2><div id="devs"></div></section>
-    <section class="box"><h2><span class="grow">Piloter une machine depuis ce navigateur</span></h2><div id="web"></div><p class="pad muted small" style="margin:0">« Ouvrir » affiche le CSM de cette machine dans un nouvel onglet (sessions, terminaux), chiffré de bout en bout, sans mot de passe : tu es déjà connecté avec ton code. « Créer l’accès web » choisit ici le mot de passe d’une machine : il ne quitte pas ce navigateur, et la machine reçoit sa clé chiffrée par ton code de synchro (le serveur ne la lit pas). Elle doit avoir « Autoriser le contrôle à distance » coché dans son CSM (Réglages › Synchronisation › Avancé), être allumée et CSM ouvert.</p></section>
-    <section class="box"><h2><span class="grow">Mes salons</span><button class="btn sm" id="salonsLoad">Afficher</button></h2><div id="salons"><div class="empty" id="salonsNote"></div></div></section>
-    <section class="box"><h2><span class="grow">Mon espace</span></h2><div class="pad stack">
-      <p class="muted" style="margin:0">Une machine volée ou perdue ? <b>Coupe son accès</b> (réversible), puis <b>efface-la</b> : elle supprime les données de CSM à sa prochaine connexion. Elle connaît ton code : <b>change-le</b> aussi, surtout si un navigateur y était resté connecté à cette page. Tout perdu ? Bloque tout ton espace, le temps de reprendre la main.</p>
-      <div id="spaceActs"></div>
-      <p class="muted small" style="margin:0">Quelqu'un d'autre connaît ton code ? Seul un changement de code coupe vraiment l'accès : dans CSM, Réglages › Synchronisation › <b>Changer de code</b>, puis saisis le nouveau sur tes autres machines.</p>
-    </div></section>
-    <section class="box"><h2><span class="grow">Activité récente</span><button class="btn sm" id="export">Exporter (CSV)</button></h2><ul class="log" id="log"></ul></section>
-    <section class="box danger"><h2><span class="grow">Supprimer mon espace</span></h2><div class="pad stack">
-      <p class="muted" style="margin:0">Tout ce qui est en ligne est effacé (sessions, conversations, coffre, mémoire, chiffrés) et ton code de synchro ne marche plus, définitivement : tes machines gardent leurs données mais ne se synchronisent plus. Tes salons sont fermés. Pour repartir, crée un nouveau code dans CSM. <b>Irréversible.</b></p>
-      <div><button class="btn bad" data-a="delspace">Supprimer mon espace…</button></div>
-    </div></section>
+    <div class="view" data-view="accueil">
+      <section class="box"><h2><span class="grow" id="todoTitle">À traiter</span></h2><div id="todo"></div></section>
+      <div class="stats" id="stats"></div>
+      <section class="box"><h2><span class="grow">Dernière activité</span><button class="btn ghost sm" data-go="securite">Tout voir</button></h2><ul class="log" id="logShort"></ul></section>
+    </div>
+    <div class="view" data-view="machines" hidden>
+      <p class="lead">« Ouvrir » affiche le CSM d’une machine dans un nouvel onglet : ses sessions et ses terminaux, chiffrés de bout en bout.</p>
+      <section class="box"><div id="devs"></div></section>
+      <details class="help"><summary>Une machine ne s’ouvre pas ?</summary><p>Elle doit être allumée, avec CSM ouvert et « Autoriser le contrôle à distance » coché (Réglages › Synchronisation › Avancé). « Créer l’accès web » choisit ici son mot de passe : il ne quitte pas ce navigateur, et le serveur ne peut pas le lire.</p></details>
+    </div>
+    <div class="view" data-view="memoire" hidden>
+      <p class="lead" id="memNone" hidden>Ce serveur ne propose pas la mémoire commune.</p>
+      <section class="box" id="cardsBox" hidden><h2><span class="grow">Mes fiches</span></h2><div class="pad stack">
+        <form id="cardsForm" role="search" class="find"><input class="inp" id="cardsQ" type="search" maxlength="300" placeholder="Chercher : une décision, un bug, un projet…" aria-label="Chercher dans mes fiches"><button class="btn pri">Chercher</button></form>
+        <div id="cards" aria-live="polite"></div></div></section>
+      <section class="box" id="memoryBox" hidden><h2><span class="grow">Mémoire commune : toutes tes machines et tes autres IA</span></h2><div class="pad stack" id="memory"></div></section>
+    </div>
+    <div class="view" data-view="stockage" hidden>
+      <section class="box"><h2><span class="grow">Place utilisée</span></h2><div class="pad" id="usage"></div></section>
+      <section class="box" id="storageBox" hidden><h2><span class="grow">Copie dans Google Drive</span></h2><div class="pad stack" id="storage"></div></section>
+    </div>
+    <div class="view" data-view="salons" hidden>
+      <section class="box"><h2><span class="grow">Mes salons</span><button class="btn sm" id="salonsLoad">Afficher</button></h2><div id="salons"><div class="empty" id="salonsNote"></div></div></section>
+    </div>
+    <div class="view" data-view="securite" hidden>
+      <section class="box"><h2><span class="grow">Machine perdue ou volée ?</span></h2><div class="pad stack">
+        <ol class="steps"><li><b>Coupe son accès</b> dans « Mes machines » : elle ne reçoit plus rien, tout de suite. C’est réversible.</li><li><b>Efface-la</b> : elle supprime les données de CSM à sa prochaine connexion.</li><li><b>Change ton code</b> : CSM › Réglages › Synchronisation › Changer de code. Elle connaît l’ancien.</li></ol>
+        <div><button class="btn pri" data-go="machines">Aller à mes machines</button></div></div></section>
+      <section class="box" id="browsersBox" hidden><h2><span class="grow">Navigateurs restés connectés</span></h2><div id="browsers"></div></section>
+      <section class="box"><h2><span class="grow">Activité</span><button class="btn sm" id="export">Exporter (CSV)</button></h2><ul class="log" id="log"></ul></section>
+      <section class="box danger"><h2><span class="grow">Zone sensible</span></h2>
+        <div class="row"><div class="grow"><b>Bloquer tout mon espace</b><div class="muted small">Plus aucune machine ne se synchronise, le temps de reprendre la main. Rien n’est effacé.</div></div><div id="spaceActs"></div></div>
+        <div class="row"><div class="grow"><b>Supprimer mon espace</b><div class="muted small">Tout ce qui est en ligne est effacé et ton code ne marche plus. Tes machines gardent leurs données. <b>Irréversible.</b></div></div><button class="btn bad" data-a="delspace">Supprimer mon espace…</button></div></section>
+    </div>
   </main>
+  </div>
 </section>
 
 <dialog id="dlg"><form class="dlg" method="dialog" id="dlgForm"></form></dialog>
@@ -239,7 +277,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
 async function load() { try { data = await api(''); await loadReqs(); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
 // clés et données oubliées, retour à l'écran du code (déconnexion, départ vers Google)
-function resetSession() { key = ''; data = null; wkey = null; ckey = null; webreqs = {}; storageErr = ''; memToken = null; $('#memory').innerHTML = ''; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
+function resetSession() { key = ''; data = null; wkey = null; ckey = null; webreqs = {}; storageErr = ''; memToken = null; $('#memory').innerHTML = ''; $('#cards').innerHTML = ''; cards = { q: null, busy: false }; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
 // durée pendant laquelle ce navigateur garde l'espace ouvert (« Se souvenir de moi » : 30 jours)
 var until = 0;
 function leftText(ms) {
@@ -345,21 +383,23 @@ function memoryHtml(m, o) {
   }
   var known = typeof m.items === 'number' && typeof m.bytes === 'number', since = day(m.since), tokens = m.tokens || [], apps = m.apps || [], full = tokens.length >= (Number(m.max) || 10);
   var count = m.busy ? 'Nombre de fiches pas relu : trop d’affichages, réessaie dans une minute.' : !known ? 'Nombre de fiches inconnu : le service mémoire ne répond pas.' : m.items ? m.items + (m.items > 1 ? ' fiches' : ' fiche') + ' · ' + size(m.bytes) + ' sur le serveur' : 'Aucune fiche sur le serveur pour l’instant.';
-  return '<div><span class="tag warn">Lisible par ' + esc(o.host) + '</span></div>'
-    + '<p style="margin:0"><b>' + count + '</b>' + (since ? ' <span class="muted small">Activée le ' + esc(since) + '.</span>' : '') + '</p>'
-    + '<p class="muted" style="margin:0">L’administrateur de ' + host + ' peut lire la mémoire de ce compte. Une machine n’envoie ses fiches qu’après confirmation dans l’app : Réglages › Mémoire, case « Mémoire commune ».</p>'
-    + '<div><button class="btn bad" data-a="memoff">Désactiver…</button></div>'
-    + '<div><b>Applications connectées</b><p class="muted" style="margin:4px 0 0">ChatGPT ou Claude.ai, branchés par leur bouton d’ajout de connecteur : lecture seule de la mémoire. <b>Les résultats partent chez leur fournisseur.</b></p></div>'
-    + (apps.length ? '<div>' + apps.map(memoryAppRow).join('') + '</div>' : '<p class="muted small" style="margin:0">Aucune application connectée.</p>')
-    + '<details class="small"><summary>Brancher ChatGPT ou Claude.ai</summary><p class="muted" style="margin:6px 0">Ajoute un connecteur personnalisé (serveur MCP), selon ton offre, avec cette adresse exacte, sans barre à la fin : <span class="code">' + esc(m.mcpUrl) + '</span></p>'
-    + '<p class="muted" style="margin:6px 0">Claude.ai : Paramètres › Connecteurs › Ajouter un connecteur personnalisé. ChatGPT : Plugins › « + » › Add custom MCP server. Une page de ce serveur s’ouvre : vérifie le nom et le site affichés, saisis ton code de synchro, puis « Autoriser ».</p></details>'
-    + '<div><b>Accès pour d’autres IA</b><p class="muted" style="margin:4px 0 0">Un jeton donne la mémoire de ce compte en lecture seule (chercher, lire), rien d’autre. <b>Les résultats partent chez le fournisseur de cette IA</b> : ne le donne qu’à une IA à qui tu confierais ces notes.</p></div>'
+  return '<div class="memtop"><div class="grow"><div class="memn">' + count + '</div><div class="muted small">' + (since ? 'Activée le ' + esc(since) + ' · ' : '') + 'mise à jour par tes machines</div></div>'
+    + '<span class="tag warn">Lisible par ' + esc(o.host) + '</span><button class="btn bad sm" data-a="memoff">Désactiver…</button></div>'
+    + '<div class="memaddr"><div class="grow"><b>Adresse à donner à tes autres IA</b><div class="code">' + esc(m.mcpUrl) + '</div></div><button class="btn sm" data-a="memaddr" data-url="' + esc(m.mcpUrl) + '">Copier</button></div>'
+    + '<div class="memcols">'
+    + '<div class="mempane"><div><b>ChatGPT et Claude.ai</b><p class="muted small" style="margin:4px 0 0">Applications connectées par leur bouton d’ajout de connecteur.</p></div>'
+    + (apps.length ? '<div class="memlist">' + apps.map(memoryAppRow).join('') + '</div>' : '<p class="memnone">Aucune application connectée.</p>')
+    + '<details class="small"><summary>Comment les brancher</summary><p class="muted" style="margin:6px 0">Ajoute un connecteur personnalisé (serveur MCP), selon ton offre, avec l’adresse ci-dessus, sans barre à la fin.</p>'
+    + '<p class="muted" style="margin:6px 0">Claude.ai : Paramètres › Connecteurs › Ajouter un connecteur personnalisé. ChatGPT : Plugins › « + » › Add custom MCP server. Une page de ce serveur s’ouvre : vérifie le nom et le site affichés, saisis ton code de synchro, puis « Autoriser ».</p></details></div>'
+    + '<div class="mempane"><div><b>Vibe, un script, une autre IA</b><p class="muted small" style="margin:4px 0 0">Un jeton par IA, en lecture seule : chercher et lire, rien d’autre.</p></div>'
     + (o.token ? memoryNewToken(o.token) : '')
-    + (tokens.length ? '<div>' + tokens.map(memoryTokenRow).join('') + '</div>' : '<p class="muted small" style="margin:0">Aucun jeton.</p>')
-    + '<div><button class="btn" data-a="memtok"' + (full ? ' disabled' : '') + '>Créer un jeton…</button>' + (full ? ' <span class="muted small">' + (Number(m.max) || 10) + ' jetons au plus : révoques-en un d’abord.</span>' : '') + '</div>'
-    + '<details class="small"><summary>Brancher une IA (serveur MCP)</summary><p class="muted" style="margin:6px 0">Adresse du serveur MCP (Streamable HTTP) : <span class="code">' + esc(m.mcpUrl) + '</span><br>En-tête : <span class="code">Authorization: Bearer &lt;jeton&gt;</span> ; jamais le jeton dans l’adresse.</p>'
+    + (tokens.length ? '<div class="memlist">' + tokens.map(memoryTokenRow).join('') + '</div>' : '<p class="memnone">Aucun jeton.</p>')
+    + '<div><button class="btn sm" data-a="memtok"' + (full ? ' disabled' : '') + '>Créer un jeton…</button>' + (full ? ' <span class="muted small">' + (Number(m.max) || 10) + ' jetons au plus : révoques-en un d’abord.</span>' : '') + '</div>'
+    + '<details class="small"><summary>Comment s’en servir</summary><p class="muted" style="margin:6px 0">Serveur MCP (Streamable HTTP), avec l’en-tête <span class="code">Authorization: Bearer &lt;jeton&gt;</span> ; jamais le jeton dans l’adresse.</p>'
     + '<p class="muted" style="margin:6px 0">Vibe : dans <span class="code">~/.vibe/config.toml</span>, avec le jeton dans la variable d’environnement <span class="code">CSM_MEMOIRE_TOKEN</span> :</p>'
-    + '<pre class="code" style="margin:0;overflow:auto">[[mcp_servers]]\nname = "csm-memoire"\ntransport = "streamable-http"\nurl = "' + esc(m.mcpUrl) + '"\napi_key_env = "CSM_MEMOIRE_TOKEN"</pre></details>';
+    + '<pre class="code" style="margin:0;overflow:auto">[[mcp_servers]]\nname = "csm-memoire"\ntransport = "streamable-http"\nurl = "' + esc(m.mcpUrl) + '"\napi_key_env = "CSM_MEMOIRE_TOKEN"</pre></details></div>'
+    + '</div>'
+    + '<p class="muted small" style="margin:0">L’administrateur de ' + host + ' peut lire la mémoire de ce compte, et <b>ce qu’une autre IA y trouve part chez son fournisseur</b>. Une machine n’envoie ses fiches qu’avec ton accord : Réglages › Mémoire, case « Mémoire commune ».</p>';
 }
 /* ---- fin carte Mémoire IA ---- */
 /* ---- adresse de Google ---- */
@@ -415,26 +455,37 @@ function render() {
     + (d.blocked.by === 'admin' ? '' : '<button class="btn pri sm" data-a="unblock">Débloquer</button>') + '</div>' : '';
   if (d.access) $('#banner').innerHTML += '<div class="banner"><div class="grow"><b>' + (d.access.readonly ? 'Accès terminé' : 'Accès à durée') + '</b> ' + (Date.now() > d.access.closes ? 'depuis le ' + esc(when(d.access.until)) + ' : synchro fermée' : d.access.readonly ? 'lecture seule jusqu’au ' + esc(when(d.access.closes)) : 'jusqu’au ' + esc(when(d.access.until))) + '. Pour prolonger, demande au propriétaire du serveur. Rien n’est effacé.</div></div>';
   var pct = d.max ? Math.min(100, Math.round((d.bytes + (d.rows || 0) + (d.files || 0)) / d.max * 100)) : 0, on = d.devices.filter(function (x) { return x.seen && Date.now() - x.seen < ONLINE; }).length;
-  $('#stats').innerHTML = '<div class="stat"><b>' + d.devices.length + '</b><span>Machines · ' + on + ' en ligne</span></div>'
-    + '<div class="stat"><b>' + d.sessions + '</b><span>Éléments synchronisés</span></div>'
-    + '<div class="stat"><b>' + size(d.bytes + (d.rows || 0) + (d.files || 0)) + '</b><span>sur ' + (d.max ? size(d.max) : '—') + ' (' + pct + ' %)</span><div class="gauge"><i style="width:' + pct + '%"></i></div>'
-    + (d.rows || d.files ? '<div class="muted small">dont ' + size((d.rows || 0) + (d.files || 0)) + ' de listes et de fichiers en transit</div>' : '')
-    + '<div class="parts">' + Object.keys(d.parts || {}).sort(function (a, b) { return d.parts[b].bytes - d.parts[a].bytes; }).map(function (k) { return '<div><span>' + esc(PARTS[k] || k) + ' (' + d.parts[k].n + ')</span><span>' + size(d.parts[k].bytes) + '</span></div>'; }).join('') + '</div></div>';
+  var used = size(d.bytes + (d.rows || 0) + (d.files || 0));
+  $('#stats').innerHTML = '<button type="button" class="stat" data-go="machines"><b>' + d.devices.length + '</b><span>Machines · ' + on + ' en ligne</span></button>'
+    + '<button type="button" class="stat" data-go="stockage"><b>' + used + '</b><span>Stockage' + (d.max ? ' · ' + pct + ' %' : '') + '</span></button>'
+    + '<button type="button" class="stat" data-go="memoire"><b>' + (d.memory && d.memory.on ? (typeof d.memory.items === 'number' ? d.memory.items : '—') : 'Non') + '</b><span>' + (d.memory && d.memory.on ? 'Fiches de mémoire' : 'Mémoire commune') + '</span></button>';
+  $('#usage').innerHTML = '<div class="memn">' + used + (d.max ? ' <span class="muted small">sur ' + size(d.max) + ' (' + pct + ' %)</span>' : '') + '</div><div class="gauge"><i style="width:' + pct + '%"></i></div>'
+    + '<div class="parts" style="font-size:13px;gap:8px;margin-top:16px">' + Object.keys(d.parts || {}).sort(function (a, b) { return d.parts[b].bytes - d.parts[a].bytes; }).map(function (k) { return '<div><span>' + esc(PARTS[k] || k) + ' (' + d.parts[k].n + ')</span><span>' + size(d.parts[k].bytes) + '</span></div>'; }).join('')
+    + (d.rows || d.files ? '<div><span>Listes et fichiers en transit</span><span>' + size((d.rows || 0) + (d.files || 0)) + '</span></div>' : '') + '<div><span>Éléments synchronisés</span><span>' + d.sessions + '</span></div></div>';
   $('#storageBox').hidden = !d.mirror;
   $('#storage').innerHTML = d.mirror ? mirrorHtml(d.mirror, storageErr) : '';
-  var help = $('#memory details'), open = !!(help && help.open); // aide gardée ouverte à l'actualisation
-  $('#memoryBox').hidden = !d.memory;
+  var open = Array.prototype.map.call(document.querySelectorAll('#memory details'), function (x) { return x.open; }); // aides gardées ouvertes à l'actualisation
+  $('#memoryBox').hidden = !d.memory; $('#memNone').hidden = !!d.memory; $('#cardsBox').hidden = !(d.memory && d.memory.on === true && !d.memory.suspended);
   $('#memory').innerHTML = d.memory ? memoryHtml(d.memory, { host: location.host, token: memToken }) : '';
-  if (open && $('#memory details')) $('#memory details').open = true;
+  document.querySelectorAll('#memory details').forEach(function (x, n) { x.open = !!open[n]; });
+  var REQ = { pending: 'Accès web demandé : la machine l’installe dès que CSM y est ouvert', refused: 'Accès web refusé par la machine', done: 'Accès web créé' };
   $('#devs').innerHTML = d.devices.length ? d.devices.map(function (x) {
-    var online = x.seen && Date.now() - x.seen < ONLINE, b = blocks[x.dev], w = wipes[x.dev];
-    var tags = (b ? '<span class="tag bad">Accès coupé' + (b.origin === 'admin' ? ' (administrateur)' : '') + '</span>' : '') + (w && !w.done ? '<span class="tag warn">Effacement en attente</span>' : '');
-    var acts = (b ? (b.origin === 'admin' ? '' : '<button class="btn sm" data-a="restore" data-dev="' + esc(x.dev) + '">Rétablir l’accès</button>') : '<button class="btn bad sm" data-a="cut" data-dev="' + esc(x.dev) + '">Couper l’accès</button>')
-      + (w && !w.done ? '<button class="btn sm" data-a="cancel" data-dev="' + esc(x.dev) + '">Annuler l’effacement</button>' : d.wipeHere === false ? '' : '<button class="btn bad sm" data-a="wipe" data-dev="' + esc(x.dev) + '">Effacer</button>');
-    var old = x.ver && d.latest && older(x.ver, d.latest) ? ' <span class="tag warn">À mettre à jour</span>' : '';
-    return '<div class="dev"><span class="dot' + (online ? ' on' : '') + '" title="' + (online ? 'En ligne' : 'Hors ligne') + '"></span><div class="grow"><b>' + esc(label(x)) + '</b> ' + tags
-      + '<div class="muted small">' + (online ? 'En ligne' : 'Vue ' + ago(x.seen)) + (x.ver ? ' · CSM ' + esc(x.ver) + old : '') + (x.label && x.name && x.label !== x.name ? ' · nom d’origine : ' + esc(x.name) : '') + ' · <span class="code">' + esc(x.dev) + '</span>'
-      + ' <button class="linkbtn" data-a="rename" data-dev="' + esc(x.dev) + '">Renommer</button>' + (online ? '' : '<button class="linkbtn" data-a="forget" data-dev="' + esc(x.dev) + '">Retirer de la liste</button>') + '</div></div>' + acts + '</div>';
+    var online = x.seen && Date.now() - x.seen < ONLINE, b = blocks[x.dev], w = wipes[x.dev], at = ' data-dev="' + esc(x.dev) + '"';
+    var l = d.web.find(function (y) { return y.dev === x.dev; }), q = webreqs[x.dev], wait = q && q.state === 'pending';
+    var tags = (b ? '<span class="tag bad">Accès coupé' + (b.origin === 'admin' ? ' (administrateur)' : '') + '</span>' : '') + (w && !w.done ? '<span class="tag warn">Effacement en attente</span>' : '') + (x.ver && d.latest && older(x.ver, d.latest) ? '<span class="tag warn">À mettre à jour</span>' : '');
+    var info = (online ? 'En ligne' : 'Vue ' + ago(x.seen)) + (x.ver ? ' · CSM ' + esc(x.ver) : '') + (x.label && x.name && x.label !== x.name ? ' · nom d’origine : ' + esc(x.name) : '')
+      + (l && l.failsRecent ? ' · <b>' + l.failsRecent + ' mauvais mot(s) de passe dans l’heure</b>' : '');
+    var st = q && q.state !== 'done' ? '<div class="muted small">' + esc(REQ[q.state] || q.state) + (q.error ? ' : ' + esc(q.error) : '') + ' · ' + ago(q.at) + '</div>' : '';
+    var main = b ? (b.origin === 'admin' ? '' : '<button class="btn pri sm" data-a="restore"' + at + '>Rétablir l’accès</button>')
+      : l ? '<button class="btn pri sm" data-a="webopen" data-w="' + esc(l.w) + '"' + at + ' title="Piloter cette machine depuis ce navigateur, sans mot de passe (tu es déjà connecté avec ton code)">Ouvrir</button>'
+      : '<button class="btn sm" data-a="webnew"' + at + (wait ? ' disabled' : '') + '>Créer l’accès web…</button>';
+    var menu = '<button data-a="rename"' + at + '>Renommer…</button>'
+      + (l ? '<button data-a="webnew"' + at + (wait ? ' disabled' : '') + '>Changer le mot de passe web…</button><button data-a="revoke" data-w="' + esc(l.w) + '">Retirer l’accès web…</button>' : '')
+      + (online ? '' : '<button data-a="forget"' + at + '>Retirer de la liste…</button>') + '<hr>'
+      + (b ? '' : '<button class="bad" data-a="cut"' + at + '>Couper l’accès…</button>')
+      + (w && !w.done ? '<button data-a="cancel"' + at + '>Annuler l’effacement</button>' : d.wipeHere === false ? '' : '<button class="bad" data-a="wipe"' + at + '>Effacer cette machine…</button>');
+    return '<div class="dev"><span class="dot' + (online ? ' on' : '') + '" title="' + (online ? 'En ligne' : 'Hors ligne') + '"></span><div class="grow"><b>' + esc(label(x)) + '</b> ' + tags + '<div class="muted small" title="Identifiant : ' + esc(x.dev) + '">' + info + '</div>' + st + '</div>'
+      + main + '<details class="more"><summary class="btn sm" aria-label="Gérer ' + esc(label(x)) + '">Gérer</summary><div class="menu">' + menu + '</div></details></div>';
   }).join('') : '<div class="empty">Aucune machine vue récemment.</div>';
   // machines qui attendent un accord, machines effacées gardées à l'écart, navigateurs restés connectés
   var here = d.devices.map(function (x) { return x.dev; });
@@ -443,27 +494,75 @@ function render() {
       + '<button class="btn pri sm" data-a="approve" data-dev="' + esc(x.dev) + '">Approuver</button><button class="btn bad sm" data-a="cut" data-dev="' + esc(x.dev) + '">Refuser</button></div>');
   }).join('') + d.wipes.filter(function (w) { return w.done && here.indexOf(w.dev) < 0; }).map(function (w) {
     return '<div class="dev"><span class="dot"></span><div class="grow"><b>Machine effacée</b> <span class="code">' + esc(w.dev) + '</span><div class="muted small">Effacement déclaré par la machine le ' + esc(when(w.done)) + '. Elle reste refusée ; perdue ou volée : change aussi de code.</div></div><button class="btn sm" data-a="readmit" data-dev="' + esc(w.dev) + '">Oublier</button></div>';
-  }).join('') + (d.wipeHere === false && d.devices.length ? '<div class="muted small" style="padding:10px 16px">Pour effacer une machine à distance : Claude Sessions, sur une de tes machines, Réglages › Sécurité. D’ici, tu peux couper son accès tout de suite.</div>' : '') + (d.browsers ? '<div class="dev"><span class="dot"></span><div class="grow"><b>Navigateurs restés connectés à cette page</b><div class="muted small">' + d.browsers + '</div></div><button class="btn sm" data-a="browsers">Tout déconnecter</button></div>' : '');
+  }).join('') + (d.wipeHere === false && d.devices.length ? '<div class="muted small" style="padding:10px 16px">Pour effacer une machine à distance : Claude Sessions, sur une de tes machines, Réglages › Sécurité. D’ici, tu peux couper son accès tout de suite.</div>' : '');
   var names = {}; d.devices.forEach(function (x) { names[x.dev] = label(x); });
-  var REQ = { pending: 'Demande en attente : la machine l’installe dès que CSM y est ouvert', refused: 'Refusée par la machine', done: 'Accès web créé' };
-  $('#web').innerHTML = d.devices.map(function (x) {
-    var l = d.web.find(function (y) { return y.dev === x.dev; }), q = webreqs[x.dev];
-    var st = q && q.state !== 'done' ? '<div class="muted small">' + esc(REQ[q.state] || q.state) + (q.error ? ' : ' + esc(q.error) : '') + ' · ' + ago(q.at) + '</div>' : '';
-    if (!l) return '<div class="row"><div class="grow"><b>' + esc(label(x)) + '</b><div class="muted small">Pas d’accès web</div>' + st + '</div>'
-      + '<button class="btn sm" data-a="webnew" data-dev="' + esc(x.dev) + '"' + (q && q.state === 'pending' ? ' disabled' : '') + '>Créer l’accès web…</button></div>';
-    return '<div class="row"><div class="grow"><b>' + esc(label(x)) + '</b> <span class="code">' + esc(l.w.slice(0, 8)) + '…</span><div class="muted small">Mot de passe posé ' + ago(l.updatedAt) + (l.failsRecent ? ' · <b>' + l.failsRecent + ' mauvais mot(s) de passe dans l’heure</b>' : '') + '</div>' + st + '</div>'
-      + '<button class="btn pri sm" data-a="webopen" data-w="' + esc(l.w) + '" data-dev="' + esc(x.dev) + '" title="Piloter cette machine depuis ce navigateur, sans mot de passe (tu es déjà connecté avec ton code)">Ouvrir</button>'
-      + '<button class="btn sm" data-a="webnew" data-dev="' + esc(x.dev) + '"' + (q && q.state === 'pending' ? ' disabled' : '') + '>Changer le mot de passe…</button>'
-      + '<button class="btn bad sm" data-a="revoke" data-w="' + esc(l.w) + '">Révoquer</button></div>';
-  }).join('') || '<div class="empty">Aucune machine vue récemment.</div>';
+  $('#browsersBox').hidden = !d.browsers;
+  $('#browsers').innerHTML = d.browsers ? '<div class="row"><div class="grow"><b>' + d.browsers + '</b> <span class="muted">navigateur(s) ouvrent cette page sans ressaisir le code</span></div><button class="btn sm" data-a="browsers">Tout déconnecter</button></div>' : '';
+  // accueil : seulement ce qui demande une action
+  var todo = [], add = function (kind, title, text, go, act) { todo.push('<div class="row"><span class="tag ' + kind + '">' + (kind === 'bad' ? 'Important' : 'À faire') + '</span><div class="grow"><b>' + title + '</b><div class="muted small">' + text + '</div></div><button class="btn sm" data-go="' + go + '">' + act + '</button></div>'); };
+  (d.pending || []).forEach(function (x) { add('bad', esc(x.name || 'Une machine') + ' demande l’accès', 'Vérifie que c’est bien la tienne avant d’approuver.', 'machines', 'Voir'); });
+  d.devices.forEach(function (x) { if (x.ver && d.latest && older(x.ver, d.latest) && x.seen && Date.now() - x.seen < 14 * 864e5) add('warn', esc(label(x)) + ' n’est pas à jour', 'CSM ' + esc(x.ver) + ' ; dernière version : ' + esc(d.latest) + '. La mise à jour se fait dans CSM, sur cette machine.', 'machines', 'Voir'); });
+  if (pct >= 85) add('bad', 'Stockage bientôt plein', pct + ' % utilisés.', 'stockage', 'Voir');
+  if (d.mirror && d.mirror.on && d.mirror.state === 'broken') add('warn', 'La copie Google Drive a besoin de toi', 'Elle ne se met plus à jour.', 'stockage', 'Voir');
+  $('#todoTitle').textContent = todo.length ? 'À traiter' : 'État de ton espace';
+  $('#todo').innerHTML = todo.join('') || '<div class="okline"><span class="dot on"></span><b>Tout va bien.</b> <span class="muted">Rien à faire pour l’instant.</span></div>';
+  var badge = function (v, n) { var x = $('#nb-' + v); x.hidden = !n; x.textContent = n; };
+  badge('machines', (d.pending || []).length);
   $('#salonsNote').textContent = d.salons ? d.salons + ' salon(s) créé(s) depuis cet espace (depuis la 3.94). Le serveur ne lit pas les messages.' : 'Aucun salon créé depuis cet espace (depuis la 3.94).';
   $('#salonsLoad').hidden = !d.salons;
-  $('#spaceActs').innerHTML = d.blocked ? (d.blocked.by === 'admin' ? '<span class="tag bad">Bloqué par l’administrateur</span>' : '<button class="btn pri" data-a="unblock">Débloquer mon espace</button>') : '<button class="btn bad" data-a="block">Bloquer tout mon espace</button>';
-  $('#log').innerHTML = d.log.length ? d.log.map(function (l) {
+  $('#spaceActs').innerHTML = d.blocked ? (d.blocked.by === 'admin' ? '<span class="tag bad">Bloqué par l’administrateur</span>' : '<button class="btn pri" data-a="unblock">Débloquer mon espace</button>') : '<button class="btn bad" data-a="block">Bloquer…</button>';
+  var logRows = d.log.map(function (l) {
     var dev = l.dev ? names[l.dev] || l.detail || l.dev : '';
     return '<li><time>' + esc(when(l.at)) + '</time><span><b>' + esc(l.action) + '</b>' + (dev ? ' · ' + esc(dev) : '') + ' <span class="muted">(' + esc(ACTOR[l.actor] || l.actor) + ')</span></span></li>';
-  }).join('') : '<li class="empty">Rien pour l’instant.</li>';
+  }), none = '<li class="empty">Rien pour l’instant.</li>';
+  $('#log').innerHTML = logRows.join('') || none; $('#logShort').innerHTML = logRows.slice(0, 5).join('') || none;
+  if (view === 'memoire') loadCards();
 }
+
+/* ---- rubriques ---- */
+var VIEWS = ['accueil', 'machines', 'memoire', 'stockage', 'salons', 'securite'], view = 'accueil';
+function show(v, keep) {
+  view = VIEWS.indexOf(v) < 0 ? 'accueil' : v;
+  document.querySelectorAll('.view').forEach(function (x) { x.hidden = x.dataset.view !== view; });
+  document.querySelectorAll('.nv').forEach(function (x) { if (x.dataset.v === view) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+  if (!keep) { history.replaceState(null, '', location.pathname + '#' + view); window.scrollTo(0, 0); }
+  if (view === 'memoire') loadCards();
+  if (view === 'salons' && data && data.salons) loadSalons();
+}
+document.addEventListener('click', function (e) {
+  var go = e.target.closest('[data-v],[data-go]'); if (go) show(go.dataset.v || go.dataset.go);
+  document.querySelectorAll('.more[open]').forEach(function (m) { if (!m.contains(e.target) || e.target.closest('.menu')) m.open = false; }); // menu refermé
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.more[open]').forEach(function (m) { m.open = false; m.querySelector('summary').focus(); }); });
+
+/* ---- mes fiches ---- */
+// les plus récentes, ou une recherche par mots et par le sens ; le texte d'une fiche est lu à l'ouverture. Lecture seule
+var cards = { q: null, busy: false }, KIND = { resume: 'Session', decision: 'Décision', fix: 'Correction', discovery: 'Découverte', change: 'Changement', todo: 'À faire', preference: 'Préférence' };
+async function loadCards(q) {
+  if (!key || !data || !data.memory || data.memory.on !== true || cards.busy) return;
+  if (q === undefined && cards.q !== null) return; // déjà affichées
+  cards.busy = true; cards.q = q || '';
+  $('#cards').innerHTML = '<div class="empty">' + (q ? 'Recherche…' : 'Chargement…') + '</div>';
+  try {
+    var list = await api('/memory/search', { q: cards.q, limit: q ? 20 : 50 });
+    if (!q) list = list.filter(function (h) { return h.kind === 'resume'; }); // les plus récentes : une ligne par session, sans ses observations
+    $('#cards').innerHTML = (list.length ? '<div class="muted small" style="margin-bottom:6px">' + (q ? list.length + ' résultat(s)' : 'Les plus récentes') + '</div>' : '') + (list.map(function (h) {
+      var where = String(h.project || '').split(/[\\\\/]/).filter(Boolean).pop();
+      return '<button type="button" class="cardrow" aria-expanded="false" data-card="' + esc(h.id) + '"><b>' + esc(h.title || 'Sans titre') + '</b><span class="muted small">' + esc(KIND[h.type || h.kind] || 'Fiche') + (h.sessionName ? ' · ' + esc(h.sessionName) : '') + (where ? ' · ' + esc(where) : '') + (h.machine ? ' · ' + esc(h.machine) : '') + ' · ' + esc(day(h.date)) + '</span></button>';
+    }).join('') || '<div class="empty">' + (q ? 'Aucune fiche pour cette recherche.' : 'Aucune fiche pour l’instant : tes machines les envoient peu à peu.') + '</div>');
+  } catch (x) { cards.q = null; $('#cards').innerHTML = '<div class="empty">' + esc(x.message) + '</div>'; }
+  cards.busy = false;
+}
+$('#cardsForm').onsubmit = function (e) { e.preventDefault(); loadCards($('#cardsQ').value.trim()); };
+$('#cardsQ').addEventListener('search', function () { if (!this.value) loadCards(''); });
+$('#cards').addEventListener('click', async function (e) {
+  var b = e.target.closest('[data-card]'); if (!b) return;
+  if (b.getAttribute('aria-expanded') === 'true') { b.setAttribute('aria-expanded', 'false'); if (b.nextElementSibling && b.nextElementSibling.className === 'cardtext') b.nextElementSibling.remove(); return; }
+  b.setAttribute('aria-expanded', 'true');
+  var pre = document.createElement('pre'); pre.className = 'cardtext'; pre.textContent = 'Chargement…'; b.after(pre);
+  try { pre.textContent = (await api('/memory/item', { id: b.dataset.card })).text; } catch (x) { pre.textContent = x.message; }
+});
+/* ---- fin rubriques ---- */
 
 function askText(title, text, value) {
   return new Promise(function (resolve) {
@@ -531,6 +630,7 @@ document.addEventListener('click', async function (e) {
     if (a === 'memoff') { if (!(await ask({ title: 'Désactiver la mémoire lisible par le serveur ?', text: '<b>Toutes les fiches et leur index sont effacés de ce serveur.</b> Tes machines arrêtent d’en envoyer, et tous les jetons et toutes les applications connectées sont révoqués. La mémoire reste sur tes machines, chiffrée entre elles.', must: 'DÉSACTIVER', ok: 'Désactiver', danger: true }))) return; var mo = await api('/memory', { on: false }); memToken = null; toast(mo && mo.purged === false ? 'Mémoire IA désactivée, accès révoqués. L’effacement des fiches est repris automatiquement.' : 'Mémoire IA désactivée, fiches effacées, accès révoqués'); }
     if (a === 'memtok') { var ml = await askText('Nouveau jeton de lecture', 'Nom de l’IA ou du script qui s’en servira, pour le reconnaître dans la liste. Les résultats de ses recherches partiront chez son fournisseur.', ''); if (ml === null) return; memToken = await api('/memory/tokens', { label: ml.slice(0, 60) }); }
     if (a === 'memcopy') { try { await navigator.clipboard.writeText(memToken.token); toast('Jeton copié'); } catch (x3) { $('#memValue').select(); toast('Copie refusée par le navigateur : le jeton est sélectionné, copie-le au clavier.', 'bad'); } return; }
+    if (a === 'memaddr') { try { await navigator.clipboard.writeText(b.dataset.url); toast('Adresse copiée'); } catch (x4) { toast('Copie refusée par le navigateur : sélectionne l’adresse.', true); } return; }
     if (a === 'memdone') { memToken = null; render(); return; }
     if (a === 'memrevoke') { if (!(await ask({ title: 'Révoquer cet accès ?', text: 'L’IA qui s’en sert perd aussitôt l’accès à ta mémoire. Tu pourras le redonner plus tard.', ok: 'Révoquer', danger: true }))) return; await api('/memory/revoke', { id: b.dataset.id }); toast('Accès révoqué'); }
     if (a === 'forget') { if (!(await ask({ title: 'Retirer « ' + name + ' » de la liste ?', text: 'Pour une machine qui n’existe plus. Si elle se reconnecte, elle réapparaît (et tu seras prévenu) ; pour l’en empêcher, coupe plutôt son accès.', ok: 'Retirer' }))) return; await api('/forget', { dev: dev }); toast('Machine retirée'); }
@@ -549,9 +649,14 @@ document.addEventListener('click', async function (e) {
 });
 // ouverte depuis CSM (« Mon compte ») : le code arrive dans le fragment #code=… (jamais envoyé au serveur), effacé
 // aussitôt de l'adresse et de l'historique, puis l'espace s'ouvre tout seul
+// l'utilisateur tape ou colle un code : ne pas le remplacer. Un champ rempli par le gestionnaire de mots de passe ne compte pas
+var typing = false;
+['keydown', 'paste'].forEach(function (n) { $('#code').addEventListener(n, function () { typing = true; }); });
 var toDrive = /[?&]drive=1(&|$)/.test(location.search);
 var fromApp = (/^#code=([^&]+)$/.exec(location.hash) || [])[1];
+var first = location.hash.slice(1);
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+show(toDrive ? 'stockage' : first, true);
 if (fromApp) { try { $('#code').value = decodeURIComponent(fromApp); } catch (e) { } $('#loginForm').requestSubmit(); }
-else recall().catch(function () { return null; }).then(function (r) { if (key || $('#code').value) return; if (r) { kept = r.exp ? r : null; $('#code').value = r.c; $('#remember').checked = true; $('#loginForm').requestSubmit(); } else $('#code').focus(); });
+else recall().catch(function () { return null; }).then(function (r) { if (key || typing) return; if (r) { kept = r.exp ? r : null; $('#code').value = r.c; $('#remember').checked = true; $('#loginForm').requestSubmit(); } else $('#code').focus(); });
 </script></body></html>`;

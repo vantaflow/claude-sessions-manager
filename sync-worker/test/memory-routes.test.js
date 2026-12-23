@@ -2,7 +2,7 @@
 // directement, base = schema.sql dans SQLite en mémoire (même SQL que D1 et Turso), service mémoire = petits serveurs
 // HTTP locaux. Vérifie : débit par espace (429 + retry-after), corps lu en flux et abandonné au-delà de la borne (413),
 // redirection du service jamais suivie (503).
-import { test, before, after } from 'node:test';
+import { test, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -75,7 +75,11 @@ const call = (env, space, method, p, body, headers = {}) => {
 };
 const card = id => JSON.stringify({ v: 1, id, updated: 1, summary: { title: 't' }, obs: [] });
 
-test('débit par espace : 60 lectures par minute puis 429 avec retry-after ; écritures comptées à part (120) ; autre espace libre', async () => {
+// débit compté par minute d'horloge : heure figée, sinon un test lancé au changement de minute verrait le compteur repartir
+const steady = t => { mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 23, 12, 0, 30) }); t.after(() => mock.timers.reset()); };
+
+test('débit par espace : 60 lectures par minute puis 429 avec retry-after ; écritures comptées à part (120) ; autre espace libre', async t => {
+  steady(t);
   const { env } = envOn(A, B);
   assert.equal(MEMORY_RATE.read, 60); assert.equal(MEMORY_RATE.write, 120); assert.equal(MEMORY_RATE.windowMs, 60e3);
   const reads = [['GET', '/memory/items'], ['POST', '/memory/search', '{"q":"x"}'], ['GET', '/memory/items/fiche-0001'], ['GET', '/memory/timeline/fiche-0001']];
@@ -99,7 +103,8 @@ test('débit par espace : 60 lectures par minute puis 429 avec retry-after ; éc
   assert.ok(Number(w.headers.get('retry-after')) >= 1);
 });
 
-test('débit : fenêtre suivante, compteur remis à un', async () => {
+test('débit : fenêtre suivante, compteur remis à un', async t => {
+  steady(t);
   const { env, db } = envOn(A);
   for (let i = 0; i < 61; i++) await call(env, A, 'GET', '/memory/items');
   assert.equal((await call(env, A, 'GET', '/memory/items')).status, 429);
@@ -346,7 +351,8 @@ test('jeton : Origin étranger 403 (avant tout), même origine ou adresse MCP pu
   }
 });
 
-test('jeton : 60 requêtes par minute puis 429 + retry-after, par jeton et à part du débit de l’espace', async () => {
+test('jeton : 60 requêtes par minute puis 429 + retry-after, par jeton et à part du débit de l’espace', async ctx => {
+  steady(ctx);
   const { env } = envOn(A);
   assert.equal(MEMORY_RATE.token, 60);
   const t = await mint(env, A), u = await mint(env, A);
@@ -486,4 +492,16 @@ test('corps de /account/memory, /tokens et /revoke bornés : 413, lecture arrêt
     assert.equal((await acct(env, A, 'POST', p, null)).status, 400, 'corps nul');
   }
   assert.equal(db.prepare('SELECT enabled FROM csm_memory_opt').get().enabled, 1);
+});
+
+test('Mon compte, « Mes fiches » : recherche et lecture relayées, option active seulement, entrées contrôlées, même débit que la synchro', async t => {
+  steady(t);
+  const { env } = envOn(A); hits = 0;
+  assert.equal((await acct(env, B, 'POST', '/account/memory/search', { q: '' })).status, 409, 'option coupée'); assert.equal((await acct(env, B, 'POST', '/account/memory/item', { id: 'fiche-0001' })).status, 409);
+  for (const id of [undefined, '', '../usage', 'a/b', 'é', { toString: 1 }]) assert.equal((await acct(env, A, 'POST', '/account/memory/item', { id })).status, 400, String(JSON.stringify(id)));
+  assert.equal((await acct(env, A, 'POST', '/account/memory/search', { q: { a: 1 } })).status, 400); assert.equal((await acct(env, A, 'POST', '/account/memory/search', { q: 'x'.repeat(2000) })).status, 400);
+  assert.equal(hits, 0, 'rien relayé pour une entrée refusée');
+  assert.equal((await acct(env, A, 'POST', '/account/memory/search', { q: '', limit: 30 })).status, 200); assert.equal((await acct(env, A, 'POST', '/account/memory/item', { id: 'fiche-0001:0' })).status, 200); assert.equal(hits, 2);
+  assert.equal((await acct(env, A, 'GET', '/account/memory/search')).status, 405);
+  let last; for (let i = 0; i < 70; i++) last = await acct(env, A, 'POST', '/account/memory/search', { q: '' }); assert.equal(last.status, 429);
 });
