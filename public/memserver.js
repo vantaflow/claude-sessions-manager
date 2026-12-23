@@ -21,17 +21,17 @@
   }
   const used = k => (Number(k.lastUsed) > 0 ? `${t('dernier usage')} ${day(k.lastUsed)}` : t('jamais utilisé'));
   const line = (k, sub) => el('div', { class: 'mcmLine' }, el('div', {}, el('b', { text: k.label }), el('small', { text: sub })),
-    button(t('Révoquer'), () => { if (confirm(t('Révoquer cet accès ? L’IA qui s’en sert perd aussitôt l’accès à ta mémoire.'))) act('/revoke', { id: k.id }); }, 'danger'));
+    button(t('Révoquer'), () => { if (confirm(t('Révoquer cet accès ? L’IA qui s’en sert perd aussitôt l’accès à ta mémoire.'))) void act('/revoke', { id: k.id }); }, 'danger'));
   const list = (items, sub, none) => (items.length ? el('div', {}, ...items.map(k => line(k, sub(k)))) : el('p', { class: 'hint', text: none }));
 
   function newToken(full, max) {
     if (fresh) {
       return el('div', { class: 'mcmNew' }, el('b', { text: t('Jeton créé : copie-le maintenant, il ne sera plus montré.') }), el('input', { readOnly: true, value: fresh, className: 'mono', ariaLabel: t('Valeur du jeton') }),
-        el('div', { class: 'row' }, button(t('Copier'), () => copy(fresh), 'primary'), button(t('C’est noté, masquer'), () => { fresh = null; load(); })));
+        el('div', { class: 'row' }, button(t('Copier'), () => copy(fresh), 'primary'), button(t('C’est noté, masquer'), () => { fresh = null; void load(); })));
     }
     if (full) return el('p', { class: 'hint', text: `${max} ${t('jetons au plus : révoques-en un d’abord.')}` });
     const name = el('input', { placeholder: t('Nom de l’IA ou du script'), maxLength: 80, ariaLabel: t('Nom de l’IA ou du script') });
-    const make = () => { const label = name.value.trim(); if (!label) { name.focus(); return; } act('/tokens', { label }, r => { fresh = r.token; }); };
+    const make = () => { const label = name.value.trim(); if (!label) { name.focus(); return; } void act('/tokens', { label }, r => { fresh = r.token; }); };
     name.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); make(); } };
     return el('div', { class: 'row' }, name, button(t('Créer un jeton'), make));
   }
@@ -59,6 +59,6 @@
   window.renderMemPanel = on => {
     if (!on) { shown = false; fresh = null; at = 0; box.hidden = true; box.replaceChildren(); return; }
     shown = true;
-    if (Date.now() - at > 30e3 && !fresh && !box.contains(document.activeElement)) load();
+    if (Date.now() - at > 30e3 && !fresh && !box.contains(document.activeElement)) void load();
   };
 })();

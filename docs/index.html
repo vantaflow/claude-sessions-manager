@@ -89,9 +89,18 @@ h2 { font-size: clamp(26px, 3.6vw, 38px); line-height: 1.15; margin: 0 0 10px; l
 .grid.g3 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 .card p { margin: 0; color: var(--dim); font-size: 15px; }
 .card h4 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
-.rels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.rels { display: grid; gap: 14px; }
+/* rangées de boîtes : une seule ligne qui défile (doigt, molette, flèches du clavier ou boutons ajoutés par le script) */
+.slide { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 3 * 14px) / 4); gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: 3px; margin: -3px; }
+.slide::-webkit-scrollbar { display: none; } .slide > * { scroll-snap-align: start; scroll-margin-left: 3px; min-width: 0; } .slide:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 14px; }
+.rels.slide { grid-auto-columns: calc((100% - 2 * 14px) / 3); }
+@media (max-width: 1080px) { .slide { grid-auto-columns: calc((100% - 2 * 14px) / 3); } }
+@media (max-width: 820px) { .slide, .rels.slide { grid-auto-columns: calc((100% - 14px) / 1.6); } }
+@media (max-width: 560px) { .slide, .rels.slide { grid-auto-columns: 84%; } }
+.arrows { display: flex; gap: 8px; justify-content: flex-end; margin: 0 0 10px; } .theme + .arrows { margin-top: -46px; height: 46px; align-items: center; } .arrows[hidden] { display: none; }
+.arrows button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font-size: 17px; line-height: 1; } .arrows button:hover:not(:disabled) { border-color: var(--accent); } .arrows button:disabled { opacity: .35; cursor: default; }
 .rel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
-.rel.last { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); grid-column: 1 / -1; }
+.rel.last { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .rel h3 { margin: 0 0 8px; font-size: 17px; } .rel time { color: var(--dim); font-size: 13.5px; font-weight: 400; margin-left: 6px; }
 .rel ul { margin: 0; padding-left: 18px; color: var(--dim); font-size: 15px; display: grid; gap: 6px; }
 .more { margin: 16px 0 0; } .themes { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
@@ -246,14 +255,18 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
   </div>
 
   <section id="nouveautes">
-    <p class="eyebrow"><!-- version : début -->Version 3.129.2<!-- version : fin --></p>
+    <p class="eyebrow"><!-- version : début -->Version 3.129.3<!-- version : fin --></p>
     <h2>Quoi de neuf</h2>
     <p class="sub">Les dernières versions, en bref. Mise à jour proposée et installée par l’application.</p>
-    <div class="rels"><!-- quoi de neuf : début (npm run site) -->
-      <article class="rel last"><h3>3.129.2 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Réglages › Mémoire : la carte de la mémoire commune, comme dans Mon compte (fiches sur le serveur, applications connectées, jetons, adresse à donner aux autres IA).</li><li>Mémoire commune : la case de CSM et le bouton de Mon compte règlent la même option, dans les deux sens.</li><li>Mon compte : page refaite, en rubriques (Accueil, Mes machines, Mémoire, Stockage, Salons, Sécurité).</li><li>Mon compte › Mémoire : « Mes fiches », pour chercher et lire les fiches envoyées au serveur.</li></ul></article>
-      <article class="rel"><h3>3.129.1 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Réglages › Mémoire : « Mémoire lisible par le serveur » devient « Mémoire commune : toutes tes machines et tes autres IA », avec ce qu'elle apporte et ce qu'elle implique.</li><li>Modèle changé avec <code>/model</code> pour une autre version du même (Opus 5.5 → 5.6) : retenu au prochain lancement.</li><li>Windows : le coffre enregistre les secrets aussi quand CSM est lancé depuis PowerShell 7.</li></ul></article>
-      <article class="rel"><h3>3.129.0 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Extensions : mise à jour automatique depuis leur lien (GitHub, gist, Azure DevOps, https), à l'ouverture puis chaque heure.</li><li>Nouveau jeton, nouvelle adresse, nouveaux experts ou autre lien : la mise à jour attend ton accord, avec les changements affichés.</li><li>« Publier cette extension » : fichier signé et chiffré, à déposer à une adresse publique sans que son contenu soit lisible (<code>updateKey</code>, <code>updateSigner</code>).</li></ul></article>
-      <article class="rel"><h3>3.128.0 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Mémoire lisible par le serveur, en option (désactivée par défaut, serveur de synchro auto-hébergé seulement).</li><li>Une seule recherche, par mots et par le sens, dans la mémoire de toutes tes machines.</li><li>Accès en lecture seule pour d'autres IA : ChatGPT et Claude.ai par leur bouton de connecteur (page d'accord du serveur), Vibe ou un script par un jeton.</li></ul></article>
+    <div class="grid rels"><!-- quoi de neuf : début (npm run site) -->
+      <article class="rel last"><h3>3.129.3 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Analyse Sonar de fin de tour : voit aussi le code changé par une commande dans un autre dossier que celui de la session.</li><li>Analyse Sonar : un message envoyé pendant que Claude travaille n'efface plus le suivi du tour.</li></ul></article>
+      <article class="rel"><h3>3.129.2 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Réglages › Mémoire : la carte de la mémoire commune, comme dans Mon compte (fiches sur le serveur, applications connectées, jetons, adresse à donner aux autres IA).</li><li>Mémoire commune : la case de CSM et le bouton de Mon compte règlent la même option, dans les deux sens.</li><li>Mon compte : page refaite, en rubriques (Accueil, Mes machines, Mémoire, Stockage, Salons, Sécurité).</li><li>Mon compte › Mémoire : « Mes fiches », pour chercher et lire les fiches envoyées au serveur.</li></ul></article>
+      <article class="rel"><h3>3.129.1 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Réglages › Mémoire : « Mémoire lisible par le serveur » devient « Mémoire commune : toutes tes machines et tes autres IA », avec ce qu'elle apporte et ce qu'elle implique.</li><li>Modèle changé avec <code>/model</code> pour une autre version du même (Opus 5.5 → 5.6) : retenu au prochain lancement.</li><li>Windows : le coffre enregistre les secrets aussi quand CSM est lancé depuis PowerShell 7.</li><li>Windows : boutons Réduire, Agrandir et Fermer assombris comme la page quand une fenêtre de réglages est ouverte.</li></ul></article>
+      <article class="rel"><h3>3.129.0 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Extensions : mise à jour automatique depuis leur lien (GitHub, gist, Azure DevOps, https), à l'ouverture puis chaque heure.</li><li>Nouveau jeton, nouvelle adresse, nouveaux experts ou autre lien : la mise à jour attend ton accord, avec les changements affichés.</li><li>« Publier cette extension » : fichier signé et chiffré, à déposer à une adresse publique sans que son contenu soit lisible (<code>updateKey</code>, <code>updateSigner</code>).</li><li>Serveur sur invitation : chaque compte a un nombre de machines ; une machine de plus attend l'accord du propriétaire du serveur.</li></ul></article>
+      <article class="rel"><h3>3.128.0 <time datetime="2026-12-23">23 décembre 2026</time></h3><ul><li>Mémoire lisible par le serveur, en option (désactivée par défaut, serveur de synchro auto-hébergé seulement).</li><li>Une seule recherche, par mots et par le sens, dans la mémoire de toutes tes machines.</li><li>Accès en lecture seule pour d'autres IA : ChatGPT et Claude.ai par leur bouton de connecteur (page d'accord du serveur), Vibe ou un script par un jeton.</li><li>Une machine coupée ou à effacer dans le compte : les autres doivent être en 3.128 pour se synchroniser, et une nouvelle machine attend ton accord (Réglages › Sécurité).</li></ul></article>
+      <article class="rel"><h3>3.127.7 <time datetime="2026-12-22">22 décembre 2026</time></h3><ul><li>Réglages › Synchronisation : « Copie dans ton Google Drive ».</li></ul></article>
+      <article class="rel"><h3>3.127.6 <time datetime="2026-12-22">22 décembre 2026</time></h3><ul><li>Claude pose une question au lancement (réglages illisibles, dossier à approuver…) : la session passe à « attend une réponse », avec la notification habituelle, au lieu de rester « démarrage ».</li><li>macOS : la mémoire libre indiquée dans l'environnement de la machine compte la mémoire récupérable, comme le système (elle affichait quelques centaines de Mo sur une machine qui en avait 6 Go).</li><li>Administration de la synchro : quand un effacement d'espaces inactifs se fait en plusieurs fois, la page le dit.</li></ul></article>
+      <article class="rel"><h3>3.127.5 <time datetime="2026-12-22">22 décembre 2026</time></h3><ul><li>Une session ne reste plus affichée « démarrage » alors que Claude est prêt.</li></ul></article>
       <!-- quoi de neuf : fin --></div>
     <p class="more"><a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/CHANGELOG.md">Toutes les versions</a> · <a href="https://sync.kalyxo.cc/roadmap">Ce qui arrive ensuite</a></p>
   </section>
@@ -627,6 +640,26 @@ csm                # ouvre la fenêtre</pre>
     if (main) document.getElementById('dl-main').href = main.browser_download_url;
     document.getElementById('ver').textContent = `Version ${rel.tag_name.replace(/^v/, '')} · Windows 10/11 · macOS (Apple Silicon et Intel)`;
   } catch { }
+})();
+</script>
+<script>
+// rangées de boîtes en bandes horizontales : sans ce script, elles restent des grilles
+(() => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  for (const row of document.querySelectorAll('.grid')) {
+    row.classList.add('slide'); row.tabIndex = 0; row.setAttribute('role', 'region');
+    const head = row.closest('section')?.querySelector('h2'), theme = row.previousElementSibling?.matches('h3') ? row.previousElementSibling : null;
+    row.setAttribute('aria-label', (theme || head)?.textContent.trim() || 'Fonctions');
+    const nav = document.createElement('div'); nav.className = 'arrows';
+    const [prev, next] = [['‹', 'Précédent', -1], ['›', 'Suivant', 1]].map(([text, label, dir]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-label', label);
+      b.onclick = () => row.scrollBy({ left: dir * row.clientWidth * 0.9, behavior: still.matches ? 'auto' : 'smooth' });
+      nav.append(b); return b;
+    });
+    row.before(nav);
+    const sync = () => { const max = row.scrollWidth - row.clientWidth; nav.hidden = max < 8; prev.disabled = row.scrollLeft < 8; next.disabled = row.scrollLeft > max - 8; };
+    row.addEventListener('scroll', sync, { passive: true }); new ResizeObserver(sync).observe(row); sync();
+  }
 })();
 </script>
 </body>

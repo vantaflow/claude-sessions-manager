@@ -124,7 +124,7 @@
       await api('POST', '/api/sync/memory-account', { on });
     } catch (err) { toast(t(err.message), true); }
     el.disabled = false;
-    memRefresh();
+    void memRefresh();
   });
   function renderMemServer(st) {
     const el = $('#memServerState'), ms = st?.memoryServer;

@@ -102,3 +102,24 @@ test('Sonar réel : projet .NET Framework 4.8 (ancien format) compilé par MSBui
   assert.match(r.reason, /old\/Service\.cs:9 \[S1764\]/, 'comparaison identique');
   await call('DELETE', `/api/sessions/${S.id}`);
 });
+
+test('Sonar réel : session ouverte ailleurs, fichier changé par une commande, message envoyé en plein travail', { skip: !REAL && 'CSM_SONAR_REAL=1' }, async () => {
+  const { shape } = require('../lib/hookdata'); // le vrai relais : ce qu'il retire, l'analyse ne le voit pas
+  const repo = path.join(TMP, 'ailleurs'); fs.mkdirSync(repo);
+  const git = (...a) => execFileSync('git', a, { cwd: repo, env: ENV, stdio: 'pipe' });
+  git('init', '-q'); fs.writeFileSync(path.join(repo, 'page.js'), 'const a = 1;\nmodule.exports = { a };\n'); git('add', '.'); git('commit', '-q', '-m', 'base');
+  const S = await call('POST', '/api/sessions', { cwd: HOME, name: 'sonar-ailleurs' });
+  await waitFor(async () => (await call('GET', '/api/sessions')).find(s => s.id === S.id && s.status === 'idle'), 30000, 'session prête');
+  await call('POST', `/api/sessions/${S.id}/meta`, { sonar: true });
+  const hook = (event, data) => call('POST', '/api/hook', { csm: S.id, event, data: shape(event, { cwd: HOME, ...data }) });
+  await hook('working', { prompt: 'écris du code' });
+  await new Promise(r => setTimeout(r, 1100));
+  await hook('working', { tool_name: 'Bash', tool_input: { command: `cd "${repo}"; python3 script.py` } });
+  fs.appendFileSync(path.join(repo, 'page.js'), 'function f(x) {\n  if (x == x) { return 1; } else { return 1; }\n}\nasync function load() { await fetch("/x"); }\nfunction g() { load(); }\nmodule.exports.f = f; module.exports.g = g;\n');
+  await new Promise(r => setTimeout(r, 2500));
+  await hook('working', { prompt: 'et aussi ceci' }); // l'utilisateur écrit pendant le tour
+  const r = await hook('idle', { stop_hook_active: false });
+  console.log(r.reason || JSON.stringify(r));
+  assert.equal(r.block, true); assert.match(r.reason, /page\.js:4 \[javascript:S3923\]/);
+  await call('DELETE', `/api/sessions/${S.id}`);
+});

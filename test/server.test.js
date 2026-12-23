@@ -4408,7 +4408,7 @@ test('Sonar : lignes modifiées pendant le tour (git) : ajoutées, modifiées, n
 });
 
 test('Sonar : code enregistré (commit) pendant le tour analysé aussi ; dossiers visés par les commandes', async () => {
-  const { changedLines, commandDirs } = require('../lib/sonar');
+  const { changedLines } = require('../lib/sonar'), { commandDirs } = require('../lib/hookdata');
   const repo = path.join(TMP, 'sonar-commit'); fs.mkdirSync(repo, { recursive: true });
   const old = new Date(Date.now() - 120e3).toISOString();
   const git = (a, env = {}) => require('child_process').execFileSync('git', a, { cwd: repo, env: { ...ENV, ...env }, stdio: 'pipe' });

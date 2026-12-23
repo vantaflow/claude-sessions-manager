@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const VERSIONS = 4, LINES = 4, OLDER = 3; // lignes de la dernière version, puis des précédentes
+const VERSIONS = 8, LINES = 4; // versions montrées (elles défilent), lignes de chacune
 const MARK = ['<!-- quoi de neuf : début (npm run site) -->', '<!-- quoi de neuf : fin -->'];
 const PILL = ['<!-- version : début -->', '<!-- version : fin -->'];
 const esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -37,7 +37,7 @@ function between(html, [a, b], body) {
 }
 function build(html, md) {
   const list = versions(md).slice(0, VERSIONS);
-  const body = list.map((x, i) => `\n      <article class="rel${i ? '' : ' last'}"><h3>${x.v} <time datetime="${x.date}">${day(x.date)}</time></h3><ul>${x.lines.slice(0, i ? OLDER : LINES).map(l => `<li>${inline(l)}</li>`).join('')}</ul></article>`).join('');
+  const body = list.map((x, i) => `\n      <article class="rel${i ? '' : ' last'}"><h3>${x.v} <time datetime="${x.date}">${day(x.date)}</time></h3><ul>${x.lines.map(l => `<li>${inline(l)}</li>`).join('')}</ul></article>`).join('');
   return between(between(html, MARK, body + '\n      '), PILL, `Version ${list[0].v}`);
 }
 module.exports = { versions, build };

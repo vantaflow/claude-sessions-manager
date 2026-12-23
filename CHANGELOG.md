@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.129.3] — 2026-12-23
+### Corrigé
+- Analyse Sonar de fin de tour : voit aussi le code changé par une commande dans un autre dossier que celui de la session. Elle affichait « Rien analysé ».
+- Analyse Sonar : un message envoyé pendant que Claude travaille n'efface plus le suivi du tour.
+
 ## [3.129.2] — 2026-12-23
 ### Ajouté
 - Réglages › Mémoire : la carte de la mémoire commune, comme dans Mon compte (fiches sur le serveur, applications connectées, jetons, adresse à donner aux autres IA).

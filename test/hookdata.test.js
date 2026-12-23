@@ -44,3 +44,12 @@ test('synchro : caractères de contrôle et séparateurs de ligne retirés du no
   for (const v of Object.values(d)) assert.doesNotMatch(String(v), /[\p{Cc}\u2028\u2029]/u);
   assert.match(d.name, /^a b/); assert.equal(cleanMeta({ name: '\r\n' }).name, undefined); assert.equal(cleanMeta({ name: 'Été · n°1' }).name, 'Été · n°1');
 });
+
+test('Sonar : dossier de travail et dossiers visés par une commande transmis, jamais la commande', () => {
+  const home = require('os').homedir(), path = require('path');
+  const r = shape('working', { cwd: home, tool_name: 'Bash', tool_input: { command: 'export JETON=secret; cd ~/projet; sed -i s/a/b/ x.js' } });
+  assert.equal(r.cwd, home);
+  assert.deepEqual(r.dirs, [path.join(home, 'projet')]);
+  assert.ok(!JSON.stringify(r).includes('secret'), 'texte de la commande gardé hors du message');
+  assert.equal(shape('idle', { cwd: home }).cwd, home, 'dossier de fin du tour');
+});
