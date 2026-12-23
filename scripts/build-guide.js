@@ -153,7 +153,7 @@ ${toc.map(x => `    <a href="#${x.id}"><span>${x.n}</span>${esc(x.t.replace(/`/g
     <h1 id="haut">Guide de Kalyxo Sessions</h1>
     <p class="lead">Tout ce que fait l'application et comment s'en servir — version ${version}. Le même guide est dans le <a href="https://github.com/vantaflow/kalyxo-sessions#readme">README</a>. Pour aller vite : l’<a href="aide/">aide simple</a>, une page courte par besoin.</p>
     <details class="mtoc"><summary>Sommaire</summary>
-${toc.map(x => `      <a href="#${x.id}">${x.n}. ${esc(x.t.replace(/`/g, ''))}</a>`).join('\n')}
+${toc.map(x => `      <a href="#${x.id}">${x.n}. ${esc(x.t.replaceAll('`', ''))}</a>`).join('\n')}
     </details>
 ${out.join('\n')}
     <p class="back end"><a href="aide/">← Toute l’aide</a><a href="./">Accueil du site</a></p>

@@ -70,7 +70,9 @@ function build() {
   const files = new Map();
   pages.forEach((p, i) => {
     const prev = pages[i - 1], next = pages[i + 1];
-    files.set(p.name + '.html', shell(`${p.titre} — Aide de Kalyxo Sessions`, p.resume, p.name + '.html', `<p class="back"><a href="./">← Toute l’aide</a> <span>› ${esc(p.groupe)}</span></p>\n<h1>${esc(p.titre)}</h1>\n<p class="lead">${esc(p.resume)}</p>\n${render(p.body, names)}\n<nav class="nav" aria-label="Autres pages">${prev ? `<a href="${prev.name}.html">← ${esc(prev.titre)}</a>` : '<span></span>'}${next ? `<a href="${next.name}.html">${esc(next.titre)} →</a>` : ''}</nav>\n<p class="end"><a href="./">← Retour à toute l’aide</a><a href="../">Accueil du site</a></p>`));
+    const before = prev ? `<a href="${prev.name}.html">← ${esc(prev.titre)}</a>` : '<span></span>';
+    const after = next ? `<a href="${next.name}.html">${esc(next.titre)} →</a>` : '';
+    files.set(p.name + '.html', shell(`${p.titre} — Aide de Kalyxo Sessions`, p.resume, p.name + '.html', `<p class="back"><a href="./">← Toute l’aide</a> <span>› ${esc(p.groupe)}</span></p>\n<h1>${esc(p.titre)}</h1>\n<p class="lead">${esc(p.resume)}</p>\n${render(p.body, names)}\n<nav class="nav" aria-label="Autres pages">${before}${after}</nav>\n<p class="end"><a href="./">← Retour à toute l’aide</a><a href="../">Accueil du site</a></p>`));
   });
   const card = p => `<a class="card" href="${p.name}.html" data-t="${esc(plain(`${p.titre} ${p.resume} ${p.body.replace(/[#*|`\[\]()]/g, ' ')}`).replace(/\s+/g, ' '))}"><b>${esc(p.titre)}</b><small>${esc(p.resume)}</small></a>`;
   files.set('index.html', shell('Aide de Kalyxo Sessions', 'Une page courte par besoin : installer, première session, synchro, travailler avec un ami, sécurité, dépannage.', '', `<h1>Comment faire ?</h1>
