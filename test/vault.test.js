@@ -99,7 +99,7 @@ test('sessions : secrets du coffre donnés par variable (PAT rangé en « secret
     assert.match(cPerso, /pas donnés à cette session : « PAT Azure DevOps », « SONAR »/);
     for (const c of [cAz, cPerso]) assert.doesNotMatch(c, /jeton-turso|pat-azure|sonar-789|sonar-recu/, 'aucune valeur dans le contexte');
     ctx.salonsOf = () => [{ name: 'salon' }];
-    assert.match(ctx.csmContext(az), /partagée avec un autre utilisateur, le coffre de CSM ne lui est pas donné/);
+    assert.match(ctx.csmContext(az), /partagée avec un autre utilisateur, le coffre de Kalyxo ne lui est pas donné/);
   } finally {
     if (prev === undefined) delete process.env.CSM_SECRETS_FILE_ONLY; else process.env.CSM_SECRETS_FILE_ONLY = prev;
     fs.rmSync(dir, { recursive: true, force: true });

@@ -187,7 +187,7 @@ const CSM_TIPS = {
   fr: [
     'Kalyxo : /coffre charge dans la session un secret ajouté au Coffre, sans la relancer',
     'Kalyxo : clic sur un chemin « fichier:ligne » du terminal = ouvert dans ton éditeur à la ligne',
-    'Kalyxo : panneau Modifications (Ctrl+Alt+G, ⌘⌥G sur Mac) : diff, historique en graphe, branches, pull request',
+    'Kalyxo : panneau Modifications (Ctrl+Alt+G, ⌃⌥G sur Mac) : diff, historique en graphe, branches, pull request',
     'Kalyxo : « ✨ Proposer un message » écrit le message de commit d\'après le diff',
     'Kalyxo : ⚑ Party mode : fais débattre Claude et Mistral avant de trancher',
     'Kalyxo : la mémoire de toutes tes sessions se cherche avec l\'outil chercher (csm-memoire)',
@@ -198,12 +198,12 @@ const CSM_TIPS = {
     'Kalyxo : worktree par session : plusieurs Claude sur le même dépôt sans se gêner',
     'Kalyxo : Sonar relit le code écrit à chaque fin de tour (pastille radar de la barre)',
     'Kalyxo : Ctrl+K (⌘K sur Mac) ouvre la palette : sessions, actions, recherche dans tout',
-    'Kalyxo : Ctrl+Alt+K (⌘⌥K sur Mac) liste les skills et commandes disponibles dans la session',
+    'Kalyxo : Ctrl+Alt+K (⌃⌥K sur Mac) liste les skills et commandes disponibles dans la session',
   ],
   en: [
     'Kalyxo: /coffre loads a secret added to the Vault into the session, without restarting it',
     'Kalyxo: click a « file:line » path in the terminal to open it in your editor at that line',
-    'Kalyxo: Changes panel (Ctrl+Alt+G, ⌘⌥G on Mac): diff, history graph, branches, pull request',
+    'Kalyxo: Changes panel (Ctrl+Alt+G, ⌃⌥G on Mac): diff, history graph, branches, pull request',
     'Kalyxo: « ✨ Suggest a message » writes the commit message from the diff',
     'Kalyxo: ⚑ Party mode: let Claude and Mistral debate before you decide',
     'Kalyxo: search the memory of all your sessions with the chercher tool (csm-memoire)',
@@ -214,11 +214,11 @@ const CSM_TIPS = {
     'Kalyxo: one worktree per session: several Claudes on the same repo without clashing',
     'Kalyxo: Sonar reviews the code written at the end of each turn (radar badge in the bar)',
     'Kalyxo: Ctrl+K (⌘K on Mac) opens the palette: sessions, actions, search everything',
-    'Kalyxo: Ctrl+Alt+K (⌘⌥K on Mac) lists the skills and commands available in the session',
+    'Kalyxo: Ctrl+Alt+K (⌃⌥K on Mac) lists the skills and commands available in the session',
   ],
 };
 const CHANTIER_PLUGIN = path.join(__dirname, 'plugin', 'chantier');
-const CSM_PLUGIN = path.join(__dirname, 'plugin', 'csm'); // skills et agents de CSM (/csm:relire…)
+const CSM_PLUGIN = path.join(__dirname, 'plugin', 'kalyxo'); // skills et agents de Kalyxo (/kalyxo:relire…)
 // Messages d'attente en darija (écrits en lettres latines, comme sur un téléphone), affichés par Claude Code
 // pendant qu'il travaille, suivis de « … »
 const DARIJA_VERBS = [
@@ -754,7 +754,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   const waitClaude = () => {
     const since = waitedSince || Date.now();
     if (Date.now() - since >= CLAUDE_WAIT_MS) return false;
-    if (!waitedSince) appendOut(s, '\r\n\x1b[90m[csm] Mise à jour de Claude Code en cours : la session démarre dès qu\'elle est finie…\x1b[0m\r\n');
+    if (!waitedSince) appendOut(s, '\r\n\x1b[90m[Kalyxo] Mise à jour de Claude Code en cours : la session démarre dès qu\'elle est finie…\x1b[0m\r\n');
     setStatus(s, 'starting', 'mise à jour de Claude Code…');
     clearTimeout(s.claudeWait);
     s.claudeWait = setTimeout(() => {
@@ -792,7 +792,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     if (nameFlag.bin !== claudeBin()) checkNameFlag();
     if (nameFlag.plugin) args.push('--plugin-dir', CHANTIER_PLUGIN);
   }
-  // skills et agents de CSM (plugin/csm) : même chargement, réglage à part (csmTools)
+  // skills et agents de Kalyxo (plugin/kalyxo) : même chargement, réglage à part (csmTools)
   if (ctx.getSettings?.().csmTools !== false && fs.existsSync(CSM_PLUGIN)) {
     if (nameFlag.bin !== claudeBin()) checkNameFlag();
     if (nameFlag.plugin) args.push('--plugin-dir', CSM_PLUGIN);
@@ -826,7 +826,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     if (!fs.existsSync(envFile) || fs.readFileSync(envFile, 'utf8') !== body) fs.writeFileSync(envFile, body);
     if (env.CLAUDE_ENV_FILE && path.resolve(env.CLAUDE_ENV_FILE) !== path.resolve(envFile)) env.CSM_USER_ENV_FILE = env.CLAUDE_ENV_FILE;
     env.CLAUDE_ENV_FILE = envFile;
-  } catch (e) { console.error('[csm] script d’environnement :', e.message); }
+  } catch (e) { console.error('[Kalyxo] script d’environnement :', e.message); }
   // Si le serveur a été lancé depuis une session Claude, ne pas propager son identité (sinon session "enfant" non persistée).
   for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_PID$|CLAUDE_EFFORT$|AI_AGENT$|ELECTRON_RUN_AS_NODE$)/i.test(k)) delete env[k];
   ptyColors(env);
@@ -846,7 +846,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   // dossier de travail disparu (supprimé, disque débranché) : pas de claude lancé ailleurs (dossier personnel),
   // la session reste à relancer telle quelle (wantRun inchangé)
   if (!fs.existsSync(s.cwd)) {
-    appendOut(s, `\r\n\x1b[31m[csm] Dossier de travail introuvable : ${s.cwd}\x1b[0m\r\n[csm] Rétablis-le puis clique « Relancer ».\r\n`);
+    appendOut(s, `\r\n\x1b[31m[Kalyxo] Dossier de travail introuvable : ${s.cwd}\x1b[0m\r\n[Kalyxo] Rétablis-le puis clique « Relancer ».\r\n`);
     setStatus(s, 'exited', 'dossier introuvable');
     return;
   }
@@ -863,8 +863,8 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     // Windows) : nouvel essai au lieu d'un « échec du lancement » qu'il fallait relancer à la main
     if (claudeFound(claudeBin()) && waitClaude()) return;
     appendOut(s, claudeFound(claudeBin())
-      ? `\r\n\x1b[31m[csm] Échec du lancement : ${e.message}\x1b[0m\r\n`
-      : `\r\n\x1b[31m[csm] Claude Code est introuvable sur cette machine.\x1b[0m\r\n[csm] Installe-le (${IS_WIN ? 'PowerShell' : 'Terminal'}) :  ${CLAUDE_INSTALL}\r\n[csm] puis clique « Relancer » : inutile de redémarrer l'app.\r\n`);
+      ? `\r\n\x1b[31m[Kalyxo] Échec du lancement : ${e.message}\x1b[0m\r\n`
+      : `\r\n\x1b[31m[Kalyxo] Claude Code est introuvable sur cette machine.\x1b[0m\r\n[Kalyxo] Installe-le (${IS_WIN ? 'PowerShell' : 'Terminal'}) :  ${CLAUDE_INSTALL}\r\n[Kalyxo] puis clique « Relancer » : inutile de redémarrer l'app.\r\n`);
     setStatus(s, 'exited', 'échec du lancement');
     return;
   }
@@ -884,7 +884,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     setTimeout(() => {
       if (!shuttingDown && !s.pty && sessions.has(s.id)) { s.wantRun = false; persist(); }
     }, 8000);
-    appendOut(s, `\r\n\x1b[90m[csm] session terminée (code ${exitCode})\x1b[0m\r\n`);
+    appendOut(s, `\r\n\x1b[90m[Kalyxo] session terminée (code ${exitCode})\x1b[0m\r\n`);
     setStatus(s, 'exited', s.paused ? 'en pause' : s.sleeping ? 'en veille' : `code ${exitCode}`);
     emit('exit', s);
   });
@@ -1031,7 +1031,7 @@ function saveAllScrollback(sync) {
 }
 setInterval(() => { if (!shuttingDown) saveAllScrollback(false); }, Number(process.env.CSM_SCROLL_SAVE_MS) || 60e3).unref?.();
 const savedScrollback = id => { try { return fs.readFileSync(scrollFile(id), 'utf8'); } catch { return ''; } };
-const restoredMark = what => `\r\n\x1b[90m[csm] ── ${what} ──\x1b[0m\r\n`;
+const restoredMark = what => `\r\n\x1b[90m[Kalyxo] ── ${what} ──\x1b[0m\r\n`;
 // Liste illisible (coupure de courant, fichier retenu par un antivirus) : relue quelques fois, puis reprise de la copie faite au dernier
 // démarrage réussi. sessionsLost : la synchro ne doit pas prendre les sessions manquantes pour des suppressions (lib/sync.js)
 let sessionsLost = false;
@@ -1072,8 +1072,8 @@ for (const x of readStore()) {
   s.buf = before + (before ? restoredMark('avant le redémarrage de l\'app') : ''); // affiché dès l'ouverture de la fenêtre
   s.hasHistory = !!before;
   if (x.wantRun !== false) toRestore.push(s);
-  else if (x.sleeping) s.buf += `\x1b[90m[csm] Session en veille : elle se réveille quand tu l'affiches.\x1b[0m\r\n`;
-  else s.buf += `\x1b[90m[csm] Session arrêtée. Cliquer « Reprendre » pour la relancer.\x1b[0m\r\n`;
+  else if (x.sleeping) s.buf += `\x1b[90m[Kalyxo] Session en veille : elle se réveille quand tu l'affiches.\x1b[0m\r\n`;
+  else s.buf += `\x1b[90m[Kalyxo] Session arrêtée. Cliquer « Reprendre » pour la relancer.\x1b[0m\r\n`;
 }
 
 // Ménage au démarrage puis toutes les 6 h : réglages de lancement d'anciennes versions (un fichier par combinaison de
@@ -1108,7 +1108,7 @@ async function memoryRoomFor(s) {
   if (await ctx.memoryRoom(s.noSleep ? Infinity : undefined)) return true;
   if (!sessions.has(s.id) || s.pty) return false;
   s.sleeping = true; s.wantRun = false; s.message = 'en veille'; persist();
-  appendOut(s, `\x1b[90m[csm] Mémoire presque pleine : session laissée en veille, elle se réveille quand tu l’affiches.\x1b[0m\r\n`);
+  appendOut(s, `\x1b[90m[Kalyxo] Mémoire presque pleine : session laissée en veille, elle se réveille quand tu l’affiches.\x1b[0m\r\n`);
   broadcast({ t: 'session', s: publicView(s) });
   return false;
 }
@@ -1123,8 +1123,8 @@ async function restoreOne(s, netState) {
   try { await Promise.race([ctx.prepareResume?.(s), new Promise(r => setTimeout(r, 30000))]); } catch { }
   try { await showCompacted(s); } catch { }
   if (!sessions.has(s.id) || s.pty || s.sleeping) return;
-  appendOut(s, `\x1b[90m[csm] Session restaurée.\x1b[0m\r\n`);
-  if (!netState.ok) appendOut(s, `\x1b[33m[csm] Réseau pas encore prêt (${netState.missing.join(', ')}) : des serveurs MCP peuvent manquer, tape /mcp pour les reconnecter.\x1b[0m\r\n`);
+  appendOut(s, `\x1b[90m[Kalyxo] Session restaurée.\x1b[0m\r\n`);
+  if (!netState.ok) appendOut(s, `\x1b[33m[Kalyxo] Réseau pas encore prêt (${netState.missing.join(', ')}) : des serveurs MCP peuvent manquer, tape /mcp pour les reconnecter.\x1b[0m\r\n`);
   try { followModel(s); } catch { } // changé juste avant l'arrêt : pas encore retenu
   spawnSession(s, { resume: s.claudeSessionId || undefined });
 }

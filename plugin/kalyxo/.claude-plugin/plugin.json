@@ -1,7 +1,7 @@
 {
-  "name": "csm",
+  "name": "kalyxo",
   "description": "Skills et agents de Kalyxo Sessions : relire, commit, pr, tests, publier, reprise, debat, memoire ; agents relecteur, explorateur, testeur, securite.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": { "name": "Kalyxo Sessions" },
   "license": "FSL-1.1-MIT"
 }

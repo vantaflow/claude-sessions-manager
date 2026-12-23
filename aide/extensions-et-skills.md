@@ -33,10 +33,10 @@ Kalyxo en fournit plusieurs. En voici quatre utiles :
 
 | Tape | Pour |
 |---|---|
-| `/csm:relire` | Faire relire les changements avant de les enregistrer |
-| `/csm:tests` | Trouver et lancer les tests du projet |
-| `/csm:reprise` | Savoir où tu en étais dans ce dossier |
-| `/csm:memoire` | Chercher dans ce qui a déjà été fait |
+| `/kalyxo:relire` | Faire relire les changements avant de les enregistrer |
+| `/kalyxo:tests` | Trouver et lancer les tests du projet |
+| `/kalyxo:reprise` | Savoir où tu en étais dans ce dossier |
+| `/kalyxo:memoire` | Chercher dans ce qui a déjà été fait |
 
 ## Donner un raccourci à un skill
 

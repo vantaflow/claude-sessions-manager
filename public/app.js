@@ -571,7 +571,7 @@ function connect() {
         if (!m.delta) tt.term.reset(); // relecture complète : jamais en double
         if (sn && (m.delta || m.gap)) {
           tt.term.write(sn.d);
-          if (m.gap) tt.term.write('\r\n\x1b[90m[csm] ── sortie trop longue pendant que la session était cachée : début non gardé ──\x1b[0m\r\n');
+          if (m.gap) tt.term.write('\r\n\x1b[90m[Kalyxo] ── sortie trop longue pendant que la session était cachée : début non gardé ──\x1b[0m\r\n');
         }
         tt.term.write(termData(m.d), () => { if (sn && !sn.bottom && m.delta) tt.term.scrollToLine(sn.y); });
       } else tt.term.write(termData(m.d));
@@ -1182,6 +1182,17 @@ $('#curName').ondblclick = startRename;
 // Entrée = [libellé, action, { kbd, danger, disabled }] ; '-' = séparateur.
 // popover : passe au-dessus des boîtes de dialogue modales (top layer).
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
+const CTRL_ALT = IS_MAC ? '⌃⌥' : 'Ctrl+Alt+'; // sur Mac aussi, ces raccourcis sont sur la touche Ctrl (globalShortcut)
+// Textes fixes de la page écrits pour Windows : touches du Mac à la place. Ctrl+Maj+1…9 (skills) reste sur Ctrl.
+function macKeys() {
+  for (const el of document.querySelectorAll('[title*="Ctrl+"]')) el.title = el.title.replaceAll('Ctrl+Alt+', '⌃⌥').replaceAll(/Ctrl\+(?!Maj\+\d|Shift\+\d)/g, '⌘');
+  for (const k of document.querySelectorAll('kbd')) {
+    if (k.textContent !== 'Ctrl' || k.closest('.skIntro')) continue;
+    const next = k.nextElementSibling;
+    if (next?.tagName === 'KBD' && next.textContent === 'Alt') { k.textContent = '⌃'; next.textContent = '⌥'; } else k.textContent = '⌘';
+  }
+}
+if (IS_MAC) window.addEventListener('csm:ready', macKeys);
 let lastMenuPos = [100, 100];
 function showMenu(items, x, y) {
   lastMenuPos = [x, y];
@@ -1338,7 +1349,7 @@ window.addEventListener('drop', e => {
 function sessionItems(id) {
   const s = sessions.get(id); if (!s) return [];
   return [
-    ['Renommer', () => renameSession(id), { kbd: id === active ? `${MOD}+Alt+R` : '' }],
+    ['Renommer', () => renameSession(id), { kbd: id === active ? `${CTRL_ALT}R` : '' }],
     [s.alive ? 'Relancer' : 'Reprendre', () => api('POST', `/api/sessions/${id}/restart`)],
     ['Arrêter', () => api('POST', `/api/sessions/${id}/kill`), { disabled: !s.alive }],
     [t('Ouvrir dans…'), () => showMenu(openItems(id), ...lastMenuPos)],
@@ -1350,7 +1361,7 @@ function sessionItems(id) {
     ...moreItems(id),
     ...(s.claudeSessionId ? [['Copier l’identifiant de session', () => clip.copy(s.claudeSessionId)]] : []),
     '-',
-    ['Fermer', () => closeSession(id), { kbd: id === active ? `${MOD}+Alt+W` : '' }],
+    ['Fermer', () => closeSession(id), { kbd: id === active ? `${CTRL_ALT}W` : '' }],
     ...trayItems(),
   ];
 }
@@ -1395,8 +1406,8 @@ function fieldItems(el) {
 
 function appItems() {
   return [
-    ['Nouvelle session', openNew, { kbd: `${MOD}+Alt+N` }],
-    ['Historique', openHistory, { kbd: `${MOD}+Alt+H` }],
+    ['Nouvelle session', openNew, { kbd: `${CTRL_ALT}N` }],
+    ['Historique', openHistory, { kbd: `${CTRL_ALT}H` }],
     '-',
     ['Recharger la fenêtre', () => location.reload(), { kbd: 'F5' }],
   ];
@@ -1436,7 +1447,7 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('close',
 $('#btnRestart').onclick = () => active && api('POST', `/api/sessions/${active}/restart`);
 function openItems(id) {
   return [
-    [t('Dans l’éditeur'), () => openIn(id, 'editor'), { kbd: `${MOD}+Alt+E` }],
+    [t('Dans l’éditeur'), () => openIn(id, 'editor'), { kbd: `${CTRL_ALT}E` }],
     [IS_MAC ? t('Dans le Finder') : t('Dans l’Explorateur'), () => openIn(id, 'folder')],
     [t('Dans un terminal'), () => openIn(id, 'terminal')],
   ];
@@ -1462,15 +1473,15 @@ $('#btnLayout').onclick = () => {
 function moreItems(id) {
   const s = sessions.get(id); if (!s) return [];
   return [
-    [t('File d’attente…'), () => window.csmFeatures.openQueue(id), { kbd: `${MOD}+Alt+Q` }],
+    [t('File d’attente…'), () => window.csmFeatures.openQueue(id), { kbd: `${CTRL_ALT}Q` }],
     [t('Insérer un prompt…'), () => window.csmFeatures.openPrompts(id)],
-    [t('Envoyer à plusieurs sessions…'), () => window.csmFeatures.openBroadcast(), { kbd: `${MOD}+Alt+B` }],
+    [t('Envoyer à plusieurs sessions…'), () => window.csmFeatures.openBroadcast(), { kbd: `${CTRL_ALT}B` }],
     '-',
-    [t('Modifications'), () => window.csmFeatures.showPanel('changes'), { kbd: `${MOD}+Alt+G` }],
+    [t('Modifications'), () => window.csmFeatures.showPanel('changes'), { kbd: `${CTRL_ALT}G` }],
     [t('Chronologie'), () => window.csmFeatures.showPanel('timeline')],
     [t('Consommation'), () => window.csmFeatures.showPanel('usage')],
-    [t('Mes prompts'), () => window.csmFeatures.showPanel('prompts'), { kbd: `${MOD}+Alt+P` }],
-    [t('Skills disponibles'), () => window.csmFeatures.openSkills(), { kbd: `${MOD}+Alt+K` }],
+    [t('Mes prompts'), () => window.csmFeatures.showPanel('prompts'), { kbd: `${CTRL_ALT}P` }],
+    [t('Skills disponibles'), () => window.csmFeatures.openSkills(), { kbd: `${CTRL_ALT}K` }],
       [t('Mémoire de la session'), () => window.csmFeatures.showPanel('memory')],
     [isRemote(s) ? t('Désactiver l’accès depuis l’app Claude') : t('Accès depuis l’app Claude (téléphone)'), () => setRemote(id, !isRemote(s))],
     [t('Exporter la conversation…'), () => window.csmFeatures.exportConversation(s), { disabled: !s.claudeSessionId }],
@@ -1600,7 +1611,7 @@ function openNew(tpl) {
   $('#dlgNew').returnValue = ''; // Échap après un « ok » précédent : pas de création fantôme
   $('#dlgNew').showModal();
   checkRepo();
-  const kb = $('#nsKbd'); if (kb) kb.textContent = IS_MAC ? '⌘⌥N' : 'Ctrl Alt N';
+  const kb = $('#nsKbd'); if (kb) kb.textContent = IS_MAC ? '⌃⌥N' : 'Ctrl Alt N';
   f.cwd.select();
 }
 function applyTemplate(x) {
@@ -1811,7 +1822,7 @@ async function refreshExternal() {
   const ul = $('#extList'); ul.innerHTML = '';
   for (const x of external) {
     const li = document.createElement('li');
-    li.title = `${x.cwd}\nPID ${x.pid} · ${x.status === 'busy' ? t('travaille') : t('prête')}\n${t('Cliquer pour la ramener dans csm')}`;
+    li.title = `${x.cwd}\nPID ${x.pid} · ${x.status === 'busy' ? t('travaille') : t('prête')}\n${t('Cliquer pour la ramener dans Kalyxo')}`;
     li.innerHTML = `<span class="dot ${x.status === 'busy' ? 'working' : 'idle'}"></span><span class="n"></span><span class="k">${t('ramener')}</span><span class="sub"></span>`;
     li.querySelector('.n').textContent = x.title;
     li.querySelector('.sub').textContent = x.cwd;
@@ -1819,7 +1830,7 @@ async function refreshExternal() {
     li.oncontextmenu = e => {
       e.preventDefault(); e.stopPropagation();
       showMenu([
-        [t('Ramener dans csm…'), () => importExternal([x])],
+        [t('Ramener dans Kalyxo…'), () => importExternal([x])],
         [t('Copier le chemin'), () => clip.copy(x.cwd)],
       ], e.clientX, e.clientY);
     };
@@ -1828,9 +1839,9 @@ async function refreshExternal() {
 }
 async function importExternal(items) {
   const busy = items.filter(x => x.status === 'busy');
-  $('#impTitle').textContent = items.length > 1 ? `${t('Ramener')} ${items.length} ${t('sessions dans csm')}` : `${t('Ramener')} « ${items[0].title} »`;
+  $('#impTitle').textContent = items.length > 1 ? `${t('Ramener')} ${items.length} ${t('sessions dans Kalyxo')}` : `${t('Ramener')} « ${items[0].title} »`;
   $('#impWarn').hidden = !busy.length;
-  $('#impWarn').textContent = `⚠ ${busy.length > 1 ? `${busy.length} ${t('sessions travaillent')}` : t('Cette session travaille')} ${t('en ce moment : « Déplacer » l’arrête dans le terminal, puis la tâche reprend toute seule dans csm. « Copier » ne l’interrompt pas.')}`;
+  $('#impWarn').textContent = `⚠ ${busy.length > 1 ? `${busy.length} ${t('sessions travaillent')}` : t('Cette session travaille')} ${t('en ce moment : « Déplacer » l’arrête dans le terminal, puis la tâche reprend toute seule dans Kalyxo. « Copier » ne l’interrompt pas.')}`;
   const dlg = $('#dlgImport');
   dlg.returnValue = '';
   dlg.showModal();

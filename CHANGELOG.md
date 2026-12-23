@@ -3,15 +3,23 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+
+## [3.130.3] — 2026-12-23
 ### Ajouté
 - Aide simple en ligne : une page courte par besoin (csm.kalyxo.cc/aide), avec une recherche.
+- Guide en ligne : l'essentiel de chaque chapitre d'abord, les détails repliés, une recherche.
 
 ### Modifié
+- Les skills et agents fournis s'appellent `/kalyxo:relire`, `/kalyxo:commit`… (avant : `/csm:…`). Les anciens noms déjà rangés dans un raccourci, un prompt, une tâche programmée ou une extension sont convertis.
 - Réglages › Synchronisation : le champ s'appelle « Code d'accès », comme dans l'e-mail et sur la page des tarifs.
 - Fenêtre Skills : les skills et agents sont rangés selon leur origine (fournis par Kalyxo, ajoutés par une extension, personnels, plugin Claude Code), avec une explication. La liste des extensions dit combien de skills et d'agents chacune apporte.
 - Collaboration : après avoir saisi un code, Kalyxo dit que l'autre doit encore accepter la demande.
 
+### Corrigé
+- Mac : les raccourcis affichés dans les menus et les infobulles sont les bons (⌃⌥N, ⌃⌥G… et ⌘K).
+
 ### Auto-hébergement
+- `sync-worker/serve.mjs` : serveur de synchro lancé sans l'outil de développement, plus rapide et moins gourmand, avec les mêmes données.
 - Paiements Creem : bonne adresse pour relire un abonnement (la clé a besoin du droit de lecture des abonnements).
 
 ## [3.130.2] — 2026-12-23

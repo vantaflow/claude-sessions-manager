@@ -31,7 +31,7 @@ Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.cl
 
 - **Une mémoire commune à toutes tes machines et à tes autres IA** (3.128, en option) : si tu l'autorises, un serveur de synchro auto-hébergé cherche dans la mémoire IA de toutes tes machines d'un coup, et ChatGPT, Claude.ai ou Vibe peuvent la lire. Désactiver efface tout du serveur ([détail](#mémoire-lisible-par-le-serveur)).
 - **Dossier partagé entre tes machines** (3.117) : ce que tu mets dans « CSM Partage » (ou ce qu'une session y range) se retrouve au même endroit sur tes autres machines, chiffré ; Réglages › Synchronisation.
-- **Skills et agents de Kalyxo** (3.115) : `/csm:relire`, `/csm:commit`, `/csm:pr`, `/csm:tests`, `/csm:publier`, `/csm:reprise`, `/csm:debat`, `/csm:memoire` et des agents (relecteur, explorateur, testeur, sécurité) dans chaque session ; « ＋ Créer » dans la fenêtre Skills pour ajouter les tiens.
+- **Skills et agents de Kalyxo** (3.115) : `/kalyxo:relire`, `/kalyxo:commit`, `/kalyxo:pr`, `/kalyxo:tests`, `/kalyxo:publier`, `/kalyxo:reprise`, `/kalyxo:debat`, `/kalyxo:memoire` et des agents (relecteur, explorateur, testeur, sécurité) dans chaque session ; « ＋ Créer » dans la fenêtre Skills pour ajouter les tiens.
 - **Méthode Chantier** (3.119 – 3.129.8) : `/chantier <besoin>` mène un développement de bout en bout — stories BMAD, barrière build et qualité après chaque story, audits indépendants (Claude et Mistral, mutation, sécurité, transactions, architecture, simplification), vérification finale — sans te solliciter ; il part de l'**environnement détecté** et appelle les **experts déclarés par tes extensions** (capacités : quand les lancer, ce qu'il leur faut), sans rien installer ; preuves dans `docs/chantiers/`.
 - **Ordinateur perdu ou volé** (3.130) : efface-le entièrement à distance, dossier partagé, compte Claude, Claude Code et application compris ; et avec un **code de secours** créé à l'avance, même quand tu n'as plus aucune autre machine ([§ 13 bis](#13-bis-ordinateur-perdu-ou-volé--effacement-et-blocage-3920-page-mon-compte-en-394)).
 
@@ -149,7 +149,7 @@ L'état vient directement de Claude Code (des hooks sont ajoutés à chaque sess
 
 ### 4 bis. Le menu ⋯ d'une session
 
-Le bouton **⋯** en haut à droite de la session ouverte (ou clic droit sur une session de la liste) regroupe les actions sur cette session. Sur Mac, <kbd>Ctrl</kbd> devient <kbd>⌘</kbd>.
+Le bouton **⋯** en haut à droite de la session ouverte (ou clic droit sur une session de la liste) regroupe les actions sur cette session. Sur Mac, <kbd>Ctrl</kbd>+<kbd>Alt</kbd> devient <kbd>⌃</kbd>+<kbd>⌥</kbd> (Ctrl+Option).
 
 | Entrée | Raccourci | Ce que ça fait | Détails |
 |---|---|---|---|
@@ -324,18 +324,18 @@ Chaque session reçoit le plugin **csm** livré avec l'application (Réglages �
 
 | Commande | Ce qu'elle fait |
 |---|---|
-| `/csm:relire` | relit le diff non commité, remarques classées bloquant / important / mineur avec `fichier:ligne` |
-| `/csm:commit` | message dans la langue et le style des commits du dépôt (`AB#n` si la branche porte un numéro Azure), commit ; ne pousse jamais |
-| `/csm:pr` | GitHub : pousse la branche courante (jamais `--force`) et ouvre la PR ; Azure DevOps : titre et description seulement, rien n'est créé |
-| `/csm:tests` | trouve et lance les tests, explique les échecs ; corrige seulement si tu écris « corrige » |
-| `/csm:publier` | version, CHANGELOG, tag et push selon les conventions du dépôt ; seulement quand tu la tapes |
-| `/csm:reprise` | où on en était dans ce dossier (mémoire, git, chantier), sans rien modifier |
-| `/csm:debat` | ton sujet débattu par Claude et Mistral (Vibe, lecture seule) |
-| `/csm:memoire` | ce qui a été fait ou décidé, cherché dans la mémoire de Kalyxo |
+| `/kalyxo:relire` | relit le diff non commité, remarques classées bloquant / important / mineur avec `fichier:ligne` |
+| `/kalyxo:commit` | message dans la langue et le style des commits du dépôt (`AB#n` si la branche porte un numéro Azure), commit ; ne pousse jamais |
+| `/kalyxo:pr` | GitHub : pousse la branche courante (jamais `--force`) et ouvre la PR ; Azure DevOps : titre et description seulement, rien n'est créé |
+| `/kalyxo:tests` | trouve et lance les tests, explique les échecs ; corrige seulement si tu écris « corrige » |
+| `/kalyxo:publier` | version, CHANGELOG, tag et push selon les conventions du dépôt ; seulement quand tu la tapes |
+| `/kalyxo:reprise` | où on en était dans ce dossier (mémoire, git, chantier), sans rien modifier |
+| `/kalyxo:debat` | ton sujet débattu par Claude et Mistral (Vibe, lecture seule) |
+| `/kalyxo:memoire` | ce qui a été fait ou décidé, cherché dans la mémoire de Kalyxo |
 
-Agents : `csm:relecteur`, `csm:explorateur`, `csm:securite`, `csm:transactions` (lecture seule, sans Bash) et `csm:testeur`.
+Agents : `kalyxo:relecteur`, `kalyxo:explorateur`, `kalyxo:securite`, `kalyxo:transactions` (lecture seule, sans Bash) et `kalyxo:testeur`.
 
-`csm:transactions` est le garde-fou des changements transactionnels (paiement, débit/crédit, solde, virement, facture, écriture comptable, SQL qui modifie des montants) : atomicité, idempotence (rejeu sans double débit), concurrence, montants exacts, statuts, reprise et audit. Les sessions le lancent d'elles-mêmes avant de commiter un tel changement et ne le commitent pas tant qu'il rend « VERDICT : BLOQUÉ » (sauf accord de l'utilisateur) ; `/csm:relire` le lance aussi.
+`kalyxo:transactions` est le garde-fou des changements transactionnels (paiement, débit/crédit, solde, virement, facture, écriture comptable, SQL qui modifie des montants) : atomicité, idempotence (rejeu sans double débit), concurrence, montants exacts, statuts, reprise et audit. Les sessions le lancent d'elles-mêmes avant de commiter un tel changement et ne le commitent pas tant qu'il rend « VERDICT : BLOQUÉ » (sauf accord de l'utilisateur) ; `/kalyxo:relire` le lance aussi.
 - Les plugins coupés (réglages de Claude Code ou du dossier, claude-mem quand la mémoire IA est active) n'apparaissent pas.
 
 ## 9. Historique et sessions ouvertes dans un terminal

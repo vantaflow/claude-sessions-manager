@@ -122,7 +122,7 @@
     const s = sessions.get(id); if (!s) return [];
     if (!s.locked) return [[t('Verrouiller par mot de passe…'), () => F.setPassword(id)]];
     return [
-      ...(tickets.has(id) ? [[t('Verrouiller maintenant'), () => F.lockNow(id), { kbd: `${MOD}+Alt+L` }]] : []),
+      ...(tickets.has(id) ? [[t('Verrouiller maintenant'), () => F.lockNow(id), { kbd: `${CTRL_ALT}L` }]] : []),
       [t('Changer le mot de passe…'), () => F.setPassword(id)],
       [t('Retirer le mot de passe…'), () => F.removePassword(id)],
     ];

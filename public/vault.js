@@ -138,7 +138,7 @@
   let SERVICES = [];
   const PAT_T = 'PAT Azure DevOps', OTHER_T = 'Autre secret';
   // secret TOTP du back-office : jamais donné aux sessions, sert au raccourci « Back-office ↗ » (Contacts)
-  const ADMIN_T = 'Back-office CSM (secret TOTP)';
+  const ADMIN_T = 'Back-office Kalyxo (secret TOTP)';
   const types = () => [{ label: t(PAT_T), kind: 'azure-pat' }, ...SERVICES.map(([n, v]) => ({ label: `${n} · ${v}`, kind: 'secret', env: v })), { label: t(ADMIN_T), kind: 'secret', env: 'CSM_ADMIN_TOTP', noEnv: true }, { label: t(OTHER_T), kind: 'secret' }];
   const typeOf = v => types().find(x => x.label.toLowerCase() === String(v).trim().toLowerCase());
   const fillServices = list => {

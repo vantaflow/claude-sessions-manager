@@ -504,10 +504,10 @@ test('S-02 agents : listAgents (dossier, personnel, plugin activé, livrés selo
     installPlugin(conf, 'eteint', { agents: ['cache'] });
     disablePlugin(conf, 'eteint');
     const a = new Set(listAgents(dir, {}));
-    for (const x of ['@du-dossier', '@perso', '@exemple-metier:auditeur-sql', '@chantier:securite', '@csm:relecteur']) assert.ok(a.has(x), x);
+    for (const x of ['@du-dossier', '@perso', '@exemple-metier:auditeur-sql', '@chantier:securite', '@kalyxo:relecteur']) assert.ok(a.has(x), x);
     assert.ok(!a.has('@eteint:cache'), 'plugin désactivé');
     const off = new Set(listAgents(dir, { chantier: false, csmTools: false }));
-    assert.ok(!off.has('@chantier:securite') && !off.has('@csm:relecteur'), 'livrés coupés par les réglages');
+    assert.ok(!off.has('@chantier:securite') && !off.has('@kalyxo:relecteur'), 'livrés coupés par les réglages');
     assert.ok(!new Set(listAgents('', {})).has('@du-dossier'), 'sans dossier : agents du dossier absents');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }));
@@ -524,7 +524,7 @@ test('SEC S-04 : agent de capacité sans préfixe → personnel ou livré seulem
     fs.writeFileSync(path.join(conf, 'agents', 'perso.md'), '---\nname: perso\n---\n');
     const a = new Set(listAgents(dir, {}, { project: false }));
     assert.ok(!a.has('@du-dossier'), 'dossier exclu');
-    for (const x of ['@perso', '@chantier:securite', '@csm:relecteur']) assert.ok(a.has(x), x);
+    for (const x of ['@perso', '@chantier:securite', '@kalyxo:relecteur']) assert.ok(a.has(x), x);
     assert.ok(new Set(listAgents(dir, {})).has('@du-dossier'), 'listAgents par défaut inchangé');
     extCtx(data);
     fs.writeFileSync(path.join(data, 'extensions', 'x.csm.json'), JSON.stringify({ csm: 1, id: 'xx', engineering: { capabilities: [

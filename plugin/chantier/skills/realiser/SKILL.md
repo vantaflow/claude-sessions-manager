@@ -23,7 +23,7 @@ Suivre le plan, les conventions du dépôt et les critères d'acceptation. Pour 
 1. Écrire le test, le lancer : il doit **échouer** pour la bonne raison (sortie gardée dans `preuves/S-nn/barriere.md`) ; déjà vert → le casser exprès une fois pour voir qu'il sait échouer, le noter. Tests de caractérisation d'abord si l'état des lieux en demande.
 2. Écrire le code **minimal** qui le fait passer ; relancer : vert. Nettoyer, tests toujours verts.
 3. Échec inattendu → **débogage méthodique** : reproduire, lire l'erreur entière, cause racine avant toute correction ; trois corrections ratées → remettre l'approche en question.
-4. Une tentative qui part mal → « Revenir avant cette demande » (onglet Prompts de CSM).
+4. Une tentative qui part mal → « Revenir avant cette demande » (onglet Prompts de Kalyxo).
 
 Test d'abord **quand c'est pertinent**, c'est-à-dire par défaut ; une exception (consignes, documentation, réglage pur, mise en page) est nommée dans le plan avec sa raison et contrôlée autrement (test de structure, barrière). Secrets : seulement par le coffre. **Une story à la fois** : la story courante peut être confiée à l'agent `developpeur`, jamais deux stories en même temps.
 

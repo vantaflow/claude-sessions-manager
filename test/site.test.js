@@ -70,6 +70,16 @@ test('page anglaise : à jour, mêmes prix et liens de paiement que la français
   for (const id of text.matchAll(/href="((?:tarifs|conditions)\.html)#en"/g)) assert.match(read(`docs/${id[1]}`), /id="en"/);
 });
 
+test('guide : chaque chapitre commence par l’essentiel, détails repliés, rien de perdu, anciens liens vivants', () => {
+  const g = read('docs/guide.html'), secs = g.split('<section id="').slice(1), body = read('README.md');
+  assert.ok(secs.length > 20);
+  for (const s of secs) if (!s.startsWith('g18-')) { assert.match(s, /<div class="brief"><ul><li>/, s.slice(0, 40)); assert.match(s, /<details class="more">/, s.slice(0, 40)); }
+  assert.equal((g.match(/<details class="more">/g) || []).length, (g.match(/<\/div><\/details>/g) || []).length, 'volets fermés');
+  for (const [, p] of g.matchAll(/href="aide\/([\w-]+\.html)"/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', 'aide', p)), p);
+  for (const [, id] of body.slice(body.indexOf('## 1. '), body.indexOf('## Licence')).matchAll(/<a id="([^"]+)">/g)) assert.ok(g.includes(`id="${id}"`), id);
+  for (const h of body.slice(body.indexOf('## 1. '), body.indexOf('## Licence')).matchAll(/^### ([^`*\[&<\n]+)$/gm)) assert.ok(g.includes(h[1].trim()), h[1]);
+});
+
 test('aide simple : à jour, liens et ancres vivants, phrases courtes, rien d’interne', () => {
   const { build } = require('../scripts/build-aide'), fs2 = require('fs'), path2 = require('path'), dir = path2.join(__dirname, '..', 'docs', 'aide'), files = build(), guide = read('docs/guide.html');
   assert.deepEqual(fs2.readdirSync(dir).sort(), [...files.keys()].sort()); assert.ok(files.size > 15);

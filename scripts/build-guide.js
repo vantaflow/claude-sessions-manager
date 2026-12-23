@@ -47,18 +47,46 @@ function inline(s) {
 
 const IDS = Object.fromEntries([...body.matchAll(/^## (d+). (.*)$/gm)].map(m => [m[1], `g${m[1]}-${slug(m[2])}`]));
 const out = [], toc = [];
+// L'essentiel de chaque chapitre (aide/_guide.md) ; les détails du README viennent dessous, repliés.
+const AIDE = path.join(ROOT, 'aide');
+const titleOf = n => /^titre: (.*)$/m.exec(fs.readFileSync(path.join(AIDE, n + '.md'), 'utf8'))[1];
+const BRIEFS = Object.fromEntries(fs.readFileSync(path.join(AIDE, '_guide.md'), 'utf8').replaceAll('\r\n', '\n').split(/^## /m).slice(1).map(b => {
+  const [n, ...rest] = b.trim().split('\n');
+  const points = rest.filter(l => l.startsWith('- ')).map(l => l.slice(2)), pages = rest.filter(l => l.startsWith('> ')).flatMap(l => l.slice(2).trim().split(/\s+/));
+  return [n.trim(), { points, pages }];
+}));
+const OPEN = new Set(['18']); // raccourcis : un tableau, montré tel quel
+const SPLIT = new Set(['3', '4', '8', '11', '12', '13', '14', '16']); // longs chapitres : un volet par partie
+let chapter = '', folded = false, anchors = ''; // anchors : anciens liens placés juste avant un titre, à mettre dans son volet
+const closeFold = () => { if (folded) out.push('</div></details>'); folded = false; };
+const openFold = title => { closeFold(); out.push(`<details class="more"><summary>${title}</summary><div>${anchors}`); folded = true; anchors = ''; };
+function brief(n) {
+  const b = BRIEFS[n];
+  if (!b) return;
+  out.push(`<div class="brief"><ul>${b.points.map(x => `<li>${inline(x)}</li>`).join('')}</ul>${b.pages.length ? `<p>Pas à pas : ${b.pages.map(p => `<a href="aide/${p}.html">${esc(titleOf(p))}</a>`).join(' · ')}</p>` : ''}</div>`);
+}
 const lines = body.split('\n');
 for (let i = 0; i < lines.length; i++) {
   const l = lines[i];
   if (/^---\s*$/.test(l) || !l.trim()) continue;
   let m;
-  if (/^(<a id="[^"]+"><\/a>)+$/.test(l)) { out.push(l); continue; } // ancres de compatibilité (anciens liens)
+  if (/^(<a id="[^"]+"><\/a>)+$/.test(l)) {
+    const next = lines.slice(i + 1).find(x => x.trim()) || '';
+    if (/^### /.test(next) && SPLIT.has(chapter)) anchors += l; else out.push(l);
+    continue;
+  } // ancres de compatibilité (anciens liens)
   if ((m = l.match(/^## (\d+)\. (.*)$/))) {
     const id = `g${m[1]}-${slug(m[2])}`;
     toc.push({ id, n: m[1], t: m[2] });
+    closeFold();
     if (out.length) out.push('</section>');
+    chapter = m[1];
     out.push(`<section id="${id}"><h2><span class="num">${m[1]}</span>${inline(m[2])}</h2>`);
-  } else if ((m = l.match(/^### (.*)$/))) out.push(`<h3>${inline(m[1])}</h3>`);
+    brief(chapter);
+    if (!OPEN.has(chapter)) openFold('Tous les détails');
+  } else if ((m = l.match(/^### (.*)$/))) {
+    if (SPLIT.has(chapter)) openFold(inline(m[1])); else out.push(`<h3>${inline(m[1])}</h3>`);
+  }
   else if (l.startsWith('```')) {
     const buf = []; i++;
     while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++]);
@@ -78,6 +106,7 @@ for (let i = 0; i < lines.length; i++) {
   } else if (l.startsWith('> ')) out.push(`<p class="note">${inline(l.slice(2))}</p>`);
   else out.push(`<p>${inline(l)}</p>`);
 }
+closeFold();
 out.push('</section>');
 
 const html = `<!doctype html>
@@ -133,6 +162,9 @@ pre.schema { background: var(--panel); color: var(--fg); font-size: 12.5px; line
 .note { background: var(--panel2); border-left: 3px solid var(--accent); border-radius: 6px; padding: 10px 14px; font-size: 14px; }
 footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(--dim); font-size: 14px; text-align: center; }
 .back { margin: 0 0 12px; } .back a { display: inline-block; padding: 8px 0; font-weight: 600; } .back.end { display: flex; justify-content: space-between; gap: 16px; margin: 36px 0 0; border-top: 1px solid var(--line); padding-top: 14px; }
+.brief { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; } .brief ul { margin: 4px 0; } .brief p { margin: 8px 0 4px; font-weight: 600; }
+.more { margin: 10px 0; border: 1px solid var(--line); border-radius: 12px; } .more > summary { cursor: pointer; padding: 11px 16px; font-weight: 600; color: var(--dim); } .more > summary:hover, .more[open] > summary { color: var(--fg); } .more > div { padding: 0 18px 12px; }
+.find { display: flex; gap: 10px; margin: 0 0 20px; } .find input { flex: 1; min-width: 0; font: inherit; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); } .find button { font: inherit; font-size: 15px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); cursor: pointer; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } [hidden] { display: none !important; }
 .mtoc { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0 0 20px; } .mtoc summary { font-weight: 650; cursor: pointer; padding: 4px 0; } .mtoc a { display: block; padding: 9px 0; border-top: 1px solid var(--line); }
 .up { position: fixed; right: 18px; bottom: 18px; z-index: 9; background: #a8481f; color: #fff; padding: 11px 16px; border-radius: 999px; font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / .25); } .up[hidden] { display: none; }
 @media (max-width: 860px) { .mtoc { display: block; } .layout { grid-template-columns: minmax(0, 1fr); } aside.toc { display: none; } header nav { gap: 12px; } }
@@ -152,6 +184,8 @@ ${toc.map(x => `    <a href="#${x.id}"><span>${x.n}</span>${esc(x.t.replace(/`/g
     <p class="back"><a href="aide/">← Toute l’aide</a></p>
     <h1 id="haut">Guide de Kalyxo Sessions</h1>
     <p class="lead">Tout ce que fait l'application et comment s'en servir — version ${version}. Le même guide est dans le <a href="https://github.com/vantaflow/kalyxo-sessions#readme">README</a>. Pour aller vite : l’<a href="aide/">aide simple</a>, une page courte par besoin.</p>
+    <p class="find"><label class="sr" for="gq">Chercher dans le guide</label><input id="gq" type="search" placeholder="Chercher dans le guide : mémoire, worktree, coffre…" autocomplete="off"><button type="button" id="gall">Tout déplier</button></p>
+    <p id="gnone" class="lead" hidden>Rien trouvé. Essaie un autre mot, ou écris à hello@kalyxo.cc.</p>
     <details class="mtoc"><summary>Sommaire</summary>
 ${toc.map(x => `      <a href="#${x.id}">${x.n}. ${esc(x.t.replaceAll('`', ''))}</a>`).join('\n')}
     </details>
@@ -166,6 +200,23 @@ ${out.join('\n')}
 const links = [...document.querySelectorAll('aside.toc a')];
 const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, { rootMargin: '-80px 0px -70% 0px' });
 document.querySelectorAll('main section').forEach(s => io.observe(s));
+// Lien vers un passage replié (sommaire, aide, anciens liens) : son volet s'ouvre.
+const reveal = () => {
+  let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+  const el = id && document.getElementById(id); if (!el || el.tagName === 'SECTION') return;
+  for (let d = el.closest('details.more'); d; d = d.parentElement.closest('details.more')) d.open = true;
+  el.scrollIntoView();
+};
+addEventListener('hashchange', reveal); reveal();
+// Recherche : seuls les chapitres et volets qui contiennent tous les mots restent, ouverts.
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''), gq = document.getElementById('gq'), gall = document.getElementById('gall');
+const secs = [...document.querySelectorAll('main section')].map(s => ({ s, txt: plain(s.textContent), folds: [...s.querySelectorAll('details.more')].map(d => ({ d, txt: plain(d.textContent) })) }));
+gq.addEventListener('input', () => {
+  const words = plain(gq.value).split(/\\s+/).filter(w => w.length > 1), has = t => words.every(w => t.includes(w)); let n = 0;
+  for (const { s, txt, folds } of secs) { s.hidden = !has(txt); n += !s.hidden; for (const f of folds) f.d.open = words.length > 0 && has(f.txt); }
+  document.getElementById('gnone').hidden = n > 0;
+});
+gall.addEventListener('click', () => { const on = gall.textContent === 'Tout déplier'; for (const { folds } of secs) for (const f of folds) f.d.open = on; gall.textContent = on ? 'Tout replier' : 'Tout déplier'; });
 // Bouton de retour : seulement après avoir descendu ; sur téléphone, il rouvre le sommaire.
 const up = document.querySelector('.up'), mtoc = document.querySelector('.mtoc');
 const showUp = () => { up.hidden = scrollY < 700; };
@@ -176,5 +227,5 @@ mtoc.addEventListener('click', e => { if (e.target.closest('a')) mtoc.open = fal
 </body>
 </html>
 `;
-fs.writeFileSync(path.join(ROOT, 'docs', 'guide.html'), html);
+fs.writeFileSync(path.join(ROOT, 'docs', 'guide.html'), html.replaceAll(/<details class="more"><summary>[^<]*<\/summary><div>\s*<\/div><\/details>\n?/g, ''));
 console.log(`docs/guide.html : ${toc.length} sections`);

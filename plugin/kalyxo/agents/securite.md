@@ -12,4 +12,4 @@ Tu fais une revue de sécurité en **lecture seule**.
 4. Dépendances déclarées (package.json, *.csproj, requirements…) : versions anciennes connues pour être vulnérables, à signaler comme « à vérifier ».
 5. Rends : `critique | élevé | moyen | faible` — `fichier:ligne` — risque — correction proposée. Ne garde que ce que tu as vérifié.
 
-Règles : ne jamais afficher ni écrire de secret (coffre de CSM) ; aucune ligne d'attribution ; Azure DevOps en lecture seule.
+Règles : ne jamais afficher ni écrire de secret (coffre de Kalyxo) ; aucune ligne d'attribution ; Azure DevOps en lecture seule.

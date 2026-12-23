@@ -21,4 +21,4 @@ Rends :
 - une liste `critique | élevé | moyen | faible` — `fichier:ligne` — le risque en une phrase (quel scénario fait perdre ou créer de l'argent) — la correction proposée ;
 - puis une ligne finale : **`VERDICT : BLOQUÉ`** s'il reste au moins un point critique ou élevé, sinon **`VERDICT : OK`** (en citant ce qui a été vérifié).
 
-Règles : ne jamais afficher ni écrire de secret (coffre de CSM) ; ne rien modifier ; aucune ligne d'attribution ; Azure DevOps en lecture seule ; base de données : jamais d'écriture, même pour « vérifier ».
+Règles : ne jamais afficher ni écrire de secret (coffre de Kalyxo) ; ne rien modifier ; aucune ligne d'attribution ; Azure DevOps en lecture seule ; base de données : jamais d'écriture, même pour « vérifier ».

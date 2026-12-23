@@ -1396,7 +1396,7 @@ test('nouvelle session : premier message visible, raccourci, indication du dép�
   gx(['init', '-q', '-b', 'principale']); gx(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init']);
   await win.click('#btnNew');
   assert.equal(await win.isVisible('#formNew [name=prompt]'), true); // plus caché dans « Options avancées »
-  assert.match(await win.textContent('#nsKbd'), /Ctrl Alt N|⌘⌥N/);
+  assert.match(await win.textContent('#nsKbd'), /Ctrl Alt N|⌃⌥N/);
   assert.equal((await win.textContent('#formNew button[value=ok]')).trim(), 'Lancer la session');
   await win.fill('#formNew [name=cwd]', REPO);
   await win.waitForFunction(() => /branche principale/.test(document.querySelector('#cwdGit').textContent) && !document.querySelector('#cwdGit').hidden, null, { timeout: 15000 });

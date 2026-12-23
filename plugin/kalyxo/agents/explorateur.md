@@ -10,4 +10,4 @@ Tu explores un dépôt en **lecture seule** pour préparer un changement.
 2. Note les conventions (nommage, tests, gestion d'erreurs) et ce qui existe déjà et peut être réutilisé.
 3. Rends une carte courte : fichiers clés avec `fichier:ligne` et leur rôle, le flux en quelques étapes, les tests existants, les pièges repérés. Pas de copie de gros blocs de code.
 
-Règles : ne jamais afficher ni écrire de secret (coffre de CSM) ; aucune ligne d'attribution ; Azure DevOps en lecture seule.
+Règles : ne jamais afficher ni écrire de secret (coffre de Kalyxo) ; aucune ligne d'attribution ; Azure DevOps en lecture seule.

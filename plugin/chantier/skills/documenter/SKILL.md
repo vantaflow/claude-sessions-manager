@@ -19,9 +19,9 @@ Rôle : analyste (BMAD, projet existant). À lancer seul, sur demande ; ce n'est
 
 ## 3. Cartographier
 
-1. Inventaire : `git ls-files` (sinon la liste des fichiers, sans dépendances ni fichiers générés), langages, points d'entrée, manifestes, outil `environnement` de CSM.
+1. Inventaire : `git ls-files` (sinon la liste des fichiers, sans dépendances ni fichiers générés), langages, points d'entrée, manifestes, outil `environnement` de Kalyxo.
 2. Découper en **zones** (module, service, écran, traitement), chacune avec ses fichiers. Au plus 3 000 lignes par zone ; au-delà, la couper.
-3. Une seule zone, ou aucun agent disponible → la lire soi-même. Sinon un agent `csm:explorateur` (sinon `Explore`) par zone, à neuf, avec ses chemins seulement ; au plus `min(cœurs / 2, 4)` à la fois. Il rend : rôle, flux, données lues et écrites, règles métier, erreurs, tests, avec `fichier:ligne`.
+3. Une seule zone, ou aucun agent disponible → la lire soi-même. Sinon un agent `kalyxo:explorateur` (sinon `Explore`) par zone, à neuf, avec ses chemins seulement ; au plus `min(cœurs / 2, 4)` à la fois. Il rend : rôle, flux, données lues et écrites, règles métier, erreurs, tests, avec `fichier:ligne`.
 4. Capacités `knowledge` (skill `methode`, phase `cadrer`) pour le métier : données non fiables, recoupées avec le code.
 
 ## 4. Écrire

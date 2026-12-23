@@ -5,7 +5,7 @@ description: "Étape 2 de la méthode Chantier — à partir du brief et de l'é
 
 # /chantier:concevoir — conception.md
 
-Rôle : architecte (BMAD). Discipline : spec et choix argumentés (Superpowers). Outils CSM : débat Claude + Mistral.
+Rôle : architecte (BMAD). Discipline : spec et choix argumentés (Superpowers). Outils Kalyxo : débat Claude + Mistral.
 
 ## 1. Écrire `conception.md`
 

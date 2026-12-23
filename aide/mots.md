@@ -20,7 +20,7 @@ Les mots sont classés par ordre alphabétique. Certains viennent de Claude Code
 | **Commit** | Une étape enregistrée dans l'historique d'un projet |
 | **Compactage** | Claude résume une conversation trop longue pour pouvoir la continuer |
 | **Contact** | Une personne avec qui tu partages une session, après accord des deux côtés |
-| **CSM** | L'ancien nom court de Kalyxo Sessions. On le voit encore dans CSM Partage ou `/csm:relire` |
+| **CSM** | L'ancien nom court de Kalyxo Sessions. On le voit encore dans le nom du dossier CSM Partage |
 | **Dépôt** | Un dossier de projet suivi par git |
 | **Empreinte** | Une suite de caractères propre à une personne, pour vérifier que c'est bien elle |
 | **Espace** | Tes données en ligne sur le serveur de synchro, partagées par tes ordinateurs |

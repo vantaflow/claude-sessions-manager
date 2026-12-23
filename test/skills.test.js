@@ -72,6 +72,13 @@ test('sans dossier, et plugin réactivé par les réglages du dossier', () => {
 
 test.after(() => { try { fs.rmSync(TMP, { recursive: true, force: true }); } catch { } });
 
+test('anciens noms csm:… convertis en kalyxo:…, sans toucher au reste', () => {
+  const { renamed } = require('../lib/skills');
+  assert.equal(renamed('/csm:relire puis `csm:securite` et @csm:relecteur'), '/kalyxo:relire puis `kalyxo:securite` et @kalyxo:relecteur');
+  for (const same of ['csm:ws', '<!-- csm:coffre -->', 'mcp__csm-memoire__chercher', 'x.csm:relire', '/csm:relirez', '/autre:relire']) assert.equal(renamed(same), same);
+  assert.equal(renamed(undefined), undefined);
+});
+
 test('origine des skills de plugin : Kalyxo, extension (dossier csm/ avec une extension) ou plugin simple', () => {
   const { countsOf } = require('../lib/skills'), root = path.join(TMP, 'livre');
   put(path.join(root, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'livre' })); skill(root, 'aide', 'name: aide\ndescription: Aide');

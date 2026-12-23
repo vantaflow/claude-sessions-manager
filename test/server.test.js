@@ -5318,16 +5318,16 @@ test('Skills : création d’un skill ou d’un agent (personnel ou du dossier),
     const list = await api('GET', `/api/skills?session=${S.id}`);
     const by = c => list.find(x => x.command === c);
     assert.equal(by('/essai-cree')?.kind, 'skill'); assert.equal(by('/essai-projet')?.source, 'project');
-    assert.equal(by('@agent-cree')?.kind, 'agent'); assert.equal(by('@csm:relecteur')?.kind, 'agent');
+    assert.equal(by('@agent-cree')?.kind, 'agent'); assert.equal(by('@kalyxo:relecteur')?.kind, 'agent');
   } finally {
     await api('DELETE', `/api/sessions/${S.id}`);
     for (const f of [path.dirname(userSkill), userAgent, path.join(WORK, '.claude', 'skills')]) fs.rmSync(f, { recursive: true, force: true });
   }
 });
 
-test('Skills et agents de CSM : en-têtes et règles des 8 skills et 4 agents ; listés par /api/skills', async () => {
+test('Skills et agents de Kalyxo : en-têtes et règles des 8 skills et 4 agents ; listés par /api/skills', async () => {
   const { frontmatter } = require('../lib/skills');
-  const dir = path.join(ROOT, 'plugin', 'csm');
+  const dir = path.join(ROOT, 'plugin', 'kalyxo');
   const SKILLS = ['relire', 'commit', 'pr', 'tests', 'publier', 'reprise', 'debat', 'memoire'];
   for (const n of SKILLS) {
     const text = fs.readFileSync(path.join(dir, 'skills', n, 'SKILL.md'), 'utf8'), fm = frontmatter(text);
@@ -5349,31 +5349,31 @@ test('Skills et agents de CSM : en-têtes et règles des 8 skills et 4 agents ; 
   const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'liste-csm' });
   try {
     const cmds = (await api('GET', `/api/skills?session=${S.id}`)).map(x => x.command);
-    for (const n of SKILLS) assert.ok(cmds.includes('/csm:' + n), `/csm:${n} listé`);
+    for (const n of SKILLS) assert.ok(cmds.includes('/kalyxo:' + n), `/kalyxo:${n} listé`);
   } finally { await api('DELETE', `/api/sessions/${S.id}`); }
 });
 
-test('Skills et agents de CSM : plugin csm chargé avec Chantier, coupé seul par son réglage ; ligne de contexte', async () => {
+test('Skills et agents de Kalyxo : plugin csm chargé avec Chantier, coupé seul par son réglage ; ligne de contexte', async () => {
   const argsOf = async id => {
     const a = await idle(id);
     const f = [fs.realpathSync(WORK), WORK].map(w => path.join(HOME, '.claude', 'projects', w.replace(/[^a-zA-Z0-9]/g, '-'), `${a.claudeSessionId}.args.json`)).find(x => fs.existsSync(x));
     return JSON.parse(fs.readFileSync(f, 'utf8'));
   };
-  const chantier = path.join(ROOT, 'plugin', 'chantier'), csm = path.join(ROOT, 'plugin', 'csm');
+  const chantier = path.join(ROOT, 'plugin', 'chantier'), csm = path.join(ROOT, 'plugin', 'kalyxo');
   const meta = JSON.parse(fs.readFileSync(path.join(csm, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.equal(meta.name, 'csm');
+  assert.equal(meta.name, 'kalyxo');
   const dirsOf = args => args.flatMap((a, k) => (a === '--plugin-dir' ? [path.resolve(args[k + 1])] : []));
   const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'outils-on' });
   try {
     assert.deepEqual(dirsOf(await argsOf(A.id)), [chantier, csm]);
     assert.ok(!/plugin-dir/.test((await session(A.id)).args || ''), 'jamais mémorisé');
-    assert.match((await api('POST', '/api/hook', { csm: A.id, event: 'start', data: { source: 'startup' } })).context || '', /Skills et agents de CSM.*\/csm:relire/);
+    assert.match((await api('POST', '/api/hook', { csm: A.id, event: 'start', data: { source: 'startup' } })).context || '', /Skills et agents de Kalyxo.*\/kalyxo:relire/);
   } finally { await api('DELETE', `/api/sessions/${A.id}`); }
   await api('PUT', '/api/settings', { csmTools: false });
   const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'outils-off' });
   try {
     assert.deepEqual(dirsOf(await argsOf(B.id)), [chantier], 'Chantier gardé, csm retiré');
-    assert.doesNotMatch((await api('POST', '/api/hook', { csm: B.id, event: 'start', data: { source: 'startup' } })).context || '', /Skills et agents de CSM/);
+    assert.doesNotMatch((await api('POST', '/api/hook', { csm: B.id, event: 'start', data: { source: 'startup' } })).context || '', /Skills et agents de Kalyxo/);
   } finally { await api('DELETE', `/api/sessions/${B.id}`); await api('PUT', '/api/settings', { csmTools: true }); }
 });
 
@@ -5408,7 +5408,7 @@ test('Chantier : plugin chargé dans chaque session (réglage actif), absent ré
 // (skills, agents, commandes personnels et du projet, plugin Claude Code), .csm.json, arguments de lancement (modèle,
 // MCP, plugin csm), réglages, contexte (coffre, mémoire, outils), worktrees ; seule Chantier disparaît.
 test('Chantier coupé : matrice de non-régression (extensions, lancement, MCP, modèle, réglages, contexte, worktree)', async () => {
-  const CH = path.join(ROOT, 'plugin', 'chantier'), CSM = path.join(ROOT, 'plugin', 'csm');
+  const CH = path.join(ROOT, 'plugin', 'chantier'), CSM = path.join(ROOT, 'plugin', 'kalyxo');
   const INCITE = /propose-la|plus de quelques lignes|propose à l'utilisateur/;
   const argsAt = async id => {
     const a = await idle(id), cwd = a.worktree?.path || a.cwd;
@@ -5478,7 +5478,7 @@ test('Chantier coupé : matrice de non-régression (extensions, lancement, MCP, 
     assert.deepEqual(r1, r2);
     assert.deepEqual(sansChantier(on.ctx), sansChantier(off.ctx));
     assert.match(on.ctx, /méthode Chantier/); assert.doesNotMatch(off.ctx, /Chantier|\/chantier/);
-    for (const c of [on.ctx, off.ctx]) { assert.match(c, /^- Secrets/m); assert.match(c, /Skills et agents de CSM/); assert.doesNotMatch(c, INCITE); }
+    for (const c of [on.ctx, off.ctx]) { assert.match(c, /^- Secrets/m); assert.match(c, /Skills et agents de Kalyxo/); assert.doesNotMatch(c, INCITE); }
     // 5. worktree : créé de la même façon, branche dans le contexte
     for (const [x, t] of [[on, 'on'], [off, 'off']]) {
       assert.ok(fs.existsSync(x.W.worktree.path)); assert.equal(x.W.worktree.branch, `csm/nr-${t}`);
@@ -6108,21 +6108,21 @@ test('affichage classique de Claude Code par défaut (défilement du terminal), 
     assert.equal(await modeOf({ classicTerminal: false }), 'plein-ecran', 'décoché : plein écran de Claude Code');
   } finally { c.ws.close(); await api('PUT', '/api/settings', { classicTerminal: true }); }
 });
-test('contexte CSM : chaque session sait qu’elle tourne dans CSM (démarrage, reprise, compactage), réglage pour le couper', async () => {
+test('contexte Kalyxo : chaque session sait qu’elle tourne dans Kalyxo (démarrage, reprise, compactage), réglage pour le couper', async () => {
   const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'contexte-csm', group: 'Clients/Acme' });
   await idle(S.id);
   const start = source => api('POST', '/api/hook', { csm: S.id, event: 'start', data: { source } });
   try {
     for (const src of ['startup', 'resume', 'compact']) {
       const r = await start(src);
-      assert.match(r.context || '', /Kalyxo Sessions \(CSM\)/, `contexte au ${src}`);
+      assert.match(r.context || '', /Kalyxo Sessions \(ancien nom : CSM\)/, `contexte au ${src}`);
       assert.match(r.context, /« contexte-csm », groupe « Clients › Acme »/);
-      assert.match(r.context, /Ne jamais arrêter, tuer ni relancer CSM/);
+      assert.match(r.context, /Ne jamais arrêter, tuer ni relancer Kalyxo/);
     }
     assert.match((await start('startup')).context, /aucune ligne d'attribution/, 'commits sans signature (réglage par défaut)');
     assert.doesNotMatch((await start('startup')).context, /Qualité du code/, 'Sonar coupé : pas de règle Sonar');
     await api('PUT', '/api/settings', { csmContext: false });
-    assert.doesNotMatch((await start('startup')).context || '', /Kalyxo Sessions \(CSM\)/, 'réglage coupé');
+    assert.doesNotMatch((await start('startup')).context || '', /Kalyxo Sessions \(ancien nom : CSM\)/, 'réglage coupé');
   } finally {
     await api('PUT', '/api/settings', { csmContext: true });
     await api('DELETE', `/api/sessions/${S.id}`);

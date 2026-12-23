@@ -1555,7 +1555,7 @@ test('Chantier (P1b) : capacités de l\'outil capacites par phase, confidentiell
   const cap = sec(m, '## Capacités supplémentaires');
   // critère 1 : source = outil capacites, liste vide → rien, plus de « vide en P0 »
   assert.doesNotMatch(m, /vide en P0/);
-  for (const x of [/Source : l'outil `capacites` de CSM/, /mcp__csm-memoire__capacites/, /Liste vide → rien/, /« aucune », limitation notée/]) assert.match(cap, x);
+  for (const x of [/Source : l'outil `capacites` de Kalyxo/, /mcp__csm-memoire__capacites/, /Liste vide → rien/, /« aucune », limitation notée/]) assert.match(cap, x);
   // critère 2 : cadrer consulte les knowledge ; realiser / auditer / verifier lancent celles de leur phase
   const c1 = sec(c, '## 1. Chercher l\'existant d\'abord');
   for (const x of [/mcp__csm-memoire__capacites/, /`phase` `cadrer`/, /`besoin` = texte du besoin \(envoyé en `q`\)/, /`knowledge` applicables et disponibles/]) assert.match(c1, x);

@@ -5,12 +5,12 @@ description: "Étape 8 de la méthode Chantier — termine proprement après une
 
 # /chantier:livrer — terminer et publier
 
-Discipline : finishing-a-development-branch de Superpowers. Outils CSM : panneau Modifications (PR GitHub / Azure DevOps, état de la CI), coffre.
+Discipline : finishing-a-development-branch de Superpowers. Outils Kalyxo : panneau Modifications (PR GitHub / Azure DevOps, état de la CI), coffre.
 
 ## 1. Préparer
 
 - Prérequis : `rapports/verification-finale.md` dit « VÉRIFICATION : CONFORME ».
-- Suivre la procédure de publication du dépôt si elle existe (README, CONTRIBUTING, CHANGELOG, scripts de version, mémoire de CSM : chercher « publication » pour ce dépôt).
+- Suivre la procédure de publication du dépôt si elle existe (README, CONTRIBUTING, CHANGELOG, scripts de version, mémoire de Kalyxo : chercher « publication » pour ce dépôt).
 - **CHANGELOG** : une entrée claire (Ajouté / Modifié / Corrigé) ; documentation et site si le dépôt en a. Version selon les règles du dépôt (SemVer par défaut).
 - **Retour arrière** : le plan de `rapport-final.md` est exécutable tel quel (version précédente identifiée, migration inverse prête et testée si une migration existe).
 
@@ -30,5 +30,5 @@ Discipline : finishing-a-development-branch de Superpowers. Outils CSM : panneau
 - **Rétrospective** (section de `rapport-final.md`, 10 lignes au plus, à tout niveau, avant le commit d'archive), à partir du journal et du registre, jamais de mémoire :
   - faits : portes échouées et pourquoi ; stories reprises ; constats confirmés et rejetés **par agent** ; défauts trouvés après la barrière, avec l'étape qui aurait dû les voir ; durée des étapes les plus longues ;
   - leçons : trois au plus, chacune une règle applicable au prochain chantier du dépôt (« quand …, faire … ») et le fait qui la justifie. Rien à apprendre → le dire en une ligne ;
-  - ce qui a gêné dans CSM ou la méthode → proposé comme amélioration, noté au journal. Cadrer relit cette section au chantier suivant ; `CLAUDE.md` n'est jamais modifié sans l'accord de l'utilisateur.
+  - ce qui a gêné dans Kalyxo ou la méthode → proposé comme amélioration, noté au journal. Cadrer relit cette section au chantier suivant ; `CLAUDE.md` n'est jamais modifié sans l'accord de l'utilisateur.
 - Dernière ligne du journal : `livrer | fait | version, PR | lien CI, rapport-final.md`.

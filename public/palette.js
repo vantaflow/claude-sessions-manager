@@ -85,25 +85,25 @@
   function actions() {
     const s = sessions.get(active);
     const a = [
-      ['plus', t('Nouvelle session'), () => openNew(), `${MOD}+Alt+N`],
+      ['plus', t('Nouvelle session'), () => openNew(), `${CTRL_ALT}N`],
       ['group', t('Nouveau groupe'), () => newGroup()],
       ['key', t('Renouveler la connexion à Claude (/login)'), () => F.renewLogin?.()],
-      ['history', t('Historique des conversations'), () => openHistory(), `${MOD}+Alt+H`],
+      ['history', t('Historique des conversations'), () => openHistory(), `${CTRL_ALT}H`],
       ['search', t('Rechercher dans toutes les sessions'), () => F.openSearch(), `${MOD}+Maj+F`],
-      ['send', t('Envoyer à plusieurs sessions'), () => F.openBroadcast(), `${MOD}+Alt+B`],
-      ['bell', t('Centre d’attention (demandes des sessions)'), () => F.openAttention?.(), `${MOD}+Alt+I`],
+      ['send', t('Envoyer à plusieurs sessions'), () => F.openBroadcast(), `${CTRL_ALT}B`],
+      ['bell', t('Centre d’attention (demandes des sessions)'), () => F.openAttention?.(), `${CTRL_ALT}I`],
       ['chat', t('Party mode : faire débattre des agents'), () => F.openParty?.()],
       ...(s && SETTINGS.partyMode ? [['chat', t('Débattre de…'), () => F.partyFromSession?.(s.id)]] : []), // débat rattaché à la session active (spec 8.2)
-      ['chart', t('Usage de Claude (temps, coût, quota, tâches)'), () => F.openUsage?.(), `${MOD}+Alt+U`],
+      ['chart', t('Usage de Claude (temps, coût, quota, tâches)'), () => F.openUsage?.(), `${CTRL_ALT}U`],
       ['book', t('Bibliothèque de prompts'), () => F.openPrompts(active)],
-      ['diff', t('Panneau Modifications'), () => F.togglePanel('changes'), `${MOD}+Alt+G`],
+      ['diff', t('Panneau Modifications'), () => F.togglePanel('changes'), `${CTRL_ALT}G`],
       ['clock', t('Chronologie de la session'), () => F.showPanel('timeline')],
       ['coin', t('Consommation'), () => F.showPanel('usage')],
       ['l1', t('Disposition : une session'), () => setLayout('1')],
       ['l2c', t('Disposition : deux colonnes'), () => setLayout('2c')],
       ['l2r', t('Disposition : deux lignes'), () => setLayout('2r')],
       ['l4', t('Disposition : grille 2×2'), () => setLayout('4')],
-      ['focus', t('Mode focus (masquer la barre latérale)'), () => { document.body.classList.toggle('focusmode'); requestAnimationFrame(() => fitAll(true)); }, `${MOD}+Alt+F`],
+      ['focus', t('Mode focus (masquer la barre latérale)'), () => { document.body.classList.toggle('focusmode'); requestAnimationFrame(() => fitAll(true)); }, `${CTRL_ALT}F`],
       ['sidebar', t('Barre latérale compacte'), () => saveSettings({ compactSidebar: !SETTINGS.compactSidebar })],
       ['theme', t('Thème : basculer clair / sombre'), () => saveSettings({ theme: themeName() === 'dark' ? 'light' : 'dark' })],
       ['gear', t('Réglages'), () => F.openSettings(), `${MOD}+,`],
@@ -120,18 +120,18 @@
       ['x', `${t('Supprimer le groupe')} « ${gLabel(g)} »`, () => deleteGroup(g)],
     );
     if (s) a.push(
-      ['pen', `${t('Renommer')} « ${s.name} »`, () => renameSession(s.id), `${MOD}+Alt+R`],
-      ['ext', t('Ouvrir dans l’éditeur'), () => openIn(s.id, 'editor'), `${MOD}+Alt+E`],
+      ['pen', `${t('Renommer')} « ${s.name} »`, () => renameSession(s.id), `${CTRL_ALT}R`],
+      ['ext', t('Ouvrir dans l’éditeur'), () => openIn(s.id, 'editor'), `${CTRL_ALT}E`],
       ['folder', IS_MAC ? t('Ouvrir dans le Finder') : t('Ouvrir dans l’Explorateur'), () => openIn(s.id, 'folder')],
       ['term', t('Ouvrir un terminal ici'), () => openIn(s.id, 'terminal')],
-      ['queue', t('File d’attente de la session'), () => F.openQueue(s.id), `${MOD}+Alt+Q`],
+      ['queue', t('File d’attente de la session'), () => F.openQueue(s.id), `${CTRL_ALT}Q`],
       ['gauge', t('Plafond de quota de la session…'), () => F.openQuotaStop(s.id)],
       ['down', t('Exporter la conversation'), () => F.exportConversation(s)],
       ['bolt', t('Enregistrer la session comme modèle'), () => saveSessionAsTemplate(s.id)],
       ['phone', isRemote(s) ? t('Désactiver l’accès depuis l’app Claude') : t('Accès depuis l’app Claude (téléphone)'), () => setRemote(s.id, !isRemote(s))],
       ['refresh', s.alive ? t('Relancer la session') : t('Reprendre la session'), () => api('POST', `/api/sessions/${s.id}/restart`)],
-      ['x', t('Fermer la session'), () => closeSession(s.id), `${MOD}+Alt+W`],
-      ['lock', s.locked ? t('Verrouiller maintenant') : t('Verrouiller par mot de passe…'), () => (s.locked ? F.lockNow(s.id) : F.setPassword(s.id)), `${MOD}+Alt+L`],
+      ['x', t('Fermer la session'), () => closeSession(s.id), `${CTRL_ALT}W`],
+      ['lock', s.locked ? t('Verrouiller maintenant') : t('Verrouiller par mot de passe…'), () => (s.locked ? F.lockNow(s.id) : F.setPassword(s.id)), `${CTRL_ALT}L`],
     );
     return a.map(([icon, label, run, kbd]) => ({ sec: 'action', icon, label, run, kbd }));
   }
