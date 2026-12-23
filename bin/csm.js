@@ -12,6 +12,7 @@ const URL_ = `http://127.0.0.1:${PORT}/`;
 const SERVER = path.join(ROOT, 'server.js');
 const NODE = process.execPath;
 const PKG = require('../package.json');
+const { psEnv } = require('../lib/psenv');
 
 const HELP = `csm ${PKG.version} — Claude Sessions Manager
 
@@ -42,7 +43,7 @@ function run(cmd, args, opts = {}) {
   return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, ...opts });
 }
 function tryRun(cmd, args, opts) { try { return run(cmd, args, opts); } catch { return null; } }
-function ps(script) { return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script]); }
+function ps(script) { return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { env: psEnv() }); }
 const psq = s => `'${String(s).replace(/'/g, "''")}'`;
 const exists = p => { try { fs.accessSync(p); return true; } catch { return false; } };
 

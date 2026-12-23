@@ -102,14 +102,15 @@ before(async () => {
   const vars = ['STORE:do', 'GDRIVE_CLIENT_ID:', `MEMORY_URL:${MEM}`, `MEMORY_SECRET:${MEM_SECRET}`];
   track(spawn(process.execPath, [W, 'dev', '--local', '--port', String(WPORT), '--ip', '127.0.0.1', '--persist-to', STATE, ...vars.flatMap(v => ['--var', v]), '--show-interactive-dev-session=false'], { cwd: SW, stdio: ['ignore', 'pipe', 'pipe'], env: wenv, detached: true }), devLog);
   await waitFor(async () => (await fetch(U + '/health')).ok, 90000, 'wrangler dev');
-  // espace du compte, puis option « lisible par le serveur » activée par le titulaire (route de Mon compte)
+  // espace du compte, puis mémoire commune activée depuis l'app du PC
   const auth = authKey(KEY);
   const sp = await fetch(U + '/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ auth: crypto.createHash('sha256').update(auth).digest('hex') }) });
   assert.equal(sp.status, 200, 'espace créé');
-  const on = await fetch(U + '/account/memory', { method: 'POST', headers: { authorization: 'Bearer ' + auth, 'content-type': 'application/json' }, body: '{"on":true}' });
-  assert.equal((await on.json()).on, true, 'option du compte activée');
   await PC.start(); await MAC.start();
   for (const [m, name] of [[PC, 'PC'], [MAC, 'Mac']]) await m.api('PUT', '/api/settings', { syncCode: encodeCode(U, KEY), syncMachine: name, syncSessionMemory: true, memoryServer: true });
+  await PC.api('POST', '/api/sync/memory-account'); // la case cochée dans l'app active l'option du compte
+  const st = await fetch(U + '/memory/status', { headers: { authorization: 'Bearer ' + auth } });
+  assert.equal((await st.json()).on, true, 'option du compte activée');
 });
 
 // groupe de processus encore vivant (kill(-pid, 0) : ESRCH quand il n'en reste aucun)

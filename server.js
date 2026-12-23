@@ -1091,6 +1091,7 @@ async function restoreOne(s, netState) {
   if (!sessions.has(s.id) || s.pty || s.sleeping) return;
   appendOut(s, `\x1b[90m[csm] Session restaurée.\x1b[0m\r\n`);
   if (!netState.ok) appendOut(s, `\x1b[33m[csm] Réseau pas encore prêt (${netState.missing.join(', ')}) : des serveurs MCP peuvent manquer, tape /mcp pour les reconnecter.\x1b[0m\r\n`);
+  try { followModel(s); } catch { } // changé juste avant l'arrêt : pas encore retenu
   spawnSession(s, { resume: s.claudeSessionId || undefined });
 }
 
@@ -1162,7 +1163,7 @@ function history() {
 let picking = null;
 function pickFolder(initial) {
   if (picking) return picking; // un seul dialogue à la fois
-  const env = { ...process.env, CSM_INITIAL: initial || '' };
+  const env = require('./lib/psenv').psEnv({ ...process.env, CSM_INITIAL: initial || '' });
   let cmd, args;
   if (IS_WIN) {
     // pwsh 7 = dialogue moderne ; Windows PowerShell 5.1 (toujours présent) en secours.
@@ -1822,7 +1823,7 @@ route('POST', /^\/api\/apply-settings$/, async ({ res }) => {
 });
 // Modèle changé en cours de session (/model dans Claude Code) : repris dans les arguments de la session, pour qu'une
 // relance, une reprise et les autres machines (synchro) utilisent le même. Un alias (« opus ») et l'identifiant
-// complet du même modèle (« claude-opus-5-5 », « …[1m] ») ne changent rien.
+// complet du même modèle (« claude-opus-5-5 », « …[1m] ») ne changent rien ; une autre version (5.5 → 5.6), si.
 // retire un suffixe « [1m] » : équivalent de .replace(/\[.*\]$/, '') sans retour arrière quadratique
 function dropBracketSuffix(t) {
   if (!t.endsWith(']')) return t;
@@ -1832,15 +1833,23 @@ function dropBracketSuffix(t) {
   return i >= 0 && i < t.length - 1 ? t.slice(0, i) : t;
 }
 const modelFamily = m => (String(m || '').toLowerCase().match(/opus|sonnet|haiku|fable/) || [dropBracketSuffix(String(m || '').toLowerCase())])[0];
+// modèle d'une session, dans ses arguments ; '' : retiré (modèle par défaut de Claude Code)
+function setModel(s, model) {
+  const parts = splitArgs(s.args || ''), i = parts.indexOf('--model');
+  if (i >= 0) parts.splice(i, 2);
+  if (model) parts.splice(Math.max(i, 0), 0, '--model', model);
+  s.args = parts.map(x => (/\s/.test(x) ? `"${x}"` : x)).join(' ');
+}
 function followModel(s) {
   if (!s.claudeSessionId || s.lock) return;
   const used = (conversationModelArgs(s.claudeSessionId).match(/^--model (\S+)$/) || [])[1];
   if (!used || used === ctx.getSettings?.().defaultModel) return; // rien lu dans la conversation (modèle par défaut)
   const parts = splitArgs(s.args || ''), i = parts.indexOf('--model');
   const cur = i >= 0 ? parts[i + 1] : '';
-  if (cur && modelFamily(cur) === modelFamily(used)) return;
-  if (i >= 0) parts[i + 1] = used; else parts.unshift('--model', used);
-  s.args = parts.map(x => (/\s/.test(x) ? `"${x}"` : x)).join(' ');
+  const pinned = /\d/.test(cur); // identifiant complet : une version précise ; un alias suit toujours la dernière
+  if (cur && modelFamily(cur) === modelFamily(used) && (!pinned || dropBracketSuffix(cur.toLowerCase()) === used.toLowerCase())) return;
+  const same = pinned && modelFamily(cur) === modelFamily(used);
+  setModel(s, used + (same ? cur.slice(dropBracketSuffix(cur).length) : '')); // « [1m] » gardé
   persist(); broadcast({ t: 'session', s: publicView(s) });
 }
 on('idle', s => { try { followModel(s); } catch { } try { followName(s); } catch { } });
@@ -1890,6 +1899,7 @@ ctx.appendNote = (s, text) => appendOut(s, `\r\n\x1b[90m${text}\x1b[0m\r\n`);
 ctx.applySettingsOnIdle = () => { for (const s of staleSessions()) s.applyOnIdle = true; };
 // modèle, mode ou effort changé sur une autre machine (lib/sync.js) : Claude Code ne les lit qu'au lancement. Session
 // ouverte ici : relancée dans sa conversation, tout de suite au repos, sinon à la fin de son tour
+ctx.setModel = setModel;
 ctx.relaunchForArgs = s => {
   if (!s.pty || s.lock) return;
   if (s.status === 'working' || s.status === 'attention' || s.status === 'starting') { s.argsChanged = true; return; }

@@ -612,11 +612,11 @@ Réglages › Mémoire › **Mémoire IA** (cochée par défaut, rien à install
 
 <a id="mémoire-lisible-par-le-serveur"></a>
 
-#### Mémoire lisible par le serveur (option, 3.128)
+#### Mémoire commune à tes machines et à tes autres IA (option, 3.128)
 
 Par défaut, la mémoire IA voyage chiffrée et le serveur de synchro ne peut pas la lire. Sur un serveur qui propose la fonction (auto-hébergé, [§ 16 bis](#héberger-la-mémoire-lisible)), tu peux la lui rendre lisible. Il cherche alors dans la mémoire de **toutes tes machines** d'un coup, et d'autres IA peuvent la consulter.
 
-- **Double accord** : l'option s'active dans la page **Mon compte** du serveur, puis se confirme **sur chaque machine** (Réglages › Mémoire › *Mémoire lisible par le serveur de synchro*). Sans les deux, rien ne part en clair. Changer de serveur redemande l'accord ; changer de code remet l'option à « désactivée ».
+- **Ton accord, sur chaque machine** : cocher *Mémoire commune* (Réglages › Mémoire) active l'option pour ton compte, après une confirmation qui nomme le serveur. Chaque autre machine demande ensuite ton accord avant d'envoyer sa mémoire. L'option s'active et se coupe aussi dans la page **Mon compte**. Sans les deux, rien ne part en clair. Changer de serveur redemande l'accord ; changer de code remet l'option à « désactivée ».
 - **Qui peut lire** : l'administrateur du serveur, et les IA à qui tu donnes accès. Les autres comptes, jamais.
 - **Ce qui part** : les résumés et observations des sessions. Les secrets reconnus (motifs connus, valeurs du coffre) sont masqués, sans garantie de tout reconnaître ; les sessions verrouillées sont exclues, et retirées du serveur si tu les verrouilles après coup.
 - **Autres IA, en lecture seule** : ChatGPT et Claude.ai se branchent comme un connecteur personnalisé (serveur MCP), avec l'adresse donnée dans Mon compte et ton accord sur une page du serveur ; Vibe ou un script, avec un **jeton** créé dans Mon compte. Chaque accès se révoque d'un clic. **Les résultats partent chez le fournisseur de cette IA.**

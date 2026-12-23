@@ -114,14 +114,18 @@
     if (el.checked) {
       // serveur lu avant la boîte : elle le nomme (pas « ton serveur de synchro » faute d'avoir encore lu /api/sync)
       if (!syncServerHost) await api('GET', '/api/sync').then(renderMemServer).catch(() => { });
-      if (!confirm(t('Envoyer la mémoire IA en clair au serveur de synchro ? L’administrateur de {host} pourra lire la mémoire de ce compte (secrets masqués, sessions verrouillées exclues). Il faut aussi activer l’option dans Mon compte.').replace('{host}', syncServerHost || t('ton serveur de synchro')))) { el.checked = false; return; }
+      if (!confirm(t('Activer la mémoire commune ? Tes autres IA pourront y chercher si tu les connectes. L’administrateur de {host} pourra lire la mémoire de ce compte (secrets masqués, sessions verrouillées exclues). Tes autres machines demanderont ton accord avant d’envoyer la leur.').replace('{host}', syncServerHost || t('ton serveur de synchro')))) { el.checked = false; return; }
     } else if (SETTINGS.memorySemantic !== false && !confirm(t('Ne plus envoyer la mémoire ? La recherche se fera de nouveau sur cette machine seulement : son index par le sens sera reconstruit (modèle téléchargé une fois s’il manque).'))) { el.checked = true; return; }
     // hôte nommé par la boîte envoyé avec la confirmation : le consentement ne vaut que pour lui (revue sécurité S-04)
     await saveSettings({ memoryServer: el.checked, ...(el.checked ? { memoryServerHost: syncServerHost } : {}) });
+    if (el.checked) await memAccountOn(); // une seule confirmation : la case active aussi l'option du compte
     api('GET', '/api/sync').then(renderMemServer).catch(() => { });
   });
+  const memAccountOn = () => api('POST', '/api/sync/memory-account').catch(e => toast(t(e.message), true));
+  $('#memServerAccount').onclick = async () => { await memAccountOn(); api('GET', '/api/sync').then(renderMemServer).catch(() => { }); };
   function renderMemServer(st) {
     const el = $('#memServerState'), ms = st?.memoryServer;
+    $('#memServerGo').hidden = !(st?.enabled && SETTINGS.memoryServer === true && ms?.state === 'off');
     try { syncServerHost = st?.server ? new URL(st.server).host : ''; } catch { syncServerHost = ''; }
     if (!el) return;
     // serveur de synchro changé depuis la confirmation (revue sécurité S-04) : case décochée, rien ne part vers le nouvel
@@ -139,7 +143,7 @@
     if (st?.enabled && ms && SETTINGS.memoryServer !== true && SETTINGS.memoryServerChosenAt > 0) { el.textContent = t('Les fiches déjà envoyées restent sur le serveur tant que l’option n’est pas coupée dans Mon compte.'); return; }
     if (!st?.enabled || !ms || SETTINGS.memoryServer !== true) { el.textContent = ''; return; }
     const line = { 'local-off': t('Partage de la mémoire des sessions coupé : rien n’est envoyé.'), absent: t('Ce serveur de synchro n’a pas de mémoire centrale.'),
-      unavailable: t('Service mémoire du serveur indisponible : nouvel essai au prochain tour.'), off: t('Option désactivée dans Mon compte : rien n’est envoyé.'),
+      unavailable: t('Service mémoire du serveur indisponible : nouvel essai au prochain tour.'), off: t('Pas encore active pour ton compte : rien n’est envoyé.'),
       full: t('Mémoire du serveur pleine pour ce compte : les nouvelles fiches restent sur tes machines.'),
       vault: t('En attente du coffre (lecture des secrets à masquer).'), waiting: t('En attente : trop d’envois, reprise dans une minute.'),
       on: `${t('Active')} : ${ms.sent} ${t('fiches sur le serveur')}` }[ms.state] || '';

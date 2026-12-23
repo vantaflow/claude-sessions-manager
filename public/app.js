@@ -1957,10 +1957,17 @@ $('#btnStale').onclick = async () => {
   const bar = $('#bar');
   const hex = c => { const m = String(c).match(/\d+(\.\d+)?/g); return m && m.length >= 3 ? '#' + m.slice(0, 3).map(x => Math.round(+x).toString(16).padStart(2, '0')).join('') : ''; };
   let last = '';
+  // fenêtre modale ouverte : son voile assombrit la page mais pas les boutons dessinés par Windows ; on leur applique
+  // la même teinte (couleur du voile mélangée à celle de la barre)
+  const rgba = c => (String(c).match(/[\d.]+/g) || []).map(Number);
+  const veil = (c, v) => { const [r, g, b] = rgba(c), [vr, vg, vb, a = 1] = v; return `rgb(${[r * (1 - a) + vr * a, g * (1 - a) + vg * a, b * (1 - a) + vb * a].join(',')})`; };
   const sync = () => {
     if (!bar) return;
-    const cs = getComputedStyle(bar), bg = hex(cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.body).backgroundColor : cs.backgroundColor);
-    const o = { height: Math.round(bar.getBoundingClientRect().height), color: bg, symbolColor: hex(cs.color) };
+    const cs = getComputedStyle(bar);
+    let bgc = cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.body).backgroundColor : cs.backgroundColor, fg = cs.color;
+    const modal = [...document.querySelectorAll('dialog[open]')].find(d => d.matches(':modal'));
+    if (modal) { const v = rgba(getComputedStyle(modal, '::backdrop').backgroundColor); if (v.length >= 3) { bgc = veil(bgc, v); fg = veil(fg, v); } }
+    const o = { height: Math.round(bar.getBoundingClientRect().height), color: hex(bgc), symbolColor: hex(fg) };
     document.documentElement.style.setProperty('--barH', o.height + 'px'); // menus et fenêtres s'ouvrent sous la barre
     const k = JSON.stringify(o); if (k === last) return; last = k;
     window.csmNative.setTitleBar(o);
@@ -1968,5 +1975,6 @@ $('#btnStale').onclick = async () => {
   new ResizeObserver(() => requestAnimationFrame(sync)).observe(bar);
   new MutationObserver(() => requestAnimationFrame(sync)).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
   new MutationObserver(() => requestAnimationFrame(sync)).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+  new MutationObserver(() => requestAnimationFrame(sync)).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] }); // fenêtres modales
   requestAnimationFrame(sync);
 })();

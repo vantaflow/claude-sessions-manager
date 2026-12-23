@@ -2,7 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [3.129.1] — 2026-12-23
+### Modifié
+- Réglages › Mémoire : « Mémoire lisible par le serveur » devient « Mémoire commune : toutes tes machines et tes autres IA », avec ce qu'elle apporte et ce qu'elle implique. Cocher la case active aussi l'option du compte : une seule confirmation.
+
+### Corrigé
+- Modèle changé avec `/model` pour une autre version du même (Opus 5.5 → 5.6) : retenu au prochain lancement.
+- Windows : le coffre enregistre les secrets aussi quand CSM est lancé depuis PowerShell 7.
+- Windows : boutons Réduire, Agrandir et Fermer assombris comme la page quand une fenêtre de réglages est ouverte.
+
 ### Retiré
 - Application Windows native (aperçu) : arrêtée, elle n'est plus publiée. L'application Windows habituelle la remplace ; `CSM-natif` ne reçoit plus de mises à jour.
 

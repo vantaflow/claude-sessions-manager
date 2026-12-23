@@ -93,7 +93,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div id="banner"></div>
     <div class="stats" id="stats"></div>
     <section class="box" id="storageBox" hidden><h2><span class="grow">Stockage</span></h2><div class="pad stack" id="storage"></div></section>
-    <section class="box" id="memoryBox" hidden><h2><span class="grow">Mémoire IA</span></h2><div class="pad stack" id="memory"></div></section>
+    <section class="box" id="memoryBox" hidden><h2><span class="grow">Mémoire commune : toutes tes machines et tes autres IA</span></h2><div class="pad stack" id="memory"></div></section>
     <section class="box"><h2><span class="grow">Mes machines</span></h2><div id="devs"></div></section>
     <section class="box"><h2><span class="grow">Piloter une machine depuis ce navigateur</span></h2><div id="web"></div><p class="pad muted small" style="margin:0">« Ouvrir » affiche le CSM de cette machine dans un nouvel onglet (sessions, terminaux), chiffré de bout en bout, sans mot de passe : tu es déjà connecté avec ton code. « Créer l’accès web » choisit ici le mot de passe d’une machine : il ne quitte pas ce navigateur, et la machine reçoit sa clé chiffrée par ton code de synchro (le serveur ne la lit pas). Elle doit avoir « Autoriser le contrôle à distance » coché dans son CSM (Réglages › Synchronisation › Avancé), être allumée et CSM ouvert.</p></section>
     <section class="box"><h2><span class="grow">Mes salons</span><button class="btn sm" id="salonsLoad">Afficher</button></h2><div id="salons"><div class="empty" id="salonsNote"></div></div></section>
@@ -339,7 +339,7 @@ function memoryHtml(m, o) {
   if (!m || m.on !== true) {
     return '<div><span class="tag">Chiffrée de bout en bout</span></div>'
       + (m && m.purging ? '<p style="margin:0"><b>Effacement des fiches en cours sur le serveur.</b></p>' : '')
-      + '<p class="muted" style="margin:0">Tes machines se partagent la mémoire IA (résumés et observations de tes sessions) chiffrée : ce serveur ne peut pas la lire. Tu peux la rendre lisible par lui pour chercher dans la mémoire de toutes tes machines d’un coup, et la donner en lecture à d’autres IA (Vibe, un script).</p>'
+      + '<p class="muted" style="margin:0">Tes machines se partagent la mémoire IA (résumés et observations de tes sessions) chiffrée : ce serveur ne peut pas la lire. <b>En l’activant</b>, tu peux brancher ChatGPT, Claude.ai, Vibe ou un script pour qu’ils retrouvent ce que tu as fait et décidé (lecture seule), et la recherche par le sens se fait ici, sans modèle ni index sur chaque machine.</p>'
       + '<p style="margin:0">Si tu l’actives, ' + warn + '. L’activation doit ensuite être confirmée dans l’app, sur chaque machine.</p>'
       + '<div><button class="btn pri" data-a="memon">Activer…</button></div>';
   }
@@ -347,7 +347,7 @@ function memoryHtml(m, o) {
   var count = m.busy ? 'Nombre de fiches pas relu : trop d’affichages, réessaie dans une minute.' : !known ? 'Nombre de fiches inconnu : le service mémoire ne répond pas.' : m.items ? m.items + (m.items > 1 ? ' fiches' : ' fiche') + ' · ' + size(m.bytes) + ' sur le serveur' : 'Aucune fiche sur le serveur pour l’instant.';
   return '<div><span class="tag warn">Lisible par ' + esc(o.host) + '</span></div>'
     + '<p style="margin:0"><b>' + count + '</b>' + (since ? ' <span class="muted small">Activée le ' + esc(since) + '.</span>' : '') + '</p>'
-    + '<p class="muted" style="margin:0">L’administrateur de ' + host + ' peut lire la mémoire de ce compte. Une machine n’envoie ses fiches qu’après confirmation dans l’app : Réglages › Mémoire, case « Mémoire lisible par le serveur de synchro ».</p>'
+    + '<p class="muted" style="margin:0">L’administrateur de ' + host + ' peut lire la mémoire de ce compte. Une machine n’envoie ses fiches qu’après confirmation dans l’app : Réglages › Mémoire, case « Mémoire commune ».</p>'
     + '<div><button class="btn bad" data-a="memoff">Désactiver…</button></div>'
     + '<div><b>Applications connectées</b><p class="muted" style="margin:4px 0 0">ChatGPT ou Claude.ai, branchés par leur bouton d’ajout de connecteur : lecture seule de la mémoire. <b>Les résultats partent chez leur fournisseur.</b></p></div>'
     + (apps.length ? '<div>' + apps.map(memoryAppRow).join('') + '</div>' : '<p class="muted small" style="margin:0">Aucune application connectée.</p>')

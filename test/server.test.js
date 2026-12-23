@@ -1430,6 +1430,7 @@ function fakeSyncServer(keys, { liveDelay = 0 } = {}) {
       // S-04 : recherche (POST /memory/search), détail et chronologie, mêmes textes que le service (format.js) ;
       // format : version annoncée par status ; mode 'slow' (lectures en 5 s), 'down' (connexion coupée sans réponse),
       // 'garbage' (réponse hors forme), '429read' (lectures refusées avec retry-after)
+      if (u.pathname === '/account/memory' && q.method === 'POST') { const M = memOf(sp); M.on = JSON.parse(b).on === true; return send(200, { on: M.on }); }
       if (u.pathname.startsWith('/memory/')) {
         const M = memOf(sp);
         M.calls.push(`${q.method} ${u.pathname}`); M.urls.push(q.url);
@@ -2227,6 +2228,19 @@ test('mémoire centrale : rien n’est envoyé en clair sans le consentement de 
     await msReset();
     fake.srv.close();
   }
+});
+
+test('mémoire commune : la case de l’app active aussi l’option du compte ; jamais sans elle, ni à distance', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm0'.repeat(16), fake = await fakeSyncServer([KEY]), M = fake.mem(KEY);
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms0' });
+    assert.equal((await req('POST', '/api/sync/memory-account')).status, 409, 'case pas cochée'); assert.equal(M.on, false);
+    await api('PUT', '/api/settings', { memoryServer: true });
+    assert.equal((await req('POST', '/api/sync/memory-account', undefined, { headers: { 'x-csm-remote': '1' } })).status, 403); assert.equal(M.on, false);
+    await api('POST', '/api/sync/memory-account'); assert.equal(M.on, true);
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await msView()).state === 'on'; }, 15000, 'mémoire active');
+  } finally { await msReset(); fake.srv.close(); }
 });
 
 test('mémoire centrale : fiches envoyées en clair avec le double accord, rattrapage par id et date, oubli, réactivation', async () => {
@@ -4634,6 +4648,19 @@ test('modèle changé en cours de session (/model) : repris dans la session, don
     c.ws.close();
     await api('DELETE', `/api/sessions/${A.id}`); await api('DELETE', `/api/sessions/${B.id}`);
   }
+});
+
+test('modèle : une version précise change avec /model (même famille), « [1m] » gardé ; modifiable par l’app', async () => {
+  const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'modele-version', args: '--model claude-haiku-4-0[1m] --permission-mode plan' });
+  await idle(A.id); const c = await wsClient(), meta = b => api('POST', `/api/sessions/${A.id}/meta`, b);
+  try {
+    c.input(A.id, 'bonjour\r');
+    await waitFor(async () => /--model claude-haiku-4-5\S*\[1m\] --permission-mode plan$/.test((await session(A.id)).args), 15000, 'version suivie, autres arguments gardés');
+    assert.equal((await meta({ model: 'opus' })).args, '--model opus --permission-mode plan');
+    assert.equal((await meta({ model: 'sonnet --dangerously-skip-permissions' })).args, '--model opus --permission-mode plan', 'autre argument refusé');
+    assert.equal((await meta({ pinned: false })).args, '--model opus --permission-mode plan', 'sans champ model : inchangé');
+    assert.equal((await meta({ model: '' })).args, '--permission-mode plan');
+  } finally { c.ws.close(); await api('DELETE', `/api/sessions/${A.id}`); }
 });
 
 test('nom de session pour Claude Code (= /rename) : au lancement, au renommage dans l’app, et /rename suivi par l’app', async () => {
