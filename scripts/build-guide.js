@@ -85,8 +85,8 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guide — Claude Sessions</title>
-<meta name="description" content="Guide complet de Claude Sessions : sessions, groupes, vue partagée, worktrees git, verrouillage, notifications, réglages, raccourcis.">
+<title>Guide — Kalyxo Sessions</title>
+<meta name="description" content="Guide complet de Kalyxo Sessions : sessions, groupes, vue partagée, worktrees git, verrouillage, notifications, réglages, raccourcis.">
 <link rel="icon" href="icon.svg">
 <meta name="theme-color" content="#16181c">
 <!-- Généré par scripts/build-guide.js à partir du README : ne pas modifier à la main. -->
@@ -138,7 +138,7 @@ footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(
 </head>
 <body>
 <header><div class="in">
-  <a class="brand" href="./"><img src="icon.svg" alt=""> Claude Sessions</a>
+  <a class="brand" href="./"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
   <nav><a href="./">Accueil</a><a class="on keep" href="guide.html">Guide</a><a href="./#telecharger">Télécharger</a><a href="https://github.com/vantaflow/claude-sessions-manager" class="keep">GitHub</a></nav>
 </div></header>
 <div class="layout">
@@ -146,7 +146,7 @@ footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(
 ${toc.map(x => `    <a href="#${x.id}"><span>${x.n}</span>${esc(x.t.replace(/`/g, ''))}</a>`).join('\n')}
   </aside>
   <main>
-    <h1>Guide de Claude Sessions</h1>
+    <h1>Guide de Kalyxo Sessions</h1>
     <p class="lead">Tout ce que fait l'application et comment s'en servir — version ${version}. Le même guide est dans le <a href="https://github.com/vantaflow/claude-sessions-manager#readme">README</a>.</p>
 ${out.join('\n')}
   </main>

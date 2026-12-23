@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claude Sessions — plusieurs sessions Claude Code, une seule fenêtre</title>
+<title>Kalyxo Sessions — toutes vos sessions Claude Code dans une seule fenêtre</title>
 <meta name="description" content="Application libre pour Windows et macOS : pilotez toutes vos sessions Claude Code dans une seule fenêtre. Centre d'attention, usage de Claude, vue partagée, extensions, synchro chiffrée entre machines.">
 <link rel="icon" href="icon.svg">
-<meta property="og:title" content="Claude Sessions">
+<meta property="og:title" content="Kalyxo Sessions">
 <meta property="og:description" content="Plusieurs sessions Claude Code, une seule fenêtre. Windows & macOS, libre (MIT).">
 <meta property="og:image" content="https://csm.kalyxo.cc/og.png">
 <meta name="theme-color" content="#111214">
@@ -216,7 +216,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
 
 <header>
   <div class="wrap">
-    <a class="brand" href="#"><img src="icon.svg" alt=""> Claude Sessions</a>
+    <a class="brand" href="#"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
     <nav aria-label="Navigation principale">
       <a href="#nouveautes">Nouveautés</a>
       <a href="#fonctions">Fonctions</a>
@@ -236,7 +236,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
   <div class="hero">
     <a class="pill" href="#nouveautes"><b>Nouveau</b> Mémoire commune à vos IA · extensions à jour seules · compte repensé</a>
     <h1>Toutes vos sessions Claude Code,<br><span>une seule fenêtre.</span></h1>
-    <p class="lead">Claude Sessions réunit vos sessions Claude Code dans une application : vous voyez d'un coup d'œil celles qui travaillent, celles qui vous attendent, et vous répondez sans changer de fenêtre. Elles reviennent seules après un redémarrage, et vous suivent d'une machine à l'autre.</p>
+    <p class="lead">Kalyxo Sessions réunit vos sessions Claude Code dans une application indépendante : vous voyez d'un coup d'œil celles qui travaillent, celles qui vous attendent, et vous répondez sans changer de fenêtre. Elles reviennent seules après un redémarrage, et vous suivent d'une machine à l'autre.</p>
     <div class="cta" id="cta">
       <a class="btn primary" id="dl-main" href="https://github.com/vantaflow/claude-sessions-manager/releases/latest"><svg class="i"><use href="#i-download"/></svg>Télécharger <small id="dl-main-os"></small></a>
       <a class="btn" href="guide.html">Lire le guide</a>
@@ -250,9 +250,9 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
     </div>
 
     <div class="window heroShot themed">
-      <div class="tb"><i></i><i></i><i></i><span>Claude Sessions</span></div>
-      <img class="dark" src="img/app-dark.png" width="1440" height="900" alt="Claude Sessions en thème sombre : sessions rangées par groupe avec leur état, terminal de la session active, quotas 5 h et 7 jours en bas de la barre latérale">
-      <img class="light" src="img/app-light.png" width="1440" height="900" alt="Claude Sessions en thème clair" loading="lazy">
+      <div class="tb"><i></i><i></i><i></i><span>Kalyxo Sessions</span></div>
+      <img class="dark" src="img/app-dark.png" width="1440" height="900" alt="Kalyxo Sessions en thème sombre : sessions rangées par groupe avec leur état, terminal de la session active, quotas 5 h et 7 jours en bas de la barre latérale">
+      <img class="light" src="img/app-light.png" width="1440" height="900" alt="Kalyxo Sessions en thème clair" loading="lazy">
     </div>
   </div>
 
@@ -471,7 +471,7 @@ try { const t = localStorage.getItem('csm-site-theme'); if (t) document.document
   <section id="fonctions">
     <p class="eyebrow">Fonctions</p>
     <h2>Tout ce qu'il faut pour travailler en parallèle</h2>
-    <p class="sub">Chaque session est un vrai Claude Code, avec vos réglages, vos hooks, vos plugins et vos serveurs MCP. Claude Sessions les réunit et les garde en vie.</p>
+    <p class="sub">Chaque session est un vrai Claude Code, avec vos réglages, vos hooks, vos plugins et vos serveurs MCP. Kalyxo Sessions les réunit et les garde en vie.</p>
     <div class="grid g3">
       <div class="card"><h3><svg class="i"><use href="#i-dot"/></svg>État en direct</h3><p>Orange quand Claude travaille, rouge quand il attend votre réponse, vert quand c'est fini. Notification, son, rappels.</p></div>
       <div class="card"><h3><svg class="i"><use href="#i-restart"/></svg>Sessions persistantes</h3><p>Fermer la fenêtre ne coupe rien. Après un redémarrage, chaque session revient avec sa conversation. Fenêtre restée noire ou vide (plantage de l'affichage ou du GPU) : elle se recrée seule. Les mises à jour, signées par la clé du projet et vérifiées avant installation, s'installent en quittant ou en relançant l'app, sans rien demander. L'historique affiché survit à la compaction de la conversation et au redémarrage de l'app, et la discussion d'avant une compaction s'affiche aussi sur vos autres machines. Claude Code reste en affichage classique : le terminal défile à la molette, même quand Claude Code essaie son plein écran.</p></div>
@@ -615,7 +615,8 @@ csm                # ouvre la fenêtre</pre>
 
 <footer>
   <div class="wrap">
-    <span>© 2026 vantaflow · <a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/LICENSE">Licence MIT</a> · polices IBM Plex Sans et JetBrains Mono (OFL)</span>
+    <span>Kalyxo Sessions est un logiciel indépendant, compatible avec Claude Code, sans lien avec Anthropic. Claude et Claude Code sont des marques d’Anthropic.</span>
+    <span>© 2026 Kalyxo · <a href="https://github.com/vantaflow/claude-sessions-manager/blob/main/LICENSE">Licence MIT</a> · polices IBM Plex Sans et JetBrains Mono (OFL)</span>
     <span><a href="tarifs.html">Tarifs</a> · <a href="conditions.html">Conditions de vente</a> · <a href="mailto:hello@kalyxo.cc">Contact</a> · <a href="guide.html">Guide</a> · <a href="https://github.com/vantaflow/claude-sessions-manager">GitHub</a> · <a href="https://github.com/vantaflow/claude-sessions-manager/releases">Versions</a> · <a href="https://github.com/vantaflow/claude-sessions-manager/issues">Signaler un problème</a> · <a href="privacy.html">Confidentialité</a></span>
   </div>
 </footer>

@@ -34,3 +34,9 @@ test('vente : prix identiques partout, liens de paiement, pages liées entre ell
   for (const h of [tar, con, idx]) assert.match(h, /mailto:hello@kalyxo\.cc/);
   for (const [h, n] of [[tar, 'tarifs'], [con, 'conditions'], [idx, 'index'], [read('docs/privacy.html'), 'privacy']]) for (const [, f, id] of h.matchAll(/href="((?:tarifs|conditions|privacy|guide)\.html)(?:#([^"]+))?"/g)) if (id) assert.ok(read('docs/' + f).includes(`id="${id}"`), `${n} → ${f}#${id}`);
 });
+
+test('nom du produit : Kalyxo Sessions partout, l’ancien seulement pour l’application déjà installée ; lien avec Anthropic démenti', () => {
+  const old = /(\/Applications\/Claude Sessions\.app|open -a (?:"|&quot;)Claude Sessions|(?:glisser |encore )<b>Claude Sessions|message sur Claude Sessions)/g;
+  for (const p of ['index', 'guide', 'tarifs', 'conditions', 'privacy']) { const h = read(`docs/${p}.html`); assert.ok(!h.replace(old, '').includes('Claude Sessions'), p); assert.match(h, /Kalyxo Sessions/); }
+  for (const p of ['index', 'tarifs', 'conditions']) assert.match(read(`docs/${p}.html`), /sans lien avec Anthropic|aucun lien avec Anthropic/);
+});

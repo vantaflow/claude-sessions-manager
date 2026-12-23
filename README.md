@@ -1,10 +1,10 @@
-# Claude Sessions
+# Kalyxo Sessions
 
 Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.claude.com/claude-code) au lieu d'une pile d'onglets de terminal. **Windows et macOS · libre (MIT).**
 
 **Site et guide : https://csm.kalyxo.cc/** · [Guide détaillé en ligne](https://csm.kalyxo.cc/guide.html) · [Journal des versions](CHANGELOG.md)
 
-![Claude Sessions : sessions par groupe avec leur état, terminal de la session active, quotas en bas de la barre latérale](docs/img/app-dark.png)
+![Kalyxo Sessions : sessions par groupe avec leur état, terminal de la session active, quotas en bas de la barre latérale](docs/img/app-dark.png)
 
 ### Nouveautés
 
@@ -62,7 +62,7 @@ Ensuite, les nouvelles versions s'installent toutes seules sous Windows (§ 17).
 
 ## 2. Premiers pas
 
-1. Lance **Claude Sessions**. Au premier lancement, un assistant vérifie que Claude Code est **installé** et **connecté à ton compte**, et que `git` est là. Claude Code absent : il donne la commande d'installation à copier, puis **Vérifier de nouveau** le trouve sans redémarrer l'app. Pas connecté : **Se connecter à Claude** ouvre la connexion depuis l'app. Il propose ensuite de créer ta première session.
+1. Lance l'application (son icône s'appelle encore **Claude Sessions**, son ancien nom ; elle changera dans une prochaine version). Au premier lancement, un assistant vérifie que Claude Code est **installé** et **connecté à ton compte**, et que `git` est là. Claude Code absent : il donne la commande d'installation à copier, puis **Vérifier de nouveau** le trouve sans redémarrer l'app. Pas connecté : **Se connecter à Claude** ouvre la connexion depuis l'app. Il propose ensuite de créer ta première session.
 2. **+ Nouvelle** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd>) : choisis un **dossier de travail** (*Parcourir…*), éventuellement un nom et un groupe, le modèle (opus par défaut), puis **Lancer**.
 3. La session démarre : c'est un vrai Claude Code, avec tes réglages, tes hooks, tes serveurs MCP et tes commandes `/…`. Tu tapes comme dans un terminal.
 4. Crée d'autres sessions de la même façon : elles apparaissent dans la barre latérale et tournent **toutes en même temps**.
@@ -425,12 +425,12 @@ La connexion de Claude Code à ton compte claude.ai a une durée limitée (en Te
 
 ### 14 bis. Accès depuis l'app Claude (téléphone)
 
-Claude Code sait rendre une session locale pilotable depuis l'**app Claude** (iOS / Android, onglet **Code**) et depuis **claude.ai/code** : c'est la fonction **Remote Control** de Claude Code, que Claude Sessions active pour toi.
+Claude Code sait rendre une session locale pilotable depuis l'**app Claude** (iOS / Android, onglet **Code**) et depuis **claude.ai/code** : c'est la fonction **Remote Control** de Claude Code, que Kalyxo Sessions active pour toi.
 
 - **Pour une nouvelle session** : coche **📱 Accessible depuis l'app Claude** dans « Nouvelle session ».
 - **Pour une session ouverte** : ⋯ › **📱 Accès depuis l'app Claude** (ou palette). La conversation continue, sans relancer ; même menu pour désactiver.
 - **Pour toutes les sessions** (activé par défaut depuis 3.77, avec un compte claude.ai connecté) : Réglages › Sessions › *Rendre toutes les sessions joignables*. Une session s'en retire par clic droit.
-- La session apparaît dans l'app Claude sous le **nom qu'elle a dans Claude Sessions** (pastille verte quand elle est en ligne) ; le badge **📱** la repère dans la liste. Après un redémarrage, elle se reconnecte toute seule.
+- La session apparaît dans l'app Claude sous le **nom qu'elle a dans Kalyxo Sessions** (pastille verte quand elle est en ligne) ; le badge **📱** la repère dans la liste. Après un redémarrage, elle se reconnecte toute seule.
 - **Prérequis** : abonnement Claude **Pro, Max, Team ou Enterprise**, connecté dans Claude Code avec `/login` (une clé API ne suffit pas). En Team / Enterprise, l'administrateur doit autoriser Remote Control.
 - **Sécurité** : connexion sortante chiffrée via Anthropic, **aucun port ouvert** sur ton PC ; le code et les fichiers restent chez toi. Le transcript de la session est stocké par Anthropic pour la synchronisation ([détails](https://code.claude.com/docs/en/remote-control)).
 
@@ -509,7 +509,7 @@ La recherche en haut de la fenêtre des réglages trouve un réglage par son nom
 
 - **Taille du texte, police** : Taille et police des terminaux ; <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd> pour zoomer.
 - **Affichage classique de Claude Code** (activé par défaut) : Claude Code teste un affichage **plein écran** (écran alternatif, souris prise) où le terminal ne défile plus à la molette et où l'historique, la recherche et la reprise après redémarrage de l'app ne fonctionnent plus. L'app lance les sessions en affichage classique (`CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1`). Décoché : le plein écran de Claude Code, qui gère lui-même le défilement. Les sessions ouvertes le prennent à leur relance (l'app la propose).
-- **Garder l'historique affiché** (activé par défaut) : à la compaction (« Conversation compacted ») et à `/clear`, Claude Code efface l'écran **et** l'historique de défilement. Claude Sessions garde ce qui était affiché : il reste au-dessus, en remontant dans le terminal (10 000 lignes). Décoché : comportement d'origine, tout est effacé.
+- **Garder l'historique affiché** (activé par défaut) : à la compaction (« Conversation compacted ») et à `/clear`, Claude Code efface l'écran **et** l'historique de défilement. Kalyxo Sessions garde ce qui était affiché : il reste au-dessus, en remontant dans le terminal (10 000 lignes). Décoché : comportement d'origine, tout est effacé.
 - **Après un redémarrage de l'app** (mise à jour, reboot) : le contenu du terminal de chaque session est gardé sur le disque (son dernier Mo ; rien pour une session verrouillée) et réaffiché au-dessus de la conversation reprise. Quand il n'y en a pas (première reprise, session venue d'une autre machine, *Relancer*) et que la conversation a été compactée, l'app affiche la **discussion d'avant la compaction**, lue dans la conversation (synchronisée entre tes machines) : Claude Code n'en montre plus que la suite.
 
 **Notifications**
@@ -632,7 +632,7 @@ Elle sert de base et de repli : le relevé ci-dessous reste tenu, et les session
 - **Ce que Claude reçoit au démarrage** (mémoire IA coupée, ou dossier sans session analysée) : un résumé des 6 sessions les plus récentes **du même dossier**, toutes machines confondues (première demande, dernières demandes, où on en est, fichiers modifiés), puis la liste des autres dossiers récents. C'est environ 9 000 caractères au plus. La session en cours n'est jamais incluse. Claude est invité à vérifier dans le code avant de s'y fier.
 - **Mémoire complète, lisible et cherchable** : `memory/projects/<dossier>.md` dans les données de l'app contient un fichier Markdown par dossier, avec toutes les demandes et réponses de chaque session. Le chemin est donné à Claude, qui peut le lire ou y chercher (`grep`) s'il a besoin de plus de détails. Les fiches brutes sont dans `memory/sessions/<id>.json`.
 - **Partagée entre les machines** : si la synchronisation est active (§ 16 bis), option *Mémoire des sessions*, cochée par défaut. Les fiches partent chiffrées de bout en bout, et celles des autres machines sont ajoutées ici. Une session du Mac donne donc son contexte à la session suivante du PC dans le même projet, puisque les dossiers sont traduits comme pour les sessions. Si une fiche a changé des deux côtés, la plus récente gagne.
-- **Sessions concernées** : celles lancées par Claude Sessions. Au premier lancement, les sessions de l'app existantes sont rattrapées. Un `claude` lancé dans un terminal n'est ni lu ni modifié. Choisir claude-mem arrête la capture et l'injection ; les fiches déjà écrites restent sur le disque, et on peut supprimer le dossier `memory` pour les effacer.
+- **Sessions concernées** : celles lancées par Kalyxo Sessions. Au premier lancement, les sessions de l'app existantes sont rattrapées. Un `claude` lancé dans un terminal n'est ni lu ni modifié. Choisir claude-mem arrête la capture et l'injection ; les fiches déjà écrites restent sur le disque, et on peut supprimer le dossier `memory` pour les effacer.
 - **API locale** : `GET /api/memory` liste les fiches.
 - **Après un compactage**, le contexte n'est pas redonné : le résumé du compactage le contient déjà.
 
@@ -672,7 +672,7 @@ Les conversations s'envoient et se reçoivent **en flux**, morceau par morceau :
 - **Machine non synchronisée** : sans code de synchro, rien n'est partagé, elle garde ses plugins et ses sessions. Pour garder l'historique d'une machine seule (sauvegarde chiffrée de ses sessions, conversations, modèles…), crée-lui son propre code sans le saisir ailleurs : c'est un espace à elle.
 - **Mémoire des sessions** (une seule case, cochée par défaut) : la mémoire choisie dans Réglages › Mémoire est partagée, chiffrée, **ainsi que ce choix lui-même** : passer de la mémoire intégrée à claude-mem sur une machine fait passer toutes les autres (claude-mem s'y installe au besoin). Une machine qui rejoint l'espace prend le choix déjà partagé.
   - *Mémoire intégrée* : les résumés de chaque session (§ 16 ter) partent chiffrés, et ceux des autres machines sont donnés à Claude au démarrage des sessions du même dossier.
-  - *claude-mem* : les sessions lancées par Claude Sessions ont **leur propre mémoire claude-mem** (dossier `claude-mem` des données de l'app, worker sur son propre port). Ses observations, résumés et prompts partent chiffrés dans l'espace de synchro, et ceux des autres machines sont chargés ici : une machine qui saisit le code **récupère toute la mémoire à sa première synchro**, avant même sa première session. **Le terminal du système est séparé** : `claude` lancé dans Terminal, iTerm ou PowerShell garde sa mémoire locale (`~/.claude-mem`), jamais lue, envoyée ni modifiée. Limites : ajout seulement (un souvenir effacé sur une machine ne l'est pas ailleurs) ; la recherche sémantique (Chroma) ne voit les souvenirs reçus qu'après sa réindexation, la recherche plein texte tout de suite.
+  - *claude-mem* : les sessions lancées par Kalyxo Sessions ont **leur propre mémoire claude-mem** (dossier `claude-mem` des données de l'app, worker sur son propre port). Ses observations, résumés et prompts partent chiffrés dans l'espace de synchro, et ceux des autres machines sont chargés ici : une machine qui saisit le code **récupère toute la mémoire à sa première synchro**, avant même sa première session. **Le terminal du système est séparé** : `claude` lancé dans Terminal, iTerm ou PowerShell garde sa mémoire locale (`~/.claude-mem`), jamais lue, envoyée ni modifiée. Limites : ajout seulement (un souvenir effacé sur une machine ne l'est pas ailleurs) ; la recherche sémantique (Chroma) ne voit les souvenirs reçus qu'après sa réindexation, la recherche plein texte tout de suite.
 - **Configuration de Claude** (cadre *Configuration de Claude*, quatre cases cochées par défaut) : chaque machine synchronisée a les mêmes **règles**, **skills**, **agents** et les mêmes **notes de Claude Code** :
   - *Règles* : `~/.claude/CLAUDE.md`, les fichiers `.md` posés à côté (ceux qu'il importe avec `@`, par exemple `RTK.md`) et `~/.claude/rules`.
   - *Skills* : `~/.claude/skills`. Un lien vers un dossier est suivi. Les skills des plugins ne sont pas concernées, ni `skills/synced/` (les skills de ton compte claude.ai, que Claude Code télécharge lui-même sur chaque machine).
@@ -906,7 +906,7 @@ Sur Mac, <kbd>Ctrl</kbd>+<kbd>Alt</kbd> = <kbd>Ctrl</kbd>+<kbd>Option</kbd>. Dan
 <a id="installation-en-ligne-de-commande-sans-application"></a><a id="commandes"></a><a id="options"></a>
 ## 21. Ligne de commande `csm` (sans l'application)
 
-Pour utiliser Claude Sessions dans un navigateur, sans l'application de bureau (prérequis : [Node.js](https://nodejs.org) 18+) :
+Pour utiliser Kalyxo Sessions dans un navigateur, sans l'application de bureau (prérequis : [Node.js](https://nodejs.org) 18+) :
 
 ```sh
 git clone https://github.com/vantaflow/claude-sessions-manager.git ~/claude-sessions-manager
@@ -950,4 +950,4 @@ Windows builds are intended to be signed through the [SignPath Foundation](https
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Full policy: https://vantaflow.github.io/claude-sessions-manager/privacy.html
 
-Claude Sessions runs a server bound to `127.0.0.1` only (not reachable from the network) and stores its data locally (`%APPDATA%\claude-sessions`, `~/Library/Application Support/claude-sessions`). It collects no telemetry. Network traffic comes only from the Claude Code sessions the user starts, which talk to Anthropic's API as Claude Code normally does.
+Kalyxo Sessions runs a server bound to `127.0.0.1` only (not reachable from the network) and stores its data locally (`%APPDATA%\claude-sessions`, `~/Library/Application Support/claude-sessions`). It collects no telemetry. Network traffic comes only from the Claude Code sessions the user starts, which talk to Anthropic's API as Claude Code normally does.
