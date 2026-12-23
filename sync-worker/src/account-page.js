@@ -46,7 +46,12 @@ button.stat{text-align:left;cursor:pointer;color:inherit}button.stat:hover{borde
 .menu button{border:0;background:transparent;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:600}.menu button:hover{background:var(--panel2)}.menu button.bad{color:var(--bad)}.menu hr{width:100%;border:0;border-top:1px solid var(--line);margin:4px 0}
 .box:has(.more[open]){overflow:visible}.find{display:flex;gap:10px}.find .inp{flex:1;min-width:0}
 .cardrow{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:transparent;padding:12px 4px;cursor:pointer}.cardrow:first-child{border-top:0}.cardrow:hover b{color:var(--acc)}.cardrow b{display:block;font-weight:600}
-.cardtext{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font:inherit;font-size:13px;line-height:1.550}
+.cardrow .tag{margin-right:8px;vertical-align:1px}.cardrow b{display:inline}.cardrow .muted{display:block;margin-top:2px}.daysep{margin:18px 0 4px;font-size:12px;font-weight:700;color:var(--mut)}.daysep:first-child{margin-top:0}.daysep+.cardrow{border-top:0}
+.pager{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.pager .grow{flex:1;min-width:110px}.pager .btn{min-width:34px;justify-content:center}.pager [aria-current]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent)}#cardsBox{scroll-margin-top:76px}
+.fiche{display:grid;gap:16px;margin:2px 0 16px;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow-wrap:anywhere;line-height:1.6}.fiche h3{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--mut)}.fiche p{margin:0;max-width:75ch}.fiche ul{margin:0;padding-left:18px;display:grid;gap:4px;max-width:75ch}
+.fiche .next{padding:12px 14px;border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--acc) 8%,transparent)}.fiche .next h3{color:var(--fg)}
+.fiche .pts{display:grid;gap:2px}.fiche .pt{display:flex;gap:10px;align-items:baseline;width:100%;padding:6px 8px;margin-left:-8px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.fiche .pt:hover{background:color-mix(in srgb,var(--mut) 12%,transparent)}.fiche .pt::before{content:'›';color:var(--mut);transition:transform .15s}.fiche .pt[aria-expanded=true]::before{transform:rotate(90deg)}
+.fiche .ptx{margin:0 0 8px 12px;padding:2px 0 2px 14px;border-left:2px solid var(--line);display:grid;gap:8px}.fiche .files{display:flex;flex-wrap:wrap;gap:6px}.fiche .files code{padding:1px 7px;border-radius:6px;background:var(--panel);border:1px solid var(--line);font-size:12px}.fiche details summary{cursor:pointer;color:var(--mut);font-size:13px;padding:4px 0}.fiche .foot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:var(--mut);font-size:12px}.fiche .foot .grow{flex:1;min-width:160px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .box h2{margin:0;font-size:15px;padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
 .box h2 .grow{flex:1}
@@ -535,32 +540,96 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.more[open]').forEach(function (m) { m.open = false; m.querySelector('summary').focus(); }); });
 
+/* ---- mise en forme d'une fiche ---- */
+// texte de lib/memai/format.js (résumé de session, ou un seul point) → blocs. Ligne inconnue : gardée telle quelle
+var KIND = { resume: 'Session', decision: 'Décision', fix: 'Correction', discovery: 'Découverte', change: 'Changement', todo: 'À faire', preference: 'Préférence' };
+var KINDS = { todo: 'À faire', decision: 'Décisions', preference: 'Préférences', fix: 'Corrections', discovery: 'Découvertes', change: 'Changements' };
+function ficheRead(text) {
+  var f = { title: '', type: '', where: '', body: '', files: [], obs: [], Demande: '', 'État': '', Ensuite: '' }, at = 'body';
+  String(text || '').split('\n').forEach(function (l, i) {
+    var m;
+    if (!i && (m = /^# (?:\[(\w+)\] )?(.*)$/.exec(l))) { f.type = m[1] || ''; f.title = m[2]; return; }
+    if (!f.where && /^Session .* · id [\w-]{6,60}/.test(l)) { f.where = l.replace(/^.* · id [\w-]+(?: — | · )?/, ''); return; }
+    if (!f.type && (m = /^(Demande|État|Ensuite) : (.*)$/.exec(l))) { at = m[1]; f[at] = m[2]; return; }
+    if (!f.type && l === 'Observations :') { at = 'obs'; return; }
+    if (at === 'obs' && (m = /^- \[(\w+)\] (.*) \(([\w-]+:\d+)\)$/.exec(l))) { f.obs.push({ type: m[1], title: m[2], id: m[3] }); return; }
+    if (f.type && (m = /^Fichiers : (.*)$/.exec(l))) { f.files = m[1].split(', '); return; }
+    if (at === 'obs') at = 'body';
+    f[at] += (f[at] ? '\n' : '') + l;
+  });
+  return f;
+}
+// long texte : une phrase par puce ; court : un paragraphe
+function ficheText(s) {
+  var l = String(s).replace(/([.!?]) (?=[A-ZÀ-Ý«0-9])/g, '$1\n').split('\n').map(function (x) { return x.replace(/^[-•] /, '').trim(); }).filter(Boolean);
+  return l.length > 2 ? '<ul>' + l.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p>' + esc(l.join(' ')) + '</p>';
+}
+function pointHtml(text) {
+  var f = ficheRead(text);
+  return (f.body ? ficheText(f.body) : '<p class="muted">Pas de détail.</p>') + (f.files.length ? '<div class="files">' + f.files.map(function (x) { return '<code>' + esc(x) + '</code>'; }).join('') + '</div>' : '');
+}
+function ficheHtml(text) {
+  var f = ficheRead(text), part = function (h, s, c) { return s && s !== 'undefined' ? '<div' + (c ? ' class="' + c + '"' : '') + '><h3>' + h + '</h3>' + ficheText(s) + '</div>' : ''; };
+  if (f.type) return pointHtml(text) + '<div class="foot"><span class="grow">' + esc(f.where.replace('{home}', '~')) + '</span></div>';
+  var pt = function (o) { return '<button type="button" class="pt" aria-expanded="false" data-point="' + esc(o.id) + '"><span>' + esc(o.title) + '</span></button>'; };
+  var types = Object.keys(KINDS).concat(f.obs.map(function (o) { return o.type; })).filter(function (k, i, l) { return l.indexOf(k) === i; });
+  return part('Demande', f.Demande) + part('Où on en est', f['État']) + part('Ensuite', f.Ensuite, 'next') + (f.body ? ficheText(f.body) : '')
+    + types.map(function (k) {
+      var l = f.obs.filter(function (o) { return o.type === k; }); if (!l.length) return '';
+      return '<div><h3>' + esc(KINDS[k] || k) + ' (' + l.length + ')</h3><div class="pts">' + l.slice(0, l.length > 6 ? 5 : 6).map(pt).join('') + (l.length > 6 ? '<details><summary>Voir les ' + (l.length - 5) + ' autres</summary>' + l.slice(5).map(pt).join('') + '</details>' : '') + '</div></div>';
+    }).join('')
+    + '<div class="foot"><span class="grow">' + esc(f.where.replace(/ · HEAD$/, '').replace('{home}', '~')) + '</span><button type="button" class="btn sm" data-cardcopy>Copier le texte</button></div>';
+}
+// « ‹ 1 … 4 5 6 … 41 › » et la place dans la liste ; rien pour une seule page
+function pagerHtml(page, total, size) {
+  var n = Math.ceil(total / size); if (n < 2) return '';
+  var b = function (p, label, name, off) { return '<button type="button" class="btn sm" data-page="' + p + '"' + (name ? ' aria-label="' + name + '"' : '') + (p === page && !name ? ' aria-current="page"' : '') + (off ? ' disabled' : '') + '>' + label + '</button>'; };
+  var out = [], last = -1;
+  for (var p = 0; p < n; p++) if (!p || p === n - 1 || Math.abs(p - page) < 2) { if (p > last + 1) out.push('<span class="muted">…</span>'); out.push(b(p, p + 1)); last = p; }
+  return '<nav class="pager" aria-label="Pages"><span class="muted small grow">' + (page * size + 1) + ' à ' + Math.min(total, (page + 1) * size) + ' sur ' + total + '</span>' + b(page - 1, '‹', 'Page précédente', !page) + out.join('') + b(page + 1, '›', 'Page suivante', page === n - 1) + '</nav>';
+}
+/* ---- fin mise en forme d'une fiche ---- */
+
 /* ---- mes fiches ---- */
 // les plus récentes, ou une recherche par mots et par le sens ; le texte d'une fiche est lu à l'ouverture. Lecture seule
-var cards = { q: null, busy: false }, KIND = { resume: 'Session', decision: 'Décision', fix: 'Correction', discovery: 'Découverte', change: 'Changement', todo: 'À faire', preference: 'Préférence' };
-async function loadCards(q) {
+var PAGE = 20, cards = { q: null, busy: false, moved: false, found: null };
+async function loadCards(q, page) {
   if (!key || !data || !data.memory || data.memory.on !== true || cards.busy) return;
   if (q === undefined && cards.q !== null) return; // déjà affichées
-  cards.busy = true; cards.q = q || '';
-  $('#cards').innerHTML = '<div class="empty">' + (q ? 'Recherche…' : 'Chargement…') + '</div>';
+  cards.busy = true; cards.q = q || ''; page = page || 0;
+  if (!page) $('#cards').innerHTML = '<div class="empty">' + (q ? 'Recherche…' : 'Chargement…') + '</div>';
   try {
-    var list = await api('/memory/search', { q: cards.q, limit: q ? 20 : 50 });
-    if (!q) list = list.filter(function (h) { return h.kind === 'resume'; }); // les plus récentes : une ligne par session, sans ses observations
-    $('#cards').innerHTML = (list.length ? '<div class="muted small" style="margin-bottom:6px">' + (q ? list.length + ' résultat(s)' : 'Les plus récentes') + '</div>' : '') + (list.map(function (h) {
-      var where = String(h.project || '').split(/[\\\\/]/).filter(Boolean).pop();
-      return '<button type="button" class="cardrow" aria-expanded="false" data-card="' + esc(h.id) + '"><b>' + esc(h.title || 'Sans titre') + '</b><span class="muted small">' + esc(KIND[h.type || h.kind] || 'Fiche') + (h.sessionName ? ' · ' + esc(h.sessionName) : '') + (where ? ' · ' + esc(where) : '') + (h.machine ? ' · ' + esc(h.machine) : '') + ' · ' + esc(day(h.date)) + '</span></button>';
-    }).join('') || '<div class="empty">' + (q ? 'Aucune fiche pour cette recherche.' : 'Aucune fiche pour l’instant : tes machines les envoient peu à peu.') + '</div>');
-  } catch (x) { cards.q = null; $('#cards').innerHTML = '<div class="empty">' + esc(x.message) + '</div>'; }
-  cards.busy = false;
+    var list, total;
+    if (q) { if (!page || cards.found === null) cards.found = await api('/memory/search', { q: q, limit: 50 }); total = cards.found.length; list = cards.found.slice(page * PAGE, (page + 1) * PAGE); }
+    else { var r = await api('/memory/recent', { offset: page * PAGE, limit: PAGE }); total = r.total; list = r.items; }
+    $('#cards').innerHTML = (list.length ? '<div class="muted small" style="margin-bottom:6px">' + (q ? total + (total > 1 ? ' résultats' : ' résultat') : 'Une fiche par session, les plus récentes d’abord') + '</div>' : '') + (list.map(function (h, i) {
+      var head = !q && (!i || day(list[i - 1].date) !== day(h.date)) ? '<div class="daysep">' + esc(day(h.date) === day(Date.now()) ? 'Aujourd’hui' : day(h.date)) + '</div>' : '';
+      var where = String(h.project || '').replace(/^\{home\}/, '').split(/[\\\\/]/).filter(Boolean).pop();
+      var bits = [h.sessionName, where !== h.sessionName ? where : '', String(h.machine || '').replace(/\.local$/, ''), q ? day(h.date) : ''].filter(Boolean).map(esc).join(' · ');
+      return head + '<button type="button" class="cardrow" aria-expanded="false" data-card="' + esc(h.id) + '">' + (q ? '<span class="tag">' + esc(KIND[h.type || h.kind] || 'Fiche') + '</span>' : '') + '<b>' + esc(h.title || 'Sans titre') + '</b><span class="muted small">' + bits + '</span></button>';
+    }).join('') || '<div class="empty">' + (q ? 'Aucune fiche pour cette recherche.' : 'Aucune fiche pour l’instant : tes machines les envoient peu à peu.') + '</div>') + pagerHtml(page, total, PAGE);
+    if (cards.moved) $('#cardsBox').scrollIntoView({ block: 'start' });
+  } catch (x) { if (cards.moved) toast(x.message, 'bad'); else { cards.q = null; $('#cards').innerHTML = '<div class="empty">' + esc(x.message) + '</div>'; } }
+  cards.busy = cards.moved = false;
 }
 $('#cardsForm').onsubmit = function (e) { e.preventDefault(); loadCards($('#cardsQ').value.trim()); };
 $('#cardsQ').addEventListener('search', function () { if (!this.value) loadCards(''); });
 $('#cards').addEventListener('click', async function (e) {
-  var b = e.target.closest('[data-card]'); if (!b) return;
-  if (b.getAttribute('aria-expanded') === 'true') { b.setAttribute('aria-expanded', 'false'); if (b.nextElementSibling && b.nextElementSibling.className === 'cardtext') b.nextElementSibling.remove(); return; }
-  b.setAttribute('aria-expanded', 'true');
-  var pre = document.createElement('pre'); pre.className = 'cardtext'; pre.textContent = 'Chargement…'; b.after(pre);
-  try { pre.textContent = (await api('/memory/item', { id: b.dataset.card })).text; } catch (x) { pre.textContent = x.message; }
+  var copy = e.target.closest('[data-cardcopy]');
+  if (copy) { try { await navigator.clipboard.writeText(copy.closest('.fiche').fiche); toast('Copié'); } catch (x) { toast('Copie refusée par le navigateur.', 'bad'); } return; }
+  var to = e.target.closest('[data-page]');
+  if (to) { cards.moved = true; await loadCards(cards.q, Number(to.dataset.page)); cards.moved = false; return; }
+  // une fiche, ou un de ses points : ouvert juste dessous, refermé au second clic
+  var b = e.target.closest('[data-card],[data-point]'); if (!b) return;
+  var point = b.hasAttribute('data-point'), open = b.getAttribute('aria-expanded') === 'true', next = b.nextElementSibling;
+  b.setAttribute('aria-expanded', String(!open));
+  if (open) { if (next && /^(fiche|ptx)$/.test(next.className)) next.remove(); return; }
+  var box = document.createElement('div'); box.className = point ? 'ptx' : 'fiche'; box.innerHTML = '<p class="muted">Chargement…</p>'; b.after(box);
+  try {
+    box.fiche = String((await api('/memory/item', { id: point ? b.dataset.point : b.dataset.card })).text);
+    box.innerHTML = (point ? pointHtml : ficheHtml)(box.fiche);
+    var title = !point && ficheRead(box.fiche).title; if (title) b.querySelector('b').textContent = title; // fiche mise à jour depuis la liste
+  } catch (x) { box.innerHTML = '<p class="muted">' + esc(x.message) + '</p>'; }
 });
 /* ---- fin rubriques ---- */
 

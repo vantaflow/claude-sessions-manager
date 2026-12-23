@@ -20,6 +20,7 @@
 //   Espace absent : liste et recherche vides, 404 pour une fiche ; une lecture ne crée jamais rien.
 //   POST /search            { q, project, type, since, limit } → résultats (mêmes champs que la route locale) ;
 //                           q de 1000 caractères au plus, project 400, type 20 (400 sinon)
+//   POST /recent            { offset, limit } → { total, items } : fiches de la plus récente à la plus ancienne, 50 au plus par page
 //   GET  /items/<ref>       { text } : résumé ou observation (« <id>:<n> »)
 //   GET  /timeline/<ref>    { text } : fiche, observations, session précédente du dossier
 //
@@ -133,6 +134,14 @@ function createApp({ data, secret, modelDir = path.join(data, 'model'), fake = f
       const e = await spaces.fresh(found);
       const hits = await e.search(q, { project, type, since: Number(body.since) || 0, limit: Number(body.limit) || 10 });
       return [200, hits.map(h => format.publicHit(h, e.store.get(h.id.split(':')[0])))];
+    }],
+    // une fiche par session, la plus récente d'abord, par pages (page Mon compte)
+    ['POST', /^\/recent$/, 'recent', async (req, m, t) => {
+      const space = t.space = spaceOf(req, t), body = parseJson(t.body);
+      const whole = (v, d, max) => (Number.isInteger(v) && v >= 0 ? Math.min(v, max) : d);
+      const offset = whole(body?.offset, 0, 1e6), limit = whole(body?.limit, 20, 50);
+      const all = ((await spaces.find(space))?.store.live() || []).sort((a, b) => b.updated - a.updated || (a.id < b.id ? -1 : 1));
+      return [200, { total: all.length, items: all.slice(offset, offset + limit).map(e => format.publicHit({ id: e.id, kind: 'resume', title: e.summary.title, project: e.project, machine: e.machine, date: e.updated }, e)) }];
     }],
     ['GET', /^\/items\/(.*)$/, 'items', async (req, m, t) => {
       const space = t.space = spaceOf(req, t), ref = t.id = idOf(m[1], REF);

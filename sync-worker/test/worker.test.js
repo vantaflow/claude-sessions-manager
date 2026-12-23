@@ -1565,6 +1565,7 @@ test('mémoire IA, Mon compte : carte (fiches, place, jetons sans valeur), révo
   assert.equal((await b.j('POST', '/account/memory/revoke', { id: t.id })).status, 404);
   // « Mes fiches » de la page, par le vrai aiguillage ; un jeton de lecture n'y a pas droit
   assert.deepEqual((await a.j('POST', '/account/memory/search', { q: '', limit: 50 })).body.filter(h => h.kind === 'resume').map(h => [h.id, h.title]), [['compte-0001', 'Une']]);
+  const recent = (await a.j('POST', '/account/memory/recent', { offset: 0, limit: 20 })).body; assert.deepEqual([recent.total, recent.items.map(h => h.id)], [1, ['compte-0001']]); assert.equal((await withTok(t.token, 'POST', '/account/memory/recent', {})).status, 401);
   assert.match((await a.j('POST', '/account/memory/item', { id: 'compte-0001' })).body.text, /Une/); assert.equal((await b.j('POST', '/account/memory/item', { id: 'compte-0001' })).status, 409, 'option coupée');
   assert.equal((await withTok(t.token, 'POST', '/account/memory/search', { q: '' })).status, 401);
   assert.equal((await a.j('POST', '/account/memory/revoke', { id: t.id })).status, 200);

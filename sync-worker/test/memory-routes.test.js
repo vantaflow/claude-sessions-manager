@@ -502,6 +502,7 @@ test('Mon compte, « Mes fiches » : recherche et lecture relayées, option acti
   assert.equal((await acct(env, A, 'POST', '/account/memory/search', { q: { a: 1 } })).status, 400); assert.equal((await acct(env, A, 'POST', '/account/memory/search', { q: 'x'.repeat(2000) })).status, 400);
   assert.equal(hits, 0, 'rien relayé pour une entrée refusée');
   assert.equal((await acct(env, A, 'POST', '/account/memory/search', { q: '', limit: 30 })).status, 200); assert.equal((await acct(env, A, 'POST', '/account/memory/item', { id: 'fiche-0001:0' })).status, 200); assert.equal(hits, 2);
+  assert.equal((await acct(env, B, 'POST', '/account/memory/recent', {})).status, 409); assert.equal((await acct(env, A, 'GET', '/account/memory/recent')).status, 405); assert.equal((await acct(env, A, 'POST', '/account/memory/recent', { offset: 20, limit: 20 })).status, 200); assert.equal(hits, 3);
   assert.equal((await acct(env, A, 'GET', '/account/memory/search')).status, 405);
   let last; for (let i = 0; i < 70; i++) last = await acct(env, A, 'POST', '/account/memory/search', { q: '' }); assert.equal(last.status, 429);
 });

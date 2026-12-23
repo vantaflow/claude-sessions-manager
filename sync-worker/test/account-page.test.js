@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { hkdfSync } from 'node:crypto';
 import { ACCOUNT_PAGE } from '../src/account-page.js';
+import format from '../../lib/memai/format.js';
 
 const START = '/* ---- carte Stockage ---- */', END = '/* ---- fin carte Stockage ---- */';
 function load() {
@@ -241,4 +242,44 @@ test('export CSV : une valeur qui ressemble à une formule est rendue inerte', (
   const ctx = {}; vm.runInNewContext(/^function csvCell.*$/m.exec(ACCOUNT_PAGE)[0] + '\nthis.csvCell = csvCell;', ctx);
   for (const v of ['=1+1', '+1', '-1', '@x', '\t=1', ' =1', '\r=1']) assert.ok(ctx.csvCell(v).startsWith(`"'`), JSON.stringify(v));
   assert.equal(ctx.csvCell('Portable "de" Sara'), '"Portable ""de"" Sara"');
+});
+
+// ---- « Mes fiches » : texte de lib/memai/format.js remis en forme
+function fiches() {
+  const a = ACCOUNT_PAGE.indexOf("/* ---- mise en forme d'une fiche ---- */"), b = ACCOUNT_PAGE.indexOf("/* ---- fin mise en forme d'une fiche ---- */"); assert.ok(a > 0 && b > a);
+  const ctx = {}; vm.runInNewContext(/^var esc = .*$/m.exec(ACCOUNT_PAGE)[0] + '\n' + ACCOUNT_PAGE.slice(a, b) + '\nthis.ficheHtml = ficheHtml; this.pointHtml = pointHtml; this.ficheRead = ficheRead; this.pagerHtml = pagerHtml;', ctx); return ctx;
+}
+const entry = { id: 'abcdef12-0001', updated: T0, machine: 'mac-test', sessionName: 'Appli', group: 'Perso', project: '{home}/appli', branch: 'main',
+  summary: { title: 'Titre à jour', request: 'Corriger le quota', state: 'Version 3.1.2 publiée. Tests verts. Reste le <b>site</b>.', next: 'Relire' },
+  obs: [{ id: 'abcdef12-0001:0', type: 'decision', title: 'Prix fixe (jamais au dépassement)', body: 'Aucune facture surprise.', files: ['a.js', 'b.js'] }, { id: 'abcdef12-0001:1', type: 'todo', title: 'Relancer', body: '' },
+    ...Array.from({ length: 7 }, (_, i) => ({ id: 'abcdef12-0001:' + (i + 2), type: 'fix', title: 'Correctif ' + i, body: 'x' }))] };
+
+test('fiche : blocs lisibles, points rangés par type et ouvrables, sans identifiant affiché ni balise injectée', () => {
+  const F = fiches(), h = F.ficheHtml(format.resumeText(entry)), t = text(h);
+  assert.equal(F.ficheRead(format.resumeText(entry)).title, 'Titre à jour');
+  assert.match(t, /Demande Corriger le quota/); assert.match(t, /Ensuite Relire/);
+  assert.equal((h.match(/<li>/g) || []).length, 3, 'une phrase par puce, sans couper « 3.1.2 »'); assert.ok(h.includes('Reste le &lt;b&gt;site&lt;/b&gt;.'));
+  assert.ok(t.indexOf('À faire (1)') < t.indexOf('Décisions (1)') && t.indexOf('Décisions (1)') < t.indexOf('Corrections (7)')); assert.match(t, /Voir les 2 autres/);
+  assert.equal((h.match(/data-point=/g) || []).length, 9); assert.ok(t.includes('Prix fixe (jamais au dépassement)')); assert.ok(!t.includes('abcdef12') && !t.includes('[decision]') && !t.includes('Observations'));
+  const p = F.pointHtml(format.obsText(entry, entry.obs[0])); assert.match(p, /Aucune facture surprise/); assert.match(p, /<code>a\.js<\/code><code>b\.js<\/code>/); assert.ok(!text(p).includes('abcdef12'));
+  assert.match(F.pointHtml(format.obsText(entry, entry.obs[1])), /Pas de détail/);
+  assert.match(text(F.ficheHtml('texte imprévu')), /texte imprévu/, 'format inconnu : montré tel quel'); assert.ok(!F.ficheHtml('<img src=x>').includes('<img'));
+});
+
+test('pages : rien pour une seule, bornes désactivées, place dans la liste', () => {
+  const F = fiches(), nums = h => [...h.matchAll(/data-page="(\d+)"(?: aria-current="page")?>(\d+)</g)].map(m => m[2]);
+  assert.equal(F.pagerHtml(0, 20, 20), ''); assert.equal(F.pagerHtml(0, 0, 20), '');
+  const a = F.pagerHtml(0, 829, 20), m = F.pagerHtml(20, 829, 20), z = F.pagerHtml(41, 829, 20);
+  assert.match(a, /1 à 20 sur 829/); assert.match(z, /821 à 829 sur 829/); assert.deepEqual([nums(a), nums(m), nums(z)].map(l => l.join()), ['1,2,42', '1,20,21,22,42', '1,41,42']);
+  assert.match(a, /aria-label="Page précédente" disabled/); assert.match(z, /aria-label="Page suivante" disabled/); assert.equal((m.match(/aria-current/g) || []).length, 1);
+});
+
+test('administration : script valide, éléments présents, détail d’un compte échappé avec son empreinte entière', async () => {
+  const { ADMIN_PAGE } = await import('../src/admin-page.js'), page = ADMIN_PAGE(true), js = page.match(/<script>([\s\S]*?)<\/script>/)[1]; new vm.Script(js);
+  const ids = new Set([...page.matchAll(/ id="([\w-]+)"/g)].map(m => m[1])); for (const [, id] of js.matchAll(/\$\('#([\w-]+)'\)/g)) assert.ok(ids.has(id), 'élément absent : ' + id);
+  for (const v of ['accueil', 'comptes', 'machines', 'invitations', 'salons', 'journal', 'entretien']) assert.ok(page.includes(`data-view="${v}"`) && page.includes(`data-v="${v}"`), v);
+  const part = (a, b) => js.slice(js.indexOf(a), js.indexOf(b)), ctx = { sp: { space: 'ab'.repeat(32), user: '<img src=x>', bytes: 1, seen: 1, blocked: null, account: { kind: 'ami', machines: 1 }, wipes: [], machines: [], waiting: [{ dev: 'w1', name: '<i>x</i>', code: 'AAAA-BBBB', at: 1 }], devices: [{ dev: 'd1', name: '<b>pc</b>', seen: 1, ver: '3.1.0' }] } };
+  vm.runInNewContext(part('var esc = ', 'function toast(') + "var data = [sp], filter = 'all', opened = '', mFilter = 'all', meta = { latest: '3.2.0', signup: { mode: 'invite' } };" + part('function hard(', 'function render()') + 'this.d = detailHtml(sp); this.t = todoHtml();', ctx);
+  assert.ok(ctx.d.includes('ab'.repeat(32) + '</span>') && ctx.d.includes('data-copy="' + 'ab'.repeat(32))); assert.match(ctx.d, /À mettre à jour/);
+  for (const h of [ctx.d, ctx.t]) assert.ok(!/<img|<i>x|<b>pc/.test(h)); assert.match(ctx.t, /AAAA-BBBB/);
 });

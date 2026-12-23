@@ -2,6 +2,12 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+### Modifié
+- Mon compte › Mémoire : fiches mises en forme (demande, où on en est, ensuite), points retenus rangés par type et ouvrables d'un clic.
+- Mon compte › Mémoire : toutes les fiches, par pages de 20. Avant, seulement les plus récentes.
+- Administration du serveur : page refaite, en rubriques (Accueil, Comptes, Machines, Invitations, Salons, Journal, Entretien). L'accueil dit ce qui demande une action, l'empreinte d'un compte s'affiche en entier et se copie.
+
 ## [3.129.3] — 2026-12-23
 ### Corrigé
 - Analyse Sonar de fin de tour : voit aussi le code changé par une commande dans un autre dossier que celui de la session. Elle affichait « Rien analysé ».

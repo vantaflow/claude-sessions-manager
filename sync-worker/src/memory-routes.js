@@ -317,24 +317,25 @@ async function accountBody(req) {
   if (!raw) return { big: json({ error: 'requête trop grosse' }, 413) };
   try { return { b: JSON.parse(new TextDecoder().decode(raw)) }; } catch { return { b: null }; }
 }
-// fiches lues dans la page Mon compte : { q, limit } → résultats (sans terme : les plus récentes) ; { id } → { text }
+// fiches lues dans la page Mon compte : { q, limit } → résultats ; { offset, limit } → { total, items } (les plus récentes) ; { id } → { text }
 async function accountRead(env, space, sub, b) {
   if (!(await optionOf(env, space)).on) return json({ error: OFF }, 409);
   const wait = await overRate(env, space, 'read');
   if (wait) return tooMany(wait);
   if (sub === '/item') return readRoute(env, space, 'items', typeof b?.id === 'string' ? encodeURIComponent(b.id) : '');
+  if (sub === '/recent') return relay(env, space, 'POST', '/recent', JSON.stringify({ offset: Number(b?.offset) || 0, limit: Number(b?.limit) || 20 }));
   const s = searchOf(b);
   return s.error ? json({ error: s.error }, 400) : relay(env, space, 'POST', '/search', s.body);
 }
 export async function accountMemory(req, env, space, ctx, url) {
-  const sub = url.pathname.slice('/account/memory'.length); // '' | '/tokens' | '/revoke' | '/search' | '/item'
+  const sub = url.pathname.slice('/account/memory'.length); // '' | '/tokens' | '/revoke' | '/search' | '/recent' | '/item'
   const enabled = memoryEnabled(env); // coupée : lire l'option et désactiver seulement
   if (sub) {
     if (!enabled) return json({ error: 'not found' }, 404);
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
     const { b, big } = await accountBody(req);
     if (big) return big;
-    if (sub === '/search' || sub === '/item') return accountRead(env, space, sub, b);
+    if (['/search', '/recent', '/item'].includes(sub)) return accountRead(env, space, sub, b);
     return sub === '/tokens' ? createToken(req, env, space, ctx, b) : revokeToken(req, env, space, ctx, b);
   }
   if (req.method === 'GET') return json(await optionOf(env, space));

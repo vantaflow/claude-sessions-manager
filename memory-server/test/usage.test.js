@@ -81,3 +81,16 @@ test('SEC-2 : espace purgé : zéro tout de suite, dossier jamais recréé', asy
   assert.deepEqual((await usage(D)).body, { items: 0, bytes: 0 });
   assert.ok(!fs.existsSync(path.join(s.data, D)));
 });
+
+test('/recent : une fiche par session, de la plus récente à la plus ancienne, par pages ; oubliées et autres espaces exclus', async () => {
+  const C = 'e'.repeat(64), t0 = Date.UTC(2026, 5, 1);
+  for (let i = 0; i < 7; i++) await s.put(C, { ...card('page-000' + i, 'Fiche ' + i, [['obs', 'texte']]), updated: t0 + i * 1000 });
+  await s.put(C, { v: 1, id: 'page-0003', updated: t0 + 9e6, forgotten: true });
+  const page = async body => (await s.call('POST', '/recent', { space: C, body })).body;
+  const a = await page({ offset: 0, limit: 4 }), b = await page({ offset: 4, limit: 4 });
+  assert.deepEqual([a.total, ...a.items.map(x => x.title)], [6, 'Fiche 6', 'Fiche 5', 'Fiche 4', 'Fiche 2']); assert.deepEqual(b.items.map(x => x.id), ['page-0001', 'page-0000']);
+  assert.ok(a.items.every(x => x.kind === 'resume' && !('score' in x) && Number.isFinite(x.date)));
+  assert.deepEqual((await page({ offset: 50 })).items, []); assert.equal((await page({ offset: -1, limit: 'x' })).items.length, 6, 'valeurs invalides : première page');
+  assert.equal((await page({ limit: 5000 })).items.length, 6);
+  assert.deepEqual((await s.call('POST', '/recent', { space: 'd'.repeat(64), body: {} })).body, { total: 0, items: [] }); assert.ok(!fs.existsSync(path.join(s.data, 'd'.repeat(64))));
+});
