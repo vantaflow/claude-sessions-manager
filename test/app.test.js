@@ -75,6 +75,33 @@ test('fenêtre isolée : pas d’accès Node dans la page', async () => {
   assert.equal(await win.evaluate(() => typeof window.csmNative.pickFolder), 'function');
 });
 
+test('pilotage dans la fenêtre : la page d’une autre machine n’a ni appels natifs, ni navigateur, ni autre page de CSM ; retour à l’accueil permis', async () => {
+  const http = require('http'), local = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html', 'x-frame-options': 'DENY' }); r.end('<p id="dedans">serveur local</p>'); });
+  // interface d'une machine compromise, telle que servie par le mandataire
+  const other = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end('<!doctype html><html data-ready="1" data-boot="1"><title>autre machine</title><p>pilotée</p>'); });
+  for (const x of [local, other]) await new Promise(r => x.listen(0, '127.0.0.1', r));
+  const at = `http://127.0.0.1:${other.address().port}`, home = `http://127.0.0.1:${PORT}`;
+  await app.evaluate(({ shell }) => { global.__opened = []; global.__openExternal = shell.openExternal; shell.openExternal = async u => { global.__opened.push(u); }; });
+  const url = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getURL());
+  const until = async (fn, what) => { for (let i = 0; i < 100; i++) { if (await fn().catch(() => false)) return; await new Promise(r => setTimeout(r, 100)); } throw new Error(what + ' : ' + await url()); };
+  try {
+    await win.evaluate(o => { window.csmNative.allowPilot(o); location.href = o + '/'; }, at);
+    await until(async () => (await url()) === at + '/' && await win.evaluate(() => document.title === 'autre machine'), 'page de l’autre machine');
+    assert.equal(await win.evaluate(() => window.csmNative?.pickSave('x.md') ?? null), null, 'appels natifs refusés');
+    await win.evaluate(() => { window.open('https://exemple.test/a'); location.href = 'https://exemple.test/b'; });
+    await win.evaluate(h => { location.href = h + '/index.html#depuis-ailleurs'; window.open('https://exemple.test/c'); }, home);
+    await win.evaluate(l => { const f = document.createElement('iframe'); f.src = l; document.body.append(f); }, `http://127.0.0.1:${local.address().port}/`);
+    await new Promise(r => setTimeout(r, 1000));
+    assert.equal(await url(), at + '/', 'ni site extérieur, ni autre adresse de CSM');
+    assert.deepEqual(await app.evaluate(() => global.__opened), [], 'rien ouvert dans le navigateur');
+    const framed = win.frames().find(f => f.url().includes(String(local.address().port)));
+    assert.ok(!framed || !(await framed.$('#dedans').catch(() => null)), 'un serveur local n’est pas encadré');
+    await win.evaluate(h => { location.href = h + '/'; }, home);
+    win = await readyWindow(); assert.equal(new URL(await url()).origin, home);
+    await win.evaluate(() => { window.open('https://exemple.test/d'); }); await until(async () => (await app.evaluate(() => global.__opened)).includes('https://exemple.test/d'), 'depuis CSM : navigateur');
+  } finally { await app.evaluate(({ shell }) => { shell.openExternal = global.__openExternal; }); local.close(); other.close(); }
+});
+
 test('créer une session depuis l’interface et échanger', async () => {
   await win.click('#btnNew');
   await win.fill('#formNew [name=cwd]', WORK);

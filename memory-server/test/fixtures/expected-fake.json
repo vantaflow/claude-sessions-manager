@@ -1,0 +1,1208 @@
+{
+ "queries": [
+  {
+   "q": "démarrage lent",
+   "results": [
+    {
+     "id": "fiche01-1000",
+     "kind": "resume",
+     "title": "Démarrage lent de l’application",
+     "date": 1767610800000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm",
+     "sessionName": "Session app 0",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche01-1000:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Index chargé à la demande",
+     "date": 1767600060000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm",
+     "sessionName": "Session app 0",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche01-1000:1",
+     "kind": "observation",
+     "type": "discovery",
+     "title": "Profil du démarrage",
+     "date": 1767600120000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm",
+     "sessionName": "Session app 0",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche17-1250:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Thème par variables CSS",
+     "date": 1775894460000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/ui"
+    },
+    {
+     "id": "fiche15-1206",
+     "kind": "resume",
+     "title": "Tests de bout en bout lents",
+     "date": 1774868400000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/tests"
+    },
+    {
+     "id": "fiche02-1025:0",
+     "kind": "observation",
+     "type": "discovery",
+     "title": "Antivirus scanning delays startup",
+     "date": 1768118460000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm"
+    }
+   ]
+  },
+  {
+   "q": "slow startup",
+   "results": [
+    {
+     "id": "fiche02-1025",
+     "kind": "resume",
+     "title": "Slow startup on Windows",
+     "date": 1768129200000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche02-1025:0",
+     "kind": "observation",
+     "type": "discovery",
+     "title": "Antivirus scanning delays startup",
+     "date": 1768118460000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche34-14c5",
+     "kind": "resume",
+     "title": "Startup crash with corrupted config",
+     "date": 1784718000000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche24-1353",
+     "kind": "resume",
+     "title": "Search results pagination",
+     "date": 1779534000000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/recherche"
+    },
+    {
+     "id": "fiche01-1000:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Index chargé à la demande",
+     "date": 1767600060000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm",
+     "sessionName": "Session app 0",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche19-129a:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Rétention de 14 jours",
+     "date": 1776931260000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche08-1103",
+     "kind": "resume",
+     "title": "Memory usage of the search worker",
+     "date": 1771239600000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm"
+    }
+   ]
+  },
+  {
+   "q": "certificat expiré",
+   "results": [
+    {
+     "id": "fiche03-104a:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Alerte d’expiration des certificats",
+     "date": 1768636920000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche03-104a",
+     "kind": "resume",
+     "title": "Certificat TLS expiré en recette",
+     "date": 1768647600000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche04-106f",
+     "kind": "resume",
+     "title": "Renew Let’s Encrypt certificates automatically",
+     "date": 1769166000000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche03-104a:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Chaîne de certificats incomplète",
+     "date": 1768636860000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche04-106f:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Certbot systemd timer",
+     "date": 1769155260000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    }
+   ]
+  },
+  {
+   "q": "certificate renewal",
+   "limit": 5,
+   "results": [
+    {
+     "id": "fiche04-106f",
+     "kind": "resume",
+     "title": "Renew Let’s Encrypt certificates automatically",
+     "date": 1769166000000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche03-104a:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Chaîne de certificats incomplète",
+     "date": 1768636860000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche04-106f:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Certbot systemd timer",
+     "date": 1769155260000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche03-104a:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Alerte d’expiration des certificats",
+     "date": 1768636920000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche03-104a",
+     "kind": "resume",
+     "title": "Certificat TLS expiré en recette",
+     "date": 1768647600000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/infra"
+    }
+   ]
+  },
+  {
+   "q": "synchro horloge",
+   "results": [
+    {
+     "id": "fiche05-1094:0",
+     "kind": "observation",
+     "type": "bug",
+     "title": "Horloge en avance",
+     "date": 1769673660000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche05-1094",
+     "kind": "resume",
+     "title": "Synchronisation entre deux machines",
+     "date": 1769684400000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche27-13c2",
+     "kind": "resume",
+     "title": "Chiffrement de bout en bout de la synchro",
+     "date": 1781089200000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche05-1094:1",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Dates futures refusées",
+     "date": 1769673720000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche01-1000:1",
+     "kind": "observation",
+     "type": "discovery",
+     "title": "Profil du démarrage",
+     "date": 1767600120000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm",
+     "sessionName": "Session app 0",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche33-14a0",
+     "kind": "resume",
+     "title": "Plafond de taille des fiches",
+     "date": 1784199600000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/memoire"
+    },
+    {
+     "id": "fiche11-1172",
+     "kind": "resume",
+     "title": "Coffre de secrets chiffré",
+     "date": 1772794800000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/coffre",
+     "sessionName": "Session coffre 10",
+     "group": "Groupe test"
+    }
+   ]
+  },
+  {
+   "q": "memory leak terminal",
+   "results": [
+    {
+     "id": "fiche07-10de:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Historique borné",
+     "date": 1770710460000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche08-1103:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Idle worker termination",
+     "date": 1771228860000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche08-1103",
+     "kind": "resume",
+     "title": "Memory usage of the search worker",
+     "date": 1771239600000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche34-14c5:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Atomic config writes",
+     "date": 1784707260000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche07-10de",
+     "kind": "resume",
+     "title": "Fuite mémoire du terminal",
+     "date": 1770721200000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche34-14c5",
+     "kind": "resume",
+     "title": "Startup crash with corrupted config",
+     "date": 1784718000000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche07-10de:1",
+     "kind": "observation",
+     "type": "discovery",
+     "title": "Instantané du tas",
+     "date": 1770710520000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm"
+    }
+   ]
+  },
+  {
+   "q": "mémoire",
+   "type": "resume",
+   "results": [
+    {
+     "id": "fiche07-10de",
+     "kind": "resume",
+     "title": "Fuite mémoire du terminal",
+     "date": 1770721200000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche12-1197",
+     "kind": "resume",
+     "title": "Vault variables injected into sessions",
+     "date": 1773313200000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/coffre"
+    },
+    {
+     "id": "fiche10-114d",
+     "kind": "resume",
+     "title": "Hybrid search ranking",
+     "date": 1772276400000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/memoire"
+    },
+    {
+     "id": "fiche31-1456",
+     "kind": "resume",
+     "title": "Groupes de sessions",
+     "date": 1783162800000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/ui",
+     "sessionName": "Session ui 30",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche33-14a0",
+     "kind": "resume",
+     "title": "Plafond de taille des fiches",
+     "date": 1784199600000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/memoire"
+    },
+    {
+     "id": "fiche09-1128",
+     "kind": "resume",
+     "title": "Recherche par le sens multilingue",
+     "date": 1771758000000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/memoire"
+    },
+    {
+     "id": "fiche05-1094",
+     "kind": "resume",
+     "title": "Synchronisation entre deux machines",
+     "date": 1769684400000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche32-147b",
+     "kind": "resume",
+     "title": "Session rename propagation",
+     "date": 1783681200000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm"
+    },
+    {
+     "id": "fiche25-1378",
+     "kind": "resume",
+     "title": "Notifications de fin de tâche",
+     "date": 1780052400000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/ui"
+    },
+    {
+     "id": "fiche06-10b9",
+     "kind": "resume",
+     "title": "Conflict resolution for synced settings",
+     "date": 1770202800000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/sync",
+     "sessionName": "Session sync 5"
+    }
+   ]
+  },
+  {
+   "q": "secret coffre",
+   "project": "{home}/Projects/csm/coffre",
+   "results": [
+    {
+     "id": "fiche11-1172",
+     "kind": "resume",
+     "title": "Coffre de secrets chiffré",
+     "date": 1772794800000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/coffre",
+     "sessionName": "Session coffre 10",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche11-1172:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Clé dans le trousseau",
+     "date": 1772784060000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/coffre",
+     "sessionName": "Session coffre 10",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche11-1172:1",
+     "kind": "observation",
+     "type": "preference",
+     "title": "Jamais de secret dans un fichier",
+     "date": 1772784120000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/coffre",
+     "sessionName": "Session coffre 10",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche12-1197:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Per-session environment injection",
+     "date": 1773302460000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/coffre"
+    },
+    {
+     "id": "fiche12-1197",
+     "kind": "resume",
+     "title": "Vault variables injected into sessions",
+     "date": 1773313200000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/coffre"
+    }
+   ]
+  },
+  {
+   "q": "proxy",
+   "results": [
+    {
+     "id": "fiche14-11e1:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "System proxy honoured",
+     "date": 1774339260000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/updater"
+    },
+    {
+     "id": "fiche14-11e1",
+     "kind": "resume",
+     "title": "Auto-update fails behind corporate proxy",
+     "date": 1774350000000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/updater"
+    },
+    {
+     "id": "fiche03-104a:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Chaîne de certificats incomplète",
+     "date": 1768636860000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche09-1128",
+     "kind": "resume",
+     "title": "Recherche par le sens multilingue",
+     "date": 1771758000000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/memoire"
+    }
+   ]
+  },
+  {
+   "q": "tests flaky",
+   "type": "todo",
+   "results": [
+    {
+     "id": "fiche16-122b:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Polling helper",
+     "date": 1775376120000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/tests",
+     "sessionName": "Session tests 15"
+    },
+    {
+     "id": "fiche06-10b9:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Three machine test",
+     "date": 1770192120000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/sync",
+     "sessionName": "Session sync 5"
+    },
+    {
+     "id": "fiche19-129a:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Restauration testée",
+     "date": 1776931320000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    }
+   ]
+  },
+  {
+   "q": "thème sombre interface",
+   "results": [
+    {
+     "id": "fiche17-1250",
+     "kind": "resume",
+     "title": "Mode sombre de l’interface",
+     "date": 1775905200000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/ui"
+    },
+    {
+     "id": "fiche17-1250:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Thème par variables CSS",
+     "date": 1775894460000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/ui"
+    },
+    {
+     "id": "fiche17-1250:1",
+     "kind": "observation",
+     "type": "preference",
+     "title": "Suivre le système par défaut",
+     "date": 1775894520000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/ui"
+    },
+    {
+     "id": "fiche12-1197",
+     "kind": "resume",
+     "title": "Vault variables injected into sessions",
+     "date": 1773313200000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/coffre"
+    }
+   ]
+  },
+  {
+   "q": "docker image",
+   "results": [
+    {
+     "id": "fiche20-12bf",
+     "kind": "resume",
+     "title": "Docker image size reduction",
+     "date": 1777460400000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche20-12bf:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Multi-stage Docker build",
+     "date": 1777449660000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche20-12bf:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Pin digests",
+     "date": 1777449720000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche27-13c2:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Clé jamais envoyée",
+     "date": 1781078460000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche13-11bc:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Clé publique embarquée",
+     "date": 1773820860000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/updater"
+    }
+   ]
+  },
+  {
+   "q": "quota",
+   "since": 1773000000000,
+   "results": [
+    {
+     "id": "fiche21-12e4",
+     "kind": "resume",
+     "title": "Quota d’usage atteint",
+     "date": 1777978800000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/quota",
+     "sessionName": "Session quota 20",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche21-12e4:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Seuil de 90 %",
+     "date": 1777968060000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/quota",
+     "sessionName": "Session quota 20",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche22-1309",
+     "kind": "resume",
+     "title": "Rate limiting per token",
+     "date": 1778497200000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/quota"
+    },
+    {
+     "id": "fiche22-1309:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Sliding window limiter",
+     "date": 1778486460000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/quota"
+    }
+   ]
+  },
+  {
+   "q": "recherche accents",
+   "results": [
+    {
+     "id": "fiche23-132e:1",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Accents ignorés",
+     "date": 1779004920000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/recherche"
+    },
+    {
+     "id": "fiche23-132e",
+     "kind": "resume",
+     "title": "Recherche plein texte dans les conversations",
+     "date": 1779015600000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/recherche"
+    },
+    {
+     "id": "fiche15-1206",
+     "kind": "resume",
+     "title": "Tests de bout en bout lents",
+     "date": 1774868400000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/tests"
+    },
+    {
+     "id": "fiche23-132e:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Index inversé incrémental",
+     "date": 1779004860000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/recherche"
+    },
+    {
+     "id": "fiche16-122b:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Polling helper",
+     "date": 1775376120000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/tests",
+     "sessionName": "Session tests 15"
+    },
+    {
+     "id": "fiche09-1128",
+     "kind": "resume",
+     "title": "Recherche par le sens multilingue",
+     "date": 1771758000000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/memoire"
+    },
+    {
+     "id": "fiche24-1353:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Cursor pagination",
+     "date": 1779523260000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/recherche"
+    },
+    {
+     "id": "fiche24-1353",
+     "kind": "resume",
+     "title": "Search results pagination",
+     "date": 1779534000000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/recherche"
+    }
+   ]
+  },
+  {
+   "q": "websocket reconnect",
+   "results": [
+    {
+     "id": "fiche26-139d",
+     "kind": "resume",
+     "title": "WebSocket reconnection storm",
+     "date": 1780570800000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/sync",
+     "sessionName": "Session sync 25"
+    },
+    {
+     "id": "fiche26-139d:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Backoff with jitter",
+     "date": 1780560060000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/sync",
+     "sessionName": "Session sync 25"
+    },
+    {
+     "id": "fiche06-10b9",
+     "kind": "resume",
+     "title": "Conflict resolution for synced settings",
+     "date": 1770202800000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/sync",
+     "sessionName": "Session sync 5"
+    },
+    {
+     "id": "fiche26-139d:1",
+     "kind": "observation",
+     "type": "discovery",
+     "title": "Thundering herd",
+     "date": 1780560120000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/sync",
+     "sessionName": "Session sync 25"
+    },
+    {
+     "id": "fiche06-10b9:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Three machine test",
+     "date": 1770192120000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/sync",
+     "sessionName": "Session sync 5"
+    },
+    {
+     "id": "fiche28-13e7:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "PKCE required",
+     "date": 1781596860000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/auth"
+    }
+   ]
+  },
+  {
+   "q": "chiffrement clé serveur",
+   "results": [
+    {
+     "id": "fiche27-13c2:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Clé jamais envoyée",
+     "date": 1781078460000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche27-13c2",
+     "kind": "resume",
+     "title": "Chiffrement de bout en bout de la synchro",
+     "date": 1781089200000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche19-129a",
+     "kind": "resume",
+     "title": "Sauvegarde nocturne du serveur",
+     "date": 1776942000000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche27-13c2:1",
+     "kind": "observation",
+     "type": "preference",
+     "title": "Serveur aveugle",
+     "date": 1781078520000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche11-1172",
+     "kind": "resume",
+     "title": "Coffre de secrets chiffré",
+     "date": 1772794800000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/coffre",
+     "sessionName": "Session coffre 10",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche20-12bf:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Multi-stage Docker build",
+     "date": 1777449660000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche13-11bc:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Clé publique embarquée",
+     "date": 1773820860000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/updater"
+    },
+    {
+     "id": "fiche05-1094:1",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Dates futures refusées",
+     "date": 1769673720000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche11-1172:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Clé dans le trousseau",
+     "date": 1772784060000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/coffre",
+     "sessionName": "Session coffre 10",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche13-11bc",
+     "kind": "resume",
+     "title": "Mise à jour automatique signée",
+     "date": 1773831600000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/updater"
+    }
+   ]
+  },
+  {
+   "q": "oauth pkce refresh",
+   "results": [
+    {
+     "id": "fiche28-13e7",
+     "kind": "resume",
+     "title": "OAuth login for remote clients",
+     "date": 1781607600000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/auth"
+    },
+    {
+     "id": "fiche28-13e7:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "PKCE required",
+     "date": 1781596860000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/auth"
+    },
+    {
+     "id": "fiche28-13e7:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Refresh token rotation",
+     "date": 1781596920000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/auth"
+    },
+    {
+     "id": "fiche24-1353",
+     "kind": "resume",
+     "title": "Search results pagination",
+     "date": 1779534000000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/recherche"
+    }
+   ]
+  },
+  {
+   "q": "journal identifiants",
+   "type": "fix",
+   "results": [
+    {
+     "id": "fiche29-140c:0",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Titres retirés des journaux",
+     "date": 1782115260000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/securite"
+    }
+   ]
+  },
+  {
+   "q": "pour avec",
+   "results": [
+    {
+     "id": "fiche05-1094:0",
+     "kind": "observation",
+     "type": "bug",
+     "title": "Horloge en avance",
+     "date": 1769673660000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/sync"
+    },
+    {
+     "id": "fiche11-1172",
+     "kind": "resume",
+     "title": "Coffre de secrets chiffré",
+     "date": 1772794800000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/coffre",
+     "sessionName": "Session coffre 10",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche19-129a:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Rétention de 14 jours",
+     "date": 1776931260000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche01-1000",
+     "kind": "resume",
+     "title": "Démarrage lent de l’application",
+     "date": 1767610800000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm",
+     "sessionName": "Session app 0",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche21-12e4:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Seuil de 90 %",
+     "date": 1777968060000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/quota",
+     "sessionName": "Session quota 20",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche11-1172:1",
+     "kind": "observation",
+     "type": "preference",
+     "title": "Jamais de secret dans un fichier",
+     "date": 1772784120000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/csm/coffre",
+     "sessionName": "Session coffre 10",
+     "group": "Groupe test"
+    },
+    {
+     "id": "fiche13-11bc:1",
+     "kind": "observation",
+     "type": "fix",
+     "title": "Téléchargement interrompu",
+     "date": 1773820920000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/updater"
+    },
+    {
+     "id": "fiche09-1128:1",
+     "kind": "observation",
+     "type": "discovery",
+     "title": "Tokenizer trop gourmand",
+     "date": 1771747320000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/csm/memoire"
+    },
+    {
+     "id": "fiche13-11bc",
+     "kind": "resume",
+     "title": "Mise à jour automatique signée",
+     "date": 1773831600000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/updater"
+    },
+    {
+     "id": "fiche13-11bc:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Clé publique embarquée",
+     "date": 1773820860000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/csm/updater"
+    }
+   ]
+  },
+  {
+   "q": "",
+   "project": "{home}/Projects/infra",
+   "results": [
+    {
+     "id": "fiche20-12bf",
+     "kind": "resume",
+     "title": "Docker image size reduction",
+     "date": 1777460400000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche20-12bf:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Pin digests",
+     "date": 1777449720000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche20-12bf:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Multi-stage Docker build",
+     "date": 1777449660000,
+     "machine": "pc-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche19-129a",
+     "kind": "resume",
+     "title": "Sauvegarde nocturne du serveur",
+     "date": 1776942000000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche19-129a:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Restauration testée",
+     "date": 1776931320000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche19-129a:0",
+     "kind": "observation",
+     "type": "decision",
+     "title": "Rétention de 14 jours",
+     "date": 1776931260000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche04-106f",
+     "kind": "resume",
+     "title": "Renew Let’s Encrypt certificates automatically",
+     "date": 1769166000000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche04-106f:0",
+     "kind": "observation",
+     "type": "change",
+     "title": "Certbot systemd timer",
+     "date": 1769155260000,
+     "machine": "mac-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche03-104a",
+     "kind": "resume",
+     "title": "Certificat TLS expiré en recette",
+     "date": 1768647600000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/infra"
+    },
+    {
+     "id": "fiche03-104a:1",
+     "kind": "observation",
+     "type": "todo",
+     "title": "Alerte d’expiration des certificats",
+     "date": 1768636920000,
+     "machine": "vps-test",
+     "project": "{home}/Projects/infra"
+    }
+   ]
+  }
+ ],
+ "items": {
+  "fiche01-1000": "# Démarrage lent de l’application\nSession « Session app 0 » (Groupe test) · mac-test · 2026-01-05 11:00 · id fiche01-1000 · {home}/Projects/csm · feat/essai\nDemande : Comprendre pourquoi l’app met 12 secondes à démarrer\nÉtat : Cause trouvée : index chargé en entier au lancement\nEnsuite : Charger l’index à la demande\nObservations :\n- [fix] Index chargé à la demande (fiche01-1000:0)\n- [discovery] Profil du démarrage (fiche01-1000:1)",
+  "fiche01-1000:0": "# [fix] Index chargé à la demande\nLe démarrage passe de 12 s à 2 s en différant la lecture de l’index.\nFichiers : src/app/module0.js\nSession « Session app 0 » (Groupe test) · mac-test · 2026-01-05 08:01 · id fiche01-1000 — Démarrage lent de l’application · {home}/Projects/csm",
+  "fiche03-104a:1": "# [todo] Alerte d’expiration des certificats\nPrévenir 30 jours avant l’expiration de chaque certificat.\nSession vps-test · 2026-01-17 08:02 · id fiche03-104a — Certificat TLS expiré en recette · {home}/Projects/infra",
+  "fiche11-1172": "# Coffre de secrets chiffré\nSession « Session coffre 10 » (Groupe test) · pc-test · 2026-03-06 11:00 · id fiche11-1172 · {home}/Projects/csm/coffre · main\nDemande : Garder les jetons hors des fichiers de configuration\nÉtat : Coffre chiffré avec la clé du trousseau système\nEnsuite : Ajouter la synchro du coffre\nObservations :\n- [decision] Clé dans le trousseau (fiche11-1172:0)\n- [preference] Jamais de secret dans un fichier (fiche11-1172:1)",
+  "fiche21-12e4:0": "# [decision] Seuil de 90 %\nLes tâches de fond attendent sous 90 % du quota pour laisser la main aux sessions.\nFichiers : src/quota/module20.js\nSession « Session quota 20 » (Groupe test) · vps-test · 2026-05-05 08:01 · id fiche21-12e4 — Quota d’usage atteint · {home}/Projects/csm/quota",
+  "fiche34-14c5": "# Startup crash with corrupted config\nSession mac-test · 2026-07-22 11:00 · id fiche34-14c5 · {home}/Projects/csm · main\nDemande : App fails to launch after a power cut\nÉtat : Config written to a temp file then renamed\nEnsuite : Keep the previous config as backup\nObservations :\n- [fix] Atomic config writes (fiche34-14c5:0)",
+  "fiche19-129a:1": "# [todo] Restauration testée\nRestaurer une archive sur une machine vierge une fois par trimestre.\nSession mac-test · 2026-04-23 08:02 · id fiche19-129a — Sauvegarde nocturne du serveur · {home}/Projects/infra"
+ },
+ "timelines": {
+  "fiche01-1000": "# Démarrage lent de l’application\nSession « Session app 0 » (Groupe test) · mac-test · 2026-01-05 11:00 · id fiche01-1000 · {home}/Projects/csm · feat/essai\nDemande : Comprendre pourquoi l’app met 12 secondes à démarrer\nÉtat : Cause trouvée : index chargé en entier au lancement\nEnsuite : Charger l’index à la demande\nObservations :\n- [fix] Index chargé à la demande (fiche01-1000:0)\n- [discovery] Profil du démarrage (fiche01-1000:1)\n\n# [fix] Index chargé à la demande\nLe démarrage passe de 12 s à 2 s en différant la lecture de l’index.\nFichiers : src/app/module0.js\nSession « Session app 0 » (Groupe test) · mac-test · 2026-01-05 08:01 · id fiche01-1000 — Démarrage lent de l’application · {home}/Projects/csm\n\n# [discovery] Profil du démarrage\nLa lecture JSON synchrone bloque la boucle pendant 9 secondes.\nSession « Session app 0 » (Groupe test) · mac-test · 2026-01-05 08:02 · id fiche01-1000 — Démarrage lent de l’application · {home}/Projects/csm",
+  "fiche01-1000:0": "# Démarrage lent de l’application\nSession « Session app 0 » (Groupe test) · mac-test · 2026-01-05 11:00 · id fiche01-1000 · {home}/Projects/csm · feat/essai\nDemande : Comprendre pourquoi l’app met 12 secondes à démarrer\nÉtat : Cause trouvée : index chargé en entier au lancement\nEnsuite : Charger l’index à la demande\nObservations :\n- [fix] Index chargé à la demande (fiche01-1000:0)\n- [discovery] Profil du démarrage (fiche01-1000:1)\n\n# [fix] Index chargé à la demande\nLe démarrage passe de 12 s à 2 s en différant la lecture de l’index.\nFichiers : src/app/module0.js\nSession « Session app 0 » (Groupe test) · mac-test · 2026-01-05 08:01 · id fiche01-1000 — Démarrage lent de l’application · {home}/Projects/csm\n\n# [discovery] Profil du démarrage\nLa lecture JSON synchrone bloque la boucle pendant 9 secondes.\nSession « Session app 0 » (Groupe test) · mac-test · 2026-01-05 08:02 · id fiche01-1000 — Démarrage lent de l’application · {home}/Projects/csm",
+  "fiche03-104a:1": "# Certificat TLS expiré en recette\nSession vps-test · 2026-01-17 11:00 · id fiche03-104a · {home}/Projects/infra · main\nDemande : Le serveur de recette refuse les connexions\nÉtat : Certificat renouvelé, chaîne intermédiaire ajoutée\nEnsuite : Programmer une alerte avant expiration\nObservations :\n- [fix] Chaîne de certificats incomplète (fiche03-104a:0)\n- [todo] Alerte d’expiration des certificats (fiche03-104a:1)\n\n# [fix] Chaîne de certificats incomplète\nLe certificat intermédiaire manquait dans le fichier PEM du proxy.\nFichiers : src/infra/module2.js\nSession vps-test · 2026-01-17 08:01 · id fiche03-104a — Certificat TLS expiré en recette · {home}/Projects/infra\n\n# [todo] Alerte d’expiration des certificats\nPrévenir 30 jours avant l’expiration de chaque certificat.\nSession vps-test · 2026-01-17 08:02 · id fiche03-104a — Certificat TLS expiré en recette · {home}/Projects/infra",
+  "fiche11-1172": "# Coffre de secrets chiffré\nSession « Session coffre 10 » (Groupe test) · pc-test · 2026-03-06 11:00 · id fiche11-1172 · {home}/Projects/csm/coffre · main\nDemande : Garder les jetons hors des fichiers de configuration\nÉtat : Coffre chiffré avec la clé du trousseau système\nEnsuite : Ajouter la synchro du coffre\nObservations :\n- [decision] Clé dans le trousseau (fiche11-1172:0)\n- [preference] Jamais de secret dans un fichier (fiche11-1172:1)\n\n# [decision] Clé dans le trousseau\nLa clé du coffre est gardée par le trousseau du système, jamais sur le disque.\nFichiers : src/coffre/module10.js\nSession « Session coffre 10 » (Groupe test) · pc-test · 2026-03-06 08:01 · id fiche11-1172 — Coffre de secrets chiffré · {home}/Projects/csm/coffre\n\n# [preference] Jamais de secret dans un fichier\nToute valeur sensible passe par le coffre, même pour un test.\nSession « Session coffre 10 » (Groupe test) · pc-test · 2026-03-06 08:02 · id fiche11-1172 — Coffre de secrets chiffré · {home}/Projects/csm/coffre",
+  "fiche21-12e4:0": "# Quota d’usage atteint\nSession « Session quota 20 » (Groupe test) · vps-test · 2026-05-05 11:00 · id fiche21-12e4 · {home}/Projects/csm/quota · feat/essai\nDemande : Les sessions s’arrêtent quand le quota est presque plein\nÉtat : Analyses reportées au-delà de 90 % du quota\nEnsuite : Afficher le temps avant la remise à zéro\nObservations :\n- [decision] Seuil de 90 % (fiche21-12e4:0)\n\n# [decision] Seuil de 90 %\nLes tâches de fond attendent sous 90 % du quota pour laisser la main aux sessions.\nFichiers : src/quota/module20.js\nSession « Session quota 20 » (Groupe test) · vps-test · 2026-05-05 08:01 · id fiche21-12e4 — Quota d’usage atteint · {home}/Projects/csm/quota",
+  "fiche34-14c5": "# Startup crash with corrupted config\nSession mac-test · 2026-07-22 11:00 · id fiche34-14c5 · {home}/Projects/csm · main\nDemande : App fails to launch after a power cut\nÉtat : Config written to a temp file then renamed\nEnsuite : Keep the previous config as backup\nObservations :\n- [fix] Atomic config writes (fiche34-14c5:0)\n\n# [fix] Atomic config writes\nWriting to a temporary file then renaming prevents half-written configs.\nFichiers : src/app/module33.js\nSession mac-test · 2026-07-22 08:01 · id fiche34-14c5 — Startup crash with corrupted config · {home}/Projects/csm\n\n## Session précédente du dossier\n# Session rename propagation\nSession pc-test · 2026-07-10 11:00 · id fiche32-147b · {home}/Projects/csm · main\nDemande : Renamed sessions keep their old name elsewhere\nÉtat : Name is read from the registry when available\nEnsuite : Backfill names on old cards\nObservations :\n- [fix] Registry name wins (fiche32-147b:0)",
+  "fiche19-129a:1": "# Sauvegarde nocturne du serveur\nSession mac-test · 2026-04-23 11:00 · id fiche19-129a · {home}/Projects/infra · main\nDemande : Garder une copie des données du serveur\nÉtat : Archive chiffrée chaque nuit à 4 h, 14 jours gardés\nEnsuite : Tester une restauration complète\nObservations :\n- [decision] Rétention de 14 jours (fiche19-129a:0)\n- [todo] Restauration testée (fiche19-129a:1)\n\n# [decision] Rétention de 14 jours\nQuatorze archives quotidiennes suffisent pour revenir en arrière.\nFichiers : src/infra/module18.js\nSession mac-test · 2026-04-23 08:01 · id fiche19-129a — Sauvegarde nocturne du serveur · {home}/Projects/infra\n\n# [todo] Restauration testée\nRestaurer une archive sur une machine vierge une fois par trimestre.\nSession mac-test · 2026-04-23 08:02 · id fiche19-129a — Sauvegarde nocturne du serveur · {home}/Projects/infra\n\n## Session précédente du dossier\n# Renew Let’s Encrypt certificates automatically\nSession mac-test · 2026-01-23 11:00 · id fiche04-106f · {home}/Projects/infra · main\nDemande : Certificates expired twice this year\nÉtat : Certbot timer enabled with a deploy hook\nEnsuite : Check renewal logs next month\nObservations :\n- [change] Certbot systemd timer (fiche04-106f:0)"
+ }
+}

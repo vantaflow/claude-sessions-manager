@@ -104,6 +104,46 @@
       if (el.type === 'checkbox') el.checked = !!v; else if (el.type === 'radio') el.checked = el.value === v; else el.value = v ?? '';
     });
     $('#editorCmdRow').hidden = SETTINGS.editor !== 'custom';
+    $('#memServerChk').checked = SETTINGS.memoryServer === true;
+  }
+  // mémoire lisible par le serveur (chantier « mémoire IA centralisée », S-03) : accord de cette machine, confirmé
+  // en nommant le serveur ; l'option du compte (Mon compte) est le second accord
+  let syncServerHost = '';
+  $('#memServerChk').addEventListener('change', async e => {
+    const el = e.currentTarget;
+    if (el.checked) {
+      // serveur lu avant la boîte : elle le nomme (pas « ton serveur de synchro » faute d'avoir encore lu /api/sync)
+      if (!syncServerHost) await api('GET', '/api/sync').then(renderMemServer).catch(() => { });
+      if (!confirm(t('Envoyer la mémoire IA en clair au serveur de synchro ? L’administrateur de {host} pourra lire la mémoire de ce compte (secrets masqués, sessions verrouillées exclues). Il faut aussi activer l’option dans Mon compte.').replace('{host}', syncServerHost || t('ton serveur de synchro')))) { el.checked = false; return; }
+    } else if (SETTINGS.memorySemantic !== false && !confirm(t('Ne plus envoyer la mémoire ? La recherche se fera de nouveau sur cette machine seulement : son index par le sens sera reconstruit (modèle téléchargé une fois s’il manque).'))) { el.checked = true; return; }
+    // hôte nommé par la boîte envoyé avec la confirmation : le consentement ne vaut que pour lui (revue sécurité S-04)
+    await saveSettings({ memoryServer: el.checked, ...(el.checked ? { memoryServerHost: syncServerHost } : {}) });
+    api('GET', '/api/sync').then(renderMemServer).catch(() => { });
+  });
+  function renderMemServer(st) {
+    const el = $('#memServerState'), ms = st?.memoryServer;
+    try { syncServerHost = st?.server ? new URL(st.server).host : ''; } catch { syncServerHost = ''; }
+    if (!el) return;
+    // serveur de synchro changé depuis la confirmation (revue sécurité S-04) : case décochée, rien ne part vers le nouvel
+    // hôte tant qu'elle n'est pas recochée (la boîte le nomme)
+    if (st?.enabled && ms?.state === 'à confirmer' && SETTINGS.memoryServer === true) {
+      $('#memServerChk').checked = false;
+      el.textContent = t('Le serveur de synchro a changé ({host}) : la mémoire n’y part pas tant que tu ne recoches pas la case.').replace('{host}', ms.host || syncServerHost || t('ton serveur de synchro'));
+      return;
+    }
+    // option activée dans Mon compte (S-05) : jamais appliquée toute seule, confirmée ici avec la case (même boîte)
+    if (st?.enabled && ms?.state === 'à confirmer' && ms.why === 'compte') { el.textContent = t('Option activée dans Mon compte : l’administrateur de {host} pourra lire la mémoire de ce compte. Rien ne part d’ici tant que tu ne coches pas la case.').replace('{host}', ms.host || syncServerHost || t('ton serveur de synchro')); return; }
+    // « oui » reçu d'une autre machine : jamais appliqué tout seul, confirmé ici avec la case (même boîte, serveur nommé)
+    if (st?.enabled && ms?.state === 'à confirmer' && SETTINGS.memoryServer !== true) { el.textContent = t('Une autre machine a activé l’envoi de la mémoire lisible par {host} : rien ne part d’ici tant que tu ne coches pas la case.').replace('{host}', ms.host || syncServerHost || t('ton serveur de synchro')); return; }
+    // décochée ici (ou coupée par une autre machine) : ce qui est déjà parti reste sur le serveur, à dire clairement
+    if (st?.enabled && ms && SETTINGS.memoryServer !== true && SETTINGS.memoryServerChosenAt > 0) { el.textContent = t('Les fiches déjà envoyées restent sur le serveur tant que l’option n’est pas coupée dans Mon compte.'); return; }
+    if (!st?.enabled || !ms || SETTINGS.memoryServer !== true) { el.textContent = ''; return; }
+    const line = { 'local-off': t('Partage de la mémoire des sessions coupé : rien n’est envoyé.'), absent: t('Ce serveur de synchro n’a pas de mémoire centrale.'),
+      unavailable: t('Service mémoire du serveur indisponible : nouvel essai au prochain tour.'), off: t('Option désactivée dans Mon compte : rien n’est envoyé.'),
+      full: t('Mémoire du serveur pleine pour ce compte : les nouvelles fiches restent sur tes machines.'),
+      vault: t('En attente du coffre (lecture des secrets à masquer).'), waiting: t('En attente : trop d’envois, reprise dans une minute.'),
+      on: `${t('Active')} : ${ms.sent} ${t('fiches sur le serveur')}` }[ms.state] || '';
+    el.textContent = line + (ms.big ? ` · ${ms.big} ${t('fiches trop grosses (2 Mo au plus), non envoyées')}` : '');
   }
   dlg.querySelectorAll('[data-set]').forEach(el => {
     el.addEventListener('change', () => {
@@ -239,7 +279,9 @@
     const el = $('#memAiState');
     // recherche par le sens (lib/memai/semantic.js) : état de l'index
     const sm = st.semantic || {}, semEl = $('#memSemState');
-    if (semEl) semEl.textContent = !st.enabled || !sm.on ? '' : ({ downloading: t('Téléchargement du modèle (512 Mo, une seule fois)…'), converting: t('Préparation du modèle…'), indexing: t('Indexation des fiches…'),
+    // mémoire centrale active sans index ici (S-04) : la recherche par le sens se fait sur le serveur
+    if (semEl && st.enabled && sm.paused) semEl.textContent = t('En pause : le serveur de synchro cherche par le sens pour cette machine (aucun index ni modèle ici).');
+    else if (semEl) semEl.textContent = !st.enabled || !sm.on ? '' : ({ downloading: t('Téléchargement du modèle (512 Mo, une seule fois)…'), converting: t('Préparation du modèle…'), indexing: t('Indexation des fiches…'),
       ready: `${t('Prête')} : ${sm.docs} ${t('fiches et observations indexées')}`, error: `⚠ ${sm.error || ''}`, off: t('En attente du premier passage (une minute après le démarrage)') }[sm.state] || '');
     $('#memClaudeMem').hidden = !st.enabled || !st.claudeMemOn;
     if (!st.enabled) { el.textContent = t('Mémoire IA coupée : la mémoire intégrée garde un simple relevé des sessions.'); return; }
@@ -276,6 +318,7 @@
   function renderEngine(st) {
     const el = $('#memEngineInfo');
     if (!el || !st) return;
+    renderMemServer(st);
     renderAiState().catch(() => { });
     renderSonar().catch(() => { });
     $('#memSuggest').hidden = st.memSuggest !== 'claude-mem' || SETTINGS.memoryEngine === 'claude-mem';
@@ -302,7 +345,10 @@
     $('#syncServer').placeholder = st.server;
     $('#syncSetup').hidden = st.enabled;
     $('#syncOn').hidden = !st.enabled;
-    $('#syncCodeShow').textContent = st.code || '';
+    // les états diffusés n'ont jamais le code (codeTag dit seulement qu'il a changé) : relu par cette fenêtre, une fois
+    const shown = $('#syncCodeShow');
+    if (st.code !== undefined || !st.enabled) { shown.textContent = st.code || ''; shown.dataset.tag = st.codeTag || ''; }
+    else if (shown.dataset.tag !== st.codeTag) { shown.dataset.tag = st.codeTag; api('GET', '/api/sync').then(v => { if (v.codeTag === shown.dataset.tag) shown.textContent = v.code || ''; }).catch(() => { shown.dataset.tag = ''; }); }
     if (!st.enabled) setCodeShown(false);
     const got = (st.received || 0) + (st.memReceived || 0) + (st.nmReceived || 0) + (st.cfReceived || 0);
     $('#syncRecv').textContent = st.enabled && got ? `${got} ${t('éléments reçus')}` : '';
@@ -527,7 +573,8 @@
     try {
       const r = await api('POST', '/api/sync/rotate', {});
       SETTINGS.syncCode = r.code;
-      alert(t('Nouveau code (à saisir sur tes autres machines, Réglages › Synchronisation › J’ai déjà un code) :') + '\n\n' + r.code);
+      alert(t('Nouveau code (à saisir sur tes autres machines, Réglages › Synchronisation › J’ai déjà un code) :') + '\n\n' + r.code
+        + (r.kept ? '\n\n' + t('L’ancien espace n’a pas pu être effacé, car il ne reconnaît pas cette machine : ses données y restent, et une machine volée peut encore les lire. Supprime-le dans la page Mon compte (Supprimer mon espace), avec l’ancien code :') + '\n\n' + r.old + '\n' + r.account : ''));
       loadSync().catch(() => { });
     } catch (e) { (/annulé/.test(e.message) ? toast : alert)(e.message); }
     finally { b.disabled = false; b.textContent = t('Changer de code…'); c.hidden = true; renderMachines(true).catch(() => { }); }

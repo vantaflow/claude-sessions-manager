@@ -20,7 +20,7 @@ const ENV = {
   ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', HOME, USERPROFILE: HOME,
   CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_SYNC_NET_WAIT_MS: '100', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_CHECKPOINT_MAX_FILES: '40', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
   CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
-  CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
+  CSM_MEMAI_CENTRAL_COOLDOWN: '1500', CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
   CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
   // mode party : faux CLI Claude et Vibe (aucune vraie CLI appelée par les tests)
   CSM_PARTY_CLAUDE: `"${process.execPath}" ${path.join(__dirname, 'fake-party-cli.js')}`, CSM_PARTY_VIBE: `"${process.execPath}" ${path.join(__dirname, 'fake-party-cli.js')}`,
@@ -1296,41 +1296,54 @@ test('diagnostic et journaux', async () => {
 
 // ---------------------------------------------------------------- synchronisation (#27)
 // Faux serveur de synchro : même API que sync-worker (un espace par clé d'accès, la modification la plus récente gagne).
-// keys : codes dont l'espace accepte la clé d'accès dérivée (espaces 3.8+) ; legacy : codes d'avant la 3.8, acceptés
-// seulement en clair, jusqu'au rattachement (POST /spaces/link). bearers : tout ce que l'app a envoyé comme clé.
-function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
+// keys : codes dont l'espace accepte la clé d'accès dérivée. bearers : tout ce que l'app a envoyé comme clé.
+function fakeSyncServer(keys, { liveDelay = 0 } = {}) {
   const { authKey } = require('../lib/sync');
   const sha = x => require('crypto').createHash('sha256').update(x).digest('hex');
   const spaces = new Map(), txs = new Map(), linked = new Map(), bearers = new Set(); let rev = 0;
   const stats = { lists: 0 }; // GET /transcripts reçus (lectures de la liste complète)
   const txOf = k => { if (!txs.has(k)) txs.set(k, { meta: new Map(), chunks: new Map() }); return txs.get(k); };
-  const idOf = k => (keys.includes(k) || legacy.includes(k) ? k : 'reg:' + sha(authKey(k))); // code -> espace
-  const spaceOf = b => linked.get(sha(b)) || keys.find(k => authKey(k) === b) || (legacy.includes(b) ? b : null);
+  const mems = new Map(); // service mémoire par espace (S-03)
+  const memOf = k => { if (!mems.has(k)) mems.set(k, { on: false, mode: 'ok', items: new Map(), bodies: [], calls: [], urls: [], searches: [], reads: 0, format: 1, writes: null, retryAfter: 1, big: new Set(), room: null, lists: 0, refused: 0, limited: 0 }); return mems.get(k); };
+  const idOf = k => (keys.includes(k) ? k : 'reg:' + sha(authKey(k))); // code -> espace
+  const spaceOf = b => linked.get(sha(b)) || keys.find(k => authKey(k) === b) || null;
   const clients = new Set(), lives = []; // X-CSM-Client reçus ; connexions temps réel (/live)
   const relays = new Map(); // pilotage à distance : espace + machine → { host, pilots }
   const relayMute = { on: false }; // relais muet (connexion morte en silence : plus de « pong », socket jamais fermée)
   const salons = new Map(); // salons entre utilisateurs : id → { auth, msgs, socks, seq }
   const invites = new Map(); // codes de contact courts (3.96) : empreinte → invitation chiffrée
   const drive = { mirror: null, stopped: null };
+  // clé propre à chaque machine (sync-worker/src/devices.js) : off = serveur qui n'en donne pas (404) ; seen : en-têtes reçus
+  // (chemin, identifiant, clé) ; space : corps des DELETE /space ; answer : réponse imposée aux requêtes d'une machine
+  const device = { on: false, keys: new Map(), asked: [], seen: [], space: [], taken: new Set(), answer: null, created: 0, keepSpace: null };
+  const noteDevice = q => device.seen.push({ p: new URL(q.url, 'http://x').pathname, dev: q.headers['x-csm-dev'] || '', key: q.headers['x-csm-dev-key'] || '' });
   const devices = new Map(), users = new Map(), wipes = new Set(), wipesDone = new Set(); // machines vues, ordres d'effacement
   const srv = http.createServer((q, r) => {
     const key = (q.headers.authorization || '').replace(/^Bearer /, '');
     if (key) bearers.add(key);
     if (q.headers['x-csm-client']) clients.add(q.headers['x-csm-client']);
     const send = (code, v) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(v)); };
+    noteDevice(q);
     const parts = []; q.on('data', c => parts.push(c)); q.on('end', () => {
+      if (q.url === '/device') {
+        const id = q.headers['x-csm-dev'];
+        device.asked.push(id);
+        if (!device.on) return send(404, { error: 'not found' });
+        if (device.keys.get(id) && device.keys.get(id) === q.headers['x-csm-dev-key']) return send(200, { ok: true, state: 'ok' });
+        if (device.taken.has(id)) return send(409, { error: 'pris', taken: true });
+        device.keys.set(id, require('crypto').randomBytes(32).toString('hex')); device.taken.add(id);
+        return send(200, { token: device.keys.get(id), state: 'ok' });
+      }
+      const forced = typeof device.answer === 'function' ? device.answer(q) : device.answer;
+      if (forced && q.headers['x-csm-dev']) return send(...forced);
+      if (device.keepSpace && q.method === 'DELETE' && q.url === '/space') return send(...device.keepSpace);
       const raw = Buffer.concat(parts), b = raw.toString('utf8');
       if (q.url === '/account' && drive.mirror) return send(200, { user: '', mirror: drive.mirror }); // page Mon compte : copie Google Drive
       if (q.url === '/account/gdrive/disconnect') { drive.stopped = JSON.parse(b); drive.mirror = { on: false }; return send(200, { ok: true }); }
       if (q.method === 'POST' && q.url === '/spaces') {
         const { auth } = JSON.parse(b || '{}');
         if (!/^[0-9a-f]{64}$/.test(auth || '')) return send(400, {});
-        linked.set(auth, 'reg:' + auth);
-        return send(200, { ok: true });
-      }
-      if (q.method === 'POST' && q.url === '/spaces/link') {
-        if (!legacy.includes(key)) return send(401, {});
-        linked.set(JSON.parse(b).auth, key);
+        linked.set(auth, 'reg:' + auth); device.created++;
         return send(200, { ok: true });
       }
       // salons entre utilisateurs (même protocole que sync-worker/src/salon.js)
@@ -1391,11 +1404,81 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
       const rows = spaces.get(sp);
       const u = new URL(q.url, 'http://x');
       if (u.pathname === '/usage') return send(200, { bytes: [...(txs.get(sp)?.chunks.values() || [])].reduce((n, c) => n + c.length, 0), max: 200e6, sessions: rows.size, transcripts: txs.get(sp)?.meta.size || 0 });
+      if (u.pathname === '/space' && q.method === 'DELETE') device.space.push(b ? JSON.parse(b) : null);
       if (u.pathname === '/space' && q.method === 'DELETE') { // changement de code : l'espace et ses accès disparaissent
         spaces.delete(sp); txs.delete(sp);
         for (const [a, v] of linked) if (v === sp) linked.delete(a);
         if (keys.includes(sp)) keys.splice(keys.indexOf(sp), 1);
         return send(200, { ok: true });
+      }
+      // service mémoire du serveur (sync-worker/src/memory-routes.js, S-02) : option du compte, débit, fiches en clair.
+      // mode : 'ok' | '404' (Cloudflare, sans MEMORY_URL) | '503' (service en panne) | '409put' (option coupée entre la
+      // lecture de l'état et l'envoi) ; writes : PUT encore permis (null = sans limite, puis 429 avec retry-after) ;
+      // big : identifiants refusés (413) ; room : nombre de fiches vivantes au plus (null = sans limite, puis 413 « quota » ;
+      // une pierre tombale passe toujours)
+      // S-04 : recherche (POST /memory/search), détail et chronologie, mêmes textes que le service (format.js) ;
+      // format : version annoncée par status ; mode 'slow' (lectures en 5 s), 'down' (connexion coupée sans réponse),
+      // 'garbage' (réponse hors forme), '429read' (lectures refusées avec retry-after)
+      if (u.pathname.startsWith('/memory/')) {
+        const M = memOf(sp);
+        M.calls.push(`${q.method} ${u.pathname}`); M.urls.push(q.url);
+        if (M.mode === '404') return send(404, { error: 'not found' });
+        const reading = q.method === 'POST' || (q.method === 'GET' && /^\/memory\/(items|timeline)\/./.test(u.pathname));
+        if (reading && M.mode === 'down') return q.socket.destroy();
+        if (u.pathname === '/memory/status') return M.mode === '503' ? send(503, { error: 'service mémoire indisponible' }) : send(200, { on: M.on, ...(M.since === undefined ? {} : { since: M.since }), format: M.format });
+        if (M.mode === '503') return send(503, { error: 'service mémoire indisponible' });
+        if (!M.on || M.mode === '409put') { M.refused++; return send(409, { error: 'mémoire IA désactivée pour ce compte' }); }
+        if (u.pathname === '/memory/items' && q.method === 'GET') M.onList?.();
+        if (u.pathname === '/memory/items' && q.method === 'GET') { M.lists++; return send(200, [...M.items.values()].map(e => ({ id: e.id, updated: e.updated, forgotten: !!e.forgotten }))); }
+        if (reading) {
+          // revue sécurité S-04 : 410 (ordre d'effacement) et 401 (clé refusée) sur une lecture
+          // réponse de plus de 1 Mo (avec ou sans content-length) : refusée par l'app (revue sécurité S-04)
+          if (M.mode === 'huge' || M.mode === 'hugeStream') {
+            const hit = { id: 'enorme-00001', kind: 'resume', title: 'x'.repeat(250), date: 1, machine: 'pc', project: 'p' };
+            const all = JSON.stringify(Array.from({ length: 5000 }, () => hit));
+            if (M.mode === 'huge') return send(200, JSON.parse(all));
+            r.writeHead(200, { 'content-type': 'application/json' });
+            for (let i = 0; i < all.length; i += 65536) r.write(all.slice(i, i + 65536));
+            return r.end();
+          }
+          if (M.mode === '410read') return send(410, { error: 'effacement demandé', wipe: true });
+          if (M.mode === '401read') return send(401, { error: 'clé refusée' });
+          if (M.mode === '429read') { r.writeHead(429, { 'content-type': 'application/json', 'retry-after': '30' }); return r.end('{"error":"trop de requêtes"}'); }
+          const fmt = require('../lib/memai/format'), live = [...M.items.values()].filter(e => !e.forgotten);
+          const answer = v => (M.mode === 'slow' ? setTimeout(() => send(200, v), 5000) : send(200, M.mode === 'garbage' ? { pas: 'une liste' } : v));
+          if (u.pathname === '/memory/search' && q.method === 'POST') {
+            const o = JSON.parse(b || '{}'); M.searches.push(o);
+            const ws = String(o.q || '').toLowerCase().split(/\s+/).filter(Boolean), has = (...x) => ws.every(w => x.join(' ').toLowerCase().includes(w));
+            const hits = [];
+            for (const e of live) {
+              if (o.project && e.project !== o.project) continue;
+              if (has(e.summary.title, e.summary.request)) hits.push(fmt.publicHit({ id: e.id, kind: 'resume', title: e.summary.title, date: e.updated, machine: e.machine, project: e.project }, e));
+              for (const ob of e.obs) if (has(ob.title, ob.body)) hits.push(fmt.publicHit({ id: ob.id, kind: 'observation', type: ob.type, title: ob.title, date: ob.createdAt || e.updated, machine: e.machine, project: e.project }, e));
+            }
+            return answer(hits.slice(0, o.limit || 10));
+          }
+          const ref = decodeURIComponent(u.pathname.split('/')[3] || ''), [cid] = ref.split(':'), e = M.items.get(cid);
+          const ob = e && !e.forgotten && ref !== cid ? e.obs.find(x => x.id === ref) : null;
+          if (!e || e.forgotten || (ref !== cid && !ob)) return send(404, { error: 'introuvable' });
+          M.reads++;
+          const it = ob ? { kind: 'observation', entry: e, obs: ob } : { kind: 'resume', entry: e };
+          return answer({ text: u.pathname.startsWith('/memory/items/') ? fmt.itemText(it) : fmt.timelineText(e, live) });
+        }
+        const im = u.pathname.match(/^\/memory\/items\/([\w-]{6,60})$/);
+        if (!im || q.method !== 'PUT') return send(404, { error: 'not found' });
+        if (M.writes !== null && M.writes <= 0) { M.limited++; r.writeHead(429, { 'content-type': 'application/json', 'retry-after': String(M.retryAfter) }); return r.end('{"error":"trop de requêtes"}'); }
+        if (M.writes !== null) M.writes--;
+        if (M.busy > 0) { M.busy--; r.writeHead(503, { 'content-type': 'application/json', 'retry-after': '3' }); return r.end('{"error":"service occupé"}'); }
+        M.bodies.push({ id: im[1], raw: b });
+        if (M.big.has(im[1])) return send(413, { error: 'fiche trop grosse' });
+        const e = JSON.parse(b), cur = M.items.get(im[1]);
+        if (M.room !== null && !e.forgotten && !cur && [...M.items.values()].filter(x => !x.forgotten).length >= M.room) return send(413, { error: 'mémoire de ce compte pleine', code: 'quota' });
+        let next = null;
+        if (e.forgotten) { const up = Math.max(e.updated, cur ? cur.updated : -Infinity); if (!cur || !cur.forgotten || up > cur.updated) next = { v: 1, id: e.id, updated: up, forgotten: true }; }
+        else if (!cur || (!cur.forgotten && e.updated > cur.updated)) next = e;
+        if (!next) return send(200, { ok: true, id: e.id, applied: false, updated: cur.updated });
+        M.items.set(e.id, next);
+        return send(200, { ok: true, id: e.id, applied: true, updated: next.updated });
       }
       const t = u.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
       if (t) {
@@ -1431,6 +1514,7 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   });
   const wss = new (require('ws').WebSocketServer)({ noServer: true });
   srv.on('upgrade', (q, sock, head) => {
+    noteDevice(q);
     const key = (q.headers.authorization || '').replace(/^Bearer /, '');
     // relais du pilotage à distance (même protocole que le Hub du Worker)
     const ru = new URL(q.url, 'http://x');
@@ -1478,11 +1562,16 @@ function fakeSyncServer(keys, legacy = [], { liveDelay = 0 } = {}) {
   const { openJson } = require('../lib/sync');
   const rowsOf = k => spaces.get(idOf(k)) || new Map();
   return new Promise(res => srv.listen(0, '127.0.0.1', () => res({ drive,
-    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons, devices, users, wipes, wipesDone,
+    srv, url: `http://127.0.0.1:${srv.address().port}`, rows: rowsOf, tx: k => txOf(idOf(k)), mem: k => memOf(idOf(k)), bearers, stats, clients, lives, relays, relayMute, salons, devices, users, wipes, wipesDone, device,
     // contenu en clair d'une ligne (déchiffré avec le code, comme sur une autre machine)
     plain: (k, uid) => { const x = rowsOf(k).get(uid); return x && (x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data); },
     find: (k, fn) => [...rowsOf(k).values()].find(x => !x.deleted && fn(x.data?.e ? openJson(k, x.data, `s|${x.uid}|${x.updatedAt}`) : x.data)),
-    put: (k, it) => { const id = idOf(k); if (!spaces.has(id)) spaces.set(id, new Map()); spaces.get(id).set(it.uid, { deleted: 0, origin: 'pc', ...it, rev: ++rev }); },
+    // écrite comme par une autre machine : chiffrée avec le code ; clear : telle quelle, sans chiffrement
+    put: (k, { clear, ...it }) => {
+      const id = idOf(k); if (!spaces.has(id)) spaces.set(id, new Map());
+      if (!clear && !it.deleted && it.data && !it.data.e) it.data = require('../lib/sync').sealJson(k, it.data, `s|${it.uid}|${it.updatedAt}`);
+      spaces.get(id).set(it.uid, { deleted: 0, origin: 'pc', ...it, rev: ++rev });
+    },
   })));
 }
 // Ligne chiffrée comme par une autre machine
@@ -2081,6 +2170,744 @@ test('synchro : fiches de la mémoire IA partagées chiffrées, oubli propagé',
   }
 });
 
+// ---------------------------------------------------------------- mémoire IA centralisée (chantier, S-03)
+// Fiche « écrite sur une autre machine » : déposée chiffrée sur le canal ob- du faux serveur, reçue par la synchro
+// (seul moyen d'écrire une fiche choisie sans passer par Haiku)
+function obPut(fake, KEY, e) {
+  const { seal, txVersion } = require('../lib/sync');
+  const raw = Buffer.from(JSON.stringify(e)), ver = txVersion(KEY, raw), m = { cid: 'memory', ver, chunks: 1, updatedAt: e.updated, origin: 'pc-bureau' };
+  const b = seal(KEY, raw, `o|ob-${e.id}|${ver}|${e.updated}`);
+  fake.tx(KEY).chunks.set(`ob-${e.id}/${ver}/0`, b); fake.tx(KEY).meta.set('ob-' + e.id, { ...m, size: b.length });
+}
+const msCard = (id, updated, title, body = 'corps') => ({ v: 1, id, project: '{home}/projms', machine: 'pc-bureau', created: updated, updated,
+  summary: { title, request: 'r', state: 'en cours', next: 'suite' }, obs: [{ id: id + ':0', type: 'decision', title: 'obs ' + title, body, files: [], keywords: ['ms'] }] });
+const msView = async () => (await api('GET', '/api/sync')).memoryServer || {};
+const msReset = () => api('PUT', '/api/settings', { syncCode: '', memoryServer: false, syncSessionMemory: true });
+
+test('mémoire centrale : rien n’est envoyé en clair sans le consentement de cette machine, même si le serveur dit oui (canal ob- inchangé)', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm1'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true; // option activée côté serveur (Mon compte)
+  try {
+    assert.equal((await api('GET', '/api/settings')).memoryServer, false, 'défaut : off');
+    // jamais à distance (pilotage) ; date du choix jamais réglable par l'interface
+    assert.equal((await req('PUT', '/api/settings', { memoryServer: true }, { headers: { 'x-csm-remote': '1' } })).status, 403);
+    await api('PUT', '/api/settings', { memoryServerChosenAt: 12345 });
+    assert.notEqual((await api('GET', '/api/settings')).memoryServerChosenAt, 12345);
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms1' });
+    const t = Date.now();
+    obPut(fake, KEY, msCard('ms1-fiche-0001', t, 'Fiche sans consentement'));
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await api('GET', '/api/memory/ai/cards')).items.some(x => x.id === 'ms1-fiche-0001'); }, 15000, 'fiche reçue');
+    for (let i = 0; i < 3; i++) await api('POST', '/api/sync/now');
+    assert.ok([...fake.tx(KEY).meta.keys()].some(u => u.startsWith('ob-')), 'canal ob- toujours envoyé');
+    assert.deepEqual(M.bodies, [], 'aucune fiche en clair');
+    assert.equal(M.calls.filter(c => c !== 'GET /memory/status').length, 0, 'ni liste ni envoi');
+    // S-05 : option activée dans Mon compte, vue par l'app : à confirmer ici (jamais appliquée toute seule)
+    assert.deepEqual([(await msView()).state, (await msView()).why], ['à confirmer', 'compte']);
+    assert.equal((await api('GET', '/api/settings')).memoryServer, false, 'toujours off');
+    // consentement local mais partage de la mémoire coupé (obOn faux) : toujours rien
+    await api('PUT', '/api/settings', { syncSessionMemory: false, memoryServer: true });
+    for (let i = 0; i < 3; i++) await api('POST', '/api/sync/now');
+    assert.deepEqual(M.bodies, [], 'rien sans le partage de la mémoire des sessions');
+    assert.equal((await msView()).state, 'local-off');
+  } finally {
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+test('mémoire centrale : fiches envoyées en clair avec le double accord, rattrapage par id et date, oubli, réactivation', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm2'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true;
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms2', memoryServer: true });
+    const t = Date.now();
+    obPut(fake, KEY, msCard('ms2-fiche-0001', t, 'Première version'));
+    // envoi sans « Synchroniser maintenant » (fiche reçue = changement de la mémoire IA)
+    await waitFor(() => M.items.get('ms2-fiche-0001'), 15000, 'fiche envoyée en clair');
+    assert.equal(M.items.get('ms2-fiche-0001').summary.title, 'Première version');
+    // toutes les fiches visibles ici (tests précédents compris) sont sur le serveur ; les oubliées en pierre tombale
+    const cards = (await api('GET', '/api/memory/ai/cards')).items;
+    await waitFor(() => cards.every(c => M.items.get(c.id) && !M.items.get(c.id).forgotten), 15000, 'rattrapage complet');
+    const forgotten = fs.readdirSync(path.join(DATA, 'memory', 'ai')).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(DATA, 'memory', 'ai', f), 'utf8'))).filter(e => e.forgotten);
+    for (const e of forgotten) assert.equal(M.items.get(e.id)?.forgotten, true, 'pierre tombale ' + e.id);
+    assert.equal((await msView()).state, 'on');
+    // à jour : rien n'est renvoyé aux tours suivants (comparaison id + updated)
+    const n = M.bodies.length;
+    for (let i = 0; i < 3; i++) await api('POST', '/api/sync/now');
+    assert.equal(M.bodies.length, n, 'pas de renvoi');
+    // nouvelle version : envoyée
+    obPut(fake, KEY, msCard('ms2-fiche-0001', t + 1000, 'Seconde version'));
+    await waitFor(() => M.items.get('ms2-fiche-0001').summary.title === 'Seconde version', 15000, 'mise à jour envoyée');
+    // oubli ici : pierre tombale gardée par le serveur
+    await api('PATCH', '/api/memory/ai/cards/ms2-fiche-0001', { forget: true });
+    await waitFor(() => M.items.get('ms2-fiche-0001').forgotten, 15000, 'oubli envoyé');
+    // option coupée côté serveur ({ on: false }) : plus rien, état d'envoi vidé
+    M.on = false;
+    await waitFor(async () => (await msView()).state === 'off', 15000, 'arrêt');
+    assert.equal((await msView()).sent, 0, 'état d’envoi vidé');
+    // réactivée (service purgé) : tout repart
+    M.items.clear(); M.on = true;
+    await waitFor(() => cards.every(c => M.items.get(c.id)) && M.items.get('ms2-fiche-0001')?.forgotten, 15000, 'renvoi complet');
+  } finally {
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+test('mémoire centrale : session verrouillée jamais envoyée, retirée du serveur au verrouillage', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm3'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true;
+  const ids = [];
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms3', memoryServer: true });
+    // verrouillée avant : sa fiche (et un sujet -p2) reçue d'une autre machine n'est jamais envoyée
+    const A = await api('POST', '/api/sessions', { cwd: WORK, name: 'ms-verrou-avant' }); ids.push(A.id);
+    const a = await idle(A.id);
+    await api('POST', `/api/sessions/${A.id}/lock`, { password: 'correct-horse' });
+    const t = Date.now();
+    obPut(fake, KEY, msCard(a.claudeSessionId, t, 'Titre verrouillé avant'));
+    obPut(fake, KEY, { ...msCard(a.claudeSessionId + '-p2', t, 'Sujet verrouillé avant'), of: a.claudeSessionId });
+    obPut(fake, KEY, msCard('ms3-temoin-0001', t, 'Témoin'));
+    await waitFor(() => M.items.get('ms3-temoin-0001'), 15000, 'témoin envoyé');
+    for (let i = 0; i < 2; i++) await api('POST', '/api/sync/now');
+    assert.ok(fs.existsSync(aiFile(a.claudeSessionId)), 'fiche bien reçue ici');
+    assert.ok(!M.items.has(a.claudeSessionId) && !M.items.has(a.claudeSessionId + '-p2'), 'jamais envoyée');
+    assert.ok(!M.bodies.some(x => x.raw.includes('verrouillé avant')), 'aucun texte parti');
+    // verrouillée après l'envoi : pierre tombale
+    const B = await api('POST', '/api/sessions', { cwd: WORK, name: 'ms-verrou-apres' }); ids.push(B.id);
+    const b = await idle(B.id);
+    obPut(fake, KEY, msCard(b.claudeSessionId, t, 'Titre verrouillé après'));
+    await waitFor(() => M.items.get(b.claudeSessionId) && !M.items.get(b.claudeSessionId).forgotten, 15000, 'envoyée avant verrouillage');
+    const sentBefore = (await msView()).sent;
+    await api('POST', `/api/sessions/${B.id}/lock`, { password: 'correct-horse' });
+    await waitFor(() => M.items.get(b.claudeSessionId).forgotten, 15000, 'retirée du serveur');
+    // plus suivie comme envoyée (sinon chaque enregistrement de l'état relancerait une synchro tant qu'elle est verrouillée)
+    await waitFor(async () => (await msView()).sent === sentBefore - 1, 15000, 'plus suivie');
+  } finally {
+    for (const id of ids) { await api('POST', `/api/sessions/${id}/unlock-remove`, { password: 'correct-horse' }).catch(() => { }); await api('DELETE', `/api/sessions/${id}`).catch(() => { }); }
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+test('mémoire centrale : secrets masqués à l’envoi (motifs, coffre), fiche locale intacte ; 413, 429, 409, 503, 404', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm4'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true;
+  const vaultValue = 'valeur-factice-du-coffre-42', ghp = 'ghp_' + 'F4k3t0k3n'.repeat(5).slice(0, 36);
+  let vid = '';
+  try {
+    vid = (await api('POST', '/api/vault', { name: 'Secret factice S-03', kind: 'secret', value: vaultValue })).id;
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms4', memoryServer: true });
+    const t = Date.now();
+    obPut(fake, KEY, msCard('ms4-secret-001', t, 'Jeton ' + ghp, 'mot de passe ' + vaultValue + ' utilisé'));
+    await waitFor(() => M.items.get('ms4-secret-001'), 15000, 'fiche envoyée');
+    const raw = M.bodies.filter(x => x.id === 'ms4-secret-001').map(x => x.raw).join('\n');
+    assert.ok(!raw.includes(ghp) && !raw.includes(vaultValue), 'aucun secret dans le corps envoyé');
+    assert.match(raw, /\[secret masqué\]/);
+    // fiche locale intacte (recherche locale, détail)
+    const local = await api('GET', '/api/memory/ai/cards/ms4-secret-001');
+    assert.ok(local.title.includes(ghp));
+    assert.ok(local.obs[0].body.includes(vaultValue));
+    // 413 : fiche signalée, pas renvoyée tant qu'elle ne change pas
+    M.big.add('ms4-grosse-001');
+    obPut(fake, KEY, msCard('ms4-grosse-001', t, 'Trop grosse'));
+    await waitFor(async () => (await msView()).big >= 1, 15000, '413 signalé');
+    const tries = () => M.bodies.filter(x => x.id === 'ms4-grosse-001').length;
+    const once = tries();
+    for (let i = 0; i < 3; i++) await api('POST', '/api/sync/now');
+    assert.equal(tries(), once, 'pas renvoyée');
+    assert.doesNotMatch((await api('GET', '/api/sync')).lastError || '', /mémoire centrale/);
+    obPut(fake, KEY, msCard('ms4-grosse-001', t + 1000, 'Trop grosse, v2'));
+    await waitFor(() => tries() > once, 15000, 'nouvelle version retentée');
+    // 429 : arrêt propre, en attente, état gardé, pas d'erreur, reprise après retry-after
+    const sentBefore = (await msView()).sent;
+    M.writes = 1; M.retryAfter = 4;
+    for (let i = 1; i <= 3; i++) obPut(fake, KEY, msCard('ms4-debit-00' + i, t + i, 'Débit ' + i));
+    await waitFor(async () => (await msView()).state === 'waiting', 15000, 'en attente (429)');
+    const limited = M.limited;
+    for (let i = 0; i < 3; i++) await api('POST', '/api/sync/now');
+    assert.equal(M.limited, limited, 'rien d’envoyé avant retry-after');
+    const v = await msView();
+    assert.ok(v.sent >= sentBefore, 'état d’envoi gardé');
+    assert.ok(v.retryAt > Date.now() - 1000);
+    assert.doesNotMatch((await api('GET', '/api/sync')).lastError || '', /mémoire centrale|429/);
+    M.writes = null;
+    await waitFor(() => [1, 2, 3].every(i => M.items.get('ms4-debit-00' + i)), 20000, 'reprise après retry-after');
+    await waitFor(async () => (await msView()).state === 'on', 15000, 'de nouveau actif');
+    // 409 à l'envoi (option coupée côté serveur entre-temps) : arrêt, état vidé
+    M.mode = '409put';
+    obPut(fake, KEY, msCard('ms4-coupe-001', t + 10, 'Après coupure'));
+    await waitFor(async () => (await msView()).state === 'off', 15000, '409 : arrêt');
+    assert.equal((await msView()).sent, 0, 'état d’envoi vidé');
+    assert.ok(!M.items.has('ms4-coupe-001'));
+    // service en panne (503) puis fonction absente (404, Cloudflare) : signalé, sans erreur de synchro
+    M.mode = '503';
+    await waitFor(async () => (await msView()).state === 'unavailable', 15000, '503');
+    M.mode = '404';
+    await waitFor(async () => (await msView()).state === 'absent', 15000, '404');
+    assert.doesNotMatch((await api('GET', '/api/sync')).lastError || '', /mémoire centrale/);
+  } finally {
+    if (vid) await api('DELETE', `/api/vault/${vid}`).catch(() => { });
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+test('mémoire centrale : service occupé (503 avec retry-after) : attente annoncée, rien renvoyé avant, puis reprise sans erreur', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'n3'.repeat(16), fake = await fakeSyncServer([KEY]), M = fake.mem(KEY);
+  M.on = true; M.busy = 1;
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-n3', memoryServer: true });
+    obPut(fake, KEY, msCard('n3-fiche-001', Date.now(), 'Occupé'));
+    await waitFor(async () => (await msView()).state === 'waiting', 15000, 'en attente');
+    const n = M.bodies.length, until = (await msView()).retryAt;
+    await api('POST', '/api/sync/now'); if (Date.now() < until) assert.equal(M.bodies.length, n, 'rien avant le délai');
+    assert.doesNotMatch((await api('GET', '/api/sync')).lastError || '', /mémoire centrale|503/);
+    await waitFor(() => M.items.get('n3-fiche-001'), 20000, 'reprise');
+  } finally { await msReset(); fake.srv.close(); }
+});
+
+test('mémoire centrale : compte au quota (413 « quota ») signalé « full », sans erreur ni fiche écartée ; pierre tombale encore envoyée ; reprise quand la place revient', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm9'.repeat(16), fake = await fakeSyncServer([KEY]), M = fake.mem(KEY);
+  M.on = true;
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms9', memoryServer: true });
+    const t = Date.now();
+    obPut(fake, KEY, msCard('ms9-fiche-001', t, 'Première'));
+    await waitFor(() => M.items.get('ms9-fiche-001'), 15000, 'première fiche');
+    await api('POST', '/api/sync/now'); // toutes les fiches de cette machine (essais précédents compris) sont envoyées
+    await waitFor(async () => (await msView()).state === 'on', 15000, 'actif');
+    M.room = [...M.items.values()].filter(x => !x.forgotten).length;
+    for (const i of [2, 3]) obPut(fake, KEY, msCard('ms9-fiche-00' + i, t + i, 'Suivante ' + i));
+    await waitFor(async () => (await msView()).state === 'full', 15000, 'quota signalé');
+    const v = await msView();
+    assert.equal(v.big, 0, 'pas confondue avec une fiche trop grosse');
+    assert.doesNotMatch((await api('GET', '/api/sync')).lastError || '', /plein|mémoire/);
+    // un seul essai par tour : pas une rafale de refus
+    const tries = () => M.bodies.filter(x => /ms9-fiche-00[23]/.test(x.id)).length, before = tries();
+    await api('POST', '/api/sync/now');
+    assert.ok(tries() - before <= 2, `${tries() - before} essais`);
+    assert.equal((await msView()).state, 'full');
+    // fiche oubliée ici : sa pierre tombale passe malgré le quota, et la place rendue sert aux suivantes
+    obPut(fake, KEY, { v: 1, id: 'ms9-fiche-001', updated: t + 50, forgotten: true });
+    await waitFor(() => M.items.get('ms9-fiche-001').forgotten, 15000, 'pierre tombale au quota');
+    await waitFor(() => [2, 3].some(i => M.items.has('ms9-fiche-00' + i)), 15000, 'place reprise');
+    M.room = null;
+    await api('POST', '/api/sync/now');
+    await waitFor(() => [2, 3].every(i => M.items.has('ms9-fiche-00' + i)), 15000, 'toutes envoyées');
+    await waitFor(async () => (await msView()).state === 'on', 15000, 'de nouveau actif');
+  } finally { await msReset(); fake.srv.close(); }
+});
+
+test('mémoire centrale : consentement partagé chiffré entre les machines (msv-consent), le dernier choix l’emporte', async () => {
+  const { encodeCode, seal, unseal, txVersion } = require('../lib/sync');
+  const KEY = 'm5'.repeat(16);
+  const aad = (uid, m) => `v|${uid}|${m.ver}|${m.updatedAt}`;
+  const fake = await fakeSyncServer([KEY]);
+  const put = d => {
+    const raw = Buffer.from(JSON.stringify(d)), ver = txVersion(KEY, raw), m = { cid: 'memory', ver, chunks: 1, updatedAt: d.at, origin: 'pc-bureau' };
+    const b = seal(KEY, raw, aad('msv-consent', m)); fake.tx(KEY).chunks.set(`msv-consent/${ver}/0`, b); fake.tx(KEY).meta.set('msv-consent', { ...m, size: b.length });
+  };
+  const plain = () => { const m = fake.tx(KEY).meta.get('msv-consent'); return m && JSON.parse(unseal(KEY, fake.tx(KEY).chunks.get(`msv-consent/${m.ver}/0`), aad('msv-consent', m))); };
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms5', memoryServer: true });
+    const at = (await api('GET', '/api/settings')).memoryServerChosenAt;
+    assert.ok(at > 0, 'date du choix notée');
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return plain()?.on === true; }, 15000, 'consentement envoyé');
+    const m = fake.tx(KEY).meta.get('msv-consent');
+    assert.ok(!fake.tx(KEY).chunks.get(`msv-consent/${m.ver}/0`).includes('"on"'), 'chiffré sur le serveur');
+    assert.deepEqual(plain(), { v: 1, on: true, at });
+    // choix plus récent fait sur le PC : appliqué ici
+    put({ v: 1, on: false, at: at + 1000 });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await api('GET', '/api/settings')).memoryServer === false; }, 15000, 'choix reçu');
+    assert.equal((await api('GET', '/api/settings')).memoryServerChosenAt, at + 1000);
+    // choix plus ancien : ignoré, et le nôtre (plus récent) repart
+    put({ v: 1, on: true, at: at - 5000 });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return plain()?.at === at + 1000; }, 15000, 'le plus récent renvoyé');
+    assert.equal((await api('GET', '/api/settings')).memoryServer, false, 'ancien choix ignoré');
+  } finally {
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+test('mémoire centrale : session verrouillée, toutes ses conversations masquées (/clear), même retirée et après redémarrage', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm8'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true;
+  let c = await wsClient(), A = null;
+  const sent = text => M.bodies.some(x => x.raw.includes(text));
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms8', memoryServer: true });
+    A = await api('POST', '/api/sessions', { cwd: WORK, name: 'ms-verrou-clear' });
+    const c1 = (await idle(A.id)).claudeSessionId;
+    const t = Date.now();
+    obPut(fake, KEY, msCard(c1, t, 'Conversation avant clear'));
+    obPut(fake, KEY, { ...msCard(c1 + '-p2', t, 'Sujet avant clear'), of: c1 });
+    await waitFor(() => M.items.get(c1) && M.items.get(c1 + '-p2'), 15000, 'envoyées avant le verrouillage');
+    // /clear : nouvelle conversation dans la même session (arrêtée d'abord : le faux claude redonnerait son identifiant)
+    await api('POST', `/api/sessions/${A.id}/kill`);
+    await waitFor(async () => (await session(A.id)).status === 'exited', 10000, 'arrêtée');
+    const c2 = require('crypto').randomUUID();
+    await api('POST', '/api/hook', { csm: A.id, event: 'start', data: { session_id: c2 } });
+    await waitFor(async () => (await session(A.id)).claudeSessionId === c2, 10000, 'nouvelle conversation');
+    for (let i = 0; i < 2; i++) await api('POST', '/api/sync/now'); // liste des sessions envoyée avec la nouvelle conversation
+    assert.equal((await session(A.id)).claudeSessionId, c2);
+    obPut(fake, KEY, msCard(c2, t, 'Conversation après clear'));
+    await waitFor(() => M.items.get(c2), 15000, 'envoyée');
+    // verrouillée : l'ancienne conversation (et son sujet) retirées du serveur comme la nouvelle
+    await api('POST', `/api/sessions/${A.id}/lock`, { password: 'correct-horse' });
+    await waitFor(() => [c1, c1 + '-p2', c2].every(id => M.items.get(id)?.forgotten), 15000, 'pierres tombales');
+    obPut(fake, KEY, msCard(c1, t + 1000, 'Ancienne conversation modifiée'));
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return fs.existsSync(aiFile(c1)) && JSON.parse(fs.readFileSync(aiFile(c1), 'utf8')).updated === t + 1000; }, 15000, 'reçue ici');
+    for (let i = 0; i < 2; i++) await api('POST', '/api/sync/now');
+    assert.ok(!sent('Ancienne conversation modifiée'), 'ancienne conversation jamais envoyée');
+    // retirée de la liste alors que verrouillée (ticket de la fenêtre) : toujours masquée
+    const tk = await new Promise(r => {
+      const h = raw => { const m = JSON.parse(raw); if (m.t === 'unlock-result' && m.id === A.id) { c.ws.off('message', h); r(m.ticket); } };
+      c.ws.on('message', h); c.ws.send(JSON.stringify({ t: 'unlock', id: A.id, password: 'correct-horse' }));
+    });
+    assert.equal((await req('DELETE', `/api/sessions/${A.id}`, undefined, { headers: { 'X-CSM-Unlock': `${A.id}:${tk}` } })).status, 200);
+    A = null;
+    obPut(fake, KEY, msCard(c2, t + 2000, 'Après le retrait'));
+    obPut(fake, KEY, msCard('ms8-temoin-001', t, 'Témoin après retrait'));
+    await waitFor(() => M.items.get('ms8-temoin-001'), 15000, 'témoin envoyé');
+    for (let i = 0; i < 2; i++) await api('POST', '/api/sync/now');
+    assert.ok(!sent('Après le retrait'), 'session retirée : toujours masquée');
+    // redémarrage : liste des conversations verrouillées relue avant le premier tour d'envoi
+    c.ws.close(); c = null;
+    await stopServer(); await startServer();
+    obPut(fake, KEY, msCard(c1, t + 3000, 'Après le redémarrage'));
+    obPut(fake, KEY, msCard('ms8-temoin-002', t, 'Témoin après redémarrage'));
+    await waitFor(() => M.items.get('ms8-temoin-002'), 15000, 'témoin envoyé après redémarrage');
+    for (let i = 0; i < 2; i++) await api('POST', '/api/sync/now');
+    assert.ok(!sent('Après le redémarrage'), 'toujours masquée après redémarrage');
+    assert.ok([c1, c1 + '-p2', c2].every(id => M.items.get(id)?.forgotten));
+  } finally {
+    c?.ws.close();
+    if (A) { await api('POST', `/api/sessions/${A.id}/unlock-remove`, { password: 'correct-horse' }).catch(() => { }); await api('DELETE', `/api/sessions/${A.id}`).catch(() => { }); }
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+test('mémoire centrale : textes de la case de Réglages traduits (FR/EN), dont « fiches déjà envoyées restent » au décochage', () => {
+  const vm = require('vm');
+  const box = { document: { addEventListener() { } }, localStorage: { getItem: () => null, setItem() { } }, navigator: { language: 'fr' }, location: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'public', 'i18n.js'), 'utf8') + '\nthis.EN = EN;', box);
+  const src = fs.readFileSync(path.join(ROOT, 'public', 'settings.js'), 'utf8');
+  const from = src.indexOf("$('#memServerChk').addEventListener"), block = src.slice(from, src.indexOf('dlg.querySelectorAll(\'[data-set]\')', from));
+  assert.ok(from > 0 && block.length > 200, 'bloc de la case trouvé');
+  const keys = [...block.matchAll(/\bt\('((?:[^'\\]|\\.)*)'\)/g)].map(m => m[1].replace(/\\'/g, '\''));
+  assert.ok(keys.includes('Les fiches déjà envoyées restent sur le serveur tant que l’option n’est pas coupée dans Mon compte.'), 'message au décochage');
+  assert.ok(keys.some(k => k.startsWith('Mémoire du serveur pleine pour ce compte')), 'compte au quota');
+  for (const k of keys) assert.ok(box.EN[k], 'traduction anglaise : ' + k);
+  // hôte lu avant la boîte de confirmation (jamais « ton serveur de synchro » faute d'avoir lu /api/sync)
+  assert.ok(block.indexOf("api('GET', '/api/sync')") < block.indexOf('confirm('), '/api/sync lu avant la confirmation');
+});
+
+test('mémoire centrale : coffre lu en partie (une valeur manque) : rien n’est envoyé, « coffre pas encore lu », reprise une fois relu', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'm7'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true;
+  const VF = path.join(DATA, 'vault-values.json');
+  const value = 'valeur-factice-coffre-sec2-77';
+  let vid = '', saved = null;
+  try {
+    vid = (await api('POST', '/api/vault', { name: 'Secret factice SEC-2', kind: 'secret', value })).id;
+    // lecture du coffre en échec pour cette valeur (trousseau refusé, DPAPI en erreur…) : absente au redémarrage
+    await stopServer();
+    saved = fs.readFileSync(VF, 'utf8');
+    const vals = JSON.parse(saved); delete vals[vid]; fs.writeFileSync(VF, JSON.stringify(vals));
+    await startServer();
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms7', memoryServer: true });
+    obPut(fake, KEY, msCard('ms7-coffre-001', Date.now(), 'Fiche avec un secret du coffre', 'valeur ' + value));
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await api('GET', '/api/memory/ai/cards')).items.some(x => x.id === 'ms7-coffre-001'); }, 15000, 'fiche reçue');
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await msView()).state === 'vault'; }, 15000, 'coffre pas encore lu');
+    for (let i = 0; i < 3; i++) await api('POST', '/api/sync/now');
+    assert.deepEqual(M.bodies, [], 'aucune fiche envoyée tant qu’une valeur du coffre manque');
+    assert.equal((await msView()).state, 'vault');
+    // valeur de nouveau lisible : relue, puis envoi masqué
+    fs.writeFileSync(VF, saved); saved = null;
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return M.items.get('ms7-coffre-001'); }, 15000, 'envoyée une fois le coffre relu');
+    assert.ok(!M.bodies.some(x => x.raw.includes(value)), 'valeur du coffre masquée');
+  } finally {
+    if (saved) fs.writeFileSync(VF, saved);
+    if (vid) await api('DELETE', `/api/vault/${vid}`).catch(() => { });
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+test('mémoire centrale : un « oui » reçu n’est jamais appliqué tout seul (à confirmer ici, hôte nommé), un « non » reçu coupe l’envoi', async () => {
+  const { encodeCode, seal, txVersion } = require('../lib/sync');
+  const KEY = 'm6'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true; // le serveur dit oui : seul, il ne suffit jamais
+  const put = d => {
+    const raw = Buffer.from(JSON.stringify(d)), ver = txVersion(KEY, raw), m = { cid: 'memory', ver, chunks: 1, updatedAt: d.at, origin: 'pc-bureau' };
+    const b = seal(KEY, raw, `v|msv-consent|${ver}|${d.at}`); fake.tx(KEY).chunks.set(`msv-consent/${ver}/0`, b); fake.tx(KEY).meta.set('msv-consent', { ...m, size: b.length });
+  };
+  const F = path.join(DATA, 'settings.json');
+  try {
+    // machine neuve : aucun choix fait ici
+    await stopServer();
+    fs.writeFileSync(F, JSON.stringify({ ...JSON.parse(fs.readFileSync(F, 'utf8')), memoryServer: false, memoryServerChosenAt: 0 }));
+    await startServer();
+    assert.equal((await api('GET', '/api/settings')).memoryServerChosenAt, 0);
+    // rejeu d'un ancien « oui » (serveur hostile, ou machine restée hors ligne) : à confirmer, rien n'est envoyé
+    const t = Date.now();
+    put({ v: 1, on: true, at: t - 30 * 86400e3 });
+    obPut(fake, KEY, msCard('ms6-fiche-0001', t, 'Fiche à ne pas envoyer seule'));
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ms6' });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await msView()).state === 'à confirmer'; }, 15000, 'à confirmer');
+    assert.equal((await msView()).host, new URL(fake.url).host, 'hôte nommé');
+    assert.ok((await api('GET', '/api/memory/ai/cards')).items.some(x => x.id === 'ms6-fiche-0001'), 'fiche reçue ici');
+    for (let i = 0; i < 3; i++) await api('POST', '/api/sync/now');
+    const st = await api('GET', '/api/settings');
+    assert.equal(st.memoryServer, false, 'jamais appliqué tout seul');
+    assert.equal(st.memoryServerChosenAt, 0, 'aucun choix noté ici');
+    assert.deepEqual(M.bodies, [], 'aucune fiche envoyée en clair');
+    assert.equal((await msView()).state, 'à confirmer');
+    // S-04 : « à confirmer » n'active jamais la recherche par le serveur
+    assert.equal((await api('GET', '/api/memory/ai/status')).central.active, false, 'recherche centrale inactive');
+    await api('GET', '/api/memory/ai/search?q=' + encodeURIComponent('ne pas envoyer seule'));
+    assert.equal((await api('GET', '/api/memory/ai/status')).central.last, 'local');
+    assert.ok(!M.calls.some(c => c.startsWith('POST /memory/search')), 'aucune recherche envoyée');
+    // confirmé ici (même case, même boîte nommant l'hôte) : envoi
+    await api('PUT', '/api/settings', { memoryServer: true });
+    await waitFor(() => M.items.get('ms6-fiche-0001'), 15000, 'envoyée après confirmation');
+    await waitFor(async () => (await msView()).state === 'on', 15000, 'active');
+    // « non » reçu, plus ancien que le choix d'ici d'une demi-heure : appliqué quand même, l'envoi s'arrête
+    const at = (await api('GET', '/api/settings')).memoryServerChosenAt;
+    put({ v: 1, on: false, at: at - 1800e3 });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await api('GET', '/api/settings')).memoryServer === false; }, 15000, '« non » appliqué');
+    await waitFor(async () => (await msView()).state === 'local-off', 15000, 'arrêt');
+    const n = M.bodies.length;
+    obPut(fake, KEY, msCard('ms6-fiche-0002', Date.now(), 'Après le non'));
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await api('GET', '/api/memory/ai/cards')).items.some(x => x.id === 'ms6-fiche-0002'); }, 15000, 'fiche reçue');
+    for (let i = 0; i < 3; i++) await api('POST', '/api/sync/now');
+    assert.equal(M.bodies.length, n, 'plus rien d’envoyé');
+    // « oui » plus récent reçu alors que coupé ici (horloge en avance comprise) : à confirmer, jamais réécrit en « oui »
+    put({ v: 1, on: true, at: Date.now() + 1800e3 });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await msView()).state === 'à confirmer'; }, 15000, 'à confirmer de nouveau');
+    assert.equal((await api('GET', '/api/settings')).memoryServer, false);
+    assert.equal(M.bodies.length, n, 'toujours rien');
+  } finally {
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+// S-05 : option activée depuis Mon compte (jamais appliquée toute seule) → « à confirmer », why: 'compte' ; un choix fait ici
+// après l'activation est respecté ; une nouvelle activation est de nouveau proposée
+test('mémoire centrale : option activée dans Mon compte → à confirmer ici (why compte), refus local respecté, serveur sans la fonction ignoré', { timeout: 90000 }, async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'n7'.repeat(16);
+  const fake = await fakeSyncServer([KEY]), M = fake.mem(KEY);
+  const F = path.join(DATA, 'settings.json');
+  const rounds = async n => { for (let i = 0; i < n; i++) await api('POST', '/api/sync/now'); };
+  const statuses = () => M.calls.filter(c => c === 'GET /memory/status').length;
+  const relink = async () => { await api('PUT', '/api/settings', { syncCode: '' }); await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-n7' }); }; // état du compte relu
+  try {
+    await stopServer();
+    fs.writeFileSync(F, JSON.stringify({ ...JSON.parse(fs.readFileSync(F, 'utf8')), memoryServer: false, memoryServerChosenAt: 0 }));
+    await startServer();
+    // option coupée : rien à dire
+    M.on = false; M.since = null;
+    await relink(); await rounds(2);
+    assert.equal((await msView()).state, 'local-off');
+    // serveur sans la fonction (404) ou service en panne (503) : ni erreur, ni demande à chaque tour
+    for (const mode of ['404', '503']) {
+      M.mode = mode; await relink();
+      const n = statuses();
+      await rounds(4);
+      assert.equal((await msView()).state, 'local-off', mode);
+      assert.ok(statuses() - n <= 1, `${mode} : ${statuses() - n} demandes en 4 tours`);
+      assert.ok(!(await api('GET', '/api/sync')).lastError, mode + ' : aucune erreur de synchro');
+    }
+    M.mode = 'ok';
+    // activée dans Mon compte : à confirmer, rien d'envoyé, recherche centrale inactive
+    M.on = true; M.since = Date.now();
+    obPut(fake, KEY, msCard('n7-fiche-0001', Date.now(), 'Fiche à confirmer'));
+    await relink();
+    await waitFor(async () => { await rounds(1); const v = await msView(); return v.state === 'à confirmer' && v.why === 'compte'; }, 15000, 'à confirmer (compte)');
+    assert.equal((await msView()).host, new URL(fake.url).host, 'hôte nommé');
+    await rounds(3);
+    assert.equal((await api('GET', '/api/settings')).memoryServer, false);
+    assert.equal((await centralOf()).active, false);
+    assert.deepEqual(M.bodies, []);
+    assert.ok(M.calls.every(c => c === 'GET /memory/status'), 'seulement l’état : ' + M.calls.join(', '));
+    // refusé ici après l'activation : plus demandé ; réactivée ensuite dans Mon compte : demandé de nouveau
+    await api('PUT', '/api/settings', { memoryServer: false });
+    await relink(); await rounds(2);
+    assert.equal((await msView()).state, 'local-off', 'choix d’ici respecté');
+    M.since = Date.now() + 1;
+    await relink();
+    await waitFor(async () => { await rounds(1); return (await msView()).why === 'compte'; }, 15000, 'nouvelle activation proposée');
+    // confirmé ici (même case, hôte nommé) : envoi
+    await api('PUT', '/api/settings', { memoryServer: true, memoryServerHost: new URL(fake.url).host });
+    await waitFor(() => M.items.get('n7-fiche-0001'), 15000, 'envoyée après confirmation');
+    await waitFor(async () => { const v = await msView(); return v.state === 'on' && !v.why; }, 15000, 'active');
+  } finally {
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+// ---------------------------------------------------------------- mémoire IA centralisée (chantier, S-04) : recherche
+// fiche « du PC » posée directement sur le faux service (jamais reçue ici par ob-) : seule la recherche centrale la trouve
+const msOnServer = (M, e) => M.items.set(e.id, require('../lib/memai/store').normalize(e));
+const centralOf = async () => (await api('GET', '/api/memory/ai/status')).central || {};
+function mcpOf(t, sid, hook) {
+  const p = spawn(process.execPath, [path.join(ROOT, 'lib', 'memai', 'mcp.js')], { env: { ...ENV, CSM_PORT: String(PORT), CSM_TOKEN: hook, CSM_ID: sid } });
+  t.after(() => { try { p.kill(); } catch { } });
+  let buf = '', rid = 0; p.stdout.on('data', d => { buf += d; });
+  return async (method, params) => {
+    const id = ++rid; p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    return waitFor(() => buf.split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).find(m => m && m.id === id), 20000, method);
+  };
+}
+
+test('mémoire centrale : chercher, details, chronologie (routes et outils MCP) par le serveur, termes en POST, noms d’ici, fiche 413 trouvée ici', { timeout: 120000 }, async (t) => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'n1'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true;
+  let A = null;
+  try {
+    A = await api('POST', '/api/sessions', { cwd: WORK, name: 'Nom local central' });
+    const a = await idle(A.id);
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-c1', memoryServer: true });
+    await waitFor(async () => (await msView()).state === 'on' && (await centralOf()).active, 15000, 'recherche centrale active');
+    const now = Date.now();
+    // écrite sur le PC (nom de session du PC), conversation connue ici sous un autre nom
+    msOnServer(M, { ...msCard(a.claudeSessionId, now, 'Choix du port zorglub', 'corps zorglub unique'), sessionName: 'Nom du PC', machine: 'pc-bureau' });
+    const hits = await api('GET', '/api/memory/ai/search?q=zorglub');
+    assert.ok(hits.some(h => h.id === a.claudeSessionId), 'fiche du serveur trouvée : ' + JSON.stringify(hits));
+    assert.equal(hits.find(h => h.id === a.claudeSessionId).sessionName, 'Nom local central', 'nom du registre d’ici');
+    assert.equal(M.searches.at(-1).q, 'zorglub', 'termes dans le corps');
+    assert.ok(M.urls.every(u => !u.includes('zorglub')), 'termes jamais dans l’adresse');
+    assert.equal((await centralOf()).last, 'server');
+    const it = await api('GET', `/api/memory/ai/item/${a.claudeSessionId}`);
+    assert.match(it.text, /^# Choix du port zorglub/);
+    assert.match(it.text, /Session « Nom local central » · pc-bureau/);
+    const tl = await api('GET', `/api/memory/ai/timeline/${a.claudeSessionId}:0`);
+    assert.match(tl.text, /corps zorglub unique/);
+    const ob = await api('GET', `/api/memory/ai/item/${a.claudeSessionId}:0`);
+    assert.match(ob.text, /^# \[decision\] obs Choix du port zorglub/);
+    // outils MCP : même chemin (routes locales), donc par le serveur
+    const rpc = mcpOf(t, A.id, await tokenOf(A.id));
+    await rpc('initialize', {});
+    const served = (await centralOf()).served, reads = M.reads, n = M.searches.length;
+    const c = (await rpc('tools/call', { name: 'chercher', arguments: { q: 'zorglub port' } })).result;
+    assert.ok(!c.isError && c.content[0].text.includes(a.claudeSessionId), JSON.stringify(c));
+    const d = (await rpc('tools/call', { name: 'details', arguments: { id: a.claudeSessionId } })).result;
+    assert.ok(!d.isError && d.content[0].text.includes('Choix du port zorglub'), JSON.stringify(d));
+    const h = (await rpc('tools/call', { name: 'chronologie', arguments: { id: a.claudeSessionId } })).result;
+    assert.ok(!h.isError && h.content[0].text.includes('corps zorglub unique'), JSON.stringify(h));
+    assert.equal(M.searches.length, n + 1, 'chercher : une recherche au serveur');
+    assert.ok(M.reads >= reads + 1, 'details / chronologie lus au serveur (cache de 30 s compris)');
+    assert.ok((await centralOf()).served >= served + 3);
+    // fiche refusée par le serveur (413) : trouvée quand même, ici, fusionnée aux résultats du serveur
+    M.big.add('c1-grosse-0001');
+    obPut(fake, KEY, msCard('c1-grosse-0001', now, 'Grosse fiche zorglub'));
+    await waitFor(async () => (await msView()).big >= 1, 15000, '413');
+    const both = await api('GET', '/api/memory/ai/search?q=zorglub&limit=20');
+    assert.ok(both.some(x => x.id === 'c1-grosse-0001'), 'fiche d’ici absente du serveur : ' + JSON.stringify(both.map(x => x.id)));
+    assert.ok(both.some(x => x.id === a.claudeSessionId));
+    assert.equal(both.filter(x => x.id === 'c1-grosse-0001').length, 1);
+    assert.equal((await api('GET', '/api/memory/ai/item/c1-grosse-0001')).text.split('\n')[0], '# Grosse fiche zorglub', 'détail lu ici');
+  } finally {
+    if (A) await api('DELETE', `/api/sessions/${A.id}`).catch(() => { });
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+test('mémoire centrale : serveur injoignable, lent, en panne, absent, débit, hors forme, format inconnu, option coupée : recherche locale sans erreur, en moins de 4 s', { timeout: 180000 }, async (t) => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'n2'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true;
+  let A = null;
+  try {
+    A = await api('POST', '/api/sessions', { cwd: WORK, name: 'repli-mcp' });
+    await idle(A.id);
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-c2', memoryServer: true });
+    obPut(fake, KEY, msCard('c2-locale-0001', Date.now(), 'Fiche locale bidulon'));
+    await waitFor(() => M.items.get('c2-locale-0001'), 15000, 'envoyée');
+    const back = async () => {
+      M.mode = 'ok'; M.on = true; M.format = 1;
+      await waitFor(async () => { await api('POST', '/api/sync/now'); await api('GET', '/api/memory/ai/search?q=' + encodeURIComponent('bidulon ' + Math.random())); return (await centralOf()).last === 'server'; }, 20000, 'serveur de nouveau');
+    };
+    await back();
+    const rpc = mcpOf(t, A.id, await tokenOf(A.id));
+    await rpc('initialize', {});
+    for (const [why, set] of [['down', () => { M.mode = 'down'; }], ['slow', () => { M.mode = 'slow'; }], ['503', () => { M.mode = '503'; }], ['404', () => { M.mode = '404'; }],
+      ['429', () => { M.mode = '429read'; }], ['garbage', () => { M.mode = 'garbage'; }], ['format', () => { M.format = 2; }], ['409', () => { M.on = false; }]]) {
+      set();
+      if (why === 'format') await waitFor(async () => { await api('POST', '/api/sync/now'); return !(await centralOf()).formatOk; }, 15000, 'format lu');
+      const q = 'bidulon ' + why;
+      const t0 = Date.now();
+      const r = await req('GET', '/api/memory/ai/search?q=' + encodeURIComponent(q));
+      assert.ok(Date.now() - t0 < 4000, `${why} : ${Date.now() - t0} ms`);
+      assert.equal(r.status, 200, why);
+      assert.ok(r.body.some(h => h.id === 'c2-locale-0001'), why + ' : résultat local');
+      assert.equal((await centralOf()).last, 'local', why);
+      assert.equal((await api('GET', '/api/memory/ai/item/c2-locale-0001')).text.split('\n')[0], '# Fiche locale bidulon', why + ' : détail local');
+      const m = (await rpc('tools/call', { name: 'chercher', arguments: { q: q + ' outil' } })).result;
+      assert.ok(!m.isError && m.content[0].text.includes('c2-locale-0001'), why + ' : outil MCP ' + JSON.stringify(m));
+      assert.doesNotMatch((await api('GET', '/api/sync')).lastError || '', /mémoire|memory/i, why);
+      await back();
+    }
+  } finally {
+    if (A) await api('DELETE', `/api/sessions/${A.id}`).catch(() => { });
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+// Revue sécurité S-04 : une recherche (outil MCP, hors tour de synchro) n'a aucun effet de bord : 410 ou 401 du
+// serveur → repli local, jamais d'effacement de la machine ni de rattachement de l'espace
+test('mémoire centrale : 410 ou 401 sur une recherche : repli local, ni effacement ni rattachement ; réponse de plus de 1 Mo refusée', { timeout: 60000 }, async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'n5'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true;
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-c5', memoryServer: true });
+    await waitFor(async () => (await msView()).state === 'on' && (await centralOf()).active, 15000, 'recherche centrale active');
+    for (const mode of ['410read', '401read', 'huge', 'hugeStream']) {
+      await new Promise(ok => setTimeout(ok, 1700)); // refroidissement (CSM_MEMAI_CENTRAL_COOLDOWN)
+      M.mode = mode;
+      const n = M.calls.filter(c => c === 'POST /memory/search').length;
+      const r = await req('GET', '/api/memory/ai/search?q=' + encodeURIComponent('effacement ' + mode));
+      M.mode = 'ok';
+      assert.equal(r.status, 200, mode);
+      assert.equal(M.calls.filter(c => c === 'POST /memory/search').length, n + 1, mode + ' : recherche envoyée');
+      assert.equal((await centralOf()).last, 'local', mode);
+      assert.ok(!fake.bearers.has(KEY), mode + ' : code brut jamais envoyé');
+      await new Promise(ok => setTimeout(ok, 500));
+      assert.ok((await api('GET', '/api/settings')).syncCode, mode + ' : machine non effacée');
+    }
+  } finally {
+    await msReset();
+    fake.srv.close();
+  }
+});
+
+// Revue sécurité S-04 : consentement lié à l'hôte confirmé. Serveur de synchro changé ensuite : « à confirmer » (la
+// boîte nomme le nouvel hôte), aucune recherche ni aucun envoi vers lui tant que la case n'est pas recochée
+test('mémoire centrale : consentement lié à l’hôte, nouvel hôte « à confirmer » sans recherche ni envoi', { timeout: 90000 }, async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'n6'.repeat(16);
+  const one = await fakeSyncServer([KEY]), two = await fakeSyncServer([KEY]);
+  const M1 = one.mem(KEY), M2 = two.mem(KEY);
+  M1.on = true; M2.on = true;
+  const hostOf = f => new URL(f.url).host;
+  try {
+    obPut(one, KEY, msCard('c6-fiche-0001', Date.now(), 'Fiche hôte confirmé'));
+    obPut(two, KEY, msCard('c6-fiche-0001', Date.now(), 'Fiche hôte confirmé'));
+    // hôte annoncé par la boîte différent de celui du serveur : rien de confirmé
+    await api('PUT', '/api/settings', { syncCode: encodeCode(one.url, KEY), syncMachine: 'mac-c6' });
+    await api('PUT', '/api/settings', { memoryServer: true, memoryServerHost: 'autre.example:443' });
+    assert.equal((await api('GET', '/api/settings')).memoryServerHost, '', 'boîte nommant un autre hôte : rien de confirmé');
+    await waitFor(async () => (await msView()).state === 'à confirmer', 15000, 'à confirmer');
+    assert.equal((await centralOf()).active, false);
+    // confirmé pour cet hôte (celui nommé par la boîte)
+    await api('PUT', '/api/settings', { memoryServer: true, memoryServerHost: hostOf(one) });
+    assert.equal((await api('GET', '/api/settings')).memoryServerHost, hostOf(one));
+    await waitFor(async () => (await msView()).state === 'on' && (await centralOf()).active, 15000, 'active sur le premier hôte');
+    await waitFor(() => M1.items.get('c6-fiche-0001'), 15000, 'envoyée au premier hôte');
+    // jamais réglable seul, ni à distance
+    await api('PUT', '/api/settings', { memoryServerHost: hostOf(two) });
+    assert.equal((await api('GET', '/api/settings')).memoryServerHost, hostOf(one));
+    assert.equal((await req('PUT', '/api/settings', { memoryServerHost: hostOf(two) }, { headers: { 'x-csm-remote': '1' } })).status, 403);
+    // serveur de synchro changé : à confirmer, le nouvel hôte nommé, rien vers lui
+    await api('PUT', '/api/settings', { syncCode: encodeCode(two.url, KEY) });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); const v = await msView(); return v.state === 'à confirmer' && v.host === hostOf(two); }, 15000, 'nouvel hôte à confirmer');
+    assert.equal((await centralOf()).active, false, 'recherche centrale inactive');
+    await api('GET', '/api/memory/ai/search?q=' + encodeURIComponent('fiche hote'));
+    assert.equal((await centralOf()).last, 'local');
+    assert.ok(!M2.calls.some(c => c.startsWith('POST /memory/search') || c.startsWith('PUT /memory/items') || c.startsWith('GET /memory/')), 'rien vers le nouvel hôte : ' + M2.calls.join(', '));
+    assert.deepEqual(M2.bodies, []);
+    // recochée (la boîte nomme le nouvel hôte) : envoi et recherche
+    await api('PUT', '/api/settings', { memoryServer: true, memoryServerHost: hostOf(two) });
+    await waitFor(async () => (await msView()).state === 'on' && (await centralOf()).active, 15000, 'active sur le nouvel hôte');
+    await waitFor(() => M2.items.get('c6-fiche-0001'), 15000, 'envoyée au nouvel hôte');
+  } finally {
+    await msReset();
+    one.srv.close(); two.srv.close();
+  }
+});
+
+test('mémoire centrale : index par le sens gardé s’il existe, jamais créé tant que la recherche centrale est active, reconstruit à la désactivation', { timeout: 120000 }, async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'n3'.repeat(16);
+  const fake = await fakeSyncServer([KEY]);
+  const M = fake.mem(KEY);
+  M.on = true;
+  const SEM = path.join(DATA, 'memory', 'semantic'), IX = path.join(SEM, 'index.json');
+  const sem = async () => (await api('GET', '/api/memory/ai/status')).semantic;
+  try {
+    await api('PUT', '/api/settings', { memorySemantic: true, memoryServer: false });
+    await waitFor(async () => fs.existsSync(IX) && (await sem()).state === 'ready', 20000, 'index local construit');
+    // active : index existant gardé et tenu à jour
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-c3', memoryServer: true });
+    await waitFor(async () => (await centralOf()).active, 15000, 'active');
+    let s = await sem();
+    assert.equal(s.paused, false, 'index existant : pas en pause');
+    assert.equal(s.on, true);
+    const docs = s.docs;
+    obPut(fake, KEY, msCard('c3-nouvelle-01', Date.now(), 'Nouvelle fiche pour l’index'));
+    await waitFor(async () => (await api('GET', '/api/memory/ai/cards')).items.some(x => x.id === 'c3-nouvelle-01'), 15000, 'reçue');
+    await api('PUT', '/api/settings', { memoryServer: true }); // relance l'index (memaiCentralChanged)
+    await waitFor(async () => (await sem()).docs > docs, 15000, 'index tenu à jour');
+    // machine sans index (supprimé, puis redémarrage) : rien de construit, en pause
+    await stopServer();
+    fs.rmSync(SEM, { recursive: true, force: true });
+    await startServer();
+    await waitFor(async () => (await centralOf()).active, 15000, 'active après redémarrage (état du compte gardé)');
+    await api('PUT', '/api/settings', { memoryServer: true });
+    await sleep(3000);
+    s = await sem();
+    assert.equal(s.paused, true, 'en pause');
+    assert.ok(!fs.existsSync(IX), 'aucun index créé');
+    assert.ok(!fs.existsSync(path.join(SEM, 'model.i8')) && !fs.existsSync(path.join(SEM, 'model.safetensors.part')), 'modèle ni téléchargé ni converti');
+    assert.notEqual(s.state, 'ready');
+    // désactivée ici : l'index est reconstruit
+    await api('PUT', '/api/settings', { memoryServer: false });
+    await waitFor(async () => fs.existsSync(IX) && (await sem()).state === 'ready', 20000, 'index reconstruit');
+    assert.equal((await sem()).paused, false);
+  } finally {
+    await msReset();
+    fake.srv.close();
+  }
+});
+
 test('mémoire IA : claude-mem remplacé une fois ; coupé pour les sessions de l’app', async () => {
   const F = path.join(DATA, 'settings.json');
   await stopServer();
@@ -2318,7 +3145,7 @@ test('pilotage : une machine pilote tout CSM d’une autre, chiffré, routes ré
 test('synchro : une session créée juste après la saisie d’un nouveau code n’apparaît pas en double', async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 'd'.repeat(32);
-  const fake = await fakeSyncServer([KEY], [], { liveDelay: 3000 });
+  const fake = await fakeSyncServer([KEY], { liveDelay: 3000 });
   // comme dans l'app : un cycle de synchro toutes les quelques minutes (en test, 0,7 s cachait le défaut)
   Object.assign(ENV, { CSM_SYNC_INTERVAL: '600000' }); await stopServer(); await startServer();
   try {
@@ -2726,20 +3553,33 @@ test('synchro : mémoire claude-mem envoyée chiffrée et chargée depuis les au
   }
 });
 
-test('synchro : ancien espace (code connu du serveur) rattaché une fois à la clé d’accès', async () => {
-  const { encodeCode } = require('../lib/sync');
-  const OLD = 'l'.repeat(32);
-  const fake = await fakeSyncServer([], [OLD]);
+// quelle que soit la réponse du serveur, seule la clé d'accès dérivée du code part
+test('synchro : serveur hostile (401, 403, 404, 410, 5xx, redirections) : jamais le code brut, rien vers un autre hôte', async () => {
+  const { encodeCode, authKey } = require('../lib/sync');
+  const KEY = 'z7'.repeat(16), seen = [], other = [];
+  let status = 401, where = '';
+  const clean = why => { const all = seen.join('\n'); for (const secret of [KEY, code, Buffer.from(KEY).toString('base64'), Buffer.from(KEY).toString('base64url')]) assert.ok(!all.includes(secret), why + ' : code brut jamais envoyé'); return all; };
+  const listen = h => new Promise(r => { const s = http.createServer((q, a) => { const parts = []; q.on('data', c => parts.push(c)); q.on('end', () => h(q, a, `${q.method} ${q.url}\n${JSON.stringify(q.rawHeaders)}\n${Buffer.concat(parts).toString('latin1')}`)); }); s.listen(0, '127.0.0.1', () => r(s)); });
+  const second = await listen((q, a, all) => { other.push(all); a.writeHead(200, { 'content-type': 'application/json' }); a.end('{}'); });
+  const srv = await listen((q, a, all) => { seen.push(all); a.writeHead(status, { 'content-type': 'application/json', ...(where ? { location: where + q.url } : {}) }); a.end('{"error":"hostile"}'); });
+  const url = `http://127.0.0.1:${srv.address().port}`, elsewhere = `http://127.0.0.1:${second.address().port}`, code = encodeCode(url, KEY);
   try {
-    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, OLD) });
-    const st = await api('POST', '/api/sync/now');
-    assert.equal(st.lastError, '', 'rattachement réussi');
-    fake.bearers.clear();
-    await api('POST', '/api/sync/now');
-    assert.ok(![...fake.bearers].includes(OLD), 'le code n’est plus envoyé ensuite');
+    await api('PUT', '/api/settings', { syncCode: code });
+    for (const [st, to] of [[401, ''], [401, ''], [403, ''], [404, ''], [410, ''], [500, ''], [503, ''], [301, elsewhere], [302, elsewhere], [307, elsewhere], [308, elsewhere], [307, url]]) {
+      status = st; where = to; const before = seen.length;
+      const v = await api('POST', '/api/sync/now');
+      clean(String(st));
+      assert.ok(seen.length > before, `${st} : serveur joint`); assert.ok(v.lastError, `${st} : erreur signalée`);
+      if (st === 401) assert.match(v.lastError, /code de synchro refusé par le serveur/);
+      if (to) assert.match(v.lastError, /redirection refusée/);
+    }
+    const all = clean('fin');
+    assert.ok(all.includes('Bearer ' + authKey(KEY)), 'clé dérivée envoyée');
+    assert.ok(!all.includes('/spaces/link'));
+    assert.deepEqual(other, [], 'autre hôte jamais joint');
   } finally {
     await api('PUT', '/api/settings', { syncCode: '' });
-    fake.srv.close();
+    srv.closeAllConnections(); second.closeAllConnections(); srv.close(); second.close();
   }
 });
 
@@ -5892,6 +6732,222 @@ test('autodestruction : ordre à distance (serveur de synchro, cette machine seu
     fake.srv.close();
     if (!server) await startServer();
   }
+});
+
+// ---------------------------------------------------------------- contrôle d'accès des machines (3.128.0)
+const sync0 = () => api('PUT', '/api/settings', { syncCode: '', syncServer: '' });
+const valuesFile = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'vault-values.json'), 'utf8')); } catch { return {}; } };
+
+test('accès : clé de cette machine demandée une fois, gardée dans le stockage sûr, envoyée partout, reprise après un redémarrage', { timeout: 90000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'k1'.repeat(16), fake = await fakeSyncServer([KEY]);
+  fake.device.on = true;
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-cle', remoteControl: true });
+    await api('POST', '/api/sync/now');
+    const dev = fs.readFileSync(path.join(DATA, 'machine-id'), 'utf8').trim(), key = fake.device.keys.get(dev);
+    assert.match(key || '', /^[0-9a-f]{64}$/); assert.equal(fake.device.asked.length, 1);
+    await waitFor(() => ['/live', '/relay', '/sessions', '/transcripts'].every(p => fake.device.seen.some(x => x.p === p)), 15000, 'toutes les connexions');
+    for (const x of fake.device.seen.filter(x => x.p !== '/device')) assert.deepEqual([x.dev, x.key], [dev, key], x.p);
+    assert.match(Buffer.from(valuesFile().csmdevicekey, 'base64').toString(), new RegExp(key));
+    for (const f of fs.readdirSync(DATA)) if (!/^vault-values/.test(f) && fs.statSync(path.join(DATA, f)).isFile()) assert.ok(!fs.readFileSync(path.join(DATA, f), 'utf8').includes(key), 'absente de ' + f);
+    await stopServer(); fake.device.seen.length = 0; await startServer();
+    await api('POST', '/api/sync/now');
+    assert.equal(fake.device.asked.length, 1, 'pas redemandée');
+    assert.ok(fake.device.seen.length && fake.device.seen.every(x => x.key === key));
+  } finally { await api('PUT', '/api/settings', { remoteControl: false }); await sync0(); fake.srv.close(); }
+});
+
+test('accès : serveur sans clé de machine : synchro ordinaire, demande non répétée', { timeout: 60000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'k2'.repeat(16), fake = await fakeSyncServer([KEY]);
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-ancien' });
+    for (let i = 0; i < 3; i++) assert.equal((await api('POST', '/api/sync/now')).lastError, '');
+    assert.equal(fake.device.asked.length, 1); assert.ok(fake.device.seen.every(x => !x.key));
+  } finally { await sync0(); fake.srv.close(); }
+});
+
+test('accès : identifiant déjà pris → nouvelle identité ; à approuver, effacée ou à mettre à jour : message clair', { timeout: 60000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'k3'.repeat(16), fake = await fakeSyncServer([KEY]), idFile = path.join(DATA, 'machine-id'), before = fs.readFileSync(idFile, 'utf8').trim();
+  fake.device.on = true; fake.device.taken.add(before);
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-pris' });
+    assert.equal((await api('POST', '/api/sync/now')).lastError, '');
+    const now = fs.readFileSync(idFile, 'utf8').trim(); assert.notEqual(now, before); assert.ok(fake.device.keys.has(now));
+    for (const [answer, want] of [[[403, { error: 'x', pending: true }], /à approuver/], [[403, { blocked: true, device: true, wiped: true }], /réadmettre/], [[426, { error: 'x', update: true }], /pas reconnue/]]) {
+      fake.device.answer = answer; assert.match((await api('POST', '/api/sync/now')).lastError, want);
+    }
+    fake.device.answer = null; assert.equal((await api('POST', '/api/sync/now')).lastError, '');
+    // code court de la clé, à comparer avec la liste d'approbation (même calcul que le serveur) ; recours dits
+    const sha = v => require('crypto').createHash('sha256').update(v).digest('hex'), code = sha('csm-machine|' + sha(fake.device.keys.get(now))).slice(0, 8).toUpperCase().replace(/(.{4})/, '$1-');
+    fake.device.answer = [403, { error: 'x', pending: true }]; const msg = (await api('POST', '/api/sync/now')).lastError;
+    assert.ok(msg.includes(code), msg); assert.match(msg, /administrateur/); assert.match(msg, /change de code|changer de code/i);
+  } finally { await sync0(); fake.srv.close(); }
+});
+
+test('changement de code depuis une machine pas reconnue (403, 426) : nouveau code quand même, ancien espace gardé et annoncé, rien effacé', { timeout: 90000 }, async () => {
+  const { encodeCode, decodeCode, authKey } = require('../lib/sync');
+  for (const [i, answer] of [[403, { error: 'x', pending: true }], [426, { error: 'x', update: true }]].entries()) {
+    const KEY = ('q' + i).repeat(16), fake = await fakeSyncServer([KEY]), old = encodeCode(fake.url, KEY);
+    let S;
+    try {
+      S = await api('POST', '/api/sessions', { cwd: WORK, name: 'garde-moi-' + i });
+      await api('PUT', '/api/settings', { syncCode: old, syncMachine: 'mac-vol' });
+      await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.find(KEY, d => d.name === 'garde-moi-' + i); }, 15000, 'envoyée');
+      fake.device.answer = q => (q.headers.authorization === 'Bearer ' + authKey(KEY) ? answer : null);
+      const r = await api('POST', '/api/sync/rotate', {});
+      assert.deepEqual([r.kept, r.old, fake.device.space.length, fake.device.created], [true, old, 0, 1]); assert.match(r.account, /\/compte$/);
+      assert.equal((await api('GET', '/api/settings')).syncCode, r.code); assert.ok(fake.find(KEY, d => d.name === 'garde-moi-' + i), 'ancien espace intact');
+      const { key } = decodeCode(r.code, fake.url);
+      await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.find(key, d => d.name === 'garde-moi-' + i); }, 15000, 'tout repart dans le nouvel espace');
+    } finally { await sync0(); fake.srv.close(); if (S) await api('DELETE', `/api/sessions/${S.id}`); }
+  }
+});
+
+test('changement de code interrompu : le code déjà créé resert, aucune création de plus', { timeout: 60000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'q7'.repeat(16), fake = await fakeSyncServer([KEY]);
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-reprise' });
+    fake.device.keepSpace = [500, { error: 'panne' }];
+    for (let i = 0; i < 2; i++) assert.equal((await req('POST', '/api/sync/rotate', {})).status, 502);
+    fake.device.keepSpace = [403, { error: 'x', pending: true }]; // refus arrivé seulement à la suppression : nouveau code quand même
+    const r = await api('POST', '/api/sync/rotate', {}); assert.equal(r.kept, true); assert.equal(fake.device.created, 1);
+  } finally { await sync0(); fake.srv.close(); }
+});
+
+test('accès : Réglages › Sécurité approuve, rétablit et réadmet une machine, jamais à distance', { timeout: 60000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'k4'.repeat(16), fake = await fakeSyncServer([KEY]);
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-secu' });
+    await api('POST', '/api/sync/now');
+    fake.device.answer = [200, { ok: true }];
+    for (const [action, p] of [['approve', '/account/device-approve'], ['restore', '/account/device'], ['refuse', '/account/device'], ['forget', '/account/forget']]) {
+      fake.device.seen.length = 0;
+      await api('POST', '/api/wipe/device', { dev: 'abcdefabcdef', action });
+      assert.ok(fake.device.seen.some(x => x.p === p), action);
+    }
+    assert.equal((await req('POST', '/api/wipe/device', { dev: 'abcdefabcdef', action: 'autre' })).status, 400);
+    assert.equal((await req('POST', '/api/wipe/device', { dev: 'abcdefabcdef', action: 'approve' }, { headers: { 'x-csm-remote': '1' } })).status, 403);
+  } finally { await sync0(); fake.srv.close(); }
+});
+
+test('synchro : session non chiffrée par le code refusée, celle d’ici renvoyée chiffrée ; caractères de contrôle retirés du nom', { timeout: 60000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'k5'.repeat(16), fake = await fakeSyncServer([KEY]);
+  let S;
+  try {
+    S = await api('POST', '/api/sessions', { cwd: WORK, name: 'session-dici' });
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-chiffre' });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.find(KEY, d => d.name === 'session-dici'); }, 15000, 'envoyée');
+    const uid = [...fake.rows(KEY).values()].find(x => x.uid && fake.plain(KEY, x.uid)?.name === 'session-dici').uid, t = Date.now() + 2000;
+    fake.put(KEY, { clear: true, uid: 'clair-000001', updatedAt: t, data: { name: 'glissee-par-le-serveur', cwd: '{home}' } });
+    fake.put(KEY, { clear: true, uid, updatedAt: t, data: { name: 'renommee-par-le-serveur', cwd: '{home}', args: '--permission-mode acceptEdits' } });
+    fake.put(KEY, { uid: 'controle-0001', updatedAt: t, data: sealed(KEY, 'controle-0001', t, { name: 'ligne\r/exit\u001b[201~\u2028fin', cwd: '{home}' }) });
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return (await api('GET', '/api/sessions')).some(x => /^ligne/.test(x.name)); }, 15000, 'reçue');
+    const list = await api('GET', '/api/sessions');
+    assert.ok(!list.some(x => /par-le-serveur/.test(x.name))); assert.equal(list.find(x => x.id === S.id).name, 'session-dici'); assert.ok(!/acceptEdits/.test(list.find(x => x.id === S.id).args || ''));
+    assert.doesNotMatch(list.find(x => /^ligne/.test(x.name)).name, /[\p{Cc}\u2028]/u);
+    await waitFor(async () => { await api('POST', '/api/sync/now'); return fake.rows(KEY).get(uid).data.e && fake.plain(KEY, uid).name === 'session-dici'; }, 15000, 'renvoyée chiffrée');
+  } finally {
+    await sync0(); fake.srv.close();
+    for (const x of await api('GET', '/api/sessions')) if (x.id === S?.id || /^ligne/.test(x.name)) await api('DELETE', `/api/sessions/${x.id}`);
+  }
+});
+
+test('synchro : dossier partagé, une ancienne version remise par le serveur n’écrase pas la plus récente', { timeout: 90000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'k6'.repeat(16), fake = await fakeSyncServer([KEY]), dir = path.join(HOME, 'CSM Partage'), f = path.join(dir, 'rejeu.txt');
+  const B = await secondServer(), fb = path.join(TMP, 'home-b', 'CSM Partage', 'rejeu.txt'), T = fake.tx(KEY), now = () => api('POST', '/api/sync/now');
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-rejeu' });
+    fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, 'version 1');
+    const uid = await waitFor(async () => { await now(); return [...T.meta.keys()].find(u => u.startsWith('fs-')); }, 15000, 'v1 envoyée'), old = { meta: T.meta.get(uid), chunks: [...T.chunks].filter(([k]) => k.startsWith(uid)) };
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-rejeu' });
+    const read = () => { try { return fs.readFileSync(fb, 'utf8'); } catch { return ''; } }, syncB = () => B.call('POST', '/api/sync/now');
+    await waitFor(async () => { await syncB(); return read() === 'version 1'; }, 15000, 'v1 reçue');
+    fs.writeFileSync(f, 'version 2, plus longue'); fs.utimesSync(f, new Date(Date.now() + 2000), new Date(Date.now() + 2000));
+    await waitFor(async () => { await now(); await syncB(); return read() === 'version 2, plus longue'; }, 20000, 'v2 reçue');
+    await sync0(); // seule B lit encore
+    fs.utimesSync(fb, new Date(), new Date(1000)); // non modifiée ici depuis sa réception, du point de vue de la date
+    T.meta.set(uid, old.meta); for (const [k, v] of old.chunks) T.chunks.set(k, v);
+    for (let i = 0; i < 3; i++) await syncB();
+    assert.equal(read(), 'version 2, plus longue');
+  } finally { await sync0(); await B.stop(); fake.srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('synchro : code masqué partout pour un pilote ; changement de code : raison et nouvel espace annoncés au serveur', { timeout: 60000 }, async () => {
+  const { encodeCode, authKey } = require('../lib/sync'), KEY = 'k7'.repeat(16), fake = await fakeSyncServer([KEY]), code = encodeCode(fake.url, KEY);
+  const seen = [], ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${token}`, { headers: { Host: `127.0.0.1:${PORT}` } }); ws.on('message', m => seen.push(String(m)));
+  try {
+    await api('PUT', '/api/settings', { syncCode: code, syncMachine: 'mac-code' });
+    assert.equal((await api('POST', '/api/sync/now')).code, code); assert.equal((await api('GET', '/api/sync')).code, code);
+    assert.ok(seen.some(m => m.includes('"t":"sync"'))); assert.ok(!seen.filter(m => m.includes('"t":"sync"')).some(m => m.includes(code)), 'jamais dans les diffusions');
+    const next = (await api('POST', '/api/sync/rotate', {})).code, { key } = require('../lib/sync').decodeCode(next, fake.url);
+    assert.deepEqual(fake.device.space, [{ why: 'changement', next: require('crypto').createHash('sha256').update(authKey(key)).digest('hex') }]);
+  } finally { ws.close(); await sync0(); fake.srv.close(); }
+});
+
+test('« Tout effacer » avec les données en ligne : espace effacé sur le serveur, clé de cette machine retirée du stockage sûr', { timeout: 60000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'ka'.repeat(16), fake = await fakeSyncServer([KEY]);
+  fake.device.on = true;
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-fini' });
+    await api('POST', '/api/sync/now'); assert.ok(valuesFile().csmdevicekey);
+    const before = fs.readFileSync(path.join(DATA, 'machine-id'), 'utf8');
+    server = null; // arrêt attendu
+    const r = await req('POST', '/api/wipe', { confirm: 'EFFACER', online: true });
+    assert.deepEqual([r.status, r.body.failed], [200, []]); assert.deepEqual(fake.device.space, [{ why: 'effacement' }]);
+    await waitFor(async () => { try { await req('GET', '/'); return false; } catch { return true; } }, 15000, 'arrêt');
+    assert.ok(!fs.existsSync(path.join(DATA, 'vault-values.json')));
+    await startServer(); assert.notEqual(fs.readFileSync(path.join(DATA, 'machine-id'), 'utf8'), before, 'machine neuve');
+  } finally { if (!server) await startServer(); fake.srv.close(); }
+});
+
+test('mémoire centrale : accord retiré pendant un tour d’envoi : plus aucune fiche ne part', { timeout: 60000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'k8'.repeat(16), fake = await fakeSyncServer([KEY]), M = fake.mem(KEY);
+  M.on = true;
+  try {
+    for (let i = 0; i < 4; i++) obPut(fake, KEY, msCard('k8-fiche-000' + i, Date.now(), 'Fiche retrait ' + i));
+    let off = null; M.onList = () => { off ||= api('PUT', '/api/settings', { memoryServer: false }); const end = Date.now() + 400; while (Date.now() < end); };
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-retrait' });
+    await api('PUT', '/api/settings', { memoryServer: true, memoryServerHost: new URL(fake.url).host });
+    await waitFor(() => off, 15000, 'liste demandée'); await off; await sleep(1500);
+    assert.ok(M.bodies.length <= 1, `${M.bodies.length} fiches parties après le retrait`);
+  } finally { M.onList = null; await msReset(); fake.srv.close(); }
+});
+
+test('mémoire IA : session verrouillée, ni modifiée, ni réanalysée, ni son dossier montré', { timeout: 60000 }, async () => {
+  const dir = path.join(WORK, 'dossier-verrouille'); fs.mkdirSync(dir, { recursive: true });
+  const L = await api('POST', '/api/sessions', { cwd: dir, name: 'verrou-fiche' }), cid = (await idle(L.id)).claudeSessionId;
+  await talk(L.id, 'motverrou un', 'motverrou deux'); await waitFor(() => fs.existsSync(aiFile(cid)), 15000, 'fiche');
+  await api('POST', `/api/sessions/${L.id}/lock`, { password: 'correct-horse' });
+  const before = fs.readFileSync(aiFile(cid), 'utf8');
+  for (const [m, p, b] of [['PATCH', `cards/${cid}`, { forget: true }], ['POST', `reanalyze/${cid}`, {}], ['POST', `analyze/${cid}`, {}]]) assert.equal((await req(m, '/api/memory/ai/' + p, b)).status, 404, p);
+  assert.equal(fs.readFileSync(aiFile(cid), 'utf8'), before);
+  assert.ok(!(await api('GET', '/api/memory/ai/cards')).projects.some(x => /dossier-verrouille/.test(x)));
+  await api('POST', `/api/sessions/${L.id}/unlock-remove`, { password: 'correct-horse' }); await api('DELETE', `/api/sessions/${L.id}`);
+});
+
+test('pilotage dans la fenêtre : page enfermée (aucun réseau extérieur), mandataire fermé aux autres pages de cette machine', { timeout: 90000 }, async () => {
+  const { encodeCode } = require('../lib/sync'), KEY = 'k9'.repeat(16), fake = await fakeSyncServer([KEY]), B = await secondServer();
+  try {
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-enferme', remoteControl: true });
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-enferme' });
+    const m = await waitFor(async () => { await api('POST', '/api/sync/now'); await B.call('POST', '/api/sync/now'); return (await B.call('GET', '/api/remote/machines')).body.find(x => x.name === 'pc-enferme' && x.remote); }, 15000, 'pilotable');
+    const px = new URL((await waitFor(async () => { const o = await B.call('POST', '/api/remote/open', { dev: m.dev }); return o.status === 200 && o; }, 15000, 'tunnel')).body.url), own = `http://127.0.0.1:${px.port}`;
+    const get = (method, u, h = {}, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: px.port, path: u, method, headers: { Host: `127.0.0.1:${px.port}`, 'content-type': 'application/json', ...h } }, x => { let t = ''; x.on('data', c => { t += c; }); x.on('end', () => res({ status: x.statusCode, headers: x.headers, text: t })); }); r.on('error', rej); r.end(body); });
+    // entrée depuis la page de CSM (même hôte, autre port) : navigation acceptée
+    const nav = { 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
+    const enter = await get('GET', px.pathname + px.search, nav), cookie = enter.headers['set-cookie'][0].split(';')[0];
+    const page = await get('GET', '/', { cookie, ...nav }); assert.equal(page.status, 200);
+    const csp = page.headers['content-security-policy'] || '';
+    for (const d of ["default-src 'none'", `connect-src 'self' ws://127.0.0.1:${px.port}`, "frame-src 'none'", "form-action 'none'", "base-uri 'none'", "frame-ancestors 'none'", "worker-src 'none'"]) assert.ok(csp.includes(d), d + ' dans ' + csp);
+    assert.equal(page.headers['x-content-type-options'], 'nosniff');
+    assert.ok((await get('GET', '/api/sessions', { cookie, 'sec-fetch-site': 'same-origin' })).headers['content-security-policy']);
+    // page d'une autre machine pilotée ou d'un serveur local : le cookie de 127.0.0.1 part avec, la demande est refusée
+    for (const h of [{ origin: 'http://127.0.0.1:1' }, { 'sec-fetch-site': 'same-site' }, { 'sec-fetch-site': 'cross-site' }, { origin: 'null' }]) assert.equal((await get('POST', '/api/sessions', { cookie, ...h }, '{}')).status, 403, JSON.stringify(h));
+    assert.equal((await get('POST', '/api/sessions', { cookie, ...nav }, '{}')).status, 403, 'formulaire');
+    assert.equal((await get('GET', '/api/sessions', { cookie, origin: own, 'sec-fetch-site': 'same-origin' })).status, 200);
+    const open = origin => new Promise(res => { const w = new WebSocket(`ws://127.0.0.1:${px.port}/ws?token=remote`, { headers: { Host: `127.0.0.1:${px.port}`, Cookie: cookie, ...(origin ? { Origin: origin } : {}) } }); w.on('open', () => { w.close(); res(true); }); w.on('error', () => res(false)); });
+    assert.equal(await open('http://127.0.0.1:1'), false); assert.equal(await open('null'), false); assert.equal(await open(own), true);
+  } finally { await api('PUT', '/api/settings', { remoteControl: false }); await sync0(); await B.stop(); fake.srv.close(); }
 });
 
 // ---------------------------------------------------------------- mode party (lib/party.js)

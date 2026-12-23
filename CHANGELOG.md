@@ -2,6 +2,45 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
+## [3.128.0] — 2026-12-23
+### Ajouté
+- Mémoire lisible par le serveur, en option (désactivée par défaut, serveur de synchro auto-hébergé seulement). Elle s'active dans Mon compte et se confirme sur chaque machine ; l'administrateur du serveur peut alors lire la mémoire IA de ce compte. Secrets reconnus masqués, sessions verrouillées exclues.
+- Une seule recherche, par mots et par le sens, dans la mémoire de toutes tes machines. Serveur injoignable : la recherche se fait sur la machine, comme avant.
+- Accès en lecture seule pour d'autres IA : ChatGPT et Claude.ai par leur bouton de connecteur (page d'accord du serveur), Vibe ou un script par un jeton. Liste, dernier usage et révocation dans Mon compte.
+- Auto-hébergement : service mémoire à part, avec installation, vérification, retour arrière et retrait (`memory-server/deploy/`).
+
+### Modifié
+- Auto-hébergement : `SYNC_KEYS` n'accepte que des clés d'accès dérivées (64 caractères hexadécimaux), jamais des codes.
+- Auto-hébergement : nouvelles tables, à créer avant de mettre à jour le Worker (`schema.sql`, ou les migrations `memoire-*`).
+- Une machine coupée ou à effacer dans le compte : les autres doivent être en 3.128 pour se synchroniser, et une nouvelle machine attend ton accord (Réglages › Sécurité). Sans cela, rien ne change pour les versions précédentes.
+- Réglages › Sécurité : approuver ou refuser une machine, rétablir son accès, oublier une machine effacée. Dès qu'une de tes machines est en 3.128, ces gestes se font depuis CSM et plus depuis la page Mon compte.
+- Une machine à approuver affiche un code court, que tu compares avant d'accepter.
+- Une machine effacée à distance reste refusée tant que tu ne l'as pas réadmise.
+- « Changer de code » marche aussi depuis une machine que l'espace ne reconnaît pas encore (après un vol) : l'ancien espace est alors gardé, et CSM dit comment le supprimer.
+- Un code changé ou supprimé est désactivé pour de bon. Au changement de code, tes salons suivent le nouvel espace ; à la suppression de l'espace, ils sont fermés.
+- Place d'un compte : la liste des sessions et les fichiers de salons en transit y sont comptés. 100 salons ouverts et 30 créations par jour au plus.
+- Pilotage d'une autre machine dans la fenêtre de CSM : l'aperçu d'une application locale n'y est plus affiché.
+- Auto-hébergement : migration `2026-12-22-securite-comptes.sql` (ou `schema.sql`), à appliquer avant le Worker ; `SPACE_MAX_MB` et `TOTAL_MAX_MB` règlent la place. Service mémoire : `MEMORY_TOTAL_MB` et `MEMORY_NEW_MB`.
+- Compte au quota de mémoire (300 Mo, 10 000 fiches) : signalé dans Réglages › Mémoire, les nouvelles fiches restent sur la machine.
+
+### Corrigé
+- « Tout effacer » avec « effacer aussi mes données en ligne » : les données en ligne sont bien effacées.
+
+### Sécurité
+- Contrôle d'accès des machines : chaque machine a sa propre clé, donnée par le serveur et gardée dans le trousseau (macOS) ou protégée par Windows.
+- Couper une machine, bloquer ou supprimer un espace prend effet aussitôt partout : synchro, pilotage, accès web, salons.
+- Page Mon compte : navigateurs restés connectés déconnectables à distance. **Machine perdue : change toujours aussi de code.**
+- Pilotage web et fenêtre : interface isolée. Dans un navigateur, les préférences d'affichage ne sont pas gardées et l'impression est indisponible.
+- Synchro : protection du code et contrôle des données reçues renforcés. Un code créé avant la 3.8 et resté inutilisé depuis est refusé : crée-en un nouveau.
+- Collaboration et sessions verrouillées : garde-fous renforcés.
+- Administration : connexion renforcée. Un mot de passe en plus du code est conseillé.
+- Serveur partagé : place réservée aux comptes en place, requêtes et créations bornées, alertes regroupées par compte.
+- Dépendances `ws` et `semver` mises à jour.
+- Désactiver l'option, supprimer son espace, changer de code ou effacer à distance : fiches, index et accès sont effacés du serveur. Service en panne : effacement repris tout seul, et réactivation refusée d'ici là.
+- Service mémoire sous son propre compte système, sans accès au réseau, joint par le seul Worker avec des appels signés.
+- Un compte ne peut ni épuiser la mémoire ni bloquer le service des autres : index bornés, gros comptes chargés par tranches, disque presque plein détecté.
+- Connexions des autres IA : bornes par adresse et par compte, nom d'application nettoyé, renouvellements à usage unique.
+
 ## [3.127.7] — 2026-12-22
 ### Ajouté
 - Réglages › Synchronisation : « Copie dans ton Google Drive ». L'option, jusqu'ici cachée dans la page Mon compte, se voit et se gère dans CSM : état de la copie, activation (le navigateur s'ouvre au bon endroit, déjà connecté), arrêt sans quitter l'app. Une copie déconnectée est signalée au lancement.

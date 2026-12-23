@@ -32,12 +32,13 @@
   <p id="msg"></p>
 </form>
 <div id="bar"><span id="barTxt">Pilotage à distance</span><button type="button" id="quit">Se déconnecter et oublier</button></div>
-<iframe id="app" title="Claude Sessions"></iframe>
+<iframe id="app" title="Claude Sessions" sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 <script>
 'use strict';
 // Chargeur du pilotage à distance dans un navigateur sans CSM (servi par le Worker) : mot de passe → clé web
 // (déchiffrée ici) → tunnel chiffré vers la machine pilotée (relais /web/relay) → son interface, chargée par le
-// tunnel et assemblée dans un cadre ; fetch et WebSocket du cadre passent par le tunnel (window.csmTunnel).
+// tunnel et assemblée dans un cadre fermé, sans accès à cette page ni au réseau ; fetch et WebSocket du cadre passent par un
+// pont (MessageChannel) vers le tunnel. Les clés restent dans cette fermeture : rien n'est posé sur window.
 (() => {
   const R = window.csmRemoteCrypto, $ = s => document.querySelector(s);
   const w = location.hash.slice(1);
@@ -137,19 +138,88 @@
   function stopped(text) {
     const f = $('#app'); f.removeAttribute('srcdoc'); f.src = 'about:blank'; f.style.display = 'none';
     $('#bar').style.display = 'none';
-    secret = null; T = window.csmTunnel = null;
+    bridge?.close(); bridge = null; secret = null; T = null;
     $('#gate').style.display = ''; $('#go').disabled = false; msg(text, true);
   }
   const bar = text => { $('#bar').style.display = 'flex'; $('#barTxt').textContent = text || 'Pilotage à distance'; };
 
-  // interface de la machine pilotée : page, scripts et styles chargés par le tunnel, assemblés dans le cadre
-  const SHIM = `<script>(function(){'use strict';window.csmRemote=true;var T=parent.csmTunnel;var of=window.fetch.bind(window);
-window.fetch=async function(input,init){init=init||{};var url=typeof input==='string'?input:input.url;var u=new URL(url,'http://x/');if(/^https?:/.test(url)&&!url.startsWith(location.origin))return of(input,init);
-var b=init.body;if(b&&typeof b!=='string')b=new Uint8Array(await new Response(b).arrayBuffer());else if(typeof b==='string')b=new TextEncoder().encode(b);
-var h={};var ih=init.headers||{};if(ih instanceof Headers)ih.forEach(function(v,k){h[k.toLowerCase()]=v});else for(var k in ih)h[k.toLowerCase()]=ih[k];
-var r=await T.request(init.method||'GET',u.pathname+u.search,h,b||null);return new Response(r.body,{status:r.status,headers:{'content-type':r.headers['content-type']||''}});};
-function W(){var s=this;s.readyState=0;setTimeout(function(){s._c=T.openWs(function(m){s.onmessage&&s.onmessage({data:m})},function(){s.readyState=3;s.onclose&&s.onclose({})});s.readyState=1;s.onopen&&s.onopen({})},0);}
-W.prototype.send=function(d){this._c&&this._c.send(d)};W.prototype.close=function(){this.readyState=3;this._c&&this._c.close()};W.OPEN=1;window.WebSocket=W;})();<\/script>`;
+  // Interface de la machine pilotée : page, scripts et styles chargés par le tunnel, assemblés dans un cadre isolé.
+  // Le cadre a sa propre origine (sandbox sans
+  // allow-same-origin : ni stockage, ni cookies, ni page de ce serveur) et aucun accès au réseau (FRAME_CSP, posée avant tout
+  // contenu de la machine, et frame-src 'none' de cette page). Il ne parle qu'à sa propre machine, par le pont ci-dessous.
+  const FRAME_CSP = `<meta http-equiv="content-security-policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">`;
+  // exécuté dans le cadre, avant l'interface : fetch et WebSocket par le pont, stockages et cookies gardés en mémoire
+  function inFrame() {
+    'use strict';
+    window.csmRemote = true;
+    const ch = new MessageChannel(), port = ch.port1, calls = new Map(), socks = new Map();
+    let seq = 0;
+    port.onmessage = e => {
+      const m = e.data, c = calls.get(m.id), s = socks.get(m.id);
+      if (m.k === 'res' && c) { calls.delete(m.id); c.ok(m); }
+      else if (m.k === 'err' && c) { calls.delete(m.id); c.ko(new TypeError(m.text)); }
+      else if (m.k === 'msg' && s) { if (s.onmessage) s.onmessage({ data: m.d }); }
+      else if (m.k === 'closed' && s) { socks.delete(m.id); s.readyState = 3; if (s.onclose) s.onclose({}); }
+    };
+    window.parent.postMessage({ t: 'csm-cadre' }, '*', [ch.port2]);
+    window.fetch = async (input, init = {}) => {
+      const url = new URL(typeof input === 'string' ? input : input.url || String(input), 'http://machine/');
+      if (url.origin !== 'http://machine') throw new TypeError('adresse extérieure refusée dans le pilotage web');
+      const b = init.body, body = b === undefined || b === null ? null : new Uint8Array(await new Response(b).arrayBuffer());
+      const headers = {}; new Headers(init.headers || {}).forEach((v, k) => { headers[k] = v; });
+      const id = ++seq, r = await new Promise((ok, ko) => { calls.set(id, { ok, ko }); port.postMessage({ k: 'req', id, method: String(init.method || 'GET').toUpperCase(), path: url.pathname + url.search, headers, body }); });
+      return new Response([101, 204, 205, 304].includes(r.status) ? null : r.body, { status: r.status, headers: { 'content-type': r.type } });
+    };
+    window.WebSocket = class {
+      static OPEN = 1;
+      constructor() { this.readyState = 0; this.id = ++seq; socks.set(this.id, this); setTimeout(() => { port.postMessage({ k: 'open', id: this.id }); this.readyState = 1; if (this.onopen) this.onopen({}); }, 0); }
+      send(d) { if (this.readyState === 1) port.postMessage({ k: 'send', id: this.id, d: String(d) }); }
+      close() { if (this.readyState < 2) { this.readyState = 3; socks.delete(this.id); port.postMessage({ k: 'close', id: this.id }); } }
+    };
+    // l'origine du cadre n'a pas de stockage (y accéder lève une erreur) : gardé le temps de la page
+    const store = () => {
+      const m = new Map(), api = { getItem: k => m.get(String(k)) ?? null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: k => { m.delete(String(k)); }, clear: () => m.clear(), key: i => [...m.keys()][i] ?? null };
+      return new Proxy(api, { get: (t, k) => (k === 'length' ? m.size : k in t ? t[k] : m.get(k)), set: (t, k, v) => { m.set(String(k), String(v)); return true; }, deleteProperty: (t, k) => { m.delete(k); return true; }, ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: (t, k) => (m.has(k) ? { value: m.get(k), configurable: true, enumerable: true, writable: true } : undefined) });
+    };
+    for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { value: store(), configurable: true });
+    const jar = new Map();
+    Object.defineProperty(document, 'cookie', { configurable: true, get: () => [...jar].map(x => x.join('=')).join('; '), set: v => { const [k, x = ''] = String(v).split(';')[0].split('='); jar.set(k.trim(), x.trim()); } });
+  }
+  // pont, côté page : seulement des requêtes vers la machine pilotée, par le tunnel ; tout message d'une autre forme est ignoré
+  const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']), BODY_MAX = 64 * 1024 * 1024, CALLS_MAX = 200, SOCKS_MAX = 8;
+  let bridge = null;
+  function openBridge(port) {
+    const socks = new Map(), used = new Set(), tunnel = T; let calls = 0;
+    const idOk = id => Number.isSafeInteger(id) && id > 0;
+    const say = (m, move) => port.postMessage(m, move || []);
+    async function ask(m) {
+      const h = {}, list = m.headers && typeof m.headers === 'object' ? Object.entries(m.headers) : [];
+      if (!METHODS.has(m.method) || typeof m.path !== 'string' || m.path.length > 8192 || !/^\/(?!\/)[\x21-\x7e]*$/.test(m.path) || list.length > 40
+        || !(m.body === null || (m.body instanceof Uint8Array && m.body.length <= BODY_MAX)) || calls >= CALLS_MAX) return say({ k: 'err', id: m.id, text: 'demande refusée' });
+      for (const [k, v] of list) if (/^[a-z0-9-]{1,64}$/.test(k) && typeof v === 'string' && v.length <= 8192) h[k] = v;
+      calls++;
+      try { const r = await tunnel.request(m.method, m.path, h, m.body); say({ k: 'res', id: m.id, status: Number.isInteger(r.status) && r.status >= 200 && r.status < 600 ? r.status : 502, type: String(r.headers['content-type'] || ''), body: r.body }); }
+      catch (e) { say({ k: 'err', id: m.id, text: String(e.message) }); } finally { calls--; }
+    }
+    port.onmessage = e => {
+      const m = e.data;
+      if (!m || typeof m !== 'object' || !idOk(m.id) || tunnel !== T) return;
+      const s = socks.get(m.id);
+      if (m.k === 'req') void ask(m);
+      else if (m.k === 'open' && !used.has(m.id)) {
+        used.add(m.id);
+        if (socks.size >= SOCKS_MAX) return say({ k: 'closed', id: m.id });
+        socks.set(m.id, tunnel.openWs(d => say({ k: 'msg', id: m.id, d }), () => { socks.delete(m.id); say({ k: 'closed', id: m.id }); }));
+      } else if (m.k === 'send' && s && typeof m.d === 'string' && m.d.length <= BODY_MAX) s.send(m.d);
+      else if (m.k === 'close' && s) { socks.delete(m.id); s.close(); }
+    };
+    return { close() { port.onmessage = null; port.close(); for (const s of socks.values()) s.close(); socks.clear(); } };
+  }
+  // le cadre s'annonce avec son port (de nouveau s'il se recharge : l'ancien pont est fermé) ; toute autre source est ignorée
+  window.addEventListener('message', e => {
+    if (e.source !== $('#app').contentWindow || e.data?.t !== 'csm-cadre' || e.ports.length !== 1 || !T) return;
+    bridge?.close(); bridge = openBridge(e.ports[0]);
+  });
   const text = b => new TextDecoder().decode(b);
   const dataUri = (type, b) => `data:${type};base64,${R.b64(b)}`;
   async function get(p) { const r = await T.request('GET', p); if (r.status !== 200) throw new Error(p + ' : ' + r.status); return r; }
@@ -160,16 +230,15 @@ W.prototype.send=function(d){this._c&&this._c.send(d)};W.prototype.close=functio
   }
   async function loadApp() {
     let html = text((await get('/')).body);
-    html = html.replace('<head>', '<head>' + SHIM);
     for (const m of [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)]) { try { const css = await inlineCss(text((await get('/' + m[1])).body)); html = html.replace(m[0], () => `<style>${css}</style>`); } catch (e) { console.error('chargement', m[1], e.message); } }
     for (const m of [...html.matchAll(/<script src="([^"]+)"><\/script>/g)]) { try { const js = text((await get('/' + m[1])).body).replace(/<\/script/gi, '<\\/script'); html = html.replace(m[0], () => `<script>${js}<\/script>`); } catch (e) { console.error('chargement', m[1], e.message); } }
     for (const m of [...html.matchAll(/(src|href)="([\w.-]+\.(svg|png|ico))"/g)]) { try { const r = await get('/' + m[2]); html = html.replace(m[0], `${m[1]}="${dataUri(r.headers['content-type'] || 'image/png', r.body)}"`); } catch { } }
     const f = $('#app');
-    f.srcdoc = html; f.style.display = 'block';
+    f.srcdoc = `<!doctype html><html><head>${FRAME_CSP}<script>(${inFrame})()<\/script>` + html.replace(/^\s*<!doctype[^>]*>/i, ''); f.style.display = 'block';
   }
 
   async function start() {
-    T = window.csmTunnel = tunnel();
+    T = tunnel();
     // machine pas encore joignable (redémarrage, réseau du téléphone) : nouvel essai toutes les 5 s pendant 2 minutes
     for (let i = 0; ; i++) {
       try { await T.open(); T.live = true; break; } catch (err) {
@@ -207,10 +276,10 @@ W.prototype.send=function(d){this._c&&this._c.send(d)};W.prototype.close=functio
   }
   // téléphone : navigateur revenu au premier plan (connexion souvent coupée en arrière-plan) → reconnexion tout de suite
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && T && !T.conn && !T.stopped && secret) { T.retry = 2000; T.open().then(() => bar('')).catch(() => { }); } });
-  // « oublier » : rien n'est gardé, sauf ce que l'interface de la machine a pu écrire dans ce navigateur (préférences)
+  // « oublier » : rien n'est gardé ; stockage vidé aussi (anciennes préférences d'affichage)
   // pas de reconnexion (leaving), puis rechargement complet de la page : seul le fragment (#…) change, une simple
   // navigation vers la même adresse ne la rechargeait pas et la connexion repartait (« Reconnexion… »)
-  $('#quit').onclick = () => { leaving = true; try { T?.ws?.close(); } catch { } secret = null; T = window.csmTunnel = null; try { localStorage.clear(); sessionStorage.clear(); } catch { } location.reload(); };
+  $('#quit').onclick = () => { leaving = true; try { T?.ws?.close(); } catch { } bridge?.close(); secret = null; T = null; try { localStorage.clear(); sessionStorage.clear(); } catch { } location.reload(); };
 })();
 </script>
 </body>

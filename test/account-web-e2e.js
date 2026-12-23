@@ -82,6 +82,17 @@ const procs = [];
     try { await until(async () => { const f = pop.frames().find(x => x !== pop.mainFrame()); return f && await f.evaluate(() => document.documentElement.dataset.ready === '1').catch(() => false); }, 60000, 'interface ouverte sans mot de passe'); } catch (e) { throw new Error(e.message + ' — message : ' + await pop.textContent('#msg').catch(() => '?') + ' — opener : ' + await pop.evaluate(() => !!window.opener).catch(() => '?') + ' — page : ' + await page.evaluate(() => document.querySelector('#toasts').textContent)); }
     if (await pop.inputValue('#pw')) throw new Error('mot de passe saisi ?');
     console.log('« Ouvrir » depuis Mon compte sans mot de passe, OK');
+    // « Rester connecté » (3.128) : rien de lisible dans le navigateur, rouvert au rechargement, perdu quand le serveur retire la session
+    await page.reload(); await page.fill('#code', key); await page.check('#remember'); await page.click('#go');
+    await page.waitForSelector('#app:not([hidden])', { timeout: 20000 });
+    const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+    if (!/csm_compte2/.test(kept) || kept.toLowerCase().includes(key.toLowerCase())) throw new Error('code lisible, ou rien de gardé');
+    await page.reload(); await page.waitForSelector('#app:not([hidden])', { timeout: 20000 });
+    await page.click('button[data-a=browsers]'); await until(() => page.evaluate(() => /déconnectés/.test(document.querySelector('#toasts').textContent)), 10000, 'déconnexion annoncée');
+    await page.evaluate(k => { localStorage.setItem('csm_compte2', JSON.parse(k).csm_compte2); }, kept); // navigateur d'un autre ordinateur : sa copie reste, la clé non
+    await page.reload(); await sleep(2500);
+    if (await page.isVisible('#app')) throw new Error('rouvert après « Tout déconnecter »');
+    console.log('« Rester connecté » : chiffré, rouvert, puis fermé par le serveur, OK');
   } finally {
     await browser.close();
   }

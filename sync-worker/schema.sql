@@ -241,3 +241,139 @@ CREATE TABLE IF NOT EXISTS csm_gdrive_states (
   exp   INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS csm_gdrive_states_exp ON csm_gdrive_states(exp);
+
+-- Option « mémoire IA lisible par le serveur » par compte (migrations/2026-12-21-memoire-option.sql).
+CREATE TABLE IF NOT EXISTS csm_memory_opt (
+  space   TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 0, -- 1 : le serveur garde une copie lisible de la mémoire IA (exposé « on »)
+  since   INTEGER,                    -- passage à l'état actuel
+  at      INTEGER NOT NULL            -- dernière écriture
+);
+-- Effacements demandés au service mémoire et pas encore confirmés (migrations/2026-12-22-memoire-purge.sql) : repris
+-- toutes les 5 minutes et la nuit ; ligne retirée quand le service a effacé les fiches.
+CREATE TABLE IF NOT EXISTS csm_memory_purge (
+  space TEXT PRIMARY KEY,
+  at    INTEGER NOT NULL            -- désactivation ou suppression du compte : identifie la demande
+);
+-- Débit des routes /memory par espace (migrations/2026-12-21-memoire-debit.sql) : un compteur par espace et par sorte
+-- (read : recherches et lectures, write : PUT de fiches) sur une fenêtre d'une minute ; au-delà, 429.
+CREATE TABLE IF NOT EXISTS csm_memory_rate (
+  space TEXT NOT NULL,
+  kind  TEXT NOT NULL,                -- read | write | jeton:<id> | tokens | usage | creations, oauth (fenêtre d'une heure) ;
+                                      -- space « oauth|… » : bornes de /oauth par adresse et en tout (fenêtre d'une heure)
+  win   INTEGER NOT NULL,             -- numéro de la fenêtre (minutes depuis l'époque Unix)
+  n     INTEGER NOT NULL,             -- appels dans la fenêtre
+  PRIMARY KEY (space, kind)
+);
+-- Jetons « lecture mémoire » d'un compte, pour d'autres IA (migrations/2026-12-22-memoire-jetons.sql) : empreinte seule.
+CREATE TABLE IF NOT EXISTS csm_memory_tokens (
+  h         TEXT PRIMARY KEY,              -- sha256 du jeton
+  space     TEXT NOT NULL,
+  label     TEXT NOT NULL DEFAULT '',      -- nom donné par le titulaire (« Vibe »…)
+  created   INTEGER NOT NULL,
+  last_used INTEGER,                       -- dernier usage, écrit au plus une fois par minute
+  kind      TEXT NOT NULL DEFAULT 'jeton', -- jeton : créé depuis Mon compte ; autres sortes réservées (OAuth : csm_oauth_grants)
+  exp       INTEGER                        -- expiration (ms) ; NULL : jamais
+);
+CREATE INDEX IF NOT EXISTS csm_memory_tokens_space ON csm_memory_tokens(space);
+-- Connexions OAuth au MCP distant de la mémoire IA, pour ChatGPT et Claude.ai (migrations/2026-12-22-memoire-oauth.sql) :
+-- aucune valeur de code ni de jeton, empreintes SHA-256 seulement.
+CREATE TABLE IF NOT EXISTS csm_oauth_clients (
+  id      TEXT PRIMARY KEY,   -- cli_<32 hex>
+  name    TEXT NOT NULL,      -- nom déclaré par l'application, non vérifié
+  uris    TEXT NOT NULL,      -- JSON des adresses de retour, comparées à l'identique
+  created INTEGER NOT NULL,
+  used    INTEGER             -- dernière connexion créée ou renouvelée ; NULL : jamais
+);
+CREATE TABLE IF NOT EXISTS csm_oauth_codes (
+  h         TEXT PRIMARY KEY, -- sha256 du code
+  grant_id  TEXT NOT NULL,    -- identifiant de la future connexion
+  client    TEXT NOT NULL,
+  space     TEXT NOT NULL,
+  label     TEXT NOT NULL,
+  uri       TEXT NOT NULL,    -- adresse de retour reçue
+  challenge TEXT NOT NULL,    -- PKCE S256
+  resource  TEXT NOT NULL,
+  scope     TEXT NOT NULL,
+  exp       INTEGER NOT NULL,
+  used      INTEGER,          -- instant de l'échange ; la ligne est gardée jusqu'à exp : détection du rejeu
+  taken     TEXT              -- empreinte de l'accès émis par l'échange qui a pris le code (un seul en parallèle)
+);
+CREATE TABLE IF NOT EXISTS csm_oauth_grants (
+  id              TEXT PRIMARY KEY, -- 16 hex tirés au hasard : montré et révocable dans Mon compte
+  space           TEXT NOT NULL,
+  client          TEXT NOT NULL,
+  label           TEXT NOT NULL,
+  host            TEXT NOT NULL,    -- hôte de l'adresse de retour
+  resource        TEXT NOT NULL,
+  scope           TEXT NOT NULL,
+  created         INTEGER NOT NULL,
+  last_used       INTEGER,
+  access_h        TEXT NOT NULL,    -- accès en vigueur
+  access_exp      INTEGER NOT NULL,
+  access_seen     INTEGER NOT NULL DEFAULT 0, -- 1 dès le premier usage de l'accès en vigueur
+  prev_access_h   TEXT,             -- accès précédent, toléré quelques minutes après la rotation
+  prev_access_exp INTEGER,
+  family_h        TEXT NOT NULL,    -- partie fixe du renouvellement
+  refresh_h       TEXT NOT NULL,    -- renouvellement en vigueur
+  prev_h          TEXT,             -- renouvellement précédent
+  prev_at         INTEGER,          -- instant où il a cessé d'être en vigueur
+  rotated         INTEGER,          -- dernière rotation (entre dans le calcul des jetons)
+  exp             INTEGER NOT NULL  -- fin du renouvellement
+);
+CREATE UNIQUE INDEX IF NOT EXISTS csm_oauth_grants_access ON csm_oauth_grants(access_h);
+CREATE INDEX IF NOT EXISTS csm_oauth_grants_prev ON csm_oauth_grants(prev_access_h);
+CREATE UNIQUE INDEX IF NOT EXISTS csm_oauth_grants_family ON csm_oauth_grants(family_h);
+CREATE INDEX IF NOT EXISTS csm_oauth_grants_space ON csm_oauth_grants(space);
+CREATE INDEX IF NOT EXISTS csm_oauth_grants_client ON csm_oauth_grants(client);
+
+-- 3.128.0 : contrôle d'accès des machines, codes retirés, sessions de navigateur, place des lignes, débits
+-- (migrations/2026-12-22-securite-comptes.sql, mêmes tables).
+-- Clé propre à chaque machine, tirée par le serveur (POST /device) : empreinte seule. state : ok | pending (à approuver) |
+-- gone (retirée de la liste, ou effacée : h vide). used : premier usage de la clé (avant, elle peut être redonnée).
+CREATE TABLE IF NOT EXISTS csm_device_keys (
+  space TEXT NOT NULL,
+  dev   TEXT NOT NULL,
+  h     TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL DEFAULT 'ok',
+  name  TEXT NOT NULL DEFAULT '',
+  at    INTEGER NOT NULL,
+  used  INTEGER,
+  PRIMARY KEY (space, dev)
+);
+-- Codes changés ou supprimés : empreintes des clés d'accès de l'espace, jamais réinscrites. « web:<lien> » : lien d'accès
+-- web révoqué, jamais repris par un autre espace.
+CREATE TABLE IF NOT EXISTS csm_revoked (
+  h     TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  at    INTEGER NOT NULL
+);
+-- Compteurs à fenêtre fixe (créations, essais, alertes) : k = sorte et sujet, win = numéro de la fenêtre.
+CREATE TABLE IF NOT EXISTS csm_rate (
+  k   TEXT PRIMARY KEY,
+  win INTEGER NOT NULL,
+  n   INTEGER NOT NULL,
+  at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS csm_rate_at ON csm_rate(at);
+-- Place des lignes de session d'un espace (suppressions comprises), recalculée à chaque écriture et la nuit.
+CREATE TABLE IF NOT EXISTS csm_usage_rows (
+  space TEXT PRIMARY KEY,
+  bytes INTEGER NOT NULL
+);
+-- « Rester connecté » de la page Mon compte : k ouvre le code gardé chiffré dans ce navigateur (le serveur n'a pas le
+-- chiffré, le navigateur n'a pas k) ; ligne retirée = navigateur déconnecté. h : empreinte du cookie.
+CREATE TABLE IF NOT EXISTS csm_browser_sessions (
+  h       TEXT PRIMARY KEY,
+  space   TEXT NOT NULL,
+  k       TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  exp     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS csm_browser_sessions_space ON csm_browser_sessions(space);
+-- Sessions du backoffice (empreinte de leur identifiant) : la déconnexion les ferme vraiment.
+CREATE TABLE IF NOT EXISTS csm_admin_sessions (
+  h       TEXT PRIMARY KEY,
+  created INTEGER NOT NULL,
+  exp     INTEGER NOT NULL
+);

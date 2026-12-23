@@ -774,7 +774,8 @@ ${c.h.slice(0, 10)}">
     f.sandbox = 'allow-modals allow-same-origin';
     document.body.appendChild(f);
     f.srcdoc = `<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:13px/1.55 -apple-system,Segoe UI,sans-serif;max-width:780px;margin:24px auto;color:#111}h1{font-size:22px}h2{font-size:15px;margin-top:22px;border-bottom:1px solid #ddd}pre,code{font-family:Consolas,Menlo,monospace;font-size:12px}pre{background:#f5f5f5;padding:8px;white-space:pre-wrap}blockquote{color:#666;margin:0}li{margin-left:18px}</style>${html}`;
-    f.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000); };
+    // pilotage web : cadre isolé, le navigateur y refuse l'impression
+    f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { f.remove(); toast(t('Impression indisponible depuis le navigateur : exporte la conversation, ou imprime depuis la machine.'), true); return; } setTimeout(() => f.remove(), 60000); };
   }
 
   // ---------------------------------------------------------------- groupe

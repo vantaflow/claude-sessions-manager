@@ -255,17 +255,20 @@ function createWindow({ hidden = false } = {}) {
   if (st.maximized) win.maximize();
 
   // Navigation verrouillée sur le serveur local ; tout lien externe part dans le navigateur par défaut.
-  win.webContents.setWindowOpenHandler(({ url }) => { if (external(url) && !sameOrigin(url) && !pilotAt) shell.openExternal(url); return { action: 'deny' }; });
+  // page affichée au moment du clic (pas un état retenu) : celle d'une autre machine n'ouvre jamais rien dans le navigateur
+  const atHome = () => { try { return sameOrigin(win.webContents.getURL()); } catch { return false; } };
+  win.webContents.setWindowOpenHandler(({ url }) => { if (external(url) && !sameOrigin(url) && atHome()) shell.openExternal(url); return { action: 'deny' }; });
   // pilotage à distance (lib/remote/pilot.js) : la fenêtre peut ouvrir le mandataire local d'une autre machine,
   // seulement à l'origine exacte annoncée par la page de cette machine (IPC csm:pilot-origin), y rester, puis
   // revenir ; les appels natifs (IPC) restent réservés à la page de cette machine (trusted), et la page d'une autre
   // machine n'ouvre pas de lien dans le navigateur
   win.webContents.on('will-navigate', (e, url) => {
-    if (sameOrigin(url)) { pilotAt = ''; return; }
+    // une autre machine ne ramène la fenêtre que sur l'accueil de CSM (« Revenir sur cette machine »), sans rien y préremplir
+    if (sameOrigin(url)) { if (!atHome() && !/^\/?$/.test(url.slice(ORIGIN.length))) e.preventDefault(); return; }
     let u = null; try { u = new URL(url); } catch { }
-    if (u && pilotAllowed && u.origin === pilotAllowed) { pilotAt = pilotAllowed; return; }
+    if (u && pilotAllowed && u.origin === pilotAllowed) return;
     e.preventDefault();
-    if (external(url) && !pilotAt) shell.openExternal(url);
+    if (external(url) && atHome()) shell.openExternal(url);
   });
   win.webContents.on('will-attach-webview', e => e.preventDefault());
 
@@ -405,7 +408,8 @@ function hardenSession() {
   // d'être affichées dans un cadre (X-Frame-Options, CSP frame-ancestors : ASP.NET, ABP…) et la page restait blanche ;
   // ces deux interdictions sont retirées, pour les adresses locales seulement, jamais pour CSM lui-même.
   ses.webRequest.onHeadersReceived((d, cb) => {
-    if (d.resourceType !== 'subFrame' || !localDev(d.url)) return cb({});
+    // seulement dans la fenêtre de CSM : l'interface d'une autre machine (pilotage) n'encadre pas les serveurs d'ici
+    if (d.resourceType !== 'subFrame' || !localDev(d.url) || !sameOrigin(win && !win.isDestroyed() ? win.webContents.getURL() : '')) return cb({});
     const h = {};
     for (const [k, v] of Object.entries(d.responseHeaders || {})) {
       const key = k.toLowerCase();
@@ -435,8 +439,8 @@ app.on('certificate-error', (e, wc, url, err, cert, cb) => {
 
 // IPC : uniquement depuis la page du serveur local.
 function trusted(e) { return sameOrigin(e.senderFrame?.url || ''); }
-// pilotage à distance : origine du mandataire local annoncée par la page de cette machine, et page affichée
-let pilotAllowed = '', pilotAt = '';
+// pilotage à distance : origine du mandataire local annoncée par la page de cette machine
+let pilotAllowed = '';
 const pickedText = new Map(); // chemins .md choisis dans la boîte native, en attente d'écriture
 const SAVE_TEXT_MAX = 50 * 1024 * 1024;
 function registerIpc() {

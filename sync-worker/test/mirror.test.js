@@ -213,6 +213,18 @@ test('mirrorCatchUp : copie les morceaux en vigueur manquants (ni ancienne versi
   assert.equal(g.calls.length, g0);
 });
 
+test('mirrorCatchUp : espace bloqué, rien ne part vers Drive ; la copie reprend au déblocage', async () => {
+  isolate();
+  const s = await branched(), u = 'sess-bloque';
+  current(s.space, u, V('b'), 1); part(s.space, u, V('b'), 0);
+  db.prepare("INSERT INTO csm_blocked (space, at, reason, origin) VALUES (?, 1, '', 'admin')").run(s.space);
+  await mirrorCatchUp(env);
+  assert.equal(inFolder(s.folder).length, 0);
+  db.prepare('DELETE FROM csm_blocked WHERE space = ?').run(s.space);
+  await mirrorCatchUp(env);
+  assert.equal(inFolder(s.folder).length, 1);
+});
+
 test('mirrorCatchUp : suppressions marquées effacées dans Drive par lot, seules les réussites retirent les lignes', async () => {
   isolate();
   const s = await branched();

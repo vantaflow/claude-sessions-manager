@@ -3,3 +3,5 @@ data/
 *.tgz
 dist/
 /out/
+# service mémoire : fiches, index et modèle (jamais dans le dépôt)
+memory-server/data/

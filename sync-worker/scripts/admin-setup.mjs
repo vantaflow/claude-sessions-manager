@@ -3,7 +3,7 @@
 // ADMIN_TOTP : base32). Rien n'est affiché : le mot de passe, le secret et le QR code à scanner (Google Authenticator,
 // 1Password, Microsoft Authenticator…) sont écrits dans une page locale de ton dossier personnel, à ouvrir, scanner,
 // puis supprimer. Relancer le script change les deux (les sessions ouvertes du backoffice sont alors coupées).
-// --totp-seul (3.93.4) : connexion au seul code TOTP ; seul le secret ADMIN_PASSWORD_HASH est retiré, ADMIN_TOTP est gardé
+// --totp-seul (3.93.4, déconseillé depuis la 3.128) : connexion au seul code TOTP ; seul le secret ADMIN_PASSWORD_HASH est retiré, ADMIN_TOTP est gardé
 // (l'application d'authentification continue de marcher), rien n'est écrit.
 // Usage (dans sync-worker/, wrangler connecté au compte du Worker) : node scripts/admin-setup.mjs [--totp-seul]
 import crypto from 'node:crypto';
@@ -20,7 +20,7 @@ const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.arg
 if (process.argv.includes('--totp-seul')) {
   const r = spawnSync(process.execPath, [WRANGLER, 'secret', 'delete', 'ADMIN_PASSWORD_HASH'], { cwd: DIR, input: 'y\n', encoding: 'utf8', env: { ...process.env, CI: '1' } });
   if (r.status !== 0) { console.error(`échec de « wrangler secret delete ADMIN_PASSWORD_HASH » :\n${(r.stderr || r.stdout || '').slice(-600)}`); process.exit(1); }
-  console.log('Backoffice : connexion au seul code TOTP (secret TOTP inchangé).');
+  console.log('Backoffice : connexion au seul code TOTP (secret TOTP inchangé). DÉCONSEILLÉ : un code à 6 chiffres est le seul secret ; les essais sont\nbornés (200 en 30 jours), mais un mot de passe en plus est bien plus sûr : relance ce script sans --totp-seul.');
   process.exit(0);
 }
 

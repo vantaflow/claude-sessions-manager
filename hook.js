@@ -28,7 +28,8 @@ function send() {
     res.setEncoding('utf8');
     res.on('data', c => { if (event === 'start' || event === 'idle' || event === 'guard' || event === 'working') out += c; });
     res.on('end', () => {
-      try { const text = output(event, JSON.parse(out || '{}')); if (text) process.stdout.write(text); } catch { }
+      if (event === 'guard' && res.statusCode !== 200) return failSafe();
+      try { const text = output(event, JSON.parse(out || '{}')); if (text) process.stdout.write(text); } catch { if (event === 'guard') return failSafe(); }
       process.exit(0);
     });
   });

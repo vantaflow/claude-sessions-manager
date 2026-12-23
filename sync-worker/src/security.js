@@ -1,8 +1,9 @@
 // Sécurité (3.92) : ordinateur perdu ou volé.
 // - Effacement à distance d'UNE machine : demandé depuis une autre machine de l'espace (POST /wipe { dev }) ou depuis
 //   le backoffice. La machine visée reçoit 410 { wipe: true } à sa prochaine requête (toutes, /live compris) et
-//   s'efface (données de CSM, conversations de ses sessions), puis le confirme (POST /wipe/done). Ses connexions
-//   temps réel sont prévenues tout de suite (« wipe »). Les autres machines ne sont jamais touchées.
+//   s'efface (données de CSM, conversations de ses sessions), puis le déclare (POST /wipe/done) ; elle reste ensuite refusée.
+//   Ses connexions (temps réel, relais) sont fermées tout de suite. Les autres machines ne sont jamais effacées.
+//   Identité des machines, anciennes versions, approbations : src/devices.js.
 // - Espace bloqué (backoffice, ou par son utilisateur depuis la page Mon compte) : tout accès refusé (403 { blocked:
 //   true, by }), salons compris. Machine coupée (3.94) : elle seule reçoit 403 { blocked, device }.
 // - Page Mon compte (3.94, /compte) : l'utilisateur, avec son code de synchro, voit ses machines (version, dernière
@@ -13,24 +14,27 @@
 //   ADMIN_PASSWORD_HASH (« pbkdf2$<itérations>$<sel hex>$<hash hex> ») est posé (3.93.4 : sans lui, TOTP seul) ;
 //   session de 30 min (cookie HttpOnly, Secure, SameSite=Strict, signé) ; 5 échecs par 15 min et par adresse, 20 par heure en tout. Il voit les espaces (empreinte, machines vues,
 //   place, activité), jamais leurs données (chiffrées par les apps). Sans ADMIN_TOTP : backoffice fermé.
+//   3.128 : essais comptés avant la vérification et dans la durée, code à usage unique, session retirée de la base à la
+//   déconnexion, navigateur déjà connu jamais bloqué par les échecs des autres. Un mot de passe reste conseillé.
 //   Aussi (3.94) : couper une machine, place propre à un espace, journal, salons (fermer), espaces inactifs (effacer).
 //   Mise en place : sync-worker/scripts/admin-setup.mjs.
 
 import { ADMIN_PAGE } from './admin-page.js';
 import { mirrorStatus } from './mirror.js';
+import { ipOf, jsonBody, count, plain } from './limits.js';
+import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, mayAct, shortCode, cutSockets, dropBrowsers } from './devices.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
-const DEV = /^[0-9a-f]{12}$/;
 const GDRIVE_PURGE_MAX = 3; // espaces branchés à Drive nettoyés par purge (budget de sous-requêtes)
 const enc = new TextEncoder();
 export const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const unhex = h => new Uint8Array((h.match(/../g) || []).map(x => Number.parseInt(x, 16)));
 export function same(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 
-export const devOf = req => { const d = req.headers.get('x-csm-dev') || ''; return DEV.test(d) ? d : ''; };
+export { devOf, ipOf };
+export const sha256 = async v => hex(await crypto.subtle.digest('SHA-256', enc.encode(v)));
 const SPACE = /^[0-9a-f]{64}$|^[A-Za-z0-9_-]{16,128}$/;
 const later = (ctx, p) => { const q = Promise.resolve(p).catch(() => { }); if (ctx?.waitUntil) ctx.waitUntil(q); return q; };
-const ipOf = req => { const ip = req.headers.get('cf-connecting-ip') || ''; return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') + '::/64' : ip; };
 
 // ---------------------------------------------------------------- journal et alertes (3.94)
 // Journal : chaque action sensible (connexions au backoffice, blocages, effacements, place, salons), gardé 90 jours.
@@ -43,11 +47,19 @@ export function audit(env, ctx, req, actor, action, { space = '', dev = '', deta
     .then(() => Math.random() < 0.05 ? env.DB.prepare('DELETE FROM csm_audit WHERE at < ?').bind(now - 90 * 864e5).run() : null);
   return later(ctx, p);
 }
-export function alert(env, ctx, text) {
+// space : alerte due à un espace, au plus ALERTS_PER_HOUR par heure pour chacun (un espace ne noie ni les autres ni les
+// connexions au backoffice, hors de cette borne). Les noms passent par plain() (src/limits.js) ; aucune mention Discord
+const ALERTS_PER_HOUR = 20;
+export function alert(env, ctx, text, space = '') {
   const url = String(env.ALERT_WEBHOOK || '');
   if (!/^https:\/\//.test(url)) return Promise.resolve();
-  const content = ('CSM · ' + text).slice(0, 1900);
-  return later(ctx, fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content, text: content }) }));
+  return later(ctx, (async () => {
+    const n = space ? await count(env, 'alerte:' + space, 3600e3) : 0;
+    if (n > ALERTS_PER_HOUR) return;
+    const content = ('CSM · ' + text + (n === ALERTS_PER_HOUR ? ' (alertes suivantes de cet espace tues pendant une heure : voir le journal)' : '')).slice(0, 1900);
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content, text: content, allowed_mentions: { parse: [] } }) });
+    if (!r.ok) console.error('alerte refusée par le webhook : HTTP ' + r.status);
+  })());
 }
 // nom lisible d'un espace pour les alertes : libellé de l'administrateur, sinon nom choisi dans CSM, sinon empreinte
 async function spaceName(env, space) {
@@ -67,21 +79,17 @@ async function deviceName(env, space, dev) {
 // s'il a lui-même bloqué), puis blocage de la machine. Machine vue : notée (au plus une écriture toutes les 10 min,
 // ou quand son nom ou sa version change) pour le backoffice et la page Mon compte ; une nouvelle machine est
 // journalisée et signalée.
+const blockedReply = b => json({ error: b.blockedBy === 'compte' ? 'espace bloqué depuis la page Mon compte' : 'espace bloqué par l’administrateur', blocked: true, by: b.blockedBy, reason: b.reason }, 403);
+// espace bloqué ? → 403, sinon null (accès sans machine : jeton de la mémoire, application connectée, lien web)
+export async function blockedStop(env, space) {
+  const b = await env.DB.prepare('SELECT origin AS blockedBy, reason FROM csm_blocked WHERE space = ?').bind(space).first();
+  return b ? blockedReply(b) : null;
+}
 export async function gate(req, env, space, ctx) {
   const dev = devOf(req), path = new URL(req.url).pathname;
-  if (path === '/wipe/done') return null; // confirmation d'effacement : toujours acceptée (espace bloqué compris)
-  if (dev) {
-    const w = await env.DB.prepare('SELECT at FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NULL').bind(space, dev).first();
-    if (w) return json({ error: 'effacement de cette machine demandé', wipe: true, at: w.at }, 410);
-  }
-  const account = path === '/account' || path.startsWith('/account/');
-  if (!account) {
-    const b = await env.DB.prepare('SELECT reason, origin FROM csm_blocked WHERE space = ?').bind(space).first();
-    if (b) return json({ error: b.origin === 'compte' ? 'espace bloqué depuis la page Mon compte' : 'espace bloqué par l’administrateur', blocked: true, by: b.origin, reason: b.reason }, 403);
-  }
-  if (dev) {
-    const d = await env.DB.prepare('SELECT origin FROM csm_device_blocks WHERE space = ? AND dev = ?').bind(space, dev).first();
-    if (d) return json({ error: d.origin === 'compte' ? 'accès de cette machine coupé depuis la page Mon compte' : 'accès de cette machine coupé par l’administrateur', blocked: true, device: true, by: d.origin }, 403);
+  const stop = await identify(req, env, space, { account: path === '/account' || path.startsWith('/account/'), blocked: blockedReply });
+  if (stop || path === '/wipe/done') return stop;
+  if (dev && path !== '/device') { // demande de clé : la machine est notée à sa requête suivante, une fois reconnue
     const name = (() => { try { return decodeURIComponent(req.headers.get('x-csm-machine') || '').slice(0, 80); } catch { return ''; } })();
     const ver = /^\d+\.\d+\.\d+[\w.+-]{0,20}$/.test(req.headers.get('x-csm-version') || '') ? req.headers.get('x-csm-version') : '';
     const now = Date.now();
@@ -91,7 +99,7 @@ export async function gate(req, env, space, ctx) {
         const others = await env.DB.prepare('SELECT COUNT(*) AS n FROM csm_devices WHERE space = ? AND dev <> ?').bind(space, dev).first();
         await audit(env, null, req, 'machine', 'nouvelle machine', { space, dev, detail: name });
         if (others?.n) {
-          await alert(env, null, `nouvelle machine « ${name || dev} » dans l'espace « ${await spaceName(env, space)} » (${others.n + 1} machines)`);
+          await alert(env, null, `nouvelle machine « ${plain(name || dev)} » dans l'espace « ${plain(await spaceName(env, space))} » (${others.n + 1} machines)`, space);
           // 3.95 : les autres machines connectées de l'espace la signalent dans CSM
           if (env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/newdev?dev=${dev}&name=${encodeURIComponent(name)}`).catch(() => { });
         }
@@ -116,7 +124,12 @@ export async function gate(req, env, space, ctx) {
 // origin « admin » (backoffice) ou « compte » (page Mon compte) : un blocage de l'administrateur l'emporte et ne se
 // lève que depuis le backoffice. Les connexions temps réel de l'espace sont prévenues : elles refont une requête
 // et reçoivent 403.
-const kick = (env, space) => env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch('https://hub/wipe?dev=blocked').catch(() => { }) : null;
+const SALONS_CUT = 40; // salons suspendus ou fermés tout de suite (limite de sous-requêtes) ; les autres sont refusés à leur prochaine requête
+export async function eachSalon(env, space, path) {
+  if (!env.SALON) return;
+  const { results } = await env.DB.prepare('SELECT id FROM csm_salons WHERE space = ? ORDER BY at DESC LIMIT ?').bind(space, SALONS_CUT).all();
+  await Promise.all(results.map(r => env.SALON.get(env.SALON.idFromName(r.id)).fetch(`https://salon/${path}?sid=${r.id}`, { method: 'POST' }).catch(() => { })));
+}
 const KEEP_ADMIN = `origin = CASE WHEN excluded.origin = 'admin' OR origin = 'admin' THEN 'admin' ELSE excluded.origin END`;
 export async function setSpaceBlock(env, space, blocked, origin, reason = '') {
   if (!blocked) {
@@ -125,7 +138,7 @@ export async function setSpaceBlock(env, space, blocked, origin, reason = '') {
   }
   await env.DB.prepare(`INSERT INTO csm_blocked (space, at, reason, origin) VALUES (?, ?, ?, ?)
     ON CONFLICT(space) DO UPDATE SET reason = excluded.reason, ${KEEP_ADMIN}`).bind(space, Date.now(), String(reason).slice(0, 200), origin).run();
-  await kick(env, space);
+  await Promise.all([cutSockets(env, space), eachSalon(env, space, 'suspend')]);
   return true;
 }
 export async function setDeviceBlock(env, space, dev, blocked, origin, reason = '') {
@@ -134,21 +147,40 @@ export async function setDeviceBlock(env, space, dev, blocked, origin, reason = 
     return r.meta?.changes > 0 || !(await env.DB.prepare('SELECT 1 FROM csm_device_blocks WHERE space = ? AND dev = ?').bind(space, dev).first());
   }
   await env.DB.prepare(`INSERT INTO csm_device_blocks (space, dev, at, origin, reason) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(space, dev) DO UPDATE SET reason = excluded.reason, ${KEEP_ADMIN}`).bind(space, dev, Date.now(), origin, String(reason).slice(0, 200)).run();
-  await kick(env, space);
+    ON CONFLICT(space, dev) DO UPDATE SET reason = CASE WHEN excluded.origin = 'admin' THEN excluded.reason ELSE reason END, ${KEEP_ADMIN}`).bind(space, dev, Date.now(), origin, String(reason).slice(0, 200)).run();
+  await Promise.all([cutSockets(env, space, dev), dropBrowsers(env, space)]);
   return true;
 }
 
-// prévient les connexions temps réel de l'espace (Hub) : la machine visée se resynchronise et reçoit 410
-async function pushWipe(env, space, dev) {
-  if (!env.HUB) return;
-  await env.HUB.get(env.HUB.idFromName(space)).fetch('https://hub/wipe?dev=' + dev).catch(() => { });
-}
 
 export async function requestWipe(env, space, dev, origin) {
-  await env.DB.prepare('INSERT INTO csm_wipes (space, dev, at, origin, done) VALUES (?, ?, ?, ?, NULL) ON CONFLICT(space, dev) DO UPDATE SET at = excluded.at, origin = excluded.origin, done = NULL')
+  await env.DB.prepare(`INSERT INTO csm_wipes (space, dev, at, origin, done) VALUES (?, ?, ?, ?, NULL) ON CONFLICT(space, dev) DO UPDATE SET at = excluded.at, origin = CASE WHEN csm_wipes.origin = 'admin' AND csm_wipes.done IS NULL THEN 'admin' WHEN excluded.origin = '${ALONE}' THEN csm_wipes.origin ELSE excluded.origin END, done = NULL`)
     .bind(space, dev, Date.now(), origin).run();
-  await pushWipe(env, space, dev);
+  // temps réel et relais fermés : la machine visée se reconnecte et reçoit 410
+  await Promise.all([cutSockets(env, space, dev), dropBrowsers(env, space)]);
+}
+// ordre pas encore exécuté annulé, sauf celui de l'administrateur → faux s'il en reste un
+export async function cancelWipe(env, space, dev) {
+  await env.DB.prepare(`DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NULL AND origin <> 'admin'`).bind(space, dev).run();
+  return !(await env.DB.prepare('SELECT 1 AS x FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NULL').bind(space, dev).first());
+}
+const BY_ADMIN = 'effacement ordonné par l’administrateur : lui seul peut l’annuler';
+// confirmation de la machine : déclarée par elle, jamais prouvée ; refusée sans ordre en cours. Sa clé ne sert plus, et elle
+// reste refusée (csm_wipes.done) jusqu'à ce qu'une machine autorisée la retire de la liste
+export async function wipeDone(req, env, space, ctx) {
+  if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  const dev = devOf(req); if (!dev) return json({ error: 'machine inconnue' }, 400);
+  const name = await deviceName(env, space, dev);
+  const out = await env.DB.prepare('UPDATE csm_wipes SET done = ? WHERE space = ? AND dev = ? AND done IS NULL').bind(Date.now(), space, dev).run();
+  if (!out.meta?.changes) return json({ error: 'aucun effacement demandé pour cette machine' }, 409);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev),
+    // used gardé pour une clé acceptée : le compte reste un compte à clés (src/devices.js, KEYED)
+    env.DB.prepare(`UPDATE csm_device_keys SET used = CASE WHEN state = 'ok' AND h <> '' THEN COALESCE(used, at) ELSE used END, h = '', state = 'gone' WHERE space = ? AND dev = ?`).bind(space, dev),
+  ]);
+  void audit(env, ctx, req, 'machine', 'effacement déclaré par la machine', { space, dev, detail: name });
+  void alert(env, ctx, `« ${plain(name)} » déclare son effacement terminé (espace « ${plain(await spaceName(env, space))} ») ; machine perdue ou volée : changer aussi de code`, space);
+  return json({ ok: true });
 }
 
 // ---------------------------------------------------------------- routes des apps (espace authentifié)
@@ -157,18 +189,10 @@ export async function requestWipe(env, space, dev, origin) {
 export async function wipeRoutes(req, env, url, space, ctx) {
   const m = url.pathname.match(/^\/wipe(?:\/([0-9a-f]{12}|done))?$/);
   if (!m) return null;
-  if (m[1] === 'done') {
-    if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-    const dev = devOf(req); if (!dev) return json({ error: 'machine inconnue' }, 400);
-    const name = await deviceName(env, space, dev);
-    await env.DB.prepare('UPDATE csm_wipes SET done = ? WHERE space = ? AND dev = ?').bind(Date.now(), space, dev).run();
-    await env.DB.prepare('DELETE FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev).run();
-    void audit(env, ctx, req, 'machine', 'effacement confirmé', { space, dev, detail: name });
-    return json({ ok: true });
-  }
+  if (m[1] === 'done') return wipeDone(req, env, space, ctx);
   if (m[1]) {
     if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);
-    await env.DB.prepare('DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NULL').bind(space, m[1]).run();
+    if (!(await cancelWipe(env, space, m[1]))) return json({ error: BY_ADMIN }, 403);
     void audit(env, ctx, req, 'machine', 'effacement annulé', { space, dev: m[1] });
     return json({ ok: true });
   }
@@ -176,16 +200,18 @@ export async function wipeRoutes(req, env, url, space, ctx) {
     const { results: devices } = await env.DB.prepare(`SELECT d.dev, COALESCE(l.label, d.name) AS name, d.seen, d.ver FROM csm_devices d
       LEFT JOIN csm_device_labels l ON l.space = d.space AND l.dev = d.dev WHERE d.space = ? ORDER BY d.seen DESC`).bind(space).all();
     const { results: wipes } = await env.DB.prepare('SELECT dev, at, origin, done FROM csm_wipes WHERE space = ? ORDER BY at DESC').bind(space).all();
-    return json({ devices, wipes });
+    const { results: blocks } = await env.DB.prepare('SELECT dev, at, origin FROM csm_device_blocks WHERE space = ?').bind(space).all();
+    return json({ devices, wipes, blocks, pending: await pendingOf(env, space) });
   }
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-  const { dev } = await req.json().catch(() => ({}));
+  const { b } = await jsonBody(req), dev = b?.dev;
   if (!DEV.test(String(dev || ''))) return json({ error: 'machine invalide' }, 400);
   if (dev === devOf(req)) return json({ error: 'pour cette machine-ci, utilise « Tout effacer » dans ses réglages' }, 400);
+  const no = await mayAct(req, env, space, dev, true); if (no) return no;
   await requestWipe(env, space, dev, 'machine');
   const name = await deviceName(env, space, dev);
   void audit(env, ctx, req, 'machine', 'effacement demandé', { space, dev, detail: name });
-  void alert(env, ctx, `effacement de « ${name} » demandé depuis une autre machine de l'espace « ${await spaceName(env, space)} »`);
+  void alert(env, ctx, `effacement de « ${plain(name)} » demandé depuis une autre machine de l'espace « ${plain(await spaceName(env, space))} »`, space);
   return json({ ok: true });
 }
 
@@ -200,8 +226,17 @@ export async function wipeRoutes(req, env, url, space, ctx) {
 // POST /account/block { blocked } ; /account/device { dev, blocked } ; /account/wipe { dev, cancel } ;
 //      /account/device-name { dev, name } ; /account/forget { dev } ; /account/web { w } (révoquer un lien) ;
 //      /account/salon-close { id } ; /account/delete-space { confirm: 'SUPPRIMER' }
+// machines qui attendent l'accord d'une machine autorisée (src/devices.js)
+const pendingOf = async (env, space) => Promise.all((await env.DB.prepare(`SELECT dev, name, at, h FROM csm_device_keys WHERE space = ? AND state = 'pending' ORDER BY at DESC LIMIT 50`).bind(space).all()).results
+  .map(async ({ h, ...r }) => ({ ...r, code: await shortCode(h) })));
+// lignes d'un espace supprimé (en plus de clearSpace) ; les effacements en attente restent : la machine perdue doit
+// encore recevoir son ordre, avec l'ancien code (revokedRoute)
+export const forgetSpaceStmts = (env, space) => [
+  ...['csm_devices', 'csm_blocked', 'csm_device_blocks', 'csm_device_labels', 'csm_space_names', 'csm_admin_labels', 'csm_quota'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)),
+  env.DB.prepare('DELETE FROM csm_wipes WHERE space = ? AND done IS NOT NULL').bind(space),
+];
 const ACCOUNT_SALONS = 20; // une requête à chaque salon (limite de sous-requêtes d'un Worker gratuit : 50)
-export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace } = {}) {
+export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace, memoryAccount, extraBytes } = {}) {
   const sec = { 'cache-control': 'no-store' };
   if (req.method === 'GET') {
     if (url.pathname === '/account') {
@@ -224,6 +259,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
       ]);
       const i = info.results[0] || {};
       // copie Google Drive (liste blanche) : { on, state ok | late | broken, late, since, at }
+      const browsers = (await env.DB.prepare('SELECT COUNT(*) AS n FROM csm_browser_sessions WHERE space = ? AND exp > ?').bind(space, Date.now()).first()).n;
       const mirror = await mirrorStatus(env, space); // undefined si Drive n'est pas configuré
       return json({
         user: i.user || '', bytes: i.bytes || 0, max: spaceLimit ? await spaceLimit(env, space) : null, sessions: i.sessions || 0,
@@ -234,12 +270,15 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
         latest: vers.results.reduce((v, r) => newer(r.ver, v) ? r.ver : v, ''),
         salons: salons.results[0]?.n || 0,
         log: log.results.map(r => ({ ...r, detail: r.actor === 'admin' ? '' : r.detail })),
-        mirror,
+        mirror, browsers, pending: await pendingOf(env, space), ...(extraBytes ? await extraBytes(env, space) : {}),
+        memory: memoryAccount ? await memoryAccount(env, url, space) : undefined, // carte Mémoire IA (absente sans la fonction)
       }, 200, sec);
     }
     if (url.pathname === '/account/log') {
-      const { results } = await env.DB.prepare(`SELECT at, actor, action, dev, detail FROM csm_audit WHERE space = ? AND action <> 'libellé' ORDER BY id DESC LIMIT 1000`).bind(space).all();
-      return json({ items: results.map(r => ({ ...r, detail: r.actor === 'admin' ? '' : r.detail })) }, 200, sec);
+      // before : identifiant de la dernière ligne lue (suite du journal : rien ne sort de vue parce que d'autres lignes s'ajoutent)
+      const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER;
+      const { results } = await env.DB.prepare(`SELECT id, at, actor, action, dev, detail FROM csm_audit WHERE space = ? AND id < ? AND action <> 'libellé' ORDER BY id DESC LIMIT 1000`).bind(space, before).all();
+      return json({ items: results.map(({ id, ...r }) => ({ ...r, detail: r.actor === 'admin' ? '' : r.detail })), ...(results.length === 1000 ? { before: results.at(-1).id } : {}) }, 200, sec);
     }
     if (url.pathname === '/account/salons') {
       const { results } = await env.DB.prepare('SELECT id, at FROM csm_salons WHERE space = ? ORDER BY at DESC LIMIT ?').bind(space, ACCOUNT_SALONS).all();
@@ -249,18 +288,20 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     return json({ error: 'not found' }, 404, sec);
   }
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405, sec);
-  const b = await req.json().catch(() => ({}));
-  const who = await spaceName(env, space);
+  const body = await jsonBody(req);
+  if (body.big) return json({ error: 'requête trop grosse' }, 413, sec);
+  const b = body.b && typeof body.b === 'object' ? body.b : {};
+  const who = plain(await spaceName(env, space));
   if (url.pathname === '/account/block') {
     if (b.blocked) {
       await setSpaceBlock(env, space, true, 'compte', 'depuis la page Mon compte');
       void audit(env, ctx, req, 'compte', 'espace bloqué', { space });
-      void alert(env, ctx, `espace « ${who} » bloqué par son utilisateur (page Mon compte)`);
+      void alert(env, ctx, `espace « ${who} » bloqué par son utilisateur (page Mon compte)`, space);
       return json({ ok: true }, 200, sec);
     }
     if (!(await setSpaceBlock(env, space, false, 'compte'))) return json({ error: 'espace bloqué par l’administrateur : lui seul peut le débloquer' }, 403, sec);
     void audit(env, ctx, req, 'compte', 'espace débloqué', { space });
-    void alert(env, ctx, `espace « ${who} » débloqué par son utilisateur (page Mon compte)`);
+    void alert(env, ctx, `espace « ${who} » débloqué par son utilisateur (page Mon compte)`, space);
     return json({ ok: true }, 200, sec);
   }
   if (url.pathname === '/account/web') {
@@ -278,48 +319,77 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     void audit(env, ctx, req, 'compte', 'salon fermé', { space, detail: id.slice(0, 8) });
     return json({ ok: true }, 200, sec);
   }
+  if (url.pathname === '/account/browsers-close') {
+    await dropBrowsers(env, space);
+    void audit(env, ctx, req, 'compte', 'navigateurs déconnectés', { space });
+    return json({ ok: true }, 200, sec);
+  }
   if (url.pathname === '/account/delete-space') {
+    // bloqué par l'administrateur : ni supprimé ni recréé (la suppression lèverait le blocage)
+    const by = await env.DB.prepare('SELECT origin FROM csm_blocked WHERE space = ?').bind(space).first();
+    if (by?.origin === 'admin') return json({ error: 'espace bloqué par l’administrateur : lui seul peut le supprimer' }, 403, sec);
     // tout l'espace : données en ligne et accès ; les machines reçoivent ensuite « code refusé »
     if (b.confirm !== 'SUPPRIMER' || !clearSpace) return json({ error: 'confirmation manquante' }, 400, sec);
-    await audit(env, null, req, 'compte', 'espace supprimé', { space, detail: who });
-    void alert(env, ctx, `espace « ${who} » supprimé par son utilisateur (page Mon compte)`);
-    await clearSpace(env, space, { keepAccess: false, ctx });
-    await env.DB.batch(['csm_devices', 'csm_wipes', 'csm_blocked', 'csm_device_blocks', 'csm_device_labels', 'csm_space_names', 'csm_admin_labels', 'csm_quota']
-      .map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
-    await kick(env, space);
+    // nom choisi par l'utilisateur seulement : le libellé de l'administrateur est privé
+    const own = await env.DB.prepare('SELECT name FROM csm_space_names WHERE space = ?').bind(space).first();
+    await audit(env, null, req, 'compte', 'espace supprimé', { space, detail: own?.name || '' });
+    void alert(env, ctx, `espace « ${who} » supprimé par son utilisateur (page Mon compte)`, space);
+    await clearSpace(env, space, { ctx, salons: 'close' });
+    await env.DB.batch(forgetSpaceStmts(env, space));
     return json({ ok: true }, 200, sec);
   }
   const dev = String(b.dev || '');
   if (!DEV.test(dev)) return json({ error: 'machine invalide' }, 400, sec);
   const name = await deviceName(env, space, dev);
+  const stopping = (url.pathname === '/account/device' && !!b.blocked) || (url.pathname === '/account/wipe' && !b.cancel);
+  const not = await mayAct(req, env, space, dev, stopping);
+  if (not) return not;
+  const loosen = async who => (await mayLoosen(req, env, space, who) ? null : json({ error: LOOSEN, fromMachine: true }, 403, sec));
+  if (url.pathname === '/account/device-approve') {
+    const no = await loosen(''); if (no) return no;
+    if (!(await approveDevice(env, space, dev))) return json({ error: 'aucune demande pour cette machine' }, 404, sec);
+    void audit(env, ctx, req, 'compte', 'machine approuvée', { space, dev, detail: name });
+    return json({ ok: true }, 200, sec);
+  }
   if (url.pathname === '/account/device') {
+    if (!b.blocked) { const no = await loosen(dev); if (no) return no; }
     if (!b.blocked && !(await setDeviceBlock(env, space, dev, false, 'compte'))) return json({ error: 'accès coupé par l’administrateur : lui seul peut le rétablir' }, 403, sec);
-    if (b.blocked) await setDeviceBlock(env, space, dev, true, 'compte', 'depuis la page Mon compte');
+    if (b.blocked) await setDeviceBlock(env, space, dev, true, 'compte', await isAlone(env, space, dev) ? ALONE_BLOCK : 'depuis la page Mon compte');
     void audit(env, ctx, req, 'compte', b.blocked ? 'machine coupée' : 'machine rétablie', { space, dev, detail: name });
-    void alert(env, ctx, `« ${name} » ${b.blocked ? 'coupée' : 'rétablie'} par l'utilisateur de l'espace « ${who} » (page Mon compte)`);
+    void alert(env, ctx, `« ${plain(name)} » ${b.blocked ? 'coupée' : 'rétablie'} par l'utilisateur de l'espace « ${who} »`, space);
     return json({ ok: true }, 200, sec);
   }
   if (url.pathname === '/account/wipe') {
     if (b.cancel) {
-      await env.DB.prepare('DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NULL').bind(space, dev).run();
+      const no = await loosen(dev); if (no) return no;
+      if (!(await cancelWipe(env, space, dev))) return json({ error: BY_ADMIN }, 403, sec);
       void audit(env, ctx, req, 'compte', 'effacement annulé', { space, dev, detail: name });
       return json({ ok: true }, 200, sec);
     }
-    await requestWipe(env, space, dev, 'compte');
+    await requestWipe(env, space, dev, await isAlone(env, space, dev) ? ALONE : 'compte');
     void audit(env, ctx, req, 'compte', 'effacement demandé', { space, dev, detail: name });
-    void alert(env, ctx, `effacement de « ${name} » demandé par l'utilisateur de l'espace « ${who} » (page Mon compte)`);
+    void alert(env, ctx, `effacement de « ${plain(name)} » demandé par l'utilisateur de l'espace « ${who} » (page Mon compte)`, space);
     return json({ ok: true }, 200, sec);
   }
   if (url.pathname === '/account/device-name') {
     const label = String(b.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
+    const cur = await env.DB.prepare('SELECT label FROM csm_device_labels WHERE space = ? AND dev = ?').bind(space, dev).first();
+    if ((cur?.label || '') === label) return json({ ok: true }, 200, sec); // rien ne change : pas de ligne de journal
     if (label) await env.DB.prepare('INSERT INTO csm_device_labels (space, dev, label) VALUES (?, ?, ?) ON CONFLICT(space, dev) DO UPDATE SET label = excluded.label').bind(space, dev, label).run();
     else await env.DB.prepare('DELETE FROM csm_device_labels WHERE space = ? AND dev = ?').bind(space, dev).run();
     void audit(env, ctx, req, 'compte', 'machine renommée', { space, dev, detail: label || 'nom d’origine' });
     return json({ ok: true }, 200, sec);
   }
   if (url.pathname === '/account/forget') {
-    // retirée de la liste (ancienne machine) ; un accès coupé reste coupé. Si elle se reconnecte, elle réapparaît.
+    // retirée de la liste (ancienne machine) ; un accès coupé reste coupé. Si elle se reconnecte, elle réapparaît. Une machine
+    // coupée, effacée ou en attente d'accord : seulement par qui peut rétablir (une machine effacée est réadmise). Gardée comme « gone » :
+    // « effacer toutes les machines » (backoffice) la vise encore
+    const held = await env.DB.prepare(`SELECT EXISTS (SELECT 1 FROM csm_wipes WHERE space = ?1 AND dev = ?2) OR EXISTS (SELECT 1 FROM csm_device_blocks WHERE space = ?1 AND dev = ?2) AS x,
+      EXISTS (SELECT 1 FROM csm_device_keys WHERE space = ?1 AND dev = ?2 AND state = 'pending') AS waiting`).bind(space, dev).first();
+    if (held.x || held.waiting) { const no = await loosen(held.waiting ? '' : dev); if (no) return no; } // en attente : même règle que l'approbation
     await env.DB.batch([
+      env.DB.prepare(`INSERT INTO csm_device_keys (space, dev, h, state, at) VALUES (?1, ?2, '', 'gone', ?3) ON CONFLICT(space, dev) DO UPDATE SET used = CASE WHEN state = 'ok' AND h <> '' THEN COALESCE(used, at) ELSE used END, h = '', state = 'gone'
+        WHERE state <> 'ok' OR EXISTS (SELECT 1 FROM csm_wipes WHERE space = ?1 AND dev = ?2 AND done IS NOT NULL)`).bind(space, dev, Date.now()),
       env.DB.prepare('DELETE FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev),
       env.DB.prepare('DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NOT NULL').bind(space, dev),
       env.DB.prepare('DELETE FROM csm_device_labels WHERE space = ? AND dev = ?').bind(space, dev),
@@ -352,20 +422,57 @@ async function totp(secret, step) {
   const n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
   return String(n % 1e6).padStart(6, '0');
 }
-export async function totpCheck(secret, code, now = Date.now()) {
+// pas de 30 s auquel ce code correspond (précédent, actuel, suivant), sinon 0
+async function totpStep(secret, code, now = Date.now()) {
   const c = String(code || '').replace(/\s/g, '');
-  if (!/^\d{6}$/.test(c)) return false;
+  if (!/^\d{6}$/.test(c)) return 0;
   const step = Math.floor(now / 30000);
-  for (const d of [-1, 0, 1]) if (same(await totp(secret, step + d), c)) return true;
-  return false;
+  let hit = 0;
+  for (const d of [-1, 0, 1]) if (same(await totp(secret, step + d), c)) hit = step + d;
+  return hit;
 }
+// code accepté une seule fois : son pas doit dépasser le dernier accepté (une seule écriture, même en parallèle)
+const useStep = async (env, step) => !!(await env.DB.prepare(`INSERT INTO csm_rate (k, win, n, at) VALUES ('admin-totp', ?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET win = ?1, at = ?2 WHERE csm_rate.win < ?1`).bind(step, Date.now()).run()).meta?.changes;
 const cookieKey = env => crypto.subtle.importKey('raw', enc.encode('csm-admin|' + env.ADMIN_PASSWORD_HASH + '|' + env.ADMIN_TOTP), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-async function signSession(env, exp) { return exp + '.' + hex(await crypto.subtle.sign('HMAC', await cookieKey(env), enc.encode('admin|' + exp))); }
+const mac = async (env, v) => hex(await crypto.subtle.sign('HMAC', await cookieKey(env), enc.encode(v)));
+const rand = () => hex(crypto.getRandomValues(new Uint8Array(16)));
+// session du backoffice : identifiant au hasard, signé, et connu de la base (la déconnexion le retire)
+async function openSession(env, exp) {
+  const id = rand(), now = Date.now();
+  await env.DB.batch([env.DB.prepare('DELETE FROM csm_admin_sessions WHERE exp < ?').bind(now),
+    env.DB.prepare('INSERT INTO csm_admin_sessions (h, created, exp) VALUES (?, ?, ?)').bind(await sha256(id), now, exp)]);
+  return `${exp}.${id}.${await mac(env, `admin|${exp}|${id}`)}`;
+}
+async function sessionOf(req, env) {
+  const c = (req.headers.get('cookie') || '').match(/(?:^|;\s*)csm_admin=(\d+)\.([0-9a-f]{32})\.([0-9a-f]{64})(?:;|$)/);
+  return c && Number(c[1]) > Date.now() && same(c[3], await mac(env, `admin|${c[1]}|${c[2]}`)) ? sha256(c[2]) : '';
+}
 async function adminOk(req, env) {
-  const c = (req.headers.get('cookie') || '').match(/(?:^|;\s*)csm_admin=([0-9]+\.[0-9a-f]{64})/);
-  if (!c) return false;
-  const exp = Number(c[1].split('.')[0]);
-  return exp > Date.now() && same(c[1], await signSession(env, exp));
+  const h = await sessionOf(req, env);
+  return !!h && !!(await env.DB.prepare('SELECT 1 AS x FROM csm_admin_sessions WHERE h = ? AND exp > ?').bind(h, Date.now()).first());
+}
+// navigateur d'où l'administrateur s'est déjà connecté (cookie signé, un an) : compté à part, jamais bloqué par les échecs
+// des autres adresses
+const KNOWN_S = 365 * 86400;
+async function knownAdmin(req, env) {
+  const c = (req.headers.get('cookie') || '').match(/(?:^|;\s*)csm_admin_connu=(\d+)\.([0-9a-f]{32})\.([0-9a-f]{64})(?:;|$)/);
+  return c && Number(c[1]) > Date.now() && same(c[3], await mac(env, `connu|${c[1]}|${c[2]}`)) ? c[2] : '';
+}
+async function knownCookie(env) {
+  const exp = Date.now() + KNOWN_S * 1000, id = rand();
+  return `csm_admin_connu=${exp}.${id}.${await mac(env, `connu|${exp}|${id}`)}; Path=/admin/api/login; HttpOnly; Secure; SameSite=Strict; Max-Age=${KNOWN_S}`;
+}
+// Essais : par adresse, 5 par quart d'heure et 20 par jour ; en tout, 20 par heure, et sans mot de passe (code seul) 50 par
+// jour et 200 en 30 jours, pour qu'un code à 6 chiffres ne se devine pas en insistant lentement. Essai inscrit AVANT la
+// vérification, dans une seule écriture (des demandes en parallèle ne passent pas entre deux), retiré s'il réussit
+const TRIES = { quarter: 5, day: 20, hourAll: 20, dayAll: 50, monthAll: 200 }, TRIES_MS = 30 * 864e5;
+async function takeTry(env, who, isKnown, withPassword, now) {
+  await env.DB.prepare('DELETE FROM csm_admin_tries WHERE at < ?').bind(now - TRIES_MS).run();
+  const n = (where, i) => `(SELECT COUNT(*) FROM csm_admin_tries WHERE ${where}at > ?${i})`;
+  return env.DB.prepare(`INSERT INTO csm_admin_tries (ip, at) SELECT ?1, ?2 WHERE ${n('ip = ?1 AND ', 3)} < ${TRIES.quarter} AND ${n('ip = ?1 AND ', 4)} < ${TRIES.day}
+    AND (?5 = 1 OR (${n('', 6)} < ${TRIES.hourAll} AND (?7 = 1 OR (${n('', 4)} < ${TRIES.dayAll} AND ${n('', 8)} < ${TRIES.monthAll}))))
+    RETURNING rowid AS id`)
+    .bind(who, now, now - 900e3, now - 864e5, isKnown ? 1 : 0, now - 3600e3, withPassword ? 1 : 0, now - TRIES_MS).first();
 }
 
 // dernière activité connue d'un espace (machines vues, nom envoyé par l'app, morceaux reçus, sessions modifiées,
@@ -387,26 +494,35 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   if (!configured) return json({ error: 'backoffice non configuré (secret ADMIN_TOTP)' }, 503, sec);
   if (url.pathname === '/admin/api/login') {
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405, sec);
-    const now = Date.now(), ip = ipOf(req);
-    await env.DB.prepare('DELETE FROM csm_admin_tries WHERE at < ?').bind(now - 3600e3).run();
-    const t = await env.DB.prepare('SELECT SUM(ip = ? AND at > ?) AS mine, COUNT(*) AS total FROM csm_admin_tries').bind(ip, now - 900e3).first();
-    if ((t.mine || 0) >= 5 || (t.total || 0) >= 20) return json({ error: 'trop d’essais : réessaie plus tard' }, 429, sec);
-    const { password, code, remember } = await req.json().catch(() => ({}));
-    const ok = (!withPassword || (await pbkdf2Check(password, env.ADMIN_PASSWORD_HASH))) && (await totpCheck(env.ADMIN_TOTP, code));
-    if (!ok) {
-      await env.DB.prepare('INSERT INTO csm_admin_tries (ip, at) VALUES (?, ?)').bind(ip, now).run();
+    const now = Date.now(), ip = ipOf(req), known = await knownAdmin(req, env);
+    const t = await takeTry(env, known ? 'connu:' + known.slice(0, 16) : ip, !!known, withPassword, now);
+    if (!t) return json({ error: 'trop d’essais : réessaie plus tard, ou depuis un navigateur déjà connecté une fois' }, 429, sec);
+    const { b: given } = await jsonBody(req, 4096), { password, code, remember } = given && typeof given === 'object' ? given : {};
+    const pass = !withPassword || (await pbkdf2Check(String(password || '').slice(0, 1000), env.ADMIN_PASSWORD_HASH)), step = pass ? await totpStep(env.ADMIN_TOTP, code) : 0;
+    if (!step || !(await useStep(env, step))) {
       void audit(env, ctx, req, 'admin', 'échec de connexion');
-      // alerte une fois, quand l'adresse atteint la limite d'essais (ou le serveur la limite globale)
-      if ((t.mine || 0) + 1 === 5 || (t.total || 0) + 1 === 20) void alert(env, ctx, `backoffice : ${(t.total || 0) + 1 === 20 ? '20 échecs de connexion en un quart d’heure (toutes adresses)' : '5 échecs de connexion depuis ' + ip} ; connexions suspendues un quart d’heure`);
-      return json({ error: 'mot de passe ou code incorrect' }, 401, sec);
+      // alertes : limite d'une adresse ou commune atteinte, et essais lents (10 puis 40 dans la journée)
+      const n = await env.DB.prepare('SELECT SUM(ip = ?1 AND at > ?2) AS mine, SUM(at > ?3) AS hour, SUM(at > ?4) AS day FROM csm_admin_tries').bind(known ? 'connu:' + known.slice(0, 16) : ip, now - 900e3, now - 3600e3, now - 864e5).first();
+      const what = n.mine === TRIES.quarter ? '5 échecs de connexion depuis ' + (ip || 'une adresse inconnue') + ' ; suspendue un quart d’heure' : n.hour === TRIES.hourAll ? '20 échecs de connexion en une heure (toutes adresses) ; navigateurs inconnus refusés une heure'
+        : n.day === 10 || n.day === 40 ? `${n.day} échecs de connexion en 24 heures (toutes adresses)` : '';
+      if (what) void alert(env, ctx, 'backoffice : ' + what);
+      return json({ error: 'mot de passe ou code incorrect, ou code déjà utilisé (attends le suivant)' }, 401, sec);
     }
+    await env.DB.prepare('DELETE FROM csm_admin_tries WHERE rowid = ?').bind(t.id).run();
     void audit(env, ctx, req, 'admin', 'connexion');
     void alert(env, ctx, `connexion au backoffice depuis ${ip || 'une adresse inconnue'}`);
     // « rester connecté » : 30 jours au lieu de 30 minutes (cookie HttpOnly signé, déconnexion possible à tout moment)
     const life = remember === true ? 30 * 86400 : 1800, exp = now + life * 1000;
-    return json({ ok: true, exp }, 200, { ...sec, 'set-cookie': `csm_admin=${await signSession(env, exp)}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=${life}` });
+    const out = json({ ok: true, exp }, 200, { ...sec, 'set-cookie': `csm_admin=${await openSession(env, exp)}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=${life}` });
+    if (!known) out.headers.append('set-cookie', await knownCookie(env));
+    return out;
   }
-  if (url.pathname === '/admin/api/logout') return json({ ok: true }, 200, { ...sec, 'set-cookie': 'csm_admin=; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=0' });
+  if (url.pathname === '/admin/api/logout') {
+    // session retirée de la base : une copie du cookie ne sert plus ; { all: true } : toutes les sessions
+    const h = req.method === 'POST' ? await sessionOf(req, env) : '', all = h && (await jsonBody(req, 1024)).b?.all === true && await adminOk(req, env);
+    if (h) await (all ? env.DB.prepare('DELETE FROM csm_admin_sessions') : env.DB.prepare('DELETE FROM csm_admin_sessions WHERE h = ?').bind(h)).run();
+    return json({ ok: true }, 200, { ...sec, 'set-cookie': 'csm_admin=; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=0' });
+  }
   if (!(await adminOk(req, env))) return json({ error: 'connexion requise' }, 401, sec);
   const log = (action, o) => audit(env, ctx, req, 'admin', action, o);
 
@@ -460,7 +576,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   }
   // ---- actions : jamais de GET (le cookie SameSite=Strict et la méthode POST écartent les requêtes forgées)
   if (req.method !== 'POST') return json({ error: 'not found' }, 404, sec);
-  const b = await req.json().catch(() => ({}));
+  const got = await jsonBody(req, 64 * 1024), b = got.b && typeof got.b === 'object' ? got.b : {};
   if (url.pathname === '/admin/api/salon-close') {
     const id = String(b.id || '');
     if (!/^[0-9a-f]{32}$/.test(id) || !env.SALON) return json({ error: 'salon invalide' }, 400, sec);
@@ -481,9 +597,8 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
       if (!r || r.last >= Date.now() - days * 864e5) continue;
       if (r.gd && ++gd > GDRIVE_PURGE_MAX) { more = true; continue; }
       const who = await spaceName(env, space);
-      await clearSpace(env, space, { keepAccess: false, ctx });
-      await env.DB.batch(['csm_devices', 'csm_wipes', 'csm_blocked', 'csm_device_blocks', 'csm_device_labels', 'csm_space_names', 'csm_admin_labels', 'csm_quota']
-        .map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
+      await clearSpace(env, space, { ctx, salons: 'close' });
+      await env.DB.batch(forgetSpaceStmts(env, space));
       void log('espace inactif effacé', { space, detail: `${who} (inactif depuis plus de ${days} jours)` });
       done++;
     }
@@ -499,6 +614,12 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   if (url.pathname === '/admin/api/device') {
     const dev = String(b.dev || '');
     if (!DEV.test(dev)) return json({ error: 'machine invalide' }, 400, sec);
+    // approve : machine en attente acceptée par l'administrateur (compte dont aucune machine en service ne peut le faire)
+    if (b.approve === true) {
+      if (!(await approveDevice(env, space, dev))) return json({ error: 'aucune demande pour cette machine' }, 404, sec);
+      void log('machine approuvée', { space, dev, detail: await deviceName(env, space, dev) });
+      return json({ ok: true }, 200, sec);
+    }
     await setDeviceBlock(env, space, dev, !!b.blocked, 'admin', b.reason || '');
     void log(b.blocked ? 'machine coupée' : 'machine rétablie', { space, dev, detail: await deviceName(env, space, dev) });
     return json({ ok: true }, 200, sec);
@@ -513,7 +634,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   }
   if (url.pathname === '/admin/api/wipe') {
     const devs = b.dev === '*'
-      ? (await env.DB.prepare('SELECT dev FROM csm_devices WHERE space = ?').bind(space).all()).results.map(r => r.dev)
+      ? (await env.DB.prepare('SELECT dev FROM csm_devices WHERE space = ?1 UNION SELECT dev FROM csm_device_keys WHERE space = ?1').bind(space).all()).results.map(r => r.dev) // retirées de la liste comprises
       : [String(b.dev || '')];
     if (!devs.length || devs.some(d => !DEV.test(d))) return json({ error: 'machine invalide' }, 400, sec);
     for (const d of devs) await requestWipe(env, space, d, 'admin');

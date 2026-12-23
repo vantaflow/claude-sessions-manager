@@ -1,0 +1,21 @@
+# Relais TLS devant le Worker (Caddy standard) : routes de la mémoire IA. À ajouter au site qui sert déjà la synchro.
+<ton-domaine> {
+	# adresse du visiteur : remplacée pour TOUTES les routes du Worker, y compris la règle de la synchro déjà en place
+	# (invitations, création d'espaces, accès web et backoffice comptent leurs essais par adresse). Jamais celle qu'il envoie.
+	# Juste seulement si Caddy reçoit les visiteurs en direct ; derrière un autre relais, l'adresse donnée par celui-ci
+	request_header CF-Connecting-IP {remote_host}
+	# tâches planifiées du Worker : jamais depuis l'extérieur
+	respond /__scheduled* 404
+	# explorateur SQL et outils locaux de wrangler dev, sans mot de passe : jamais depuis l'extérieur
+	respond /cdn-cgi/* 404
+	@oauth path /oauth/*
+	request_body @oauth {
+		max_size 16KB
+	}
+	@memoire path /memory /memory/* /oauth/* /.well-known/oauth-protected-resource* /.well-known/oauth-authorization-server*
+	reverse_proxy @memoire 127.0.0.1:8787 {
+		# répété ici : cette règle reste juste même recopiée seule dans un autre site
+		header_up CF-Connecting-IP {remote_host}
+	}
+}
+# Caddy standard n'a pas de limite de débit (elle demande un module) : les bornes du Worker répondent 429.

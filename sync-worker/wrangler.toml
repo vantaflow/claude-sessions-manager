@@ -38,6 +38,14 @@ S3_REGION = "eu-central-003"
 # Les variables réservées aux tests (faux Google, test/google-mock.mjs, passées par --var) ne vont jamais ici.
 GDRIVE_CLIENT_ID = "808370623488-qcf61ugbvi25nj6qn5mc55j1il6ia9fh.apps.googleusercontent.com"
 
+# Mémoire IA lisible par le serveur (serveur auto-hébergé seulement ; src/memory-routes.js), jamais dans ce fichier mais
+# dans .dev.vars, écrit par memory-server/deploy/installer.sh : MEMORY_URL (service local, http://127.0.0.1:<port>) et
+# MEMORY_SECRET (32 caractères au moins, le même que celui du service). Sans l'un des deux : 404. MEMORY_MCP_URL, facultative,
+# est l'adresse publique du serveur MCP montrée dans Mon compte (ex. https://<hôte>/memory/mcp). https obligatoire (http
+# accepté pour localhost, 127.0.0.1 et [::1] seulement) : une autre adresse est ignorée, au profit de l'hôte servi.
+# Elle fixe aussi l'émetteur et la ressource de la connexion OAuth (ChatGPT, Claude.ai ; src/oauth-routes.js) : le relais
+# doit envoyer au Worker /memory/mcp, /oauth/* et /.well-known/oauth-* de cet hôte ; la changer coupe les connexions en cours.
+
 # Temps réel et stockage : un Durable Object par espace garde les connexions WebSocket des machines (hibernation).
 [[durable_objects.bindings]]
 name = "HUB"

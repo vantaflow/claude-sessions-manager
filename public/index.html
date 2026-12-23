@@ -746,6 +746,8 @@
             <p class="hint" id="memAiState"></p>
             <label class="check"><input type="checkbox" data-set="memorySemantic"> <span><b>Recherche par le sens</b><small class="setHint">La recherche dans la mémoire trouve aussi ce qui est dit autrement ou dans une autre langue (« démarrage lent » trouve « slow startup »). Modèle local téléchargé une fois (128 Mo une fois réduit), calcul sur cette machine : rien n'est envoyé.</small></span></label>
             <p class="hint" id="memSemState"></p>
+            <label class="check"><input type="checkbox" id="memServerChk"> <span><b>Mémoire lisible par le serveur de synchro</b><small class="setHint">Si l'option est aussi activée dans Mon compte, les fiches de la mémoire IA partent en clair (secrets masqués, sessions verrouillées exclues) vers le serveur de synchro : une recherche commune à toutes tes machines. Sans cette case, rien ne part en clair de cette machine.</small></span></label>
+            <p class="hint" id="memServerState"></p>
             <p class="hint" id="memClaudeMem" hidden>claude-mem reste actif dans Claude Code lancé hors de l'app (console, terminal). Dans les sessions de l'app, il est coupé : la mémoire IA le remplace.</p>
             <p class="hint" id="memSuggest" hidden><span>Tes autres machines utilisent claude-mem.</span> <button type="button" id="memSuggestBtn">Installer et utiliser claude-mem</button></p>
             <p class="hint" id="memEngineInfo">Seulement pour les sessions lancées par l'app. Avec la synchro, la mémoire est partagée chiffrée entre tes machines.</p>

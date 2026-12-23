@@ -1,0 +1,22 @@
+[
+ { "q": "démarrage lent" },
+ { "q": "slow startup" },
+ { "q": "certificat expiré" },
+ { "q": "certificate renewal", "limit": 5 },
+ { "q": "synchro horloge" },
+ { "q": "memory leak terminal" },
+ { "q": "mémoire", "type": "resume" },
+ { "q": "secret coffre", "project": "{home}/Projects/csm/coffre" },
+ { "q": "proxy" },
+ { "q": "tests flaky", "type": "todo" },
+ { "q": "thème sombre interface" },
+ { "q": "docker image" },
+ { "q": "quota", "since": 1773000000000 },
+ { "q": "recherche accents" },
+ { "q": "websocket reconnect" },
+ { "q": "chiffrement clé serveur" },
+ { "q": "oauth pkce refresh" },
+ { "q": "journal identifiants", "type": "fix" },
+ { "q": "pour avec" },
+ { "q": "" , "project": "{home}/Projects/infra" }
+]

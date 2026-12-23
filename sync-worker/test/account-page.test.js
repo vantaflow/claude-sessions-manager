@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { hkdfSync } from 'node:crypto';
 import { ACCOUNT_PAGE } from '../src/account-page.js';
 
 const START = '/* ---- carte Stockage ---- */', END = '/* ---- fin carte Stockage ---- */';
@@ -16,7 +17,7 @@ function load() {
   return ctx.mirrorHtml;
 }
 const T0 = Date.UTC(2026, 11, 20, 12);
-const text = h => h.replace(/<[^>]*>/g, ' ');
+const text = h => h.replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ');
 
 test('carte Stockage : copie non activée — bouton « Copier aussi dans mon Google Drive », avertissement, code à ressaisir', () => {
   const h = load()({ on: false }, '');
@@ -62,4 +63,182 @@ test('carte Stockage : copie activée — bouton « Arrêter la copie » ; non a
   const br = f({ on: true, state: 'broken', late: 0, since: T0, at: 0 }, '');
   assert.match(br, /data-a="gdstop"/);
   assert.doesNotMatch(f({ on: false }, ''), /data-a="gdstop"/);
+});
+
+// ---------------------------------------------------------------- carte « Mémoire IA » (S-05)
+const M_START = '/* ---- carte Mémoire IA ---- */', M_END = '/* ---- fin carte Mémoire IA ---- */';
+function loadMemory() {
+  const a = ACCOUNT_PAGE.indexOf(M_START), b = ACCOUNT_PAGE.indexOf(M_END);
+  assert.ok(a > 0 && b > a, 'repères de la carte Mémoire IA présents');
+  const line = re => { const m = re.exec(ACCOUNT_PAGE)?.[0]; assert.ok(m, String(re)); return m; };
+  const ctx = {};
+  const day = line(/^function day\(t\).*$/m), ago = line(/^function ago\(t\).*$/m), size = line(/^function size\(b\).*$/m);
+  vm.runInNewContext([line(/^var esc = .*$/m), day, ago, size, ACCOUNT_PAGE.slice(a, b), 'this.memoryHtml = memoryHtml;'].join('\n'), ctx);
+  return ctx.memoryHtml;
+}
+const HOST = 'sync.test', MCP_URL = 'https://site.test/memory/mcp';
+const MOFF = { on: false, since: null, items: null, bytes: null, tokens: [], apps: [], max: 10, mcpUrl: MCP_URL };
+const MON = { ...MOFF, on: true, since: T0, items: 42, bytes: 3 * 1048576 };
+const TOK = { id: '0123456789abcdef', label: 'Vibe', created: T0, lastUsed: null };
+
+test('carte Mémoire IA : désactivée — chiffrée de bout en bout, avertissement qui nomme le serveur, bouton activer, aucun jeton', () => {
+  const h = loadMemory()(MOFF, { host: HOST });
+  assert.match(text(h), /Chiffrée de bout en bout/);
+  assert.match(text(h), /l’administrateur de sync\.test pourra lire la mémoire de ce compte/);
+  assert.match(text(h), /confirmée dans l’app/);
+  assert.match(h, /data-a="memon"/);
+  assert.doesNotMatch(h, /data-a="(memoff|memtok|memrevoke)"/);
+});
+
+test('carte Mémoire IA : activée — état, nombre de fiches et place, confirmation dans l’app, désactiver ; service muet : inconnus', () => {
+  const f = loadMemory(), h = f(MON, { host: HOST });
+  assert.match(text(h), /Lisible par sync\.test/);
+  assert.match(text(h), /42 fiches/); assert.match(text(h), /3\.0 Mo/); assert.match(text(h), /20 décembre 2026/);
+  assert.match(text(h), /Réglages › Mémoire/);
+  assert.match(h, /data-a="memoff"/); assert.doesNotMatch(h, /data-a="memon"/);
+  assert.match(text(f({ ...MON, items: 1, bytes: 0 }, { host: HOST })), /1 fiche /);
+  assert.match(text(f({ ...MON, items: 0, bytes: 0 }, { host: HOST })), /Aucune fiche/);
+  const u = text(f({ ...MON, items: null, bytes: null }, { host: HOST }));
+  assert.match(u, /service mémoire ne répond pas/); assert.doesNotMatch(u, /null|NaN/);
+});
+
+test('carte Mémoire IA : trop d’affichages et effacement en cours dits clairement (S-06)', () => {
+  const f = loadMemory(), busy = text(f({ ...MON, items: null, bytes: null, busy: true }, { host: HOST }));
+  assert.match(busy, /trop d’affichages, réessaie dans une minute/); assert.doesNotMatch(busy, /ne répond pas/);
+  assert.match(text(f({ ...MOFF, purging: true }, { host: HOST })), /Effacement des fiches en cours sur le serveur/);
+  assert.doesNotMatch(text(f(MOFF, { host: HOST })), /Effacement/);
+  const X = '"><img src=x onerror=1>';
+  assert.ok(!f({ ...MON, items: null, busy: X }, { host: HOST }).includes('<img') && !f({ ...MOFF, purging: X }, { host: HOST }).includes('<img'));
+});
+test('carte Mémoire IA : fonction coupée sur le serveur : fiches encore là, seule la désactivation est proposée (SEC-3)', () => {
+  const f = loadMemory(), h = f({ ...MON, items: null, bytes: null, suspended: true }, { host: HOST });
+  assert.match(text(h), /coupée sur ce serveur/); assert.match(h, /data-a="memoff"/);
+  assert.doesNotMatch(h, /data-a="(memon|memtok)"/);
+  const w = f({ ...MOFF, suspended: true, purging: true }, { host: HOST });
+  assert.match(text(w), /Effacement/); assert.doesNotMatch(w, /data-a="mem/);
+});
+test('page Mon compte : désactiver annonce que les fiches sont effacées du serveur ; effacement en attente dit', () => {
+  const line = /a === 'memoff'[^\n]*/.exec(ACCOUNT_PAGE)[0];
+  assert.match(line, /Toutes les fiches et leur index sont effacés de ce serveur/);
+  assert.match(line, /fiches effacées, accès révoqués/);
+  assert.match(line, /purged === false[^\n]*L’effacement des fiches est repris automatiquement/);
+});
+
+test('carte Mémoire IA : jetons — avertissement fournisseur, adresse MCP, liste avec dernier usage, révoquer, plafond', () => {
+  const f = loadMemory(), h = f({ ...MON, tokens: [TOK, { ...TOK, id: 'fedcba9876543210', label: 'Script', lastUsed: Date.now() - 5 * 60e3 }] }, { host: HOST });
+  assert.match(text(h), /les résultats partent chez le fournisseur de cette IA/i);
+  assert.ok(h.includes(MCP_URL), 'adresse MCP');
+  assert.match(text(h), /lecture seule/);
+  assert.match(text(h), /jamais utilisé/); assert.match(text(h), /il y a 5 min/);
+  assert.equal(h.match(/data-a="memrevoke"/g).length, 2);
+  assert.match(h, /data-a="memrevoke" data-id="0123456789abcdef"/);
+  assert.match(h, /data-a="memtok">/);
+  const full = f({ ...MON, tokens: Array.from({ length: 10 }, (_, i) => ({ ...TOK, id: String(i).repeat(16) })) }, { host: HOST });
+  assert.match(full, /data-a="memtok" disabled/); assert.match(text(full), /10 jetons au plus/);
+});
+
+test('carte Mémoire IA : valeur d’un jeton montrée seulement juste après sa création', () => {
+  const f = loadMemory(), value = 'mem_' + 'ab'.repeat(32);
+  const h = f({ ...MON, tokens: [TOK] }, { host: HOST, token: { label: 'Vibe', token: value } });
+  assert.ok(h.includes(value)); assert.match(text(h), /ne sera plus montrée/);
+  assert.match(h, /data-a="memcopy"/); assert.match(h, /data-a="memdone"/);
+  assert.ok(!f({ ...MON, tokens: [TOK] }, { host: HOST }).includes('mem_'), 'plus de valeur ensuite');
+});
+
+test('carte Mémoire IA : tout le texte du serveur échappé (nom, id, adresse, hôte, nombres)', () => {
+  const X = '"><img src=x onerror=1>';
+  const h = loadMemory()({ ...MON, items: X, bytes: X, since: X, mcpUrl: X, max: X, tokens: [{ id: X, label: X, created: X, lastUsed: X }] }, { host: X, token: { label: X, token: X } });
+  assert.ok(!h.includes('<img'), h);
+  assert.ok(h.includes('&lt;img'));
+  assert.ok(!loadMemory()(MOFF, { host: X }).includes('<img'));
+});
+
+test('page Mon compte : désactiver demande de taper DÉSACTIVER ; valeur du jeton oubliée à la fermeture ; script valide', () => {
+  assert.match(ACCOUNT_PAGE, /a === 'memoff'[^\n]*must: 'DÉSACTIVER'/);
+  assert.match(ACCOUNT_PAGE, /a === 'memon'[^\n]*ask\(/);
+  assert.match(ACCOUNT_PAGE, /function resetSession\(\) \{[^\n]*memToken = null/);
+  assert.match(ACCOUNT_PAGE, /a === 'delspace'[\s\S]{0,700}resetSession\(\)/);
+  const script = ACCOUNT_PAGE.slice(ACCOUNT_PAGE.lastIndexOf('<script>') + 8, ACCOUNT_PAGE.lastIndexOf('</script>'));
+  assert.doesNotThrow(() => new vm.Script(script));
+});
+
+const APP = { id: 'aaaabbbbccccdddd', label: 'Claude', host: 'claude.ai', created: T0, lastUsed: null, exp: T0 + 30 * 864e5 };
+test('carte Mémoire IA : applications connectées — nom non vérifié, hôte, dernier usage, révoquer ; aide ChatGPT et Claude.ai', () => {
+  const f = loadMemory(), h = f({ ...MON, apps: [APP, { ...APP, id: 'eeeeffff00001111', label: 'ChatGPT', host: 'chatgpt.com', lastUsed: Date.now() - 5 * 60e3 }] }, { host: HOST });
+  assert.match(text(h), /Applications connectées/);
+  assert.match(text(h), /Claude/); assert.match(text(h), /claude\.ai/); assert.match(text(h), /nom donné par l’application/i);
+  assert.match(text(h), /jamais utilisé/); assert.match(text(h), /il y a 5 min/);
+  assert.match(h, /data-a="memrevoke" data-id="aaaabbbbccccdddd"/);
+  assert.ok(h.includes('<bdi>Claude</bdi>') && h.includes('<bdi>ChatGPT</bdi>'), 'SEC-4 : nom isolé');
+  assert.equal(h.match(/data-a="memrevoke"/g).length, 2);
+  const none = f(MON, { host: HOST });
+  assert.match(text(none), /Aucune application connectée/);
+  assert.match(text(none), /ChatGPT/); assert.match(text(none), /Claude\.ai/); assert.match(text(none), /selon ton offre/);
+  assert.match(text(none), /sans barre à la fin/);
+  const X = '"><img src=x onerror=1>';
+  assert.ok(!f({ ...MON, apps: [{ id: X, label: X, host: X, created: X, lastUsed: X, exp: X }] }, { host: HOST }).includes('<img'), 'échappé');
+  assert.doesNotThrow(() => f({ ...MON, apps: undefined }, { host: HOST }));
+  assert.match(ACCOUNT_PAGE, /a === 'memrevoke'[^\n]*Révoquer cet accès \?[^\n]*Accès révoqué/);
+  assert.match(ACCOUNT_PAGE, /a === 'memoff'[^\n]*applications/);
+});
+
+// ---------------------------------------------------------------- dérivation partagée avec la page d'autorisation (S-07)
+test('dérivation du code : même script que src/sync-code-script.js, clé identique à celle de l’app, normalisation inchangée', async () => {
+  const { SYNC_CODE_JS } = await import('../src/sync-code-script.js');
+  assert.ok(ACCOUNT_PAGE.includes(SYNC_CODE_JS), 'fonctions insérées telles quelles dans la page');
+  const ctx = { crypto: globalThis.crypto, TextEncoder, Uint8Array };
+  vm.runInNewContext(SYNC_CODE_JS + '\nthis.normalize = normalize; this.accessKey = accessKey;', ctx);
+  assert.equal(ctx.normalize(' abcd-efgh jkmn-pqrs-tvwx '), 'ABCDEFGHJKMNPQRSTVWX');
+  assert.equal(ctx.normalize('oOiIlL-7890-ABCD-EFGH-JK'), '0011117890ABCDEFGHJK', 'O, I et L lus comme 0 et 1');
+  assert.equal(ctx.normalize('  ancien_code-0123456789 '), 'ancien_code-0123456789', 'code d’avant la 3.8 : tel quel');
+  assert.equal(ctx.normalize(null), '');
+  const code = 'ABCDEFGHJKMNPQRSTVWX';
+  assert.equal(await ctx.accessKey(code), Buffer.from(hkdfSync('sha256', code, 'csm-auth', 'v2', 32)).toString('hex'));
+});
+
+// ---------------------------------------------------------------- « rester connecté » et export CSV
+const cut = (a, b) => ACCOUNT_PAGE.slice(ACCOUNT_PAGE.indexOf(a), ACCOUNT_PAGE.indexOf(b));
+function browser(server) {
+  const box = new Map(), ctx = {
+    localStorage: { getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: k => box.delete(k) },
+    crypto: globalThis.crypto, TextEncoder, TextDecoder, Uint8Array, Date, fetch: server.fetch,
+    window: { csmRemoteCrypto: { rand: n => crypto.getRandomValues(new Uint8Array(n)), b64: b => Buffer.from(b).toString('base64'), unb64: s => new Uint8Array(Buffer.from(s, 'base64')) } },
+  };
+  vm.runInNewContext("var key = 'cle';" + cut('/* ---- « rester connecté » ---- */', '/* ---- fin « rester connecté » ---- */') + '\nthis.remember = remember; this.recall = recall;', ctx);
+  return { box, ctx };
+}
+const CODE = 'ABCDEFGHJKMNPQRSTVWX';
+const serverOf = () => {
+  const o = { k: 'ab'.repeat(32), exp: Date.now() + 1e9, open: false };
+  o.fetch = async (p, init = {}) => {
+    assert.equal(p, '/account/session');
+    if (init.method === 'POST') { assert.ok(!String(init.body).includes(CODE)); o.open = true; }
+    if (init.method === 'DELETE') o.open = false;
+    return { ok: o.open, status: o.open ? 200 : 404, json: async () => ({ k: o.k, exp: o.exp }) };
+  };
+  return o;
+};
+
+test('« rester connecté » : le code n’est jamais gardé lisible ; relu avec le serveur, perdu dès que la session est retirée', async () => {
+  const srv = serverOf(), { box, ctx } = browser(srv);
+  assert.equal(await ctx.remember(CODE), srv.exp);
+  assert.ok(![...box.values()].join().includes(CODE)); assert.ok(!Buffer.from(JSON.parse(box.get('csm_compte2')).ct, 'base64').toString('latin1').includes(CODE));
+  assert.deepEqual({ ...await ctx.recall() }, { c: CODE, exp: srv.exp });
+  srv.open = false;
+  assert.equal(await ctx.recall(), null); assert.equal(box.size, 0, 'plus rien dans le navigateur');
+});
+
+test('« rester connecté » : ancien format repris une fois, puis remplacé', async () => {
+  const { box, ctx } = browser(serverOf());
+  box.set('csm_compte', JSON.stringify({ c: CODE, exp: Date.now() + 1e6 }));
+  assert.equal((await ctx.recall()).c, CODE);
+  await ctx.remember(CODE);
+  assert.ok(!box.has('csm_compte')); assert.ok(![...box.values()].join().includes(CODE));
+  box.clear(); box.set('csm_compte', JSON.stringify({ c: CODE, exp: 1 })); assert.equal(await ctx.recall(), null); assert.equal(box.size, 0);
+});
+
+test('export CSV : une valeur qui ressemble à une formule est rendue inerte', () => {
+  const ctx = {}; vm.runInNewContext(/^function csvCell.*$/m.exec(ACCOUNT_PAGE)[0] + '\nthis.csvCell = csvCell;', ctx);
+  for (const v of ['=1+1', '+1', '-1', '@x', '\t=1', ' =1', '\r=1']) assert.ok(ctx.csvCell(v).startsWith(`"'`), JSON.stringify(v));
+  assert.equal(ctx.csvCell('Portable "de" Sara'), '"Portable ""de"" Sara"');
 });

@@ -5,7 +5,7 @@
 // POST /spaces { auth }       -> { ok }             (crée un espace ; auth = SHA-256 de la clé d'accès, calculée
 //                                                   par l'app à partir d'un code qu'elle a tiré : le code ne vient jamais ici)
 // POST /spaces sans auth       -> 410               (ancien format d'avant la 3.8 : le serveur tirait le code)
-// POST /spaces/link { auth }  (Bearer ancien code)  rattache une clé d'accès à un espace créé avant la 3.8
+// /spaces/link                -> 410               (retiré : codes d'avant la 3.8)
 // GET  /transcripts           -> { items: [{ uid, cid, ver, chunks, size, updatedAt, origin }] }
 // PUT  /transcripts/<uid>/<ver>/<n>   octets        (morceau n de la version ver, 1 Mo au plus)
 // GET  /transcripts/<uid>/<ver>/<n>   -> octets
@@ -26,10 +26,16 @@
 // PUT  /transcripts/<uid> { cid, ver, chunks, size, updatedAt, origin } -> { applied }
 //      (valide une version dont tous les morceaux sont envoyés ; les autres versions sont effacées)
 // Une session supprimée (POST /sessions, deleted) efface aussi sa conversation.
+// Mémoire IA lisible par le serveur (option du titulaire, défaut off) : /memory/* et /account/memory relayés au service
+// mémoire local, appels signés (src/memory-routes.js) ; sans MEMORY_URL ni MEMORY_SECRET : 404.
 //
 // Authorization: Bearer <clé d'accès>, dérivée du code par l'app (le code, qui sert aussi à chiffrer, ne vient
 // jamais ici). Une clé est acceptée si son empreinte est dans csm_auth (rattachée à un espace), dans csm_spaces,
-// ou si elle figure dans le secret SYNC_KEYS. Le serveur ne garde que des empreintes.
+// ou si elle figure dans le secret SYNC_KEYS. Le serveur ne garde que des empreintes. Toujours 64 caractères hexadécimaux : un
+// code brut, dont dérivent les clés de chiffrement, n'ouvre aucun espace.
+// SYNC_KEYS (facultatif, serveur privé) : clés d'accès dérivées admises sans création d'espace, séparées par des virgules,
+// telles que l'app les envoie (HKDF-SHA256 du code, « csm-auth », « v2 »), jamais des codes. Retirer une clé ferme son
+// espace, et sa mémoire lisible est effacée au passage suivant des tâches planifiées (src/memory-purge.js).
 // Stockage : métadonnées dans D1, morceaux chiffrés (clé <space>/<uid>/<ver>/<n>) dans le stockage choisi par STORE
 // (src/store.js : Durable Object de l'espace par défaut, S3 compatible ou R2 en secours) ; place occupée tenue dans
 // csm_usage (aucune requête ne relit toutes les lignes).
@@ -39,13 +45,20 @@
 
 import LOADER from '../web/loader.html';
 import REMOTE_CRYPTO from '../web/remote-crypto.txt';
-import { store, storeKind, LIMITS, blobHandler } from './store.js';
+import { store, storeKind, blobHandler } from './store.js';
+import { ipOf, jsonBody, count, room, NO_ROOM, spaceMax, totalMax, spaceLimit, EXTRA, TOTAL, ROW_COST, NEW_IP, rowsStmt } from './limits.js';
+import { readBody } from './read-body.js';
 import { salonRoutes } from './salon.js';
-import { gate, wipeRoutes, adminRoutes, accountRoutes, audit } from './security.js';
+import { gate, wipeRoutes, wipeDone, adminRoutes, accountRoutes, audit, alert, blockedStop, eachSalon } from './security.js';
+import { whoIs, devOf, deviceKeyRoute, browserSession, cutSockets } from './devices.js';
 import { ACCOUNT_PAGE } from './account-page.js';
 import { gdriveConnect, gdriveCallback, gdriveDisconnect, gdriveForget } from './gdrive-routes.js';
 import { mirrorPut, mirrorDrop, mirrorCatchUp } from './mirror.js';
 import { gdriveEnabled } from './gdrive-config.js';
+import { memoryEnabled, memoryRoutes, memoryTokenRoutes, memoryToken, tokenInUrl, accountMemory, memoryAccount } from './memory-routes.js';
+import { oauthPath, oauthRoutes } from './oauth-routes.js';
+import { purgeOauth } from './oauth-store.js';
+import { dropSpaceRows, retryPurges, purgeRates, memoryLeft } from './memory-purge.js';
 export { Salon } from './salon.js';
 import { withDb } from './turso.js';
 
@@ -65,14 +78,11 @@ const DAY = 86400000;
 const PER_IP_PER_DAY = 5;
 const PER_DAY = 2000;
 const CHUNK_MAX = 1024 * 1024 + 64, MAX_CHUNKS = 40;
-// octets par espace et tous espaces confondus : selon le stockage (sous ses limites gratuites, src/store.js)
-const spaceMax = env => LIMITS[storeKind(env)].space;
-const totalMax = env => LIMITS[storeKind(env)].total;
-// place propre à un espace (3.94, réglée dans le backoffice), sinon celle du stockage
-const spaceLimit = async (env, space) => (await env.DB.prepare('SELECT bytes FROM csm_quota WHERE space = ?').bind(space).first())?.bytes || spaceMax(env);
 // époque du stockage : changée à chaque nouveau départ (changement de stockage) ; les apps renvoient alors tout
 const epochOf = env => String(env.STORE_EPOCH || '');
 const ROWS_MAX = 5000;                     // sessions / groupes / modèles par espace (hors suppressions)
+const TOMBS_MAX = 20000;                   // suppressions gardées par espace ; au-delà, seulement celles de lignes connues
+const SESSIONS_BODY = 16 * 1024 * 1024;    // corps d'un POST /sessions (500 lignes de 20 000 caractères au plus)
 const TOMBSTONE_DAYS = 90;                 // suppressions gardées 90 jours (le temps que toutes les machines les voient)
 // Horloges : une date à plus d'1 h dans le futur est refusée (tolérance large : une horloge un peu en avance ne
 // doit pas bloquer une machine) (elle figerait la ligne pour toutes les autres
@@ -80,19 +90,14 @@ const TOMBSTONE_DAYS = 90;                 // suppressions gardées 90 jours (le
 // avec une telle date (avant cette règle) peut être remplacée par n'importe quelle écriture.
 const FUTURE_MS = 60 * 60e3;
 const HEX64 = /^[0-9a-f]{64}$/;
-// IPv6 : on compte par /64 (un attaquant dispose en général de tout un /64)
-function ipKey(req) {
-  const ip = req.headers.get('cf-connecting-ip') || '';
-  return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') + '::/64' : ip;
-}
-
 const partKey = (space, uid, ver, n) => `${space}/${uid}/${ver}/${n}`;
 
 // ---------------------------------------------------------------- temps réel (Durable Object par espace)
 const CLIENT = /^[0-9a-f]{16,32}$/;
 const LIVE_MAX = 50; // connexions par espace
 const PILOTS_MAX = 4; // pilotes par machine pilotée
-const WEB_TRIES = 10, WEB_WINDOW = 3600e3, TICKET_MS = 120e3;
+const WEB_TRIES = 10, WEB_TRIES_ALL = 200, WEB_WINDOW = 3600e3, TICKET_MS = 120e3, TICKETS_MAX = 40;
+const CUT = 4405; // connexion coupée : la machine (ou le navigateur) peut se représenter, le contrôle d'accès décide
 const DEV = /^[0-9a-f]{12}$/, CID = /^[0-9a-f]{8,32}$/, WID = /^[0-9a-f]{32}$/;
 const clientOf = req => { const c = req.headers.get('x-csm-client') || ''; return CLIENT.test(c) ? c : ''; };
 // Prévient les machines connectées de l'espace (sauf l'auteur), sans retarder la réponse.
@@ -158,8 +163,16 @@ export class Hub {
     // pilotage à distance : ticket d'un pilote web (créé après /web/unlock, usage unique), générations d'accès web
     // sécurité (src/security.js) : effacement demandé pour une machine, ou espace bloqué → les apps reconnectées
     // refont une requête et reçoivent 410 { wipe } ou 403 { blocked }
-    if (url.pathname === '/wipe') {
-      for (const ws of this.state.getWebSockets()) { if (this.state.getTags(ws).includes('relay')) continue; try { ws.send('wipe'); } catch { } }
+    // Tout est fermé aussitôt : sans dev, l'espace entier ; avec dev, cette machine, ce qui la vise, et toute connexion qui
+    // n'a pas prouvé être une autre machine (src/devices.js)
+    if (url.pathname === '/cut') {
+      const dev = url.searchParams.get('dev') || '';
+      for (const ws of this.state.getWebSockets()) {
+        const tags = this.state.getTags(ws), of = k => tags.find(t => t.startsWith(k))?.slice(k.length) || '', id = of('id:');
+        if (!tags.includes('relay')) try { ws.send('wipe'); } catch { }
+        if (dev && id && ![id, of('host:'), of('pilot:')].includes(dev)) continue;
+        try { ws.close(CUT, 'accès changé'); } catch { }
+      }
       return new Response('ok');
     }
     // 3.95 : nouvelle machine dans l'espace, annoncée aux apps connectées (« newdev:{dev,name} ») ; elles la signalent
@@ -203,7 +216,11 @@ export class Hub {
     }
     if (url.pathname === '/ticket') {
       const t = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
-      await this.kvPut('ticket:' + t, { dev: url.searchParams.get('dev'), gen: Number(url.searchParams.get('gen')), at: Date.now() });
+      const now = Date.now();
+      await this.kvReady();
+      await this.env.DB.prepare("DELETE FROM csm_kv WHERE owner = ? AND substr(k, 1, 7) = 'ticket:' AND at < ?").bind(this.owner, now - TICKET_MS).run();
+      if ((await this.kvList('ticket:')).length >= TICKETS_MAX) return json({ error: 'trop d’ouvertures en cours, réessaie dans deux minutes' }, 429);
+      await this.kvPut('ticket:' + t, { dev: url.searchParams.get('dev'), gen: Number(url.searchParams.get('gen')), w: url.searchParams.get('w') || '', at: now });
       return json({ ticket: t });
     }
     if (url.pathname === '/webgen') { // nouveau mot de passe : pilotes web de l'ancienne génération déconnectés
@@ -215,8 +232,8 @@ export class Hub {
     if (this.state.getWebSockets().length >= LIVE_MAX) return json({ error: 'trop de connexions' }, 429);
     if (url.pathname === '/relay') return this.relay(url);
     const [client, server] = Object.values(new WebSocketPair());
-    const c = clientOf(req);
-    this.state.acceptWebSocket(server, c ? [c] : []);
+    const c = clientOf(req), id = url.searchParams.get('id');
+    this.state.acceptWebSocket(server, [...(c ? [c] : []), ...(id ? ['id:' + id] : [])]);
     return new Response(null, { status: 101, webSocket: client });
   }
   // relais : un hôte par machine (une nouvelle connexion remplace l'ancienne), PILOTS_MAX pilotes par hôte
@@ -224,9 +241,10 @@ export class Hub {
     const role = url.searchParams.get('role'), dev = url.searchParams.get('dev') || url.searchParams.get('to') || '';
     if (!DEV.test(dev)) return json({ error: 'machine invalide' }, 400);
     const [client, server] = Object.values(new WebSocketPair());
+    const mine = url.searchParams.get('id') ? ['id:' + url.searchParams.get('id')] : []; // machine prouvée par sa clé (posé par le Worker)
     if (role === 'host') {
       for (const old of this.state.getWebSockets('host:' + dev)) try { old.close(4409, 'remplacé'); } catch { }
-      this.state.acceptWebSocket(server, ['relay', 'host:' + dev]);
+      this.state.acceptWebSocket(server, ['relay', 'host:' + dev, ...mine]);
       server.serializeAttachment({ at: Date.now() });
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -235,14 +253,15 @@ export class Hub {
     let web = null;
     if (url.searchParams.has('ticket')) { // pilote web : ticket à usage unique
       const t = await this.kvTake('ticket:' + url.searchParams.get('ticket')); // lu et effacé d'un coup : usage unique
-      if (!t || t.dev !== dev || Date.now() - t.at > TICKET_MS) return json({ error: 'ticket' }, 401);
+      // lié à son lien et au mot de passe en vigueur (génération)
+      if (!t || t.dev !== dev || t.w !== url.searchParams.get('w') || String(t.gen) !== url.searchParams.get('gen') || Date.now() - t.at > TICKET_MS) return json({ error: 'ticket' }, 401);
       web = t.gen;
     }
     const host = this.hostOf(dev);
     if (!host) return json({ error: 'machine pilotée hors ligne' }, 404);
     for (const old of this.state.getWebSockets('c:' + c)) try { old.close(4409, 'remplacé'); } catch { } // identifiant de connexion unique
     if (this.state.getWebSockets('pilot:' + dev).length >= PILOTS_MAX) return json({ error: 'trop de pilotes' }, 429);
-    this.state.acceptWebSocket(server, ['relay', 'pilot:' + dev, 'c:' + c, ...(web !== null ? ['web:' + web] : [])]);
+    this.state.acceptWebSocket(server, ['relay', 'pilot:' + dev, 'c:' + c, ...mine, ...(web !== null ? ['web:' + web] : [])]);
     try { host.send(JSON.stringify({ c, ev: 'open', web: web !== null })); } catch { }
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -258,7 +277,8 @@ export class Hub {
       if (!best || at(ws) > at(best)) best = ws;
     }
     return best;
-  }  webSocketMessage(ws, msg) {
+  }
+  webSocketMessage(ws, msg) {
     const tags = this.state.getTags(ws);
     if (typeof msg !== 'string' || msg.length > 1.5 * 1024 * 1024) { try { ws.close(1009, 'trame trop grosse'); } catch { } return; }
     const host = tags.find(t => t.startsWith('host:'));
@@ -294,7 +314,6 @@ const PENDING_MAX = 200;                   // morceaux envoyés mais pas encore 
 // Place occupée = octets de tous les morceaux présents (validés ou en attente), comptés par le serveur à la
 // réception (jamais la taille annoncée par l'app) ; recalculée chaque nuit (scheduled) contre toute dérive.
 const usedBytes = async (env, space) => (await env.DB.prepare('SELECT bytes FROM csm_usage WHERE space = ?').bind(space).first())?.bytes || 0;
-const totalBytes = async env => (await env.DB.prepare('SELECT COALESCE(SUM(bytes), 0) AS t FROM csm_usage').first()).t;
 const addUsage = (env, space, delta) => env.DB.prepare(
   'INSERT INTO csm_usage (space, bytes) VALUES (?1, MAX(0, ?2)) ON CONFLICT(space) DO UPDATE SET bytes = MAX(0, bytes + ?2)',
 ).bind(space, delta);
@@ -304,13 +323,13 @@ const addUsage = (env, space, delta) => env.DB.prepare(
 async function dropParts(env, rows) {
   if (!rows.length) return;
   await store(env).del(rows.map(r => partKey(r.space, r.uid, r.ver, r.n)));
-  const del = env.DB.prepare('DELETE FROM csm_parts WHERE space = ? AND uid = ? AND ver = ? AND n = ?');
+  // place rendue : seulement les lignes vraiment retirées ici (deux suppressions en même temps ne la rendent pas deux fois)
+  const del = env.DB.prepare('DELETE FROM csm_parts WHERE space = ? AND uid = ? AND ver = ? AND n = ? RETURNING space, size');
   const freed = new Map();
-  for (const r of rows) freed.set(r.space, (freed.get(r.space) || 0) + (r.size || 0));
   for (let i = 0; i < rows.length; i += 400) {
-    await env.DB.batch(rows.slice(i, i + 400).map(r => del.bind(r.space, r.uid, r.ver, r.n)));
+    for (const out of await env.DB.batch(rows.slice(i, i + 400).map(r => del.bind(r.space, r.uid, r.ver, r.n)))) for (const g of out.results || []) freed.set(g.space, (freed.get(g.space) || 0) + g.size);
   }
-  await env.DB.batch([...freed].map(([sp, b]) => addUsage(env, sp, -b)));
+  if (freed.size) await env.DB.batch([...freed].map(([sp, b]) => addUsage(env, sp, -b)));
   await mirrorDrop(env, rows); // copies Drive marquées à effacer (rattrapage), jamais d'erreur
 }
 
@@ -332,32 +351,40 @@ async function transcripts(req, env, space, parts, ctx) {
     return buf ? new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }) : json({ error: 'not found' }, 404);
   }
   if (n !== undefined && req.method === 'PUT') {
-    const body = new Uint8Array(await req.arrayBuffer());
-    if (!body.length || body.length > CHUNK_MAX) return json({ error: 'chunk too large' }, 413);
+    const body = await readBody(req, CHUNK_MAX);
+    if (!body?.length) return json({ error: 'chunk too large' }, 413);
     const prev = await env.DB.prepare('SELECT size FROM csm_parts WHERE space = ? AND uid = ? AND ver = ? AND n = ?').bind(space, uid, ver, idx).first();
-    const delta = body.length - (prev?.size || 0);
     if (!prev) {
       // envois en attente récents seulement (ceux de plus d'une heure sont abandonnés, retirés la nuit)
       const pend = await env.DB.prepare('SELECT COUNT(*) AS c FROM csm_parts WHERE space = ? AND ok = 0 AND at > ?').bind(space, Date.now() - 3600e3).first();
       if (pend.c >= PENDING_MAX) return json({ error: 'too many pending chunks' }, 429);
     }
-    if (await usedBytes(env, space) + delta > await spaceLimit(env, space)) return json({ error: 'space full' }, 413);
-    if (await totalBytes(env) + delta > totalMax(env)) return json({ error: 'server full' }, 507);
-    // la ligne d'abord (en attente) : si l'écriture du morceau échoue, le ménage nocturne la retire
-    await env.DB.batch([
-      env.DB.prepare(
-        'INSERT INTO csm_parts (space, uid, ver, n, size, at, ok) VALUES (?, ?, ?, ?, ?, ?, 0) ON CONFLICT(space, uid, ver, n) DO UPDATE SET size = excluded.size, at = excluded.at',
-      ).bind(space, uid, ver, idx, body.length, Date.now()),
-      addUsage(env, space, delta),
+    const why = await room(env, space, body.length - (prev?.size || 0));
+    if (why) return json({ error: NO_ROOM[why][0] }, NO_ROOM[why][1]);
+    // la ligne d'abord (en attente) : si l'écriture du morceau échoue, le ménage nocturne la retire. Place prise et ligne
+    // écrite dans la même transaction, bornes revérifiées dans l'écriture : des envois en parallèle ne les dépassent pas
+    const D = '(?2 - COALESCE((SELECT size FROM csm_parts WHERE space = ?1 AND uid = ?3 AND ver = ?4 AND n = ?5), 0))';
+    const [, , took] = await env.DB.batch([
+      env.DB.prepare('INSERT INTO csm_usage (space, bytes) VALUES (?, 0) ON CONFLICT(space) DO NOTHING').bind(space),
+      env.DB.prepare(`UPDATE csm_usage SET bytes = MAX(0, bytes + ${D}) WHERE space = ?1 AND (${D} <= 0 OR (bytes + ${D} + ${EXTRA} <= ?6 AND ${TOTAL} + ${D} <= ?7))`)
+        .bind(space, body.length, uid, ver, idx, await spaceLimit(env, space), totalMax(env)),
+      env.DB.prepare(`INSERT INTO csm_parts (space, uid, ver, n, size, at, ok) SELECT ?1, ?3, ?4, ?5, ?2, ?6, 0 WHERE changes() > 0
+        ON CONFLICT(space, uid, ver, n) DO UPDATE SET size = excluded.size, at = excluded.at`).bind(space, body.length, uid, ver, idx, Date.now()),
     ]);
+    if (!took.meta?.changes) return json({ error: 'space full' }, 413);
     await store(env).put(partKey(space, uid, ver, idx), body);
+    // session supprimée (ou espace) pendant l'écriture : sans sa ligne, le morceau resterait hors de tout compte
+    if (!(await env.DB.prepare('SELECT 1 AS x FROM csm_parts WHERE space = ? AND uid = ? AND ver = ? AND n = ?').bind(space, uid, ver, idx).first())) {
+      await store(env).del([partKey(space, uid, ver, idx)]);
+      return json({ error: 'effacé pendant l’envoi' }, 409);
+    }
     // copie Google Drive après coup (waitUntil) : sans effet sur la réponse ni sur le serveur
     mirrorPut(env, ctx, space, partKey(space, uid, ver, idx), body);
     return json({ ok: true });
   }
   if (uid && ver === undefined && req.method === 'PUT') {
-    let b;
-    try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+    const { b } = await jsonBody(req);
+    if (!b) return json({ error: 'bad json' }, 400);
     const chunks = Number(b.chunks);
     if (!/^[0-9a-f]{32}$/.test(b.ver || '') || !/^[\w-]{1,64}$/.test(b.cid || '') || !(Number.isInteger(chunks) && chunks >= 1 && chunks <= MAX_CHUNKS)) return json({ error: 'bad meta' }, 400);
     // taille comptée ici, à partir des morceaux reçus (0..chunks-1 tous présents)
@@ -389,46 +416,42 @@ async function transcripts(req, env, space, parts, ctx) {
 
 async function spaceOf(req, env) {
   const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
-  if (key.length < 16) return null;
+  if (!HEX64.test(key)) return null;
   const h = await sha256(key);
-  const linked = await env.DB.prepare('SELECT space FROM csm_auth WHERE auth = ?').bind(h).first();
-  if (linked) return linked.space;
+  // code changé ou supprimé (csm_revoked) : n'ouvre plus rien, SYNC_KEYS compris
+  const linked = await env.DB.prepare('SELECT (SELECT space FROM csm_auth WHERE auth = ?1) AS space, EXISTS (SELECT 1 FROM csm_revoked WHERE h = ?1) AS revoked').bind(h).first();
+  if (linked.revoked) return null;
+  if (linked.space) return linked.space;
   const allowed = String(env.SYNC_KEYS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (allowed.some(k => sameString(k, key))) return h;
   const row = await env.DB.prepare('SELECT 1 FROM csm_spaces WHERE space = ?').bind(h).first();
   return row ? h : null;
 }
 
-async function createSpace(req, env) {
-  let body = {};
-  try { body = await req.json(); } catch { }
-  const since = Date.now() - DAY;
-  const ipHash = await sha256('csm-ip:' + ipKey(req));
-  const counts = await env.DB.prepare(
-    'SELECT COUNT(*) AS total, SUM(ipHash = ?) AS mine FROM csm_spaces WHERE createdAt > ?',
-  ).bind(ipHash, since).first();
-  if ((counts.mine || 0) >= PER_IP_PER_DAY || (counts.total || 0) >= PER_DAY) {
-    return json({ error: 'trop de codes créés aujourd’hui, réessaie demain' }, 429);
-  }
-  if (typeof body?.auth === 'string') {
-    if (!HEX64.test(body.auth)) return json({ error: 'bad auth' }, 400);
-    const out = await env.DB.prepare('INSERT INTO csm_spaces (space, createdAt, ipHash) VALUES (?, ?, ?) ON CONFLICT(space) DO NOTHING')
-      .bind(body.auth, Date.now(), ipHash).run();
-    return out.meta?.changes ? json({ ok: true }) : json({ error: 'espace déjà existant' }, 409);
-  }
-  // création d'un code par le serveur (applis < 3.8) : retirée, le serveur ne doit jamais connaître le code
-  return json({ error: 'mets à jour Claude Sessions (3.8 ou plus récent) pour créer un code' }, 410);
+// machine à effacer dont le code a été changé ou supprimé depuis : elle reçoit encore son ordre, et peut le confirmer
+async function revokedRoute(req, env, url, ctx) {
+  const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim(), dev = devOf(req);
+  if (!HEX64.test(key) || !dev) return null;
+  const w = await env.DB.prepare('SELECT r.space, w.at FROM csm_revoked r JOIN csm_wipes w ON w.space = r.space AND w.dev = ? AND w.done IS NULL WHERE r.h = ?').bind(dev, await sha256(key)).first();
+  if (!w) return null;
+  return url.pathname === '/wipe/done' ? await gate(req, env, w.space, ctx) || wipeDone(req, env, w.space, ctx) : json({ error: 'effacement de cette machine demandé', wipe: true, at: w.at }, 410);
 }
 
-// Rattache une clé d'accès (empreinte) à l'espace d'un code créé avant la 3.8, sur preuve de l'ancien accès.
-async function linkSpace(req, env) {
-  const space = await spaceOf(req, env);
-  if (!space) return json({ error: 'unauthorized' }, 401);
-  let body;
-  try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
-  if (!HEX64.test(body?.auth || '')) return json({ error: 'bad auth' }, 400);
-  await env.DB.prepare('INSERT INTO csm_auth (auth, space) VALUES (?, ?) ON CONFLICT(auth) DO NOTHING').bind(body.auth, space).run();
-  return json({ ok: true });
+async function createSpace(req, env) {
+  const got = await jsonBody(req);
+  if (got.big) return json({ error: 'requête trop grosse' }, 413);
+  const body = got.b;
+  // création d'un code par le serveur (applis < 3.8) : retirée, le serveur ne doit jamais connaître le code
+  if (typeof body?.auth !== 'string') return json({ error: 'mets à jour Claude Sessions (3.8 ou plus récent) pour créer un code' }, 410);
+  if (!HEX64.test(body.auth)) return json({ error: 'bad auth' }, 400);
+  if (await env.DB.prepare('SELECT 1 AS x FROM csm_revoked WHERE h = ?').bind(body.auth).first()) return json({ error: 'ce code a été changé ou supprimé : crée un nouveau code' }, 409);
+  // comptées ici, pas d'après les espaces présents : supprimer un espace ne rend pas une création, et des demandes en
+  // parallèle sont comptées une à une
+  const ipHash = await sha256('csm-ip:' + ipOf(req));
+  if (await count(env, 'creation:' + ipHash, DAY) > PER_IP_PER_DAY || await count(env, 'creations', DAY) > PER_DAY) return json({ error: 'trop de codes créés aujourd’hui, réessaie demain' }, 429);
+  const out = await env.DB.prepare('INSERT INTO csm_spaces (space, createdAt, ipHash) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM csm_revoked WHERE h = ?1) ON CONFLICT(space) DO NOTHING')
+    .bind(body.auth, Date.now(), NEW_IP + (ipOf(req) ? ipHash : '')).run();
+  return out.meta?.changes ? json({ ok: true }) : json({ error: 'espace déjà existant' }, 409);
 }
 
 // Accès web (pilotage à distance) : publié par la machine pilotée, authentifiée par la clé de son espace.
@@ -445,7 +468,12 @@ async function usageParts(env, space) {
 // lien d'accès web retiré : les pilotes web de cette machine sont déconnectés (app, ou page Mon compte)
 async function revokeWeb(env, space, w) {
   const row = await env.DB.prepare('SELECT dev FROM csm_web WHERE w = ? AND space = ?').bind(w, space).first();
-  await env.DB.prepare('DELETE FROM csm_web WHERE w = ? AND space = ?').bind(w, space).run();
+  if (!row) return false;
+  // lien retiré : son identifiant reste à cet espace (un autre ne peut pas y mettre sa propre page)
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM csm_web WHERE w = ? AND space = ?').bind(w, space),
+    env.DB.prepare('INSERT INTO csm_revoked (h, space, at) VALUES (?, ?, ?) ON CONFLICT(h) DO NOTHING').bind('web:' + w, space, Date.now()),
+  ]);
   if (row && env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/webgen?dev=${row.dev}&gen=0`);
   if (row && env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/webcode?w=${w}`, { method: 'DELETE' });
   return !!row;
@@ -463,7 +491,7 @@ async function webRequest(req, env, url, space, ctx) {
     return hub.fetch('https://hub/webreq' + (dev ? '?dev=' + dev : ''));
   }
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-  const b = await req.json().catch(() => ({}));
+  const b = (await jsonBody(req)).b || {};
   if (!okDev(b.dev)) return json({ error: 'machine invalide' }, 400);
   if (url.pathname.endsWith('/done')) return hub.fetch('https://hub/webreq?dev=' + b.dev, { method: 'POST', body: JSON.stringify({ ok: !!b.ok, error: b.error }) });
   if (typeof b.box !== 'string' || b.box.length < 40 || b.box.length > 4000 || !/^[A-Za-z0-9+/=]+$/.test(b.box)) return json({ error: 'demande invalide' }, 400);
@@ -481,13 +509,14 @@ async function webAccessCode(req, env, space, w, what, ctx) {
   if (!row || row.space !== space) return json({ error: 'lien inconnu' }, 404);
   const hub = env.HUB.get(env.HUB.idFromName(space));
   if (what === 'code') {
-    const b = await req.json().catch(() => ({}));
+    const b = (await jsonBody(req)).b || {};
     if (typeof b.envelope !== 'string' || b.envelope.length < 40 || b.envelope.length > 200 || !/^[A-Za-z0-9+/=]+$/.test(b.envelope)) return json({ error: 'enveloppe invalide' }, 400);
     return hub.fetch(`https://hub/webcode?w=${w}`, { method: 'PUT', body: b.envelope });
   }
   const { envelope } = await (await hub.fetch(`https://hub/webcode?w=${w}`)).json();
   if (!envelope) return json({ error: 'machine à mettre à jour : ouvre avec le mot de passe' }, 409);
-  const t = await (await hub.fetch(`https://hub/ticket?dev=${row.dev}&gen=${row.gen}`)).json();
+  const t = await (await hub.fetch(`https://hub/ticket?dev=${row.dev}&gen=${row.gen}&w=${w}`)).json();
+  if (!t.ticket) return json({ error: t.error }, 429);
   void audit(env, ctx, req, 'compte', 'pilotage web ouvert depuis Mon compte', { space, dev: row.dev });
   return json({ ticket: t.ticket, dev: row.dev, envelope });
 }
@@ -499,17 +528,25 @@ async function webAccess(req, env, space, w) {
     return json({ ok: true });
   }
   if (req.method !== 'PUT') return json({ error: 'method not allowed' }, 405);
-  let b; try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+  const { b } = await jsonBody(req);
+  if (!b) return json({ error: 'bad json' }, 400);
   if (!WID.test(b?.w || '') || !DEV.test(b?.dev || '') || !HEX64.test(b?.verifier || '') || !Number.isInteger(b?.iter) || b.iter < 100000
     || typeof b.salt !== 'string' || b.salt.length > 64 || typeof b.envelope !== 'string' || b.envelope.length > 256) return json({ error: 'accès invalide' }, 400);
   const cur = await env.DB.prepare('SELECT space, gen FROM csm_web WHERE w = ?').bind(b.w).first();
-  if (cur && cur.space !== space) return json({ error: 'lien déjà pris' }, 409);
+  const gone = await env.DB.prepare('SELECT space FROM csm_revoked WHERE h = ?').bind('web:' + b.w).first();
+  if ((cur && cur.space !== space) || (gone && gone.space !== space)) return json({ error: 'lien déjà pris' }, 409);
   const gen = (cur?.gen || 0) + 1;
   await env.DB.prepare(`INSERT INTO csm_web (w, space, dev, salt, iter, verifier, envelope, fails, failAt, gen, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)
-    ON CONFLICT(w) DO UPDATE SET dev = excluded.dev, salt = excluded.salt, iter = excluded.iter, verifier = excluded.verifier, envelope = excluded.envelope, fails = 0, failAt = 0, gen = excluded.gen, updatedAt = excluded.updatedAt`)
+    ON CONFLICT(w) DO UPDATE SET dev = excluded.dev, salt = excluded.salt, iter = excluded.iter, verifier = excluded.verifier, envelope = excluded.envelope, fails = 0, failAt = 0, gen = excluded.gen, updatedAt = excluded.updatedAt WHERE csm_web.space = excluded.space`)
     .bind(b.w, space, b.dev, b.salt, b.iter, b.verifier, b.envelope, gen, Date.now()).run();
   if (env.HUB) await env.HUB.get(env.HUB.idFromName(space)).fetch(`https://hub/webgen?dev=${b.dev}&gen=${gen}`);
   return json({ ok: true, gen });
+}
+
+// lien d'un espace bloqué, ou d'une machine coupée, à effacer ou effacée : ni ticket ni relais
+async function webStop(env, { space, dev }) {
+  const d = await env.DB.prepare('SELECT EXISTS (SELECT 1 FROM csm_device_blocks WHERE space = ?1 AND dev = ?2) OR EXISTS (SELECT 1 FROM csm_wipes WHERE space = ?1 AND dev = ?2) AS x').bind(space, dev).first();
+  return await blockedStop(env, space) || (d.x ? json({ error: 'accès de cette machine coupé' }, 403) : null);
 }
 
 // Routes publiques de l'accès web : paramètres du mot de passe, déverrouillage (essais limités), relais.
@@ -524,31 +561,44 @@ async function webPublic(req, env, url) {
   }
   if (url.pathname === '/web/unlock') {
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-    let b; try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+    const { b } = await jsonBody(req);
+    if (!b) return json({ error: 'bad json' }, 400);
     if (!WID.test(b?.w || '') || !HEX64.test(b?.proof || '')) return json({ error: 'requête invalide' }, 400);
+    const at = await env.DB.prepare('SELECT space, dev FROM csm_web WHERE w = ?').bind(b.w).first();
+    if (!at) return json({ error: 'lien inconnu' }, 404);
+    const stop = await webStop(env, at);
+    if (stop) return stop;
+    // par adresse d'abord : les échecs d'un inconnu qui a le lien ne bloquent pas la personne à qui il sert ; la borne du
+    // lien, plus haute, tient face à plusieurs adresses
+    const tryKey = `web:${b.w}:${await sha256('csm-ip:' + ipOf(req))}`;
+    if (await count(env, tryKey, WEB_WINDOW) > WEB_TRIES) return json({ error: 'trop d’essais, réessaie dans une heure' }, 429);
     // essai compté AVANT la vérification, en une seule écriture (des requêtes en parallèle ne passent pas entre deux)
     const now = Date.now();
     const row = await env.DB.prepare(`UPDATE csm_web SET fails = CASE WHEN failAt > ?1 THEN fails + 1 ELSE 1 END, failAt = CASE WHEN failAt > ?1 THEN failAt ELSE ?2 END
       WHERE w = ?3 RETURNING fails, verifier, envelope, space, dev, gen`).bind(now - WEB_WINDOW, now, b.w).first();
     if (!row) return json({ error: 'lien inconnu' }, 404);
-    if (row.fails > WEB_TRIES) return json({ error: 'trop d’essais, réessaie dans une heure' }, 429);
+    if (row.fails > WEB_TRIES_ALL) return json({ error: 'trop d’essais, réessaie dans une heure' }, 429);
     if (!sameString(await sha256Hex(b.proof), row.verifier)) return json({ error: 'mot de passe incorrect' }, 403);
-    await env.DB.prepare('UPDATE csm_web SET fails = 0, failAt = 0 WHERE w = ?').bind(b.w).run();
-    const t = await (await env.HUB.get(env.HUB.idFromName(row.space)).fetch(`https://hub/ticket?dev=${row.dev}&gen=${row.gen}`)).json();
+    await env.DB.batch([env.DB.prepare('UPDATE csm_web SET fails = 0, failAt = 0 WHERE w = ?').bind(b.w), env.DB.prepare('DELETE FROM csm_rate WHERE k = ?').bind(tryKey)]);
+    const t = await (await env.HUB.get(env.HUB.idFromName(row.space)).fetch(`https://hub/ticket?dev=${row.dev}&gen=${row.gen}&w=${b.w}`)).json();
+    if (!t.ticket) return json({ error: t.error }, 429);
     return json({ envelope: row.envelope, ticket: t.ticket, dev: row.dev });
   }
   if (url.pathname === '/web/relay') {
-    const row = await env.DB.prepare('SELECT space, dev FROM csm_web WHERE w = ?').bind(w).first();
+    const row = await env.DB.prepare('SELECT space, dev, gen FROM csm_web WHERE w = ?').bind(w).first();
     if (!row) return json({ error: 'lien inconnu' }, 404);
-    const q = new URLSearchParams({ role: 'pilot', to: row.dev, c: url.searchParams.get('c') || '', ticket: url.searchParams.get('ticket') || '' });
+    const stop = await webStop(env, row);
+    if (stop) return stop;
+    const q = new URLSearchParams({ w, gen: String(row.gen), role: 'pilot', to: row.dev, c: url.searchParams.get('c') || '', ticket: url.searchParams.get('ticket') || '' });
     return env.HUB.get(env.HUB.idFromName(row.space)).fetch(new Request('https://hub/relay?' + q, req));
   }
   return json({ error: 'not found' }, 404);
 }
 // Page du chargeur web : scripts en ligne (l'interface de la machine pilotée y est assemblée), connexions vers ce
-// seul serveur, ni cadre extérieur ni envoi de formulaire.
+// seul serveur, aucun cadre chargé par adresse (celui de la machine pilotée est donné par srcdoc, avec sa propre politique, plus
+// stricte : web/loader.html), aucun envoi de formulaire. Ce cadre hérite de cette politique : ni image ni style du serveur.
 function webPage(body, type, url) {
-  const csp = `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self' wss://${url.host} ws://${url.host}; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  const csp = `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'self' wss://${url.host} ws://${url.host}; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
   return new Response(body, { headers: { 'content-type': type, 'cache-control': 'no-store', 'content-security-policy': csp, 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'cross-origin-opener-policy': 'same-origin' } });
 }
 // SHA-256 d'une preuve donnée en hexadécimal (octets, comme côté app : public/remote-crypto.js sha)
@@ -557,7 +607,17 @@ async function sha256Hex(h) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function clearSpace(env, space, { keepAccess = false, ctx } = {}) {
+// salons : 'close' (espace supprimé), 'move' (changement de code : ils suivent l'espace next), sinon laissés (changement de
+// code d'une ancienne version, qui ne dit pas vers où)
+async function clearSpace(env, space, { keepAccess = false, ctx, salons = '', next = '' } = {}) {
+  if (!keepAccess && salons === 'close') {
+    await eachSalon(env, space, 'admin-close');
+    await env.DB.batch([
+      env.DB.prepare(`INSERT OR REPLACE INTO csm_salon_meta (id, k, v) SELECT id, 'closed', ?2 FROM csm_salons WHERE space = ?1`).bind(space, String(Date.now())),
+      env.DB.prepare('DELETE FROM csm_salons WHERE space = ?').bind(space),
+    ]);
+  }
+  if (salons === 'move') await env.DB.prepare('UPDATE csm_salons SET space = ?2 WHERE space = ?1 AND EXISTS (SELECT 1 FROM csm_spaces WHERE space = ?2)').bind(space, next).run();
   // copie Google Drive (ADV-8) : jeton lu, lignes effacées, puis corbeille et révocation au mieux, sans les attendre
   // (ADV-4 : ctx.waitUntil si disponible, sinon lancées et avalées ; jamais d'erreur Google)
   try {
@@ -567,8 +627,24 @@ async function clearSpace(env, space, { keepAccess = false, ctx } = {}) {
   } catch { }
   // tous les morceaux de l'espace (y compris ceux qu'aucune ligne ne référence), puis toutes les lignes
   await store(env).clear(space);
-  const tables = ['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_web', ...(keepAccess ? [] : ['csm_auth', 'csm_spaces'])];
-  await env.DB.batch(tables.map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)));
+  // mémoire IA comprise (src/memory-purge.js) : option, jetons, applications connectées, compteurs, puis fiches du service
+  const now = Date.now(), web = 'SELECT \'web:\' || w, space, ?2 FROM csm_web WHERE space = ?1';
+  await dropSpaceRows(env, space, ['csm_parts', 'csm_transcripts', 'csm_sessions', 'csm_usage', 'csm_usage_rows', 'csm_web', 'csm_invites', 'csm_browser_sessions', ...(keepAccess ? [] : ['csm_device_keys', 'csm_auth', 'csm_spaces'])], [
+    ...(env.HUB ? [env.DB.prepare('DELETE FROM csm_kv WHERE owner = ?').bind(env.HUB.idFromName(space).toString())] : []),
+    ...(salons === 'close' ? [env.DB.prepare(`INSERT OR IGNORE INTO csm_revoked (h, space, at) ${web}`).bind(space, now)] : []),
+    // toutes les clés de l'espace, dans la même transaction que leur retrait : un code retiré ne se réinscrit jamais
+    ...(keepAccess ? [] : [
+      env.DB.prepare('INSERT OR IGNORE INTO csm_revoked (h, space, at) SELECT auth, space, ?2 FROM csm_auth WHERE space = ?1').bind(space, now),
+      env.DB.prepare('INSERT OR IGNORE INTO csm_revoked (h, space, at) VALUES (?1, ?1, ?2)').bind(space, now),
+    ]),
+  ]);
+  await cutSockets(env, space);
+}
+
+// place prise hors des morceaux : lignes, et fichiers en transit de ses salons
+async function extraBytes(env, space) {
+  const r = await env.DB.prepare(`SELECT COALESCE((SELECT bytes FROM csm_usage_rows WHERE space = ?1), 0) AS rows, ${EXTRA} AS x`).bind(space).first();
+  return { rows: r.rows, files: r.x - r.rows };
 }
 
 async function currentRev(env, space) {
@@ -584,7 +660,7 @@ export default {
     env = { ...withDb(env), _url: url };
     if (url.pathname === '/health') return json({ ok: true });
     if (url.pathname === '/spaces') return req.method === 'POST' ? createSpace(req, env) : json({ error: 'method not allowed' }, 405);
-    if (url.pathname === '/spaces/link') return req.method === 'POST' ? linkSpace(req, env) : json({ error: 'method not allowed' }, 405);
+    if (url.pathname === '/spaces/link') return json({ error: 'mets à jour Claude Sessions (3.8 ou plus récent)' }, 410);
     if (url.pathname === '/web' || url.pathname === '/web/') return webPage(LOADER, 'text/html; charset=utf-8', url);
     if (url.pathname === '/web/remote-crypto.js') return webPage(REMOTE_CRYPTO, 'text/javascript; charset=utf-8', url);
     if (url.pathname.startsWith('/web/')) return webPublic(req, env, url);
@@ -592,6 +668,21 @@ export default {
     // unique, pas de clé) ; sans GDRIVE_* configurés, 404 partout. _url : hôte servi (adresses de test en local seulement)
     if (url.pathname === '/gdrive/callback') return gdriveCallback(req, { ...env, _url: url }, url, ctx);
     if (url.pathname === '/account/gdrive/connect' && !gdriveEnabled(env)) return json({ error: 'not found' }, 404);
+    // mémoire IA lisible par le serveur (src/memory-routes.js) : sans MEMORY_URL ni MEMORY_SECRET, 404 avant tout
+    // contrôle d'accès (Cloudflare, serveurs sans la fonction)
+    const mem = /^\/memory(\/.*)?$/.test(url.pathname);
+    const memAcc = /^\/account\/memory(\/(tokens|revoke))?$/.test(url.pathname);
+    if ((mem || memAcc) && !memoryEnabled(env)) {
+      // fonction coupée après usage : un compte qui y a encore quelque chose peut le désactiver (revue sécurité de S-06, SEC-3)
+      const left = url.pathname === '/account/memory' && await spaceOf(req, env);
+      if (!left || !await memoryLeft(env, left)) return json({ error: 'not found' }, 404);
+    }
+    // jeton « lecture mémoire » d'une autre IA (S-05) : aiguillé avant la clé de synchro, vers les seules lectures de la
+    // mémoire ; partout ailleurs il est inconnu (401). Dans l'adresse : refusé
+    if (mem && tokenInUrl(url)) return json({ error: 'jeton refusé dans l’adresse : en-tête Authorization seulement' }, 400);
+    if (mem && (memoryToken(req) || url.pathname === '/memory/mcp')) return memoryTokenRoutes(req, env, url, ctx);
+    // connexion OAuth au MCP de la mémoire (S-07, src/oauth-routes.js) : ChatGPT, Claude.ai ; 404 sans la fonction
+    if (oauthPath(url.pathname)) return oauthRoutes(req, env, url, ctx, { spaceOf });
     // backoffice d'administration (src/security.js)
     const adm = await adminRoutes(req, env, url, { clearSpace, spaceLimit, defaultLimit: spaceMax, ctx });
     // page Mon compte (3.94) : chaque utilisateur gère son espace avec son code de synchro (src/account-page.js)
@@ -602,23 +693,37 @@ export default {
     // salons entre utilisateurs (src/salon.js) ; un espace bloqué n'en crée pas
     const openSpace = async (r, e) => { const sp = await spaceOf(r, e); return sp && !(await gate(r, e, sp, ctx)) ? sp : null; };
     if (url.pathname === '/salons' || url.pathname === '/invites' || url.pathname === '/salon' || url.pathname.startsWith('/salon/')) return salonRoutes(req, env, url, openSpace, sha256);
+    // « rester connecté » de la page Mon compte (src/devices.js) : cookie pour relire ou oublier, clé d'accès pour créer
+    if (url.pathname === '/account/session') {
+      const sp = req.method === 'POST' ? await spaceOf(req, env) : '';
+      return req.method === 'POST' && !sp ? json({ error: 'unauthorized' }, 401) : browserSession(req, env, sp);
+    }
     const tx = url.pathname.match(/^\/transcripts(?:\/([^/]+)(?:\/([^/]+)\/([^/]+))?)?$/);
     const wa = url.pathname.match(/^\/web-access(?:\/([0-9a-f]{32})(?:\/(code|open))?)?$/);
     const wr = /^\/web-request(\/done)?$/.test(url.pathname);
     const wp = /^\/wipe(\/([0-9a-f]{12}|done))?$/.test(url.pathname);
-    const acc = /^\/account(\/(block|device|wipe|web|device-name|forget|salons|salon-close|log|delete-space|gdrive\/connect|gdrive\/disconnect))?$/.test(url.pathname);
-    if (!['/sessions', '/usage', '/space', '/live', '/relay'].includes(url.pathname) && !tx && !wa && !wr && !wp && !acc) return json({ error: 'not found' }, 404);
+    const acc = memAcc || /^\/account(\/(block|device|device-approve|browsers-close|wipe|web|device-name|forget|salons|salon-close|log|delete-space|gdrive\/connect|gdrive\/disconnect))?$/.test(url.pathname);
+    if (!['/sessions', '/usage', '/space', '/live', '/relay', '/device'].includes(url.pathname) && !tx && !wa && !wr && !wp && !acc && !mem) return json({ error: 'not found' }, 404);
     const space = await spaceOf(req, env);
-    if (!space) return json({ error: 'unauthorized' }, 401);
+    if (!space) return await revokedRoute(req, env, url, ctx) || json({ error: 'unauthorized' }, 401);
     // machine à effacer (410), espace bloqué (403) ; machine vue notée (src/security.js)
     const stop = await gate(req, env, space, ctx);
     if (stop) return stop;
+    if (url.pathname === '/device') return deviceKeyRoute(req, env, space, ctx);
     if (wp) return wipeRoutes(req, env, url, space, ctx);
     if (url.pathname === '/account/gdrive/disconnect') return gdriveDisconnect(req, { ...env, _url: url }, space, ctx);
     if (url.pathname === '/account/gdrive/connect') return gdriveConnect(req, { ...env, _url: url }, url, space, ctx);
-    if (acc) return accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace });
-    if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live', req)) : json({ error: 'not found' }, 404);
-    if (url.pathname === '/relay') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/relay' + url.search, req)) : json({ error: 'not found' }, 404);
+    if (memAcc) return accountMemory(req, env, space, ctx, url);
+    if (acc) return accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace, memoryAccount, extraBytes });
+    if (mem) return memoryRoutes(req, env, url, space);
+    if (url.pathname === '/live') return env.HUB ? env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/live' + (whoIs(req).verified ? '?id=' + whoIs(req).dev : ''), req)) : json({ error: 'not found' }, 404);
+    if (url.pathname === '/relay') {
+      if (!env.HUB) return json({ error: 'not found' }, 404);
+      // machine prouvée par sa clé : elle ne tient le rôle d'hôte que pour elle-même
+      const me = whoIs(req), q = new URLSearchParams({ role: url.searchParams.get('role') || '', dev: url.searchParams.get('dev') || url.searchParams.get('to') || '', c: url.searchParams.get('c') || '', ...(me.verified ? { id: me.dev } : {}) });
+      if (me.verified && q.get('role') === 'host' && q.get('dev') !== me.dev) return json({ error: 'machine différente' }, 403);
+      return env.HUB.get(env.HUB.idFromName(space)).fetch(new Request('https://hub/relay?' + q, req));
+    }
     if (wa) return wa[2] ? webAccessCode(req, env, space, wa[1], wa[2], ctx) : webAccess(req, env, space, wa[1]);
     if (wr) return webRequest(req, env, url, space, ctx);
     if (tx) return transcripts(req, env, space, tx.slice(1).filter(x => x !== undefined), ctx);
@@ -628,11 +733,15 @@ export default {
         'SELECT (SELECT COUNT(*) FROM csm_sessions WHERE space = ?1 AND deleted = 0) AS sessions, (SELECT COUNT(*) FROM csm_transcripts WHERE space = ?1) AS transcripts',
       ).bind(space).first();
       const parts = await usageParts(env, space);
-      return json({ bytes: await usedBytes(env, space), max: await spaceLimit(env, space), store: storeKind(env), sessions: c.sessions, transcripts: c.transcripts, parts });
+      return json({ bytes: await usedBytes(env, space), max: await spaceLimit(env, space), store: storeKind(env), sessions: c.sessions, transcripts: c.transcripts, parts, ...await extraBytes(env, space) });
     }
     if (url.pathname === '/space') {
       if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);
-      await clearSpace(env, space, { ctx });
+      // why : raison donnée par l'app (3.128) ; next : espace du nouveau code, où vont les salons
+      const { b } = await jsonBody(req), why = b?.why === 'changement' ? 'changement de code' : b?.why === 'effacement' ? 'effacement demandé sur une machine' : 'demandé par une machine';
+      await audit(env, null, req, 'machine', `espace effacé (${why})`, { space, dev: devOf(req) });
+      void alert(env, ctx, `espace ${space.slice(0, 12)}… effacé (${why})`, space);
+      await clearSpace(env, space, { ctx, ...(b?.why === 'effacement' ? { salons: 'close' } : HEX64.test(b?.next || '') && (whoIs(req).verified || !whoIs(req).keyed) ? { salons: 'move', next: b.next } : {}) });
       return json({ ok: true });
     }
 
@@ -647,23 +756,28 @@ export default {
     }
 
     if (req.method === 'POST') {
-      let body;
-      try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
-      const items = Array.isArray(body?.items) ? body.items.slice(0, 500) : [];
-      // plafond : lignes en vigueur seulement (les suppressions ne comptent pas)
-      const count = await env.DB.prepare('SELECT COUNT(*) AS c FROM csm_sessions WHERE space = ? AND deleted = 0').bind(space).first();
-      if (count.c + items.length > ROWS_MAX) {
+      const { b: body, big } = await jsonBody(req, SESSIONS_BODY);
+      if (big) return json({ error: 'requête trop grosse' }, 413);
+      if (!body) return json({ error: 'bad json' }, 400);
+      let items = (Array.isArray(body.items) ? body.items.slice(0, 500) : []).filter(it => typeof it?.uid === 'string');
+      // plafond : lignes en vigueur (les suppressions ont le leur), et place de l'espace
+      const count = await env.DB.prepare('SELECT COALESCE(SUM(deleted = 0), 0) AS c, COALESCE(SUM(deleted = 1), 0) AS t FROM csm_sessions WHERE space = ?').bind(space).first();
+      const grow = items.reduce((n, it) => n + (it.deleted ? 0 : JSON.stringify(it.data || {}).length + ROW_COST), 0), full = await room(env, space, grow), tombs = count.t + items.length > TOMBS_MAX;
+      if (count.c + items.length > ROWS_MAX || full || tombs) {
         // au-delà : seules les mises à jour de lignes en vigueur et les suppressions passent
-        const known = new Set((await env.DB.prepare('SELECT uid FROM csm_sessions WHERE space = ? AND deleted = 0').bind(space).all()).results.map(r => r.uid));
-        const fresh = new Set(items.filter(it => !it?.deleted).map(it => it?.uid).filter(u => typeof u === 'string' && !known.has(u)));
-        if (count.c + fresh.size > ROWS_MAX) return json({ error: 'space full' }, 413);
+        const rows = (await env.DB.prepare('SELECT uid, deleted FROM csm_sessions WHERE space = ?').bind(space).all()).results;
+        const known = new Set(rows.filter(r => !r.deleted).map(r => r.uid)), any = new Set(rows.map(r => r.uid));
+        const fresh = new Set(items.filter(it => !it.deleted && !known.has(it.uid)).map(it => it.uid));
+        if (fresh.size && (count.c + fresh.size > ROWS_MAX || full)) return json({ error: full && full !== 'space' ? NO_ROOM[full][0] : 'space full' }, full ? NO_ROOM[full][1] : 413);
+        // suppression d'une ligne jamais vue : ignorée une fois leur nombre atteint
+        if (tombs) items = items.filter(it => !it.deleted || any.has(it.uid));
       }
       const next = '(SELECT COALESCE(MAX(rev), 0) + 1 FROM csm_sessions WHERE space = ?1)';
       const cap = Date.now() + FUTURE_MS;
       const stmts = [], dels = []; // dels[i] : uid si la ligne i est une suppression
       for (const it of items) {
         if (typeof it?.uid !== 'string' || !/^[\w-]{6,64}$/.test(it.uid)) continue;
-        const data = JSON.stringify(it.data || {});
+        const data = it.deleted ? '{}' : JSON.stringify(it.data || {}); // une suppression ne garde aucune donnée
         if (data.length > 20000) continue;
         if ((Number(it.updatedAt) || 0) > cap) continue; // date dans le futur : refusée (voir FUTURE_MS)
         stmts.push(env.DB.prepare(
@@ -687,6 +801,7 @@ export default {
         await dropParts(env, parts);
       }
       const applied = out.filter(r => r.meta?.changes).length;
+      if (applied) await rowsStmt(env, space).run();
       if (applied) notify(env, ctx, space, req);
       return json({ rev: await currentRev(env, space), applied });
     }
@@ -698,9 +813,10 @@ export default {
   // recalcul de la place occupée. Par lots (suppressions groupées) pour rester sous la limite d'appels d'une exécution.
   async scheduled(event, env) {
     env = withDb(env);
-    // serveur auto-hébergé (VPS) : rattrapage de la copie Google Drive seul, toutes les quelques minutes, sans les
+    // serveur auto-hébergé (VPS) : rattrapage de la copie Google Drive et des effacements de la mémoire IA, toutes les quelques minutes, sans les
     // limites d'un Worker Cloudflare (minuterie systemd → /__scheduled?cron=*/5+*+*+*+*) ; jamais déclenché sur Cloudflare
     if (event?.cron === '*/5 * * * *') {
+      try { await retryPurges(env); } catch { } // effacements de la mémoire IA pas encore confirmés par le service
       try { await mirrorCatchUp(env, { spaces: 10, calls: 200, subs: 400 }); } catch { }
       return;
     }
@@ -722,7 +838,19 @@ export default {
     await env.DB.batch([
       env.DB.prepare('UPDATE csm_usage SET bytes = (SELECT COALESCE(SUM(size), 0) FROM csm_parts WHERE csm_parts.space = csm_usage.space)'),
       env.DB.prepare('INSERT INTO csm_usage (space, bytes) SELECT space, SUM(size) FROM csm_parts GROUP BY space ON CONFLICT(space) DO NOTHING'),
+      env.DB.prepare('DELETE FROM csm_usage_rows'),
+      env.DB.prepare(`INSERT INTO csm_usage_rows (space, bytes) SELECT space, SUM(LENGTH(data) + ${ROW_COST}) FROM csm_sessions GROUP BY space`),
+      // tickets et compteurs périmés, navigateurs oubliés ; ordres d'effacement d'un espace supprimé : un an
+      env.DB.prepare("DELETE FROM csm_kv WHERE substr(k, 1, 7) = 'ticket:' AND at < ?").bind(Date.now() - TICKET_MS),
+      env.DB.prepare("DELETE FROM csm_rate WHERE at < ? AND k <> 'admin-totp'").bind(Date.now() - 2 * DAY),
+      env.DB.prepare('DELETE FROM csm_browser_sessions WHERE exp < ?').bind(Date.now()),
+      env.DB.prepare('DELETE FROM csm_wipes WHERE at < ? AND space IN (SELECT space FROM csm_revoked)').bind(Date.now() - 365 * DAY),
     ]);
+    // connexions OAuth de la mémoire (S-07) : codes, connexions et applications périmés (aussi purgés à chaque écriture)
+    try { await purgeOauth(env); } catch { }
+    // mémoire IA (S-06) : effacements en attente repris, compteurs de débit périmés
+    try { await retryPurges(env); } catch { }
+    try { await purgeRates(env); } catch { }
     // en dernier : rattrapage de la copie Google Drive (3 espaces, 15 appels Google au plus), jamais bloquant
     try { await mirrorCatchUp(env); } catch { }
   },

@@ -1,0 +1,62 @@
+# Service mémoire IA de CSM (memory-server/), posé par installer.sh. Compte système à lui seul : les fichiers des fiches ne sont
+# lisibles ni par le compte de la synchro ni par une sauvegarde qui tourne sous un autre compte. Limite : une synchro compromise
+# détient le secret du service et peut donc lui demander les fiches ; l'isolation ne protège pas de ce cas. Aucune sortie réseau : le modèle est posé avant.
+[Unit]
+Description=Service memoire IA de CSM (local)
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+User=csm-memoire
+Group=csm-memoire
+EnvironmentFile=/etc/csm-memoire/service.env
+Environment=NODE_ENV=production MEMORY_DATA=/var/lib/csm-memoire
+WorkingDirectory=/opt/csm-memoire/courant/memory-server
+ExecStart=/usr/bin/node --max-old-space-size=2048 server.js
+# relances espacées : 5 s, puis de plus en plus (2 min au plus ; systemd 254 ou plus récent, ignoré avant)
+Restart=on-failure
+RestartSec=5
+RestartSteps=4
+RestartMaxDelaySec=120
+TimeoutStopSec=10
+StateDirectory=csm-memoire
+StateDirectoryMode=0700
+UMask=0077
+MemoryMax=3G
+MemorySwapMax=0
+TasksMax=64
+CPUWeight=50
+LimitCORE=0
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/srv
+# prises locales du système (dbus, resolved) : le service n'en a pas besoin. S'il ne démarre pas, retirer d'abord cette ligne,
+# puis remettre IPAddressAllow=localhost, puis retirer SystemCallFilter (journalctl -u csm-memoire dit ce qui bloque)
+InaccessiblePaths=-/run/dbus -/run/systemd/resolve -/run/systemd/private
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# pas de MemoryDenyWriteExecute : Node compile du code en mémoire
+
+[Install]
+WantedBy=multi-user.target

@@ -1,15 +1,16 @@
 name: Worker de synchro
 
-# Tests du Worker (wrangler dev local, D1 + R2 locaux) à chaque modification de sync-worker/ ;
+# Tests du Worker (wrangler dev local, D1 + R2 locaux) et du service mémoire (memory-server/, qui reprend
+# lib/memai/) à chaque modification de l'un d'eux ;
 # déploiement sur Cloudflare au tag v* si le secret CLOUDFLARE_API_TOKEN est configuré
 # (jeton « Edit Cloudflare Workers » + D1 + R2 ; CLOUDFLARE_ACCOUNT_ID en variable ou secret).
 on:
   push:
     branches: [main]
-    paths: ['sync-worker/**', '.github/workflows/worker.yml']
+    paths: ['sync-worker/**', 'memory-server/**', 'lib/memai/**', '.github/workflows/worker.yml']
     tags: ['v*']
   pull_request:
-    paths: ['sync-worker/**']
+    paths: ['sync-worker/**', 'memory-server/**', 'lib/memai/**']
   workflow_dispatch:
 
 permissions:
@@ -29,8 +30,22 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
 
+  # service mémoire : aucune dépendance (Node seul), modules partagés lib/memai/ ; vecteurs factices dans les tests
+  memory-server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: memory-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: shellcheck deploy/installer.sh
+
   deploy:
-    needs: test
+    needs: [test, memory-server]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:

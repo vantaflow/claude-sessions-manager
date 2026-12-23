@@ -13,14 +13,24 @@
     $('#accountHint').hidden = !d.sync || !/^https?:\/\//.test(d.account || '');
     if (d.account) $('#accountLink').href = d.account;
     if (!d.sync) { ul.innerHTML = `<li class="empty"><small>${t('Synchronisation désactivée : pas d\'effacement à distance.')}</small></li>`; return; }
-    const others = d.devices.filter(x => x.dev !== d.me);
-    ul.innerHTML = others.length ? others.map(x => {
+    const others = d.devices.filter(x => x.dev !== d.me), blocks = d.blocks || [], pending = d.pending || [];
+    // machines hors de la liste : à approuver, ou effacées et gardées à l'écart
+    const row = (dev, name, st, acts) => `<li data-dev="${esc(dev)}"><div><b>${esc(name)}</b><small>${st}</small></div><span class="acts">${acts}</span></li>`;
+    const act = (a, label, cls = '') => `<button data-do="${a}"${cls ? ` class="${cls}"` : ''}>${t(label)}</button>`;
+    const extra = pending.map(x => row(x.dev, x.name || x.dev, `<b class="warn">${t('nouvelle machine à approuver : seulement si elle affiche ce code')} <span class="code">${esc(x.code || '?')}</span></b>`, act('approve', 'Approuver') + act('refuse', 'Refuser', 'danger'))).join('')
+      + d.wipes.filter(w => w.done && !others.some(x => x.dev === w.dev)).map(w => row(w.dev, w.dev, `${t('effacement déclaré par la machine le')} ${when(w.done)} · ${t('reste refusée ; perdue ou volée : change aussi de code')}`, act('forget', 'Oublier'))).join('');
+    ul.innerHTML = others.length || extra ? extra + others.map(x => {
+      const cut = blocks.find(y => y.dev === x.dev);
       const w = d.wipes.find(y => y.dev === x.dev);
       const st = w && !w.done ? `<b class="warn">${t('effacement en attente de sa connexion')}</b>` : w?.done ? `${t('effacée le')} ${when(w.done)}` : `${t('vue le')} ${when(x.seen)}`;
-      return `<li data-dev="${esc(x.dev)}"><div><b>${esc(x.name || x.dev)}</b><small>${st}</small></div><span class="acts">${w && !w.done ? `<button data-a="cancel">${t('Annuler')}</button>` : `<button data-a="wipe" class="danger">${t('Effacer à distance')}</button>`}</span></li>`;
+      return `<li data-dev="${esc(x.dev)}"><div><b>${esc(x.name || x.dev)}</b><small>${cut ? `<b class="warn">${t('accès coupé')}</b> · ` : ''}${st}</small></div><span class="acts">${cut && cut.origin !== 'admin' ? act('restore', 'Rétablir l’accès') : ''}${w && !w.done ? `<button data-a="cancel">${t('Annuler')}</button>` : `<button data-a="wipe" class="danger">${t('Effacer à distance')}</button>`}</span></li>`;
     }).join('') : `<li class="empty"><small>${t('Aucune autre machine vue par le serveur de synchro.')}</small></li>`;
     ul.querySelectorAll('li[data-dev]').forEach(li => {
       const dev = li.dataset.dev, name = li.querySelector('b').textContent;
+      li.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', async () => {
+        await api('POST', '/api/wipe/device', { dev, action: b.dataset.do }).catch(e => alert(t(e.message)));
+        renderMachines().catch(() => { });
+      }));
       li.querySelector('[data-a=wipe]')?.addEventListener('click', async () => {
         const c = prompt(`${t('Effacer')} « ${name} » ${t('à sa prochaine connexion (données de CSM et conversations de ses sessions) ? Tape EFFACER pour confirmer.')}`);
         if (c !== 'EFFACER') return;

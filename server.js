@@ -1504,7 +1504,7 @@ const server = http.createServer(async (req, res) => {
       if (!s) return json(res, 404, {});
       if (data && data.session_id && s.claudeSessionId !== data.session_id) { s.claudeSessionId = data.session_id; persist(); }
       // garde-fou d'une session partagée (3.96) : décision pour l'outil demandé, sans toucher à l'état de la session
-      if (event === 'guard') return json(res, 200, ctx.collabGuard?.(s, data?.tool_name, data?.tool_input) || {});
+      if (event === 'guard') { const g = ctx.collabGuard?.(s, data?.tool_name, data?.tool_input); return json(res, 200, g?.decision ? g : { none: true }); }
       // tour ouvert par le message d'un contact (lib/salons.js) : les garde-fous « demander » s'appliquent jusqu'à sa fin
       if (event === 'working' && typeof data?.prompt === 'string') s.collabTurn = data.prompt.startsWith('Message de « ');
       // demande envoyée : copie des fichiers du dépôt avant que Claude commence (« Revenir avant cette demande »,

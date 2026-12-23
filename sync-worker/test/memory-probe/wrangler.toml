@@ -1,0 +1,5 @@
+# Worker d'essai D-17 (chantier « mémoire IA centralisée ») : jamais déployé, lancé seulement par
+# test/memory-probe.test.js sous wrangler dev. MEMORY_URL et MEMORY_PROBE_SPACE sont passés par --var.
+name = "csm-memory-probe"
+main = "worker.js"
+compatibility_date = "2026-09-01"

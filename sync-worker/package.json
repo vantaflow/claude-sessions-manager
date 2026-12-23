@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "wrangler": "^4.146.0",
-    "ws": "^8.22.1"
+    "ws": "^8.23.0"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20"

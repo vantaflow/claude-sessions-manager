@@ -1,0 +1,1334 @@
+[
+ {
+  "v": 1,
+  "id": "fiche01-1000",
+  "created": 1767600000000,
+  "updated": 1767610800000,
+  "project": "{home}/Projects/csm",
+  "machine": "mac-test",
+  "branch": "feat/essai",
+  "summary": {
+   "title": "Démarrage lent de l’application",
+   "request": "Comprendre pourquoi l’app met 12 secondes à démarrer",
+   "state": "Cause trouvée : index chargé en entier au lancement",
+   "next": "Charger l’index à la demande"
+  },
+  "obs": [
+   {
+    "id": "fiche01-1000:0",
+    "type": "fix",
+    "title": "Index chargé à la demande",
+    "body": "Le démarrage passe de 12 s à 2 s en différant la lecture de l’index.",
+    "keywords": [
+     "démarrage",
+     "startup",
+     "performance"
+    ],
+    "files": [
+     "src/app/module0.js"
+    ],
+    "createdAt": 1767600060000
+   },
+   {
+    "id": "fiche01-1000:1",
+    "type": "discovery",
+    "title": "Profil du démarrage",
+    "body": "La lecture JSON synchrone bloque la boucle pendant 9 secondes.",
+    "keywords": [
+     "profil",
+     "lenteur"
+    ],
+    "files": [],
+    "createdAt": 1767600120000
+   }
+  ],
+  "sessionName": "Session app 0",
+  "group": "Groupe test"
+ },
+ {
+  "v": 1,
+  "id": "fiche02-1025",
+  "created": 1768118400000,
+  "updated": 1768129200000,
+  "project": "{home}/Projects/csm",
+  "machine": "pc-test",
+  "branch": "main",
+  "summary": {
+   "title": "Slow startup on Windows",
+   "request": "Investigate slow startup on Windows laptops",
+   "state": "Antivirus scan of node_modules identified",
+   "next": "Ship an exclusion note in the README"
+  },
+  "obs": [
+   {
+    "id": "fiche02-1025:0",
+    "type": "discovery",
+    "title": "Antivirus scanning delays startup",
+    "body": "Real-time scanning of thousands of small files adds 8 seconds at launch.",
+    "keywords": [
+     "antivirus",
+     "windows",
+     "startup"
+    ],
+    "files": [
+     "src/app/module1.js"
+    ],
+    "createdAt": 1768118460000
+   },
+   {
+    "id": "fiche02-1025:1",
+    "type": "todo",
+    "title": "Document antivirus exclusion",
+    "body": "Add a README section about excluding the install folder.",
+    "keywords": [
+     "docs",
+     "readme"
+    ],
+    "files": [],
+    "createdAt": 1768118520000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche03-104a",
+  "created": 1768636800000,
+  "updated": 1768647600000,
+  "project": "{home}/Projects/infra",
+  "machine": "vps-test",
+  "branch": "main",
+  "summary": {
+   "title": "Certificat TLS expiré en recette",
+   "request": "Le serveur de recette refuse les connexions",
+   "state": "Certificat renouvelé, chaîne intermédiaire ajoutée",
+   "next": "Programmer une alerte avant expiration"
+  },
+  "obs": [
+   {
+    "id": "fiche03-104a:0",
+    "type": "fix",
+    "title": "Chaîne de certificats incomplète",
+    "body": "Le certificat intermédiaire manquait dans le fichier PEM du proxy.",
+    "keywords": [
+     "tls",
+     "certificat",
+     "proxy"
+    ],
+    "files": [
+     "src/infra/module2.js"
+    ],
+    "createdAt": 1768636860000
+   },
+   {
+    "id": "fiche03-104a:1",
+    "type": "todo",
+    "title": "Alerte d’expiration des certificats",
+    "body": "Prévenir 30 jours avant l’expiration de chaque certificat.",
+    "keywords": [
+     "alerte",
+     "certificats"
+    ],
+    "files": [],
+    "createdAt": 1768636920000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche04-106f",
+  "created": 1769155200000,
+  "updated": 1769166000000,
+  "project": "{home}/Projects/infra",
+  "machine": "mac-test",
+  "branch": "main",
+  "summary": {
+   "title": "Renew Let’s Encrypt certificates automatically",
+   "request": "Certificates expired twice this year",
+   "state": "Certbot timer enabled with a deploy hook",
+   "next": "Check renewal logs next month"
+  },
+  "obs": [
+   {
+    "id": "fiche04-106f:0",
+    "type": "change",
+    "title": "Certbot systemd timer",
+    "body": "Renewal runs twice a day and reloads nginx through a deploy hook.",
+    "keywords": [
+     "certbot",
+     "nginx",
+     "certificate"
+    ],
+    "files": [
+     "src/infra/module3.js"
+    ],
+    "createdAt": 1769155260000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche05-1094",
+  "created": 1769673600000,
+  "updated": 1769684400000,
+  "project": "{home}/Projects/csm/sync",
+  "machine": "pc-test",
+  "branch": "feat/essai",
+  "summary": {
+   "title": "Synchronisation entre deux machines",
+   "request": "Les sessions du Mac n’apparaissent pas sur le PC",
+   "state": "Horloge du PC en avance d’une heure corrigée",
+   "next": "Refuser les dates trop loin dans le futur"
+  },
+  "obs": [
+   {
+    "id": "fiche05-1094:0",
+    "type": "bug",
+    "title": "Horloge en avance",
+    "body": "Une date dans le futur figeait la ligne pour toutes les machines.",
+    "keywords": [
+     "horloge",
+     "synchro"
+    ],
+    "files": [
+     "src/sync/module4.js"
+    ],
+    "createdAt": 1769673660000
+   },
+   {
+    "id": "fiche05-1094:1",
+    "type": "decision",
+    "title": "Dates futures refusées",
+    "body": "Le serveur refuse toute date à plus d’une heure dans le futur.",
+    "keywords": [
+     "synchro",
+     "serveur"
+    ],
+    "files": [],
+    "createdAt": 1769673720000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche06-10b9",
+  "created": 1770192000000,
+  "updated": 1770202800000,
+  "project": "{home}/Projects/csm/sync",
+  "machine": "vps-test",
+  "branch": "main",
+  "summary": {
+   "title": "Conflict resolution for synced settings",
+   "request": "Two machines overwrite each other’s settings",
+   "state": "Last-writer-wins per key instead of per file",
+   "next": "Add a test with three machines"
+  },
+  "obs": [
+   {
+    "id": "fiche06-10b9:0",
+    "type": "decision",
+    "title": "Per-key last writer wins",
+    "body": "Each setting carries its own timestamp so concurrent edits on different keys both survive.",
+    "keywords": [
+     "sync",
+     "conflict",
+     "settings"
+    ],
+    "files": [
+     "src/sync/module5.js"
+    ],
+    "createdAt": 1770192060000
+   },
+   {
+    "id": "fiche06-10b9:1",
+    "type": "todo",
+    "title": "Three machine test",
+    "body": "Simulate three machines editing settings concurrently.",
+    "keywords": [
+     "test",
+     "sync"
+    ],
+    "files": [],
+    "createdAt": 1770192120000
+   }
+  ],
+  "sessionName": "Session sync 5"
+ },
+ {
+  "v": 1,
+  "id": "fiche07-10de",
+  "created": 1770710400000,
+  "updated": 1770721200000,
+  "project": "{home}/Projects/csm",
+  "machine": "mac-test",
+  "branch": "main",
+  "summary": {
+   "title": "Fuite mémoire du terminal",
+   "request": "La mémoire du processus grimpe à 2 Go après une journée",
+   "state": "Tampons de l’historique jamais libérés",
+   "next": "Limiter l’historique à 10 000 lignes"
+  },
+  "obs": [
+   {
+    "id": "fiche07-10de:0",
+    "type": "fix",
+    "title": "Historique borné",
+    "body": "Le tampon de défilement est limité à 10 000 lignes par terminal.",
+    "keywords": [
+     "mémoire",
+     "terminal",
+     "leak"
+    ],
+    "files": [
+     "src/app/module6.js"
+    ],
+    "createdAt": 1770710460000
+   },
+   {
+    "id": "fiche07-10de:1",
+    "type": "discovery",
+    "title": "Instantané du tas",
+    "body": "Les chaînes du terminal représentaient 80 % du tas après 8 heures.",
+    "keywords": [
+     "heap",
+     "snapshot"
+    ],
+    "files": [],
+    "createdAt": 1770710520000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche08-1103",
+  "created": 1771228800000,
+  "updated": 1771239600000,
+  "project": "{home}/Projects/csm",
+  "machine": "pc-test",
+  "branch": "main",
+  "summary": {
+   "title": "Memory usage of the search worker",
+   "request": "Search worker keeps 500 MB after indexing",
+   "state": "Worker is now terminated after two minutes idle",
+   "next": "Measure resident memory on Linux"
+  },
+  "obs": [
+   {
+    "id": "fiche08-1103:0",
+    "type": "change",
+    "title": "Idle worker termination",
+    "body": "The embedding thread stops after two idle minutes and memory is returned.",
+    "keywords": [
+     "worker",
+     "memory",
+     "idle"
+    ],
+    "files": [
+     "src/app/module7.js"
+    ],
+    "createdAt": 1771228860000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche09-1128",
+  "created": 1771747200000,
+  "updated": 1771758000000,
+  "project": "{home}/Projects/csm/memoire",
+  "machine": "vps-test",
+  "branch": "feat/essai",
+  "summary": {
+   "title": "Recherche par le sens multilingue",
+   "request": "Trouver une fiche écrite en anglais avec une requête en français",
+   "state": "Modèle multilingue statique retenu, 128 Mo en int8",
+   "next": "Mesurer la qualité sur un jeu de requêtes"
+  },
+  "obs": [
+   {
+    "id": "fiche09-1128:0",
+    "type": "decision",
+    "title": "Modèle statique multilingue",
+    "body": "Des vecteurs de mots moyennés suffisent et tiennent en 128 Mo.",
+    "keywords": [
+     "sémantique",
+     "modèle",
+     "multilingue"
+    ],
+    "files": [
+     "src/memoire/module8.js"
+    ],
+    "createdAt": 1771747260000
+   },
+   {
+    "id": "fiche09-1128:1",
+    "type": "discovery",
+    "title": "Tokenizer trop gourmand",
+    "body": "Le tokenizer officiel prenait 500 Mo ; réécrit avec une table de hachage.",
+    "keywords": [
+     "tokenizer",
+     "mémoire"
+    ],
+    "files": [],
+    "createdAt": 1771747320000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche10-114d",
+  "created": 1772265600000,
+  "updated": 1772276400000,
+  "project": "{home}/Projects/csm/memoire",
+  "machine": "mac-test",
+  "branch": "main",
+  "summary": {
+   "title": "Hybrid search ranking",
+   "request": "Combine keyword and semantic results",
+   "state": "Reciprocal rank fusion with K = 60",
+   "next": "Tune the similarity threshold"
+  },
+  "obs": [
+   {
+    "id": "fiche10-114d:0",
+    "type": "decision",
+    "title": "Reciprocal rank fusion",
+    "body": "Both rankings are merged with 1/(60 + rank); a hit found by both comes first.",
+    "keywords": [
+     "ranking",
+     "rrf",
+     "search"
+    ],
+    "files": [
+     "src/memoire/module9.js"
+    ],
+    "createdAt": 1772265660000
+   },
+   {
+    "id": "fiche10-114d:1",
+    "type": "todo",
+    "title": "Similarity threshold",
+    "body": "Check whether 0.3 cosine is too permissive for short queries.",
+    "keywords": [
+     "threshold",
+     "cosine"
+    ],
+    "files": [],
+    "createdAt": 1772265720000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche11-1172",
+  "created": 1772784000000,
+  "updated": 1772794800000,
+  "project": "{home}/Projects/csm/coffre",
+  "machine": "pc-test",
+  "branch": "main",
+  "summary": {
+   "title": "Coffre de secrets chiffré",
+   "request": "Garder les jetons hors des fichiers de configuration",
+   "state": "Coffre chiffré avec la clé du trousseau système",
+   "next": "Ajouter la synchro du coffre"
+  },
+  "obs": [
+   {
+    "id": "fiche11-1172:0",
+    "type": "decision",
+    "title": "Clé dans le trousseau",
+    "body": "La clé du coffre est gardée par le trousseau du système, jamais sur le disque.",
+    "keywords": [
+     "coffre",
+     "secret",
+     "trousseau"
+    ],
+    "files": [
+     "src/coffre/module10.js"
+    ],
+    "createdAt": 1772784060000
+   },
+   {
+    "id": "fiche11-1172:1",
+    "type": "preference",
+    "title": "Jamais de secret dans un fichier",
+    "body": "Toute valeur sensible passe par le coffre, même pour un test.",
+    "keywords": [
+     "secret",
+     "règle"
+    ],
+    "files": [],
+    "createdAt": 1772784120000
+   }
+  ],
+  "sessionName": "Session coffre 10",
+  "group": "Groupe test"
+ },
+ {
+  "v": 1,
+  "id": "fiche12-1197",
+  "created": 1773302400000,
+  "updated": 1773313200000,
+  "project": "{home}/Projects/csm/coffre",
+  "machine": "vps-test",
+  "branch": "main",
+  "summary": {
+   "title": "Vault variables injected into sessions",
+   "request": "Sessions need API keys without copying them",
+   "state": "Variables exported only to the target session environment",
+   "next": "Document the /coffre command"
+  },
+  "obs": [
+   {
+    "id": "fiche12-1197:0",
+    "type": "change",
+    "title": "Per-session environment injection",
+    "body": "Secrets are injected into the session environment and never written to disk.",
+    "keywords": [
+     "vault",
+     "environment",
+     "session"
+    ],
+    "files": [
+     "src/coffre/module11.js"
+    ],
+    "createdAt": 1773302460000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche13-11bc",
+  "created": 1773820800000,
+  "updated": 1773831600000,
+  "project": "{home}/Projects/csm/updater",
+  "machine": "mac-test",
+  "branch": "feat/essai",
+  "summary": {
+   "title": "Mise à jour automatique signée",
+   "request": "Les mises à jour doivent être vérifiées avant installation",
+   "state": "Signature vérifiée avec une clé publique embarquée",
+   "next": "Rotation de clé documentée"
+  },
+  "obs": [
+   {
+    "id": "fiche13-11bc:0",
+    "type": "decision",
+    "title": "Clé publique embarquée",
+    "body": "Chaque paquet téléchargé est vérifié avec la clé publique livrée dans l’app.",
+    "keywords": [
+     "signature",
+     "mise à jour"
+    ],
+    "files": [
+     "src/updater/module12.js"
+    ],
+    "createdAt": 1773820860000
+   },
+   {
+    "id": "fiche13-11bc:1",
+    "type": "fix",
+    "title": "Téléchargement interrompu",
+    "body": "Reprise du téléchargement avec l’en-tête Range après une coupure réseau.",
+    "keywords": [
+     "range",
+     "réseau",
+     "reprise"
+    ],
+    "files": [],
+    "createdAt": 1773820920000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche14-11e1",
+  "created": 1774339200000,
+  "updated": 1774350000000,
+  "project": "{home}/Projects/csm/updater",
+  "machine": "pc-test",
+  "branch": "main",
+  "summary": {
+   "title": "Auto-update fails behind corporate proxy",
+   "request": "Updates never arrive on machines behind a proxy",
+   "state": "Proxy settings from the system are now honoured",
+   "next": "Test with an authenticating proxy"
+  },
+  "obs": [
+   {
+    "id": "fiche14-11e1:0",
+    "type": "fix",
+    "title": "System proxy honoured",
+    "body": "The updater reads HTTPS_PROXY and the system proxy before downloading.",
+    "keywords": [
+     "proxy",
+     "update",
+     "network"
+    ],
+    "files": [
+     "src/updater/module13.js"
+    ],
+    "createdAt": 1774339260000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche15-1206",
+  "created": 1774857600000,
+  "updated": 1774868400000,
+  "project": "{home}/Projects/csm/tests",
+  "machine": "vps-test",
+  "branch": "main",
+  "summary": {
+   "title": "Tests de bout en bout lents",
+   "request": "La suite complète prend 25 minutes",
+   "state": "Tests lancés en parallèle par fichier",
+   "next": "Isoler les tests qui partagent un port"
+  },
+  "obs": [
+   {
+    "id": "fiche15-1206:0",
+    "type": "change",
+    "title": "Parallélisme par fichier",
+    "body": "La suite passe à 9 minutes en lançant les fichiers en parallèle.",
+    "keywords": [
+     "tests",
+     "parallèle",
+     "ci"
+    ],
+    "files": [
+     "src/tests/module14.js"
+    ],
+    "createdAt": 1774857660000
+   },
+   {
+    "id": "fiche15-1206:1",
+    "type": "bug",
+    "title": "Port partagé",
+    "body": "Deux fichiers utilisaient le même port fixe et échouaient au hasard.",
+    "keywords": [
+     "port",
+     "flaky"
+    ],
+    "files": [],
+    "createdAt": 1774857720000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche16-122b",
+  "created": 1775376000000,
+  "updated": 1775386800000,
+  "project": "{home}/Projects/csm/tests",
+  "machine": "mac-test",
+  "branch": "main",
+  "summary": {
+   "title": "Flaky CI on macOS runners",
+   "request": "Tests fail randomly on macOS only",
+   "state": "File watcher events arrive late on APFS",
+   "next": "Replace fixed sleeps with polling"
+  },
+  "obs": [
+   {
+    "id": "fiche16-122b:0",
+    "type": "discovery",
+    "title": "Late file watcher events",
+    "body": "APFS delivers change events up to 300 ms later than ext4 in CI.",
+    "keywords": [
+     "apfs",
+     "watcher",
+     "flaky"
+    ],
+    "files": [
+     "src/tests/module15.js"
+    ],
+    "createdAt": 1775376060000
+   },
+   {
+    "id": "fiche16-122b:1",
+    "type": "todo",
+    "title": "Polling helper",
+    "body": "Write a waitFor helper and remove fixed sleeps from tests.",
+    "keywords": [
+     "waitfor",
+     "tests"
+    ],
+    "files": [],
+    "createdAt": 1775376120000
+   }
+  ],
+  "sessionName": "Session tests 15"
+ },
+ {
+  "v": 1,
+  "id": "fiche17-1250",
+  "created": 1775894400000,
+  "updated": 1775905200000,
+  "project": "{home}/Projects/csm/ui",
+  "machine": "pc-test",
+  "branch": "feat/essai",
+  "summary": {
+   "title": "Mode sombre de l’interface",
+   "request": "Les utilisateurs veulent un thème sombre",
+   "state": "Variables CSS par thème, préférence système suivie",
+   "next": "Vérifier les contrastes"
+  },
+  "obs": [
+   {
+    "id": "fiche17-1250:0",
+    "type": "change",
+    "title": "Thème par variables CSS",
+    "body": "Toutes les couleurs passent par des variables, un attribut change de thème.",
+    "keywords": [
+     "thème",
+     "css",
+     "sombre"
+    ],
+    "files": [
+     "src/ui/module16.js"
+    ],
+    "createdAt": 1775894460000
+   },
+   {
+    "id": "fiche17-1250:1",
+    "type": "preference",
+    "title": "Suivre le système par défaut",
+    "body": "Le thème suit le réglage du système tant que l’utilisateur ne choisit pas.",
+    "keywords": [
+     "thème",
+     "système"
+    ],
+    "files": [],
+    "createdAt": 1775894520000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche18-1275",
+  "created": 1776412800000,
+  "updated": 1776423600000,
+  "project": "{home}/Projects/csm/ui",
+  "machine": "vps-test",
+  "branch": "main",
+  "summary": {
+   "title": "Keyboard shortcuts overlay",
+   "request": "Users cannot discover shortcuts",
+   "state": "Overlay listing shortcuts opens with question mark",
+   "next": "Localise the overlay"
+  },
+  "obs": [
+   {
+    "id": "fiche18-1275:0",
+    "type": "change",
+    "title": "Shortcut overlay",
+    "body": "Pressing ? shows every shortcut grouped by panel.",
+    "keywords": [
+     "keyboard",
+     "shortcuts",
+     "help"
+    ],
+    "files": [
+     "src/ui/module17.js"
+    ],
+    "createdAt": 1776412860000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche19-129a",
+  "created": 1776931200000,
+  "updated": 1776942000000,
+  "project": "{home}/Projects/infra",
+  "machine": "mac-test",
+  "branch": "main",
+  "summary": {
+   "title": "Sauvegarde nocturne du serveur",
+   "request": "Garder une copie des données du serveur",
+   "state": "Archive chiffrée chaque nuit à 4 h, 14 jours gardés",
+   "next": "Tester une restauration complète"
+  },
+  "obs": [
+   {
+    "id": "fiche19-129a:0",
+    "type": "decision",
+    "title": "Rétention de 14 jours",
+    "body": "Quatorze archives quotidiennes suffisent pour revenir en arrière.",
+    "keywords": [
+     "sauvegarde",
+     "rétention"
+    ],
+    "files": [
+     "src/infra/module18.js"
+    ],
+    "createdAt": 1776931260000
+   },
+   {
+    "id": "fiche19-129a:1",
+    "type": "todo",
+    "title": "Restauration testée",
+    "body": "Restaurer une archive sur une machine vierge une fois par trimestre.",
+    "keywords": [
+     "restauration",
+     "test"
+    ],
+    "files": [],
+    "createdAt": 1776931320000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche20-12bf",
+  "created": 1777449600000,
+  "updated": 1777460400000,
+  "project": "{home}/Projects/infra",
+  "machine": "pc-test",
+  "branch": "main",
+  "summary": {
+   "title": "Docker image size reduction",
+   "request": "The server image weighs 1.2 GB",
+   "state": "Multi-stage build on a slim base image",
+   "next": "Pin base image digests"
+  },
+  "obs": [
+   {
+    "id": "fiche20-12bf:0",
+    "type": "change",
+    "title": "Multi-stage Docker build",
+    "body": "The final image only keeps runtime files and drops to 180 MB.",
+    "keywords": [
+     "docker",
+     "image",
+     "build"
+    ],
+    "files": [
+     "src/infra/module19.js"
+    ],
+    "createdAt": 1777449660000
+   },
+   {
+    "id": "fiche20-12bf:1",
+    "type": "todo",
+    "title": "Pin digests",
+    "body": "Reference base images by digest to make builds reproducible.",
+    "keywords": [
+     "docker",
+     "reproducible"
+    ],
+    "files": [],
+    "createdAt": 1777449720000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche21-12e4",
+  "created": 1777968000000,
+  "updated": 1777978800000,
+  "project": "{home}/Projects/csm/quota",
+  "machine": "vps-test",
+  "branch": "feat/essai",
+  "summary": {
+   "title": "Quota d’usage atteint",
+   "request": "Les sessions s’arrêtent quand le quota est presque plein",
+   "state": "Analyses reportées au-delà de 90 % du quota",
+   "next": "Afficher le temps avant la remise à zéro"
+  },
+  "obs": [
+   {
+    "id": "fiche21-12e4:0",
+    "type": "decision",
+    "title": "Seuil de 90 %",
+    "body": "Les tâches de fond attendent sous 90 % du quota pour laisser la main aux sessions.",
+    "keywords": [
+     "quota",
+     "seuil"
+    ],
+    "files": [
+     "src/quota/module20.js"
+    ],
+    "createdAt": 1777968060000
+   }
+  ],
+  "sessionName": "Session quota 20",
+  "group": "Groupe test"
+ },
+ {
+  "v": 1,
+  "id": "fiche22-1309",
+  "created": 1778486400000,
+  "updated": 1778497200000,
+  "project": "{home}/Projects/csm/quota",
+  "machine": "mac-test",
+  "branch": "main",
+  "summary": {
+   "title": "Rate limiting per token",
+   "request": "One script flooded the API",
+   "state": "Sliding window of 60 requests per minute per token",
+   "next": "Expose remaining budget in headers"
+  },
+  "obs": [
+   {
+    "id": "fiche22-1309:0",
+    "type": "change",
+    "title": "Sliding window limiter",
+    "body": "Requests above 60 per minute per token get a 429 with Retry-After.",
+    "keywords": [
+     "rate limit",
+     "429",
+     "token"
+    ],
+    "files": [
+     "src/quota/module21.js"
+    ],
+    "createdAt": 1778486460000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche23-132e",
+  "created": 1779004800000,
+  "updated": 1779015600000,
+  "project": "{home}/Projects/csm/recherche",
+  "machine": "pc-test",
+  "branch": "main",
+  "summary": {
+   "title": "Recherche plein texte dans les conversations",
+   "request": "Retrouver une commande tapée il y a un mois",
+   "state": "Index des mots par conversation, mis à jour à la volée",
+   "next": "Surligner les passages trouvés"
+  },
+  "obs": [
+   {
+    "id": "fiche23-132e:0",
+    "type": "change",
+    "title": "Index inversé incrémental",
+    "body": "Seules les lignes nouvelles sont indexées à chaque écriture.",
+    "keywords": [
+     "index",
+     "recherche",
+     "conversation"
+    ],
+    "files": [
+     "src/recherche/module22.js"
+    ],
+    "createdAt": 1779004860000
+   },
+   {
+    "id": "fiche23-132e:1",
+    "type": "fix",
+    "title": "Accents ignorés",
+    "body": "Les mots sont comparés sans accents ni casse.",
+    "keywords": [
+     "accents",
+     "normalisation"
+    ],
+    "files": [],
+    "createdAt": 1779004920000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche24-1353",
+  "created": 1779523200000,
+  "updated": 1779534000000,
+  "project": "{home}/Projects/csm/recherche",
+  "machine": "vps-test",
+  "branch": "main",
+  "summary": {
+   "title": "Search results pagination",
+   "request": "Large result sets freeze the panel",
+   "state": "Results are paged by 50 with a cursor",
+   "next": "Keep scroll position on refresh"
+  },
+  "obs": [
+   {
+    "id": "fiche24-1353:0",
+    "type": "fix",
+    "title": "Cursor pagination",
+    "body": "The panel loads 50 results at a time and stays responsive.",
+    "keywords": [
+     "pagination",
+     "cursor",
+     "search"
+    ],
+    "files": [
+     "src/recherche/module23.js"
+    ],
+    "createdAt": 1779523260000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche25-1378",
+  "created": 1780041600000,
+  "updated": 1780052400000,
+  "project": "{home}/Projects/csm/ui",
+  "machine": "mac-test",
+  "branch": "feat/essai",
+  "summary": {
+   "title": "Notifications de fin de tâche",
+   "request": "Être prévenu quand une longue session termine",
+   "state": "Notification système avec le nom de la session",
+   "next": "Regrouper les notifications rapprochées"
+  },
+  "obs": [
+   {
+    "id": "fiche25-1378:0",
+    "type": "change",
+    "title": "Notification système",
+    "body": "Une notification annonce la fin d’une session restée inactive.",
+    "keywords": [
+     "notification",
+     "session"
+    ],
+    "files": [
+     "src/ui/module24.js"
+    ],
+    "createdAt": 1780041660000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche26-139d",
+  "created": 1780560000000,
+  "updated": 1780570800000,
+  "project": "{home}/Projects/csm/sync",
+  "machine": "pc-test",
+  "branch": "main",
+  "summary": {
+   "title": "WebSocket reconnection storm",
+   "request": "All clients reconnect at once after a deploy",
+   "state": "Exponential backoff with jitter on reconnect",
+   "next": "Watch connection counts after next deploy"
+  },
+  "obs": [
+   {
+    "id": "fiche26-139d:0",
+    "type": "fix",
+    "title": "Backoff with jitter",
+    "body": "Clients wait a random delay that doubles up to 30 seconds before reconnecting.",
+    "keywords": [
+     "websocket",
+     "backoff",
+     "jitter"
+    ],
+    "files": [
+     "src/sync/module25.js"
+    ],
+    "createdAt": 1780560060000
+   },
+   {
+    "id": "fiche26-139d:1",
+    "type": "discovery",
+    "title": "Thundering herd",
+    "body": "Ten thousand simultaneous reconnects saturated the relay for a minute.",
+    "keywords": [
+     "herd",
+     "relay"
+    ],
+    "files": [],
+    "createdAt": 1780560120000
+   }
+  ],
+  "sessionName": "Session sync 25"
+ },
+ {
+  "v": 1,
+  "id": "fiche27-13c2",
+  "created": 1781078400000,
+  "updated": 1781089200000,
+  "project": "{home}/Projects/csm/sync",
+  "machine": "vps-test",
+  "branch": "main",
+  "summary": {
+   "title": "Chiffrement de bout en bout de la synchro",
+   "request": "Le serveur ne doit jamais lire les conversations",
+   "state": "Clé dérivée du code de synchro, jamais envoyée",
+   "next": "Documenter la perte du code"
+  },
+  "obs": [
+   {
+    "id": "fiche27-13c2:0",
+    "type": "decision",
+    "title": "Clé jamais envoyée",
+    "body": "La clé est dérivée localement ; le serveur ne garde que des morceaux chiffrés.",
+    "keywords": [
+     "chiffrement",
+     "e2e",
+     "clé"
+    ],
+    "files": [
+     "src/sync/module26.js"
+    ],
+    "createdAt": 1781078460000
+   },
+   {
+    "id": "fiche27-13c2:1",
+    "type": "preference",
+    "title": "Serveur aveugle",
+    "body": "Le serveur doit rester incapable de lire le contenu, même en cas de fuite.",
+    "keywords": [
+     "confidentialité"
+    ],
+    "files": [],
+    "createdAt": 1781078520000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche28-13e7",
+  "created": 1781596800000,
+  "updated": 1781607600000,
+  "project": "{home}/Projects/auth",
+  "machine": "mac-test",
+  "branch": "main",
+  "summary": {
+   "title": "OAuth login for remote clients",
+   "request": "External tools need delegated read access",
+   "state": "Authorization code flow with PKCE drafted",
+   "next": "Review refresh token rotation"
+  },
+  "obs": [
+   {
+    "id": "fiche28-13e7:0",
+    "type": "decision",
+    "title": "PKCE required",
+    "body": "Every client must use S256 code challenges; plain is rejected.",
+    "keywords": [
+     "oauth",
+     "pkce",
+     "security"
+    ],
+    "files": [
+     "src/auth/module27.js"
+    ],
+    "createdAt": 1781596860000
+   },
+   {
+    "id": "fiche28-13e7:1",
+    "type": "todo",
+    "title": "Refresh token rotation",
+    "body": "Rotate refresh tokens on every use and revoke the family on reuse.",
+    "keywords": [
+     "refresh",
+     "rotation"
+    ],
+    "files": [],
+    "createdAt": 1781596920000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche29-140c",
+  "created": 1782115200000,
+  "updated": 1782126000000,
+  "project": "{home}/Projects/csm/securite",
+  "machine": "pc-test",
+  "branch": "feat/essai",
+  "summary": {
+   "title": "Journal sans données personnelles",
+   "request": "Les journaux contenaient des titres de sessions",
+   "state": "Seuls les identifiants et les tailles sont journalisés",
+   "next": "Ajouter un test qui cherche un marqueur"
+  },
+  "obs": [
+   {
+    "id": "fiche29-140c:0",
+    "type": "fix",
+    "title": "Titres retirés des journaux",
+    "body": "Les lignes de journal ne gardent que l’identifiant, la taille et le statut.",
+    "keywords": [
+     "journal",
+     "logs",
+     "confidentialité"
+    ],
+    "files": [
+     "src/securite/module28.js"
+    ],
+    "createdAt": 1782115260000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche30-1431",
+  "created": 1782633600000,
+  "updated": 1782644400000,
+  "project": "{home}/Projects/csm/securite",
+  "machine": "vps-test",
+  "branch": "main",
+  "summary": {
+   "title": "Path traversal in file export",
+   "request": "An id with dots could escape the export folder",
+   "state": "Identifiers validated with a strict regex",
+   "next": "Fuzz the export route"
+  },
+  "obs": [
+   {
+    "id": "fiche30-1431:0",
+    "type": "fix",
+    "title": "Strict identifier regex",
+    "body": "Only word characters and dashes are accepted, so ../ can never reach the file system.",
+    "keywords": [
+     "path traversal",
+     "regex",
+     "validation"
+    ],
+    "files": [
+     "src/securite/module29.js"
+    ],
+    "createdAt": 1782633660000
+   },
+   {
+    "id": "fiche30-1431:1",
+    "type": "todo",
+    "title": "Fuzz export route",
+    "body": "Run a fuzzer against the export route with random identifiers.",
+    "keywords": [
+     "fuzz",
+     "export"
+    ],
+    "files": [],
+    "createdAt": 1782633720000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche31-1456",
+  "created": 1783152000000,
+  "updated": 1783162800000,
+  "project": "{home}/Projects/csm/ui",
+  "machine": "mac-test",
+  "branch": "main",
+  "summary": {
+   "title": "Groupes de sessions",
+   "request": "Ranger les sessions par client et par projet",
+   "state": "Groupes et sous-groupes repliables dans la barre",
+   "next": "Glisser-déposer entre groupes"
+  },
+  "obs": [
+   {
+    "id": "fiche31-1456:0",
+    "type": "change",
+    "title": "Sous-groupes",
+    "body": "Un groupe peut contenir des sous-groupes, repliés par défaut.",
+    "keywords": [
+     "groupes",
+     "barre latérale"
+    ],
+    "files": [
+     "src/ui/module30.js"
+    ],
+    "createdAt": 1783152060000
+   }
+  ],
+  "sessionName": "Session ui 30",
+  "group": "Groupe test"
+ },
+ {
+  "v": 1,
+  "id": "fiche32-147b",
+  "created": 1783670400000,
+  "updated": 1783681200000,
+  "project": "{home}/Projects/csm",
+  "machine": "pc-test",
+  "branch": "main",
+  "summary": {
+   "title": "Session rename propagation",
+   "request": "Renamed sessions keep their old name elsewhere",
+   "state": "Name is read from the registry when available",
+   "next": "Backfill names on old cards"
+  },
+  "obs": [
+   {
+    "id": "fiche32-147b:0",
+    "type": "fix",
+    "title": "Registry name wins",
+    "body": "Cards display the current session name from the registry, else the stored one.",
+    "keywords": [
+     "rename",
+     "registry"
+    ],
+    "files": [
+     "src/app/module31.js"
+    ],
+    "createdAt": 1783670460000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche33-14a0",
+  "created": 1784188800000,
+  "updated": 1784199600000,
+  "project": "{home}/Projects/csm/memoire",
+  "machine": "vps-test",
+  "branch": "feat/essai",
+  "summary": {
+   "title": "Plafond de taille des fiches",
+   "request": "Une fiche de plus de 4 Mo cassait la synchro",
+   "state": "Champs bornés et 200 observations au plus",
+   "next": "Signaler les fiches refusées"
+  },
+  "obs": [
+   {
+    "id": "fiche33-14a0:0",
+    "type": "decision",
+    "title": "Bornes par champ",
+    "body": "Titre 120 caractères, corps 800, au plus 200 observations par fiche.",
+    "keywords": [
+     "taille",
+     "plafond",
+     "fiche"
+    ],
+    "files": [
+     "src/memoire/module32.js"
+    ],
+    "createdAt": 1784188860000
+   }
+  ]
+ },
+ {
+  "v": 1,
+  "id": "fiche34-14c5",
+  "created": 1784707200000,
+  "updated": 1784718000000,
+  "project": "{home}/Projects/csm",
+  "machine": "mac-test",
+  "branch": "main",
+  "summary": {
+   "title": "Startup crash with corrupted config",
+   "request": "App fails to launch after a power cut",
+   "state": "Config written to a temp file then renamed",
+   "next": "Keep the previous config as backup"
+  },
+  "obs": [
+   {
+    "id": "fiche34-14c5:0",
+    "type": "fix",
+    "title": "Atomic config writes",
+    "body": "Writing to a temporary file then renaming prevents half-written configs.",
+    "keywords": [
+     "atomic",
+     "config",
+     "crash"
+    ],
+    "files": [
+     "src/app/module33.js"
+    ],
+    "createdAt": 1784707260000
+   }
+  ]
+ }
+]
