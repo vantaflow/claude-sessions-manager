@@ -34,7 +34,7 @@ Dans `docs/chantiers/<slug>/` du dépôt — ou **hors du dépôt** (`~/.csm-cha
 
 | Fichier | Écrit par |
 |---|---|
-| `brief.md`, `etat-des-lieux.md` ; au niveau 3 `prd.md` et `ux.md` | cadrer |
+| `brief.md`, `etat-des-lieux.md`, `decisions.md` (besoin venu de documents ou d'une idée) ; au niveau 3 `prd.md` et `ux.md` | cadrer |
 | `conception.md` (Débat, Barrière, Migration et retour arrière) | concevoir |
 | `stories/S-nn.md` | découper |
 | `stories/S-nn.plan.md` | réaliser (plan rendu par le `planificateur`) |

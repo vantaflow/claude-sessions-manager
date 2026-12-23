@@ -25,7 +25,8 @@ Discipline : finishing-a-development-branch de Superpowers. Outils CSM : panneau
 ## 3. Clore
 
 - Compléter `rapport-final.md` (version, PR, lien CI) et le commiter avec `preuves/` et `rapports/` : ils restent archivés dans le dossier du chantier.
-- **Compte rendu** court à l'utilisateur : ce qui est livré, les contrôles réussis, les risques acceptés et anomalies restantes, les limitations, où est le plan de retour arrière.
+- **Documentation de l'application** (`docs/application/`), si elle existe : `/chantier:documenter` en mise à jour sur les zones touchées.
+- **Compte rendu** court à l'utilisateur : décisions `par défaut` encore à confirmer (`decisions.md`), ce qui est livré, les contrôles réussis, les risques acceptés et anomalies restantes, les limitations, où est le plan de retour arrière.
 - **Rétrospective** (section de `rapport-final.md`, 10 lignes au plus, à tout niveau, avant le commit d'archive), à partir du journal et du registre, jamais de mémoire :
   - faits : portes échouées et pourquoi ; stories reprises ; constats confirmés et rejetés **par agent** ; défauts trouvés après la barrière, avec l'étape qui aurait dû les voir ; durée des étapes les plus longues ;
   - leçons : trois au plus, chacune une règle applicable au prochain chantier du dépôt (« quand …, faire … ») et le fait qui la justifie. Rien à apprendre → le dire en une ligne ;

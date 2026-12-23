@@ -92,3 +92,15 @@ test('critère retiré : numéro gardé, rien à prouver ; exigence abandonnée 
   const bad = tracer(chantier(t, { ...base, 'preuves/S-01/criteres.md': '| S-01.1 | test/a.test.js | ajoute le fichier |\n| S-01.1 | test/a.test.js | seconde preuve fausse |\n| S-01.2 | test/a.test.js | ajoute le fichier |\n| S-01.3 | test/a.test.js | ajoute le fichier |\n' }).dossier, { etape: 'final' });
   assert.deepEqual(codes(bad).sort(), ['critere-inconnu S-01.2', 'texte-absent S-01.1']); assert.match(bad.texte, /\| CR-1 \| S-01 \| 0\/1 \|/, 'une preuve fausse : critère non prouvé');
 });
+
+test('documentation d’une application : chaque fichier cité existe et contient la ligne ; adresses et heures ignorées', t => {
+  const depot = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-doc-')), dossier = path.join(depot, 'docs', 'application'); t.after(() => fs.rmSync(depot, { recursive: true, force: true }));
+  const put = (f, b) => { const p = path.join(depot, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, b); };
+  fs.mkdirSync(path.join(depot, '.git')); put('src/a.js', 'un\ndeux\ntrois\n'); put('src/Mon Dossier/b.cs', 'x\n'); put('Makefile', 'x\n');
+  put('docs/application/README.md', '# App\nCommit documenté : abc\n- écrit (`src/a.js:3`), lit src/a.js:1-2, `src/Mon Dossier/b.cs:1`, `Makefile:1`\nhttp://localhost:3000 à 12:30, http://x.test/a.js:99, 127.0.0.1:8080\n');
+  const ok = tracer(dossier, { etape: 'documentation' }); assert.deepEqual(codes(ok), []); assert.equal(ok.complet, true); assert.match(ok.texte, /4 renvois[\s\S]*TRAÇABILITÉ : COMPLÈTE/);
+  put('docs/application/regles.md', '- R-1 : `src/a.js:9`\n- R-2 : `src/absent.js:1`\n- R-3 : `src/a.js:3-2`\n- R-4 : `../../../etc/hosts:1`\n');
+  assert.deepEqual(codes(tracer(dossier, { etape: 'documentation' })), ['ligne-absente src/a.js:9', 'fichier-absent src/absent.js:1', 'ligne-absente src/a.js:3-2', 'hors-depot ../../../etc/hosts:1']);
+  put('docs/application/README.md', '# App\nsans preuve\n'); fs.rmSync(path.join(dossier, 'regles.md')); assert.deepEqual(codes(tracer(dossier, { etape: 'documentation' })), ['sans-renvoi documentation']);
+  assert.throws(() => tracer(path.join(depot, 'src'), { etape: 'documentation' }), /README\.md absent/);
+});

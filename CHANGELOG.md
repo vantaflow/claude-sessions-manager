@@ -3,6 +3,11 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+
+## [3.129.8] — 2026-12-23
+### Ajouté
+- Méthode Chantier 2.4 : `/chantier:documenter` écrit la documentation d'une application existante (architecture, données, parcours, règles métier, exploitation, dette). Chaque affirmation renvoie à une ligne du code, vérifiée sans IA ; elle se met à jour et sert de départ aux chantiers suivants.
+- Méthode Chantier : partir de documents ou d'une simple idée. Chaque question ouverte devient une décision déjà prise, avec sa raison, que tu changes quand tu veux ; seul ce qui en dépend est repris.
 ### Auto-hébergement
 - Abonnements Creem : le code d'accès peut aussi partir par e-mail après le paiement (Resend, facultatif). Migration `2026-12-24-abonnements-mail.sql` à appliquer avant le Worker.
 

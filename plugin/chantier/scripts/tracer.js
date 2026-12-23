@@ -2,7 +2,7 @@
 'use strict';
 // Traçabilité d'un chantier, contrôlée sans IA : exigence (CR, FR, NFR) ou décision (D) → story → critère → preuve.
 // Lecture seule, sans dépendance. Outil MCP `tracabilite` de CSM, ou en ligne de commande :
-//   node tracer.js <dossier du chantier> <decoupage | story | final> [S-nn] [--depot <dépôt>]     code 0 complet, 1 écarts, 2 erreur
+//   node tracer.js <dossier du chantier> <decoupage | story | final | documentation> [S-nn] [--depot <dépôt>]     code 0 complet, 1 écarts, 2 erreur
 // Une preuve est un fichier et un texte exact qui s'y trouve (nom de test, ligne de sortie). Le script prouve que le lien
 // existe, pas que le test vérifie la bonne chose : cela reste le travail du verificateur.
 const fs = require('fs');
@@ -10,7 +10,7 @@ const path = require('path');
 
 const MAX = 5 * 1024 * 1024; // fichier de preuve ou document : 5 Mo au plus
 const MIN_TEXT = 8;          // texte exact plus court : trouvé partout, ne prouve rien
-const STAGES = ['decoupage', 'story', 'final'];
+const STAGES = ['decoupage', 'story', 'final', 'documentation'];
 const LEAD = /^\s*(?:[-*]\s+|\d+[.)]\s+|\|\s*|#{1,6}\s+)?(?:\*\*|`)*((?:CR|FR|NFR|D)-\d+)(?!\d)(.*)$/;
 const EARS = /^(?:le |la |les |l['’]|quand |lorsqu(?:e |['’])|tant qu(?:e |['’])|si |là où ).*\bdoi(?:t|vent)\b/i;
 const VAGUE = ['rapide', 'facile', 'simple', 'convivial', 'intuitif', 'robuste', 'performant', 'si possible', 'etc'];
@@ -106,7 +106,7 @@ const SAY = {
   'non-couverte': 'aucune story ne la couvre', 'sans-critere-lie': 'annoncée par une story, mais aucun critère ne la cite entre crochets', inconnue: 'citée par une story, définie nulle part', dependance: 'dépend d’une story absente ou annulée',
   cycle: 'dépendances en boucle', 'sans-critere': 'aucun critère d’acceptation numéroté', 'critere-inconnu': 'preuve pour un critère qui n’existe pas',
   'non-prouve': 'aucune preuve dans criteres.md', 'texte-court': `texte exact de moins de ${MIN_TEXT} caractères`, 'hors-depot': 'fichier hors du dépôt', 'fichier-absent': 'fichier introuvable',
-  'texte-absent': 'le fichier ne contient pas ce texte', 'story-absente': 'story introuvable',
+  'texte-absent': 'le fichier ne contient pas ce texte', 'ligne-absente': 'cette ligne n’existe pas dans le fichier', 'sans-renvoi': 'aucun renvoi « fichier:ligne »', 'story-absente': 'story introuvable',
 };
 
 function wording(reqs) {
@@ -123,9 +123,31 @@ function repoOf(dir) {
   for (let d = dir; ; d = path.dirname(d)) { if (fs.existsSync(path.join(d, '.git'))) return d; if (path.dirname(d) === d) return null; }
 }
 
+// Documentation d'une application (skill documenter) : chaque « fichier:ligne » cité existe dans le dépôt. Entre accents graves (les
+// espaces y sont permis), ou nu si le chemin a un dossier et une extension ; adresses web et heures ignorées
+function documentation(dossier, depot) {
+  if (read(path.join(dossier, 'README.md')) === null) throw new Error('ce n’est pas un dossier de documentation (README.md absent)');
+  const base = fs.realpathSync(dossier), repo = fs.realpathSync(depot || repoOf(base) || process.cwd()), ecarts = [], refs = new Set();
+  for (const n of fs.readdirSync(base).filter(f => f.endsWith('.md')).sort((a, b) => (a === 'README.md' ? -1 : b === 'README.md' ? 1 : a.localeCompare(b)))) {
+    const text = (read(path.join(base, n)) || '').replace(/\bhttps?:\/\/[^\s)`]+/g, ' ');
+    for (const m of text.matchAll(/`([^`\n]*?[^`\n:\s]):(\d+(?:-\d+)?)`/g)) if (/[A-Za-z]/.test(m[1])) refs.add(`${m[1]}:${m[2]}`);
+    for (const m of text.replace(/`[^`\n]*`/g, ' ').matchAll(/(?<![\w./-])((?:[\w.@-]+\/)+[\w.@-]+\.\w+):(\d+(?:-\d+)?)/g)) refs.add(`${m[1]}:${m[2]}`);
+  }
+  for (const id of refs) {
+    const at = id.lastIndexOf(':'), [from, to] = id.slice(at + 1).split('-').map(Number), f = locate(id.slice(0, at), [repo]);
+    if (f.code) { ecarts.push({ code: f.code, id }); continue; }
+    const lines = f.text.replace(/\n$/, '').split('\n').length, end = to ?? from;
+    if (from < 1 || end < from || end > lines) ecarts.push({ code: 'ligne-absente', id });
+  }
+  if (!refs.size) ecarts.push({ code: 'sans-renvoi', id: 'documentation' });
+  const complet = !ecarts.length;
+  return { ancien: false, complet, exigences: [], stories: [], ecarts, remarques: [], texte: [`${refs.size} renvois « fichier:ligne » contrôlés.`, ...(ecarts.length ? ['', 'Écarts :', ...ecarts.map(e => `- ${e.id} : ${SAY[e.code]}`)] : []), '', `TRAÇABILITÉ : ${complet ? 'COMPLÈTE' : 'INCOMPLÈTE'}`].join('\n') };
+}
+
 function tracer(dossier, { etape = 'final', story = '', depot = '' } = {}) {
   if (!STAGES.includes(etape)) throw new Error(`étape inconnue : ${STAGES.join(', ')}`);
   if (etape === 'story' && !/^S-\d+$/.test(story)) throw new Error('story attendue, sous la forme S-01');
+  if (etape === 'documentation') return documentation(dossier, depot);
   const brief = read(path.join(dossier, 'brief.md'));
   if (brief === null) throw new Error('ce n’est pas un dossier de chantier (brief.md absent)');
   const base = fs.realpathSync(dossier), repo = fs.realpathSync(depot || repoOf(base) || process.cwd());

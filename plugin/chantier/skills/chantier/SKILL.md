@@ -35,6 +35,10 @@ Lire d'abord le skill `methode` (règles communes), puis :
    - « annulé » → ne rien faire, le dire.
 4. Écrire une ligne « repris » au journal, puis continuer.
 
+## Changer une décision (`DC-n : <nouveau choix>`)
+
+`decisions.md` du chantier en cours (skill `cadrer`) : appliquer le nouveau choix, puis reprendre seulement ce qui cite `DC-n`.
+
 ## À la fin de chaque étape
 
 Ajouter une ligne au journal (session principale seulement), avec la **preuve**, et commiter les documents de l'étape avec son code (documents hors du dépôt : seul le code se commite).

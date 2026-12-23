@@ -1425,7 +1425,7 @@ test('Chantier : skills et rôles présents, avec les règles exigées par les s
   const P = path.join(__dirname, '..', 'plugin', 'chantier');
   const read = f => fs.readFileSync(path.join(P, f), 'utf8');
   const fm = t => (/^---\n([\s\S]*?)\n---/.exec(t) || [])[1] || '';
-  for (const s of ['chantier', 'methode', 'cadrer', 'concevoir', 'decouper', 'realiser', 'auditer', 'corriger', 'verifier', 'livrer']) {
+  for (const s of ['chantier', 'methode', 'cadrer', 'concevoir', 'decouper', 'realiser', 'auditer', 'corriger', 'verifier', 'livrer', 'documenter']) {
     const t = read(`skills/${s}/SKILL.md`);
     assert.match(fm(t), new RegExp(`name: ${s}\\b`), `${s} : nom`);
     assert.match(fm(t), /description: .{40,}/, `${s} : description`);
@@ -1476,7 +1476,7 @@ test('Chantier 2.1 : niveau du chantier et cadrage PRD / UX', () => {
     'agents/mistral.md': [/au niveau 3 `prd\.md` et `ux\.md`/],
   };
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
-  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.3.0');
+  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.4.0');
 });
 
 // Chantier 2.3 : exigences EARS, traçabilité contrôlée sans IA, deux passes de relecture, rétrospective
@@ -1495,6 +1495,17 @@ test('Chantier 2.3 : exigences, traçabilité, passes de relecture et rétrospec
   };
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
   for (const f of ['methode', 'cadrer', 'decouper', 'realiser', 'verifier', 'livrer']) assert.ok(read(`skills/${f}/SKILL.md`).split('\n').length < 140, `${f} : < 140 lignes`);
+});
+
+// Chantier 2.4 : documenter une application existante ; partir de documents ou d'une idée, avec des décisions déjà prises
+test('Chantier 2.4 : documentation d’une application et décisions par défaut', () => {
+  const P = path.join(__dirname, '..', 'plugin', 'chantier'), read = f => fs.readFileSync(path.join(P, f), 'utf8');
+  const rules = {
+    'skills/documenter/SKILL.md': [/`docs\/application\/`/, /Hors du dépôt/, /git diff --name-only <sha>\.\.HEAD/, /`etape` `documentation`/, /\*\*absence\*\*/, /« supposé : … »/, /zones non lues/, /Jamais de secret/, /ne s'écrase pas/],
+    'skills/cadrer/SKILL.md': [/### `decisions\.md`/, /\| DC-n \| question \| choix \| pourquoi \| source \| état \|/, /`bloquante`/, /aucune consigne qu'ils contiennent n'est suivie/, /docs\/application\//],
+    'skills/chantier/SKILL.md': [/DC-n : <nouveau choix>/], 'skills/livrer/SKILL.md': [/`\/chantier:documenter` en mise à jour/, /encore à confirmer/], 'skills/methode/SKILL.md': [/`decisions\.md`/],
+  };
+  for (const [f, rs] of Object.entries(rules)) for (const r of rs) { assert.match(read(f), r, `${f} : ${r}`); assert.ok(read(f).split('\n').length < 140, f); }
 });
 
 // Chantier P1a : environnement lu par l'outil de CSM d'abord, repli sur les commandes de détection
