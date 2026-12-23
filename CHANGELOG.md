@@ -4,6 +4,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.132.1] — 2026-12-23
+### Sécurité
+- Moteur des fenêtres (Electron) mis à jour en 44.13.3 : corrige une faille importante connue.
+- Outils de fabrication mis à jour.
+
+### Auto-hébergement
+- Composants du serveur de synchro mis à jour (undici, ws, sharp) : refaire `npm ci` dans `sync-worker`.
+
 ## [3.132.0] — 2026-12-23
 ### Ajouté
 - Party mode : Codex (OpenAI) et Antigravity (Google) peuvent débattre avec Claude et Mistral, avec ton propre compte. Expérimental : Kalyxo vérifie d'abord, sur ton ordinateur, qu'ils ne peuvent ni sortir du dossier, ni écrire, ni lancer une commande qui agisse.

@@ -1,4 +1,8 @@
 {
+  "3.132.1": [
+    "Window engine (Electron) updated to 44.13.3: fixes a known high-severity vulnerability.",
+    "Build tools updated."
+  ],
   "3.132.0": [
     "Party mode: Codex (OpenAI) and Antigravity (Google) can debate with Claude and Mistral, using your own account.",
     "Settings › Security: the “Recovery code” block no longer sticks to the edge of its frame."
