@@ -222,7 +222,7 @@
     if (window.csmNative?.notifyTest) {
       const r = await window.csmNative.notifyTest();
       out.textContent = !r ? '' : r.how === 'native'
-        ? t('Envoyée. Rien ne s’affiche ? Vérifie les notifications de Claude Sessions dans les réglages du système (et le mode Ne pas déranger / Concentration).')
+        ? t('Envoyée. Rien ne s’affiche ? Vérifie les notifications de Kalyxo Sessions dans les réglages du système (et le mode Ne pas déranger / Concentration).')
         : r.how === 'applescript'
           ? t('Envoyée par macOS (via « Éditeur de script ») : l’app n’est pas signée par Apple, macOS refuse ses propres notifications. Autorise « Éditeur de script » dans Réglages Système › Notifications.')
           : t('Notifications non prises en charge par ce système.');
@@ -230,7 +230,7 @@
     }
     if (!('Notification' in window)) { out.textContent = t('Notifications non prises en charge par ce système.'); return; }
     if (Notification.permission !== 'granted') await Notification.requestPermission();
-    if (Notification.permission === 'granted') { new Notification('Claude Sessions', { body: t('Notification de test : si tu la vois, tout fonctionne.') }); out.textContent = t('Envoyée.'); }
+    if (Notification.permission === 'granted') { new Notification('Kalyxo Sessions', { body: t('Notification de test : si tu la vois, tout fonctionne.') }); out.textContent = t('Envoyée.'); }
     else out.textContent = t('Refusée par le navigateur : autorise les notifications pour ce site.');
   };
 
@@ -454,7 +454,7 @@
       const d = await api('GET', '/api/diag');
       const app = window.csmNative?.appVersion?.();
       diagText = [
-        `Claude Sessions ${app || d.app} (${t('serveur')} ${d.app}, ${d.runtime})`,
+        `Kalyxo Sessions ${app || d.app} (${t('serveur')} ${d.app}, ${d.runtime})`,
         `${t('Système')} : ${d.platform}`,
         `claude : ${d.claude.ok ? '✓ ' + d.claude.version : '✗ ' + t('introuvable ou en erreur')} — ${d.claude.path}`,
         `git : ${d.git.ok ? '✓ ' + d.git.version : '✗ ' + t('introuvable (worktrees et panneau Modifications indisponibles)')}`,
@@ -761,7 +761,7 @@
   let upd = null;
   const UPD_LABEL = {
     dev: 'Version de développement : mises à jour automatiques désactivées.', store: 'Version Microsoft Store : les mises à jour sont installées par le Store.', idle: '', checking: 'Recherche de mises à jour…',
-    uptodate: 'Claude Sessions est à jour.', disabled: 'Mises à jour automatiques désactivées dans les réglages.',
+    uptodate: 'Kalyxo Sessions est à jour.', disabled: 'Mises à jour automatiques désactivées dans les réglages.',
     downloading: 'Téléchargement de la version {v}… {p}', ready: 'Version {v} prête : elle s’installe en quittant l’app, ou toute seule dès que la fenêtre est en arrière-plan.',
     available: 'Version {v} disponible au téléchargement.', error: 'Échec de la vérification : {e}',
   };

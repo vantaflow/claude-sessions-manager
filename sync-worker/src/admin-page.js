@@ -5,7 +5,7 @@
 // Thème clair ou sombre selon le système.
 export const ADMIN_PAGE = (configured, withPassword = true) => String.raw`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Administration · Claude Sessions Manager</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="robots" content="noindex"><title>Administration · Kalyxo Sessions</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
 :root{--bg:#0d0f12;--panel:#15181d;--panel2:#1b1f26;--line:#262b33;--fg:#e8eaed;--mut:#8b93a1;--acc:#d9a441;--acc2:#f0c26b;--ok:#3fb27f;--warn:#e0a040;--bad:#e5534b;--focus:#6ea8fe;--r:12px;--sh:0 10px 30px rgba(0,0,0,.35)}
 @media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--panel:#fff;--panel2:#f7f8fa;--line:#e3e6ea;--fg:#16191d;--mut:#5f6773;--sh:0 10px 30px rgba(20,30,50,.10)}}
@@ -82,7 +82,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
 <section id="login" hidden>
   <form class="card" id="loginForm" novalidate>
-    <a class="back" href="/" style="margin-bottom:18px">← Accueil du serveur</a><div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Administration</h1><p>Serveur de synchro · Claude Sessions Manager</p></div></div>
+    <a class="back" href="/" style="margin-bottom:18px">← Accueil du serveur</a><div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Administration</h1><p>Serveur de synchro · Kalyxo Sessions</p></div></div>
     <div class="stack">
       <div class="field" id="pwField"${withPassword ? '' : ' hidden'}><label for="pw">Mot de passe</label>
         <div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password"${withPassword ? ' required' : ''}><button type="button" class="eye" id="eye" aria-label="Afficher le mot de passe">Afficher</button></div></div>
@@ -179,7 +179,7 @@ var otpBox = document.querySelector('.otp');
 for (var i = 0; i < 6; i++) { var inp = document.createElement('input'); inp.inputMode = 'numeric'; inp.maxLength = 1; inp.autocomplete = i ? 'off' : 'one-time-code'; inp.setAttribute('aria-label', 'Chiffre ' + (i + 1)); otpBox.append(inp); }
 var cells = Array.prototype.slice.call(otpBox.querySelectorAll('input'));
 function code() { return cells.map(function (c) { return c.value; }).join(''); }
-// code présaisi par Claude Sessions (raccourci « Back-office ↗ », 3.99.8) : passé après le # (jamais envoyé au
+// code présaisi par Kalyxo Sessions (raccourci « Back-office ↗ », 3.99.8) : passé après le # (jamais envoyé au
 // serveur), effacé de l'adresse aussitôt, valable le temps du code TOTP (30 s)
 var preset = (/^#code=(\d{6})$/.exec(location.hash) || [])[1] || '';
 var first = /^#(accueil|comptes|machines|invitations|salons|journal|entretien)$/.test(location.hash) ? location.hash.slice(1) : 'accueil';

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// csm — Claude Sessions Manager (Windows & macOS)
+// csm — Kalyxo Sessions (Windows & macOS)
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -14,7 +14,7 @@ const NODE = process.execPath;
 const PKG = require('../package.json');
 const { psEnv } = require('../lib/psenv');
 
-const HELP = `csm ${PKG.version} — Claude Sessions Manager
+const HELP = `csm ${PKG.version} — Kalyxo Sessions
 
   csm              ouvre la fenêtre (démarre le serveur si besoin)
   csm install      démarrage automatique à l'ouverture de session + raccourci
@@ -76,7 +76,7 @@ $sh.TargetPath = ${psq(conhost)}
 $sh.Arguments = ${psq(`--headless "${NODE}" "${__filename}" open${PORT === 7890 ? '' : ` --port=${PORT}`}`)}
 $sh.WorkingDirectory = ${psq(ROOT)}
 $sh.IconLocation = ${psq(path.join(ROOT, 'public', 'icon.ico'))}
-$sh.Description = 'Claude Sessions Manager'
+$sh.Description = 'Kalyxo Sessions'
 $sh.Save()`);
   console.log(`✓ raccourci menu Démarrer « ${APP_NAME} » (épinglable à la barre des tâches)`);
 }

@@ -1,4 +1,4 @@
-// Synchro des sessions de Claude Sessions Manager (#27) et de leurs conversations, chiffrées par l'app avant
+// Synchro des sessions de Kalyxo Sessions (#27) et de leurs conversations, chiffrées par l'app avant
 // l'envoi (AES-256-GCM, clé dérivée du code) : ici, les conversations ne sont que des octets illisibles.
 // GET  /sessions?since=<rev>  -> { rev, items: [{ uid, data, updatedAt, deleted, origin, rev }] }
 // POST /sessions { items }    -> { rev, applied }   (une ligne n'écrase que si updatedAt est plus récent)
@@ -446,7 +446,7 @@ async function createSpace(req, env, ctx) {
   if (got.big) return json({ error: 'requête trop grosse' }, 413);
   const body = got.b;
   // création d'un code par le serveur (applis < 3.8) : retirée, le serveur ne doit jamais connaître le code
-  if (typeof body?.auth !== 'string') return json({ error: 'mets à jour Claude Sessions (3.8 ou plus récent) pour créer un code' }, 410);
+  if (typeof body?.auth !== 'string') return json({ error: 'mets à jour l’application (3.8 ou plus récent) pour créer un code' }, 410);
   if (!HEX64.test(body.auth)) return json({ error: 'bad auth' }, 400);
   const old = req.headers.get('authorization') ? await spaceOf(req, env) : null;
   if (!old && HEX64.test(bearer(req))) { const said = await confirmNext(env, await sha256(bearer(req)), body.auth); if (said) return said; }
@@ -680,7 +680,7 @@ export default {
     if (url.pathname === '/health') return json({ ok: true });
     if (url.pathname === '/spaces') return req.method === 'POST' ? createSpace(req, env, ctx) : json({ error: 'method not allowed' }, 405);
     if (url.pathname === '/signup') return req.method === 'GET' ? signupInfo(env) : json({ error: 'method not allowed' }, 405); // mode d'inscription (3.129)
-    if (url.pathname === '/spaces/link') return json({ error: 'mets à jour Claude Sessions (3.8 ou plus récent)' }, 410);
+    if (url.pathname === '/spaces/link') return json({ error: 'mets à jour l’application (3.8 ou plus récent)' }, 410);
     if (url.pathname === '/web' || url.pathname === '/web/') return webPage(LOADER, 'text/html; charset=utf-8', url);
     if (url.pathname === '/web/remote-crypto.js') return webPage(REMOTE_CRYPTO, 'text/javascript; charset=utf-8', url);
     if (url.pathname.startsWith('/web/')) return webPublic(req, env, url);

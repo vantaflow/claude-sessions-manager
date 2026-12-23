@@ -7,7 +7,7 @@ import { SYNC_CODE_JS } from './sync-code-script.js';
 
 export const ACCOUNT_PAGE = String.raw`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Mon compte · Claude Sessions Manager</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Mon compte · Kalyxo Sessions</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
 :root{--bg:#0d0f12;--panel:#15181d;--panel2:#1b1f26;--line:#262b33;--fg:#e8eaed;--mut:#8b93a1;--acc:#d9a441;--acc2:#f0c26b;--ok:#3fb27f;--warn:#e0a040;--bad:#e5534b;--focus:#6ea8fe;--r:12px;--sh:0 10px 30px rgba(0,0,0,.35)}
 @media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--panel:#fff;--panel2:#f7f8fa;--line:#e3e6ea;--fg:#16191d;--mut:#5f6773;--sh:0 10px 30px rgba(20,30,50,.10)}}
@@ -92,7 +92,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
 <section id="login">
   <form class="card" id="loginForm" novalidate autocomplete="off">
-    <a class="back" href="/" style="margin-bottom:18px">← Accueil du serveur</a><div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Mon compte</h1><p>Synchronisation · Claude Sessions Manager</p></div></div>
+    <a class="back" href="/" style="margin-bottom:18px">← Accueil du serveur</a><div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Mon compte</h1><p>Synchronisation · Kalyxo Sessions</p></div></div>
     <div class="stack">
       <div class="field"><label for="code">Code de synchro</label>
         <input class="inp code-in" id="code" type="password" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></div>
@@ -499,7 +499,7 @@ function render() {
       + '<button class="btn pri sm" data-a="approve" data-dev="' + esc(x.dev) + '">Approuver</button><button class="btn bad sm" data-a="cut" data-dev="' + esc(x.dev) + '">Refuser</button></div>');
   }).join('') + d.wipes.filter(function (w) { return w.done && here.indexOf(w.dev) < 0; }).map(function (w) {
     return '<div class="dev"><span class="dot"></span><div class="grow"><b>Machine effacée</b> <span class="code">' + esc(w.dev) + '</span><div class="muted small">Effacement déclaré par la machine le ' + esc(when(w.done)) + '. Elle reste refusée ; perdue ou volée : change aussi de code.</div></div><button class="btn sm" data-a="readmit" data-dev="' + esc(w.dev) + '">Oublier</button></div>';
-  }).join('') + (d.wipeHere === false && d.devices.length ? '<div class="muted small" style="padding:10px 16px">Pour effacer une machine à distance : Claude Sessions, sur une de tes machines, Réglages › Sécurité. D’ici, tu peux couper son accès tout de suite.</div>' : '');
+  }).join('') + (d.wipeHere === false && d.devices.length ? '<div class="muted small" style="padding:10px 16px">Pour effacer une machine à distance : Kalyxo Sessions, sur une de tes machines, Réglages › Sécurité. D’ici, tu peux couper son accès tout de suite.</div>' : '');
   var names = {}; d.devices.forEach(function (x) { names[x.dev] = label(x); });
   $('#browsersBox').hidden = !d.browsers;
   $('#browsers').innerHTML = d.browsers ? '<div class="row"><div class="grow"><b>' + d.browsers + '</b> <span class="muted">navigateur(s) ouvrent cette page sans ressaisir le code</span></div><button class="btn sm" data-a="browsers">Tout déconnecter</button></div>' : '';
@@ -683,7 +683,7 @@ document.addEventListener('click', async function (e) {
   var b = e.target.closest('button[data-a]'); if (!b || !data) return;
   var a = b.dataset.a, dev = b.dataset.dev, x = dev && data.devices.find(function (d) { return d.dev === dev; }), name = x ? label(x) : dev;
   try {
-    if (a === 'cut') { if (!(await ask({ title: 'Couper l’accès de « ' + name + ' » ?', text: 'Elle ne peut plus se synchroniser ni rien recevoir de tes autres machines, et les navigateurs restés connectés ici sont déconnectés. Ses données restent sur elle ; tu peux rétablir l’accès depuis Claude Sessions sur une autre machine (Réglages › Sécurité). Tes machines en version antérieure à la 3.128 attendent leur mise à jour tant que cet accès est coupé.', ok: 'Couper l’accès', danger: true }))) return; await api('/device', { dev: dev, blocked: true }); toast('Accès coupé pour ' + name); }
+    if (a === 'cut') { if (!(await ask({ title: 'Couper l’accès de « ' + name + ' » ?', text: 'Elle ne peut plus se synchroniser ni rien recevoir de tes autres machines, et les navigateurs restés connectés ici sont déconnectés. Ses données restent sur elle ; tu peux rétablir l’accès depuis Kalyxo Sessions sur une autre machine (Réglages › Sécurité). Tes machines en version antérieure à la 3.128 attendent leur mise à jour tant que cet accès est coupé.', ok: 'Couper l’accès', danger: true }))) return; await api('/device', { dev: dev, blocked: true }); toast('Accès coupé pour ' + name); }
     if (a === 'approve') { await api('/device-approve', { dev: dev }); toast('Machine approuvée'); }
     if (a === 'readmit') { await api('/forget', { dev: dev }); toast('Machine oubliée'); }
     if (a === 'browsers') { await api('/browsers-close', {}); forgetStore(); until = 0; toast('Navigateurs déconnectés'); }

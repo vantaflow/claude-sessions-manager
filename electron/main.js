@@ -7,7 +7,7 @@ for (const k of ['log', 'info', 'warn', 'error']) {
   console[k] = (...a) => { try { orig(...a); } catch { } };
 }
 require('../lib/tz').alignTimezone(); // avant tout usage de Date : suivre le fuseau du système
-// Claude Sessions — application de bureau (Windows / macOS).
+// Kalyxo Sessions — application de bureau (Windows / macOS).
 // La fenêtre n'est qu'une vue : les sessions vivent dans le serveur local (processus séparé), qui continue
 // de tourner quand on ferme ou quitte l'application.
 const { app, BrowserWindow, Tray, Menu, nativeImage, shell, dialog, ipcMain, session, screen, Notification, nativeTheme, powerMonitor, powerSaveBlocker } = require('electron');
@@ -31,7 +31,9 @@ const INACTIVE_ONCE = path.join(DATA, 'start-inactive-once');
 const START_INACTIVE = (() => { try { fs.unlinkSync(INACTIVE_ONCE); return true; } catch { return false; } })();
 const START_HIDDEN = process.argv.includes('--hidden') || (() => { try { fs.unlinkSync(HIDDEN_ONCE); return true; } catch { return false; } })();
 
-app.setName('Claude Sessions');
+app.setName('Kalyxo Sessions');
+// profil de la fenêtre : dossier d'avant le changement de nom (3.129.4), gardé pour ne perdre ni réglages d'affichage ni verrou d'instance unique
+app.setPath('userData', path.join(app.getPath('appData'), 'Claude Sessions'));
 // Autre port = instance séparée (tests, essais) : profil et verrou d'instance unique distincts.
 if (PORT !== 7890) app.setPath('userData', path.join(DATA, 'electron'));
 if (IS_WIN) app.setAppUserModelId('com.claude-sessions.app'); // notifications Windows rattachées à l'app
@@ -78,7 +80,7 @@ function macNotificationsAllowed() {
 const liveNotes = new Set(); // référence gardée jusqu'au clic / à la fermeture (sinon l'événement « click » est perdu)
 function notify(title, body, sessionId) {
   const clean = v => String(v || '').replace(/[\u0000-\u001f]+/g, ' ').slice(0, 300);
-  title = clean(title) || 'Claude Sessions'; body = clean(body);
+  title = clean(title) || 'Kalyxo Sessions'; body = clean(body);
   // instances de test (fenêtre cachée) : rien n'apparaît sur le bureau de l'utilisateur
   if (process.env.CSM_HIDE_WINDOW) return IS_MAC && !macNotificationsAllowed() ? 'applescript' : Notification.isSupported() ? 'native' : 'unsupported';
   if (IS_MAC && !macNotificationsAllowed()) {
@@ -242,7 +244,7 @@ function createWindow({ hidden = false } = {}) {
   const st = loadState();
   win = new BrowserWindow({
     x: st.x, y: st.y, width: st.width || 1400, height: st.height || 900, minWidth: 760, minHeight: 480,
-    title: 'Claude Sessions', icon: ICON, show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#16181c' : '#f4f1ec', autoHideMenuBar: true,
+    title: 'Kalyxo Sessions', icon: ICON, show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#16181c' : '#f4f1ec', autoHideMenuBar: true,
     // Windows : barre de titre fondue dans la barre de l'app (boutons Réduire / Agrandir / Fermer dessinés par Windows
     // dans la barre de session, à ses couleurs, mises à jour par la page : csm:titlebar)
     ...(IS_WIN ? { titleBarStyle: 'hidden', titleBarOverlay: { color: nativeTheme.shouldUseDarkColors ? '#16181c' : '#f4f1ec', symbolColor: nativeTheme.shouldUseDarkColors ? '#e8e6e3' : '#1f1d1a', height: 46 } } : {}),
@@ -338,7 +340,7 @@ function createWindow({ hidden = false } = {}) {
     // Serveur pas encore prêt ou arrêté : on le relance puis on recharge.
     // fenêtre capturée (w) : le global win a pu être recréé ou remis à null entre-temps
     if (await ensureServer()) setTimeout(() => !w.isDestroyed() && w.loadURL(URL_), 300);
-    else (process.env.CSM_HIDE_WINDOW ? (t, m) => console.error(m) : dialog.showErrorBox)('Claude Sessions', `Le serveur local ne démarre pas.\n\nJournal : ${path.join(DATA, 'server.log')}`);
+    else (process.env.CSM_HIDE_WINDOW ? (t, m) => console.error(m) : dialog.showErrorBox)('Kalyxo Sessions', `Le serveur local ne démarre pas.\n\nJournal : ${path.join(DATA, 'server.log')}`);
   });
   win.loadURL(URL_);
 }
@@ -380,10 +382,10 @@ function toTray(explicit = false) {
   if (tray && !fs.existsSync(flag)) {
     try { fs.writeFileSync(flag, new Date().toISOString()); } catch { }
     const msg = IS_WIN
-      ? 'Claude Sessions continue en arrière-plan, avec tes sessions. Clique sur son icône près de l’horloge pour la rouvrir (si elle n’est pas visible : flèche ^).'
-      : 'Claude Sessions continue en arrière-plan, avec tes sessions. Rouvre-la depuis le Dock ou son icône dans la barre des menus.';
-    if (IS_WIN && tray.displayBalloon) tray.displayBalloon({ title: 'Claude Sessions', content: msg, iconType: 'info' });
-    else notify('Claude Sessions', msg);
+      ? 'Kalyxo Sessions continue en arrière-plan, avec tes sessions. Clique sur son icône près de l’horloge pour la rouvrir (si elle n’est pas visible : flèche ^).'
+      : 'Kalyxo Sessions continue en arrière-plan, avec tes sessions. Rouvre-la depuis le Dock ou son icône dans la barre des menus.';
+    if (IS_WIN && tray.displayBalloon) tray.displayBalloon({ title: 'Kalyxo Sessions', content: msg, iconType: 'info' });
+    else notify('Kalyxo Sessions', msg);
   }
 }
 
@@ -464,7 +466,7 @@ function registerIpc() {
     const dir = (() => { try { return app.getPath('downloads'); } catch { return app.getPath('home'); } })();
     const r = await dialog.showSaveDialog(win, md
       ? { title: 'Enregistrer la conversation', defaultPath: path.join(dir, base), filters: [{ name: 'Markdown', extensions: ['md'] }] }
-      : { title: 'Exporter les sessions', defaultPath: path.join(dir, base), filters: [{ name: 'Export Claude Sessions', extensions: ['csmx'] }] });
+      : { title: 'Exporter les sessions', defaultPath: path.join(dir, base), filters: [{ name: 'Export Kalyxo Sessions', extensions: ['csmx'] }] });
     let file = r.canceled ? null : r.filePath || null;
     if (file && md && !/\.md$/i.test(file)) file += '.md'; // extension retirée dans la boîte : remise
     if (file && md) { pickedText.set(file, file); setTimeout(() => pickedText.delete(file), 10 * 60e3); }
@@ -508,7 +510,7 @@ function registerIpc() {
   // Réglages › Notifications › Tester : montre une notification et dit par quel moyen elle passe
   ipcMain.handle('csm:notify-test', e => {
     if (!trusted(e)) return null;
-    const how = notify('Claude Sessions', 'Notification de test : si tu la vois, tout fonctionne.', '');
+    const how = notify('Kalyxo Sessions', 'Notification de test : si tu la vois, tout fonctionne.', '');
     return { how, signed: macNotificationsAllowed() };
   });
   ipcMain.handle('csm:update', async (e, action) => {
@@ -553,7 +555,7 @@ async function refreshTrayIcon() {
   tray.setImage(attention ? trayImgAlert : trayImg);
   const list = (await serverGet('/api/sessions')) || [];
   const alive = list.filter(s => s.alive).length;
-  tray.setToolTip(`Claude Sessions — ${alive} session${alive > 1 ? 's' : ''} active${alive > 1 ? 's' : ''}${attention ? ` · ${attention} en attente de réponse` : ''}`);
+  tray.setToolTip(`Kalyxo Sessions — ${alive} session${alive > 1 ? 's' : ''} active${alive > 1 ? 's' : ''}${attention ? ` · ${attention} en attente de réponse` : ''}`);
 }
 
 // ---------------------------------------------------------------- pastille avec le nombre
@@ -640,7 +642,7 @@ function updateMenuItems() {
 function buildTray() {
   const img = nativeImage.createFromPath(path.join(ROOT, 'public', 'icon.png')).resize({ width: IS_MAC ? 18 : 16, height: IS_MAC ? 18 : 16 });
   tray = new Tray(img);
-  tray.setToolTip('Claude Sessions');
+  tray.setToolTip('Kalyxo Sessions');
   const STATE = { working: '🟠', attention: '🔴', idle: '🟢', starting: '⚪', exited: '⚫' };
   const LABEL = { working: 'travaille', attention: 'attend ta réponse', idle: 'prête', starting: 'démarre', exited: 'arrêtée' };
   let lastSessions = [];
@@ -656,7 +658,7 @@ function buildTray() {
   };
   const menu = () => Menu.buildFromTemplate([
     ...sessionItems(),
-    { label: 'Ouvrir Claude Sessions', click: showWindow },
+    { label: 'Ouvrir Kalyxo Sessions', click: showWindow },
     { label: IS_MAC ? 'Réduire dans la barre des menus' : 'Réduire dans la zone de notification', click: () => toTray(true), visible: !!win && win.isVisible() },
     ...updateMenuItems(),
     { label: 'Nouvelle session…', click: () => send('new') },
@@ -691,7 +693,7 @@ function buildAppMenu() {
   if (!IS_MAC) { Menu.setApplicationMenu(null); return; } // Windows : pas de barre de menus
   // macOS : menu requis pour Cmd+C/V/X/A/Q dans les champs.
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { role: 'appMenu', submenu: [{ role: 'about', label: L('À propos de Claude Sessions', 'About Claude Sessions') }, { type: 'separator' }, { role: 'hide', label: L('Masquer Claude Sessions', 'Hide Claude Sessions') }, { role: 'hideOthers', label: L('Masquer les autres', 'Hide Others') }, { role: 'unhide', label: L('Tout afficher', 'Show All') }, { type: 'separator' },
+    { role: 'appMenu', submenu: [{ role: 'about', label: L('À propos de Kalyxo Sessions', 'About Kalyxo Sessions') }, { type: 'separator' }, { role: 'hide', label: L('Masquer Kalyxo Sessions', 'Hide Kalyxo Sessions') }, { role: 'hideOthers', label: L('Masquer les autres', 'Hide Others') }, { role: 'unhide', label: L('Tout afficher', 'Show All') }, { type: 'separator' },
       { label: L('Quitter (les sessions continuent)', 'Quit (sessions keep running)'), accelerator: 'Cmd+Q', click: quitApp }] },
     { label: L('Fichier', 'File'), submenu: [{ label: L('Nouvelle session…', 'New session…'), accelerator: 'Cmd+N', click: () => send('new') }, { label: L('Historique…', 'History…'), accelerator: 'Cmd+Shift+H', click: () => send('history') }, { label: L('Réglages…', 'Settings…'), accelerator: 'Cmd+,', click: () => send('settings') }, { type: 'separator' }, { role: 'close', label: L('Fermer la fenêtre', 'Close Window') }] },
     // Édition et Fenêtre construits à la main : les menus prédéfinis d'Electron restent en anglais
@@ -752,7 +754,7 @@ app.whenReady().then(async () => {
   const firstRun = path.join(DATA, 'app-first-run');
   if (app.isPackaged && !process.windowsStore && PORT === 7890 && !fs.existsSync(firstRun)) { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(firstRun, new Date().toISOString()); setLoginItem(true); }
   if (!(await ensureServer())) {
-    (process.env.CSM_HIDE_WINDOW ? (t, m) => console.error(m) : dialog.showErrorBox)('Claude Sessions', `Le serveur local ne démarre pas.\n\nJournal : ${path.join(DATA, 'server.log')}`);
+    (process.env.CSM_HIDE_WINDOW ? (t, m) => console.error(m) : dialog.showErrorBox)('Kalyxo Sessions', `Le serveur local ne démarre pas.\n\nJournal : ${path.join(DATA, 'server.log')}`);
   }
   createWindow();
   watchServer();

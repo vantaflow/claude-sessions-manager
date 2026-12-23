@@ -73,7 +73,7 @@ export async function identify(req, env, space, { account, blocked, ctx }) {
     if (!ok) { const admin = !!P && !P.owner && P.need === 'place' && !P.free; return json({ error: admin ? PENDING_ADMIN : PENDING, pending: true, admin, code: await shortCode(r.h) }, 403); }
   }
   if (!account && !ok) {
-    const update = json({ error: 'une machine de ce compte est coupée, effacée ou en cours d’effacement : mets à jour Claude Sessions (3.128 ou plus récent) sur celle-ci pour qu’elle soit reconnue', update: true }, 426);
+    const update = json({ error: 'une machine de ce compte est coupée, effacée ou en cours d’effacement : mets à jour l’application (3.128 ou plus récent) sur celle-ci pour qu’elle soit reconnue', update: true }, 426);
     if (r.strict || (r.erased && (r.keyed || (p !== '/live' && !(r.seen && !r.h))))) return update;
   }
   // nouveau code encore jamais utilisé : mis en service par une machine reconnue seulement (src/signup.js, activate)
@@ -114,7 +114,7 @@ export async function mayLoosen(req, env, space, dev = '') {
     OR EXISTS (SELECT 1 FROM csm_wipes WHERE space = ?1 AND (?2 = '' OR dev = ?2) AND origin <> ?4) AS held`).bind(space, dev, ALONE_BLOCK, ALONE).first();
   return !r.held && (!!dev || await isAlone(env, space, ''));
 }
-export const LOOSEN = 'à faire depuis Claude Sessions, sur une de tes machines autorisées : Réglages › Sécurité';
+export const LOOSEN = 'à faire depuis Kalyxo Sessions, sur une de tes machines autorisées : Réglages › Sécurité';
 
 // POST /device : clé de cette machine → { token, state } (montrée une seule fois), ou { ok, state } si elle présente déjà la
 // sienne. Redonnée tant qu'elle n'a jamais servi (réponse perdue), jamais pour une demande en attente ou approuvée : ce
@@ -130,7 +130,7 @@ export async function deviceKeyRoute(req, env, space, ctx) {
   const fp = await fpOf(req, env), P = await policy(env, space, dev, fp);
   if (P?.banned) return banReply(P.banned);
   if (P?.over) return json({ error: 'accès à ce serveur terminé', ended: true, until: P.until }, 403);
-  if (P && !P.owner && !P.existing && fp === undefined) return json({ error: 'mets à jour Claude Sessions (3.129 ou plus récent)', update: true }, 426);
+  if (P && !P.owner && !P.existing && fp === undefined) return json({ error: 'mets à jour l’application (3.129 ou plus récent)', update: true }, 426);
   const fresh = !cur?.h; // clé redonnée (réponse perdue) : à la même machine seulement, sans revoir sa place
   if (P && !fresh && P.mdev && P.fp !== (fp?.cur ?? null)) return json({ error: 'identifiant de machine déjà pris', taken: true }, 409);
   const seen = P && fresh ? !!(await env.DB.prepare('SELECT 1 AS x FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev).first()) : false;

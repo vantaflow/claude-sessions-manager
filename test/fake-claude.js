@@ -1,5 +1,5 @@
 'use strict';
-// Faux Claude Code pour les tests : même interface que claude pour ce qu'utilise Claude Sessions
+// Faux Claude Code pour les tests : même interface que claude pour ce qu'utilise Kalyxo Sessions
 // (--settings avec hooks, --resume, transcript .jsonl, invite interactive, collage entre crochets).
 const fs = require('fs');
 const path = require('path');

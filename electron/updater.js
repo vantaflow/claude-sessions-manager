@@ -105,7 +105,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
         if (!v) return set({ status: 'error', error: `version invalide : ${String(i?.version).slice(0, 40)}` });
         readyVersion = v;
         set({ status: 'ready', version: v });
-        if (Date.now() - BOOT > 3 * 60e3 && Notification.isSupported()) new Notification({ title: 'Claude Sessions', body: `Version ${v} prête : elle s'installera toute seule dès que la fenêtre sera en arrière-plan, ou en quittant l'application.` }).show();
+        if (Date.now() - BOOT > 3 * 60e3 && Notification.isSupported()) new Notification({ title: 'Kalyxo Sessions', body: `Version ${v} prête : elle s'installera toute seule dès que la fenêtre sera en arrière-plan, ou en quittant l'application.` }).show();
       });
       updater.on('error', e => set({ status: 'error', error: String(e && e.message || e).slice(0, 300) }));
     } catch (e) { log(`[maj] electron-updater indisponible : ${e.message}`); updater = null; }
@@ -209,7 +209,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
         }
       }
       set({ status: 'ready', version, progress: null });
-      if (Date.now() - BOOT > 3 * 60e3 && Notification.isSupported()) new Notification({ title: 'Claude Sessions', body: `Version ${version} prête : elle s'installera toute seule dès que la fenêtre sera en arrière-plan, ou en quittant l'application.` }).show();
+      if (Date.now() - BOOT > 3 * 60e3 && Notification.isSupported()) new Notification({ title: 'Kalyxo Sessions', body: `Version ${version} prête : elle s'installera toute seule dès que la fenêtre sera en arrière-plan, ou en quittant l'application.` }).show();
     } catch (e) {
       log(`[maj] ${e.message}`);
       // repli : lien vers la release
@@ -241,7 +241,7 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     const steps = {
       replace: 'rm -rf "$CSM_DEST.new" "$CSM_DEST.old"; ditto "$CSM_SRC" "$CSM_DEST.new" && mv "$CSM_DEST" "$CSM_DEST.old" && { mv "$CSM_DEST.new" "$CSM_DEST" || mv "$CSM_DEST.old" "$CSM_DEST"; }; rm -rf "$CSM_DEST.new" "$CSM_DEST.old"',
       inplace: 'rm -rf "$CSM_DEST/Contents.new" "$CSM_DEST/Contents.old"; ditto "$CSM_SRC/Contents" "$CSM_DEST/Contents.new" && mv "$CSM_DEST/Contents" "$CSM_DEST/Contents.old" && { mv "$CSM_DEST/Contents.new" "$CSM_DEST/Contents" || mv "$CSM_DEST/Contents.old" "$CSM_DEST/Contents"; }; rm -rf "$CSM_DEST/Contents.new" "$CSM_DEST/Contents.old"',
-      admin: `osascript -e "do shell script \"rm -rf '$CSM_DEST.new' && ditto '$CSM_SRC' '$CSM_DEST.new' && rm -rf '$CSM_DEST' && mv '$CSM_DEST.new' '$CSM_DEST' && chown -R ${who}:staff '$CSM_DEST' && xattr -cr '$CSM_DEST'\" with prompt \"Claude Sessions installe la version ${staged.version}. Mot de passe demandé une seule fois : les prochaines mises à jour s'installeront sans.\" with administrator privileges"`,
+      admin: `osascript -e "do shell script \"rm -rf '$CSM_DEST.new' && ditto '$CSM_SRC' '$CSM_DEST.new' && rm -rf '$CSM_DEST' && mv '$CSM_DEST.new' '$CSM_DEST' && chown -R ${who}:staff '$CSM_DEST' && xattr -cr '$CSM_DEST'\" with prompt \"Kalyxo Sessions installe la version ${staged.version}. Mot de passe demandé une seule fois : les prochaines mises à jour s'installeront sans.\" with administrator privileges"`,
     };
     const script = [
       // un seul script par app à remplacer : un second (installation demandée deux fois) s'arrête ici

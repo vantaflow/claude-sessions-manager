@@ -1291,7 +1291,7 @@ test('mot de passe maître : toute l’application verrouillée pour les fenêtr
 test('diagnostic et journaux', async () => {
   const d = await api('GET', '/api/diag');
   assert.equal(d.claude.ok, true); assert.match(d.claude.version, /faux claude/);
-  assert.ok((await api('GET', '/api/logs')).text.includes('Claude Sessions Manager'));
+  assert.ok((await api('GET', '/api/logs')).text.includes('Kalyxo Sessions'));
 });
 
 // ---------------------------------------------------------------- synchronisation (#27)
@@ -3921,7 +3921,7 @@ test('extensions : import d’un fichier, modèles, session typée avec sa vue e
   await api('POST', `/api/sessions/${s.id}/view-action`, { action: 'corrige' });
   await waitFor(() => (c.out[s.id] || '').includes('echo: corrige le point 1'), 20000, 'action envoyée');
   // tour fini sans affichage réécrit : Claude est relancé une fois pour le mettre à jour
-  const refresh = () => ((c.out[s.id] || '').match(/echo: \[Claude Sessions\] Mets à jour l'affichage/g) || []).length;
+  const refresh = () => ((c.out[s.id] || '').match(/echo: \[Kalyxo Sessions\] Mets à jour l'affichage/g) || []).length;
   await waitFor(() => refresh() === 1, 20000, 'mise à jour de l’affichage demandée');
   await waitFor(async () => (await session(s.id)).status === 'idle', 10000, 'prête');
   await api('POST', `/api/sessions/${s.id}/view-action`, { section: 2, index: 0, draft: 'Bonjour relu' });
@@ -6038,14 +6038,14 @@ test('contexte CSM : chaque session sait qu’elle tourne dans CSM (démarrage, 
   try {
     for (const src of ['startup', 'resume', 'compact']) {
       const r = await start(src);
-      assert.match(r.context || '', /Claude Sessions Manager \(CSM\)/, `contexte au ${src}`);
+      assert.match(r.context || '', /Kalyxo Sessions \(CSM\)/, `contexte au ${src}`);
       assert.match(r.context, /« contexte-csm », groupe « Clients › Acme »/);
       assert.match(r.context, /Ne jamais arrêter, tuer ni relancer CSM/);
     }
     assert.match((await start('startup')).context, /aucune ligne d'attribution/, 'commits sans signature (réglage par défaut)');
     assert.doesNotMatch((await start('startup')).context, /Qualité du code/, 'Sonar coupé : pas de règle Sonar');
     await api('PUT', '/api/settings', { csmContext: false });
-    assert.doesNotMatch((await start('startup')).context || '', /Claude Sessions Manager/, 'réglage coupé');
+    assert.doesNotMatch((await start('startup')).context || '', /Kalyxo Sessions \(CSM\)/, 'réglage coupé');
   } finally {
     await api('PUT', '/api/settings', { csmContext: true });
     await api('DELETE', `/api/sessions/${S.id}`);

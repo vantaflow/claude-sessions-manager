@@ -1,5 +1,5 @@
 'use strict';
-// Hook Claude Code -> Claude Sessions Manager. Ne doit jamais bloquer ni échouer la session.
+// Hook Claude Code -> Kalyxo Sessions. Ne doit jamais bloquer ni échouer la session.
 const http = require('http');
 const [, , event] = process.argv;
 const { CSM_ID, CSM_PORT, CSM_TOKEN } = process.env;

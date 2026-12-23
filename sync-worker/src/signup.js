@@ -120,14 +120,14 @@ export async function checkMachine(req, env, space, P, { path, dev, fp, verified
   if (P.over && !path.startsWith('/wipe')) return overReply(P);
   if (!P.owner) {
     if (verified) {
-      if (fp === undefined && P.fp && !stale(P.fp, fp)) return json({ error: 'mets à jour Claude Sessions (3.129 ou plus récent) sur cette machine', update: true, hardware: true }, 426);
+      if (fp === undefined && P.fp && !stale(P.fp, fp)) return json({ error: 'mets à jour l’application (3.129 ou plus récent) sur cette machine', update: true, hardware: true }, 426);
       if (fp !== undefined && !stale(P.fp, fp) && !matches(P.fp, fp)) return json({ error: 'cette clé appartient à une autre machine', hardware: true }, 403);
     } else {
       if (P.banned) return banReply(P.banned);
       // page Mon compte ouverte dans un navigateur : pas une machine
       const page = !dev && (path === '/web-request' || /^\/web-access\/[0-9a-f]{32}\/open$/.test(path));
       const old = P.existing && P.grace && (dev ? !h && (seen || P.free || P.first) : P.legacy || !keyed);
-      if (!page && !old) return json({ error: 'mets à jour Claude Sessions (3.129 ou plus récent) sur cette machine pour qu’elle soit reconnue par ce serveur', update: true }, 426);
+      if (!page && !old) return json({ error: 'mets à jour l’application (3.129 ou plus récent) sur cette machine pour qu’elle soit reconnue par ce serveur', update: true }, 426);
     }
   }
   if (!P.owner || P.replaced) {
@@ -210,7 +210,7 @@ const text = (v, n) => String(v ?? '').replace(/\p{C}/gu, ' ').trim().slice(0, n
 const whole = (v, min, max) => (Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max ? Number(v) : null);
 
 export const needInvite = env => { const c = contactOf(env), closed = modeOf(env) === 'closed';
-  return json({ error: `${closed ? 'Ce serveur n’accepte pas de nouveau compte' : PRIVATE}${c ? ` (${c})` : ''}. Pour changer de code, mets d’abord à jour Claude Sessions (3.129 ou plus récent).`, signup: modeOf(env), contact: c }, 403); };
+  return json({ error: `${closed ? 'Ce serveur n’accepte pas de nouveau compte' : PRIVATE}${c ? ` (${c})` : ''}. Pour changer de code, mets d’abord à jour l’application (3.129 ou plus récent).`, signup: modeOf(env), contact: c }, 403); };
 // essai compté avant toute lecture : 10 par heure et par adresse. En tout, au-delà de TRIES_ALL : alerte seulement (un refus
 // laisserait n'importe qui bloquer les vrais codes ; 80 bits ne se devinent pas)
 export async function inviteTries(req, env, ctx) {
@@ -222,7 +222,7 @@ export async function inviteTries(req, env, ctx) {
 // expiré, révoqué, déjà pris ou réservé à une autre machine
 export async function joinWithInvite(req, env, ctx, auth, code, ipHash) {
   const h = await hashCode(code), now = Date.now(), fp = await fpOf(req, env);
-  if (fp === undefined) return json({ error: 'mets à jour Claude Sessions (3.129 ou plus récent)' }, 426);
+  if (fp === undefined) return json({ error: 'mets à jour l’application (3.129 ou plus récent)' }, 426);
   const mine = 'FROM csm_invitations i WHERE i.h = ?1 AND i.space = ?2 AND i.used = ?3';
   const [took] = await env.DB.batch([
     env.DB.prepare(`UPDATE csm_invitations SET used = ?3, space = ?2 WHERE h = ?1 AND used IS NULL AND revoked IS NULL AND exp > ?3 AND (machine = '' OR ${IN('machine', '?4')})

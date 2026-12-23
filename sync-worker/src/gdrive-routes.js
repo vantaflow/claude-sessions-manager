@@ -133,7 +133,7 @@ export async function gdriveCallback(req, env, url, ctx) {
   // refus sans révocation : elle retirerait l'accès de l'application à tout le compte Google, donc aussi aux autres
   // espaces branchés sur ce compte (inconnu à ce stade)
   if (scopes.size !== 1 || !scopes.has(SCOPE) || !t.refresh) {
-    return refused(400, scopes.size === 1 && scopes.has(SCOPE) ? 'Google n’a pas donné d’accès durable : réessayez.' : 'Autorisation différente de « fichiers créés par Claude Sessions » (drive.file).');
+    return refused(400, scopes.size === 1 && scopes.has(SCOPE) ? 'Google n’a pas donné d’accès durable : réessayez.' : 'Autorisation différente de « fichiers créés par Kalyxo Sessions » (drive.file).');
   }
   let acct = null, email = '', info = null, tok, folder = null, created = false, written = false, kept = false;
   // échec : dossier créé pour rien à la corbeille, accès révoqué s'il ne sert à aucun espace (compte connu seulement)

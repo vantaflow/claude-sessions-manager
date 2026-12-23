@@ -1,6 +1,6 @@
 {
   "name": "claude-sessions-manager",
-  "version": "3.129.3",
+  "version": "3.129.4",
   "description": "Une fenêtre pour piloter plusieurs sessions Claude Code (Windows et macOS) : sessions persistantes, état en direct, historique, reprise automatique.",
   "bin": {
     "csm": "bin/csm.js"
@@ -69,10 +69,10 @@
       "semver": "^7.8.6"
     }
   },
-  "productName": "Claude Sessions",
+  "productName": "Kalyxo Sessions",
   "build": {
     "appId": "com.claude-sessions.app",
-    "productName": "Claude Sessions",
+    "productName": "Kalyxo Sessions",
     "copyright": "vantaflow",
     "asar": false,
     "npmRebuild": false,
@@ -106,7 +106,8 @@
         }
       ],
       "icon": "public/icon.ico",
-      "artifactName": "Claude-Sessions-Setup-${version}.${ext}"
+      "executableName": "Claude Sessions",
+      "artifactName": "Kalyxo-Sessions-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -114,7 +115,7 @@
       "runAfterFinish": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Claude Sessions",
+      "shortcutName": "Kalyxo Sessions",
       "deleteAppDataOnUninstall": false
     },
     "mac": {
@@ -129,12 +130,12 @@
       ],
       "icon": "build/icon.png",
       "category": "public.app-category.developer-tools",
-      "artifactName": "Claude-Sessions-${version}-${arch}.${ext}",
+      "artifactName": "Kalyxo-Sessions-${version}-${arch}.${ext}",
       "identity": "-",
       "hardenedRuntime": false
     },
     "dmg": {
-      "title": "Claude Sessions ${version}"
+      "title": "Kalyxo Sessions ${version}"
     },
     "publish": [
       {
@@ -146,7 +147,7 @@
     ],
     "appx": {
       "applicationId": "ClaudeSessions",
-      "displayName": "Claude Sessions Manager",
+      "displayName": "Kalyxo Sessions",
       "identityName": "VantaFlow.ClaudeSessionsManager",
       "publisher": "CN=11B7C3B7-2E7A-48FC-B595-2C60E4E19DAF",
       "publisherDisplayName": "Vanta Flow",
@@ -156,7 +157,7 @@
         "en-US"
       ],
       "showNameOnTiles": true,
-      "artifactName": "Claude-Sessions-${version}-store.${ext}"
+      "artifactName": "Kalyxo-Sessions-${version}-store.${ext}"
     }
   },
   "homepage": "https://vantaflow.github.io/claude-sessions-manager/",

@@ -1,5 +1,5 @@
 'use strict';
-// Barre d'état fournie par Claude Sessions Manager aux sessions qu'il lance (si l'utilisateur n'a pas la sienne) :
+// Barre d'état fournie par Kalyxo Sessions aux sessions qu'il lance (si l'utilisateur n'a pas la sienne) :
 // quotas 5 h / 7 j avec l'heure du reset, contexte utilisé, modèle.  Ex. :
 //   5h 20% ↻ 13:21 (2h09) · 7j 90% ↻ jeu 18:44 (2j7h) · ctx 42% · Opus 5.5
 // Claude Code envoie l'état en JSON sur stdin ; ne doit jamais échouer.

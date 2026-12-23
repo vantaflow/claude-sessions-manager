@@ -63,7 +63,7 @@ $('#f').addEventListener('submit', async function (e) {
 function page(status, title, body, nonce) {
   const csp = `default-src 'none'; ${nonce.script ? `script-src 'nonce-${nonce.value}'; ` : ''}style-src 'nonce-${nonce.value}'; img-src 'self'; connect-src ${nonce.script ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
   return new Response(`<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Claude Sessions Manager</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Kalyxo Sessions</title>
 <style nonce="${nonce.value}">${STYLE}</style></head><body><main>${body}</main></body></html>`, {
     status,
     // pas de cross-origin-opener-policy : ouverte en fenêtre surgissante, la page perdrait le lien avec l'application
@@ -83,7 +83,7 @@ export function authorizePage({ name, uri, request, refuse }) {
   const notice = who ? `<p class="warn">Cette adresse de retour appartient à ${esc(who)}. ${own} dans cette application.</p>`
     : `<p class="alert" role="note"><b>${local ? 'Application de cet ordinateur' : 'Adresse de retour inconnue'}</b>${local ? 'Ici, une application de cet ordinateur recevra l’accès, quel que soit le nom affiché.' : 'Ce n’est ni celle de Claude.ai ni celle de ChatGPT, quel que soit le nom affiché&nbsp;: la mémoire partira chez le propriétaire de cette adresse.'} ${own} et si tu reconnais ${local ? 'cette application' : 'l’adresse entière'}.</p>`;
   return page(200, 'Autoriser l’accès à la mémoire', `<div class="card">
-<div><p class="mut">Claude Sessions Manager</p><h1>Donner ta mémoire IA en lecture à «&nbsp;${app}&nbsp;»&nbsp;?</h1></div>
+<div><p class="mut">Kalyxo Sessions</p><h1>Donner ta mémoire IA en lecture à «&nbsp;${app}&nbsp;»&nbsp;?</h1></div>
 <dl><div><dt>Application</dt><dd>${app} <span class="mut">(nom donné par l’application, non vérifié)</span></dd></div>
 <div><dt>Renvoie vers</dt><dd class="uri">${shown}</dd></div>
 <div><dt>Accès demandé</dt><dd>Lecture seule de la mémoire</dd></div></dl>

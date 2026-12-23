@@ -1007,7 +1007,7 @@ function render() {
     ul.appendChild(li);
   }
   const attn = [...sessions.values()].filter(s => s.status === 'attention').length;
-  document.title = attn ? `(${attn}) Claude Sessions` : 'Claude Sessions';
+  document.title = attn ? `(${attn}) Kalyxo Sessions` : 'Kalyxo Sessions';
   if (!$('#dlgNew')?.open) setGroupField($('#formNew').group.value);
   window.csmNative?.setAttention(attn); // pastille Dock / barre des tâches
   document.body.classList.toggle('nosession', sessions.size === 0);

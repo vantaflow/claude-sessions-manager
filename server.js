@@ -1,6 +1,6 @@
 'use strict';
 require('./lib/tz').alignTimezone(); // avant tout usage de Date : suivre le fuseau du système
-// Claude Sessions Manager — serveur local : héberge N sessions Claude Code (PTY) et les expose à une UI web.
+// Kalyxo Sessions — serveur local : héberge N sessions Claude Code (PTY) et les expose à une UI web.
 require('./lib/testenv').dropTestEnv(__dirname); // application livrée : variables de test ignorées
 const http = require('http');
 const fs = require('fs');
@@ -809,7 +809,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     const posix = p => IS_WIN ? p.replace(/^([A-Za-z]):/, (_m, d) => '/' + d.toLowerCase()).replaceAll('\\', '/') : p;
     const envFile = path.join(DATA, 'rtk-env.sh');
     const live = posix(ctx.vaultLiveDir?.() || path.join(DATA, 'session-env')).replaceAll('"', '');
-    const body = '# Claude Sessions Manager : script lu avant chaque commande Bash (server.js spawnSession)\n'
+    const body = '# Kalyxo Sessions : script lu avant chaque commande Bash (server.js spawnSession)\n'
       + (rtkDir ? `export PATH="${posix(rtkDir).replaceAll('"', '')}:$PATH"\n` : '')
       + (toolsDir ? `case ":$PATH:" in *":${posix(toolsDir).replaceAll('"', '')}:"*) ;; *) export PATH="$PATH:${posix(toolsDir).replaceAll('"', '')}" ;; esac\n` : '')
       + `[ -n "$CSM_ID" ] && [ -f "${live}/$CSM_ID.sh" ] && . "${live}/$CSM_ID.sh"\n`
@@ -1920,7 +1920,7 @@ if (process.uptime() > 3) console.error(`démarrage lent : modules chargés apr�
 server.on('error', e => { console.error('écoute impossible', e.message); process.exit(1); }); // ex. déjà lancé
 server.listen(PORT, HOST, () => {
   fs.writeFileSync(path.join(DATA, 'server.pid'), String(process.pid));
-  console.log(`Claude Sessions Manager -> http://${HOST}:${PORT}  (claude: ${CLAUDE})`);
+  console.log(`Kalyxo Sessions -> http://${HOST}:${PORT}  (claude: ${CLAUDE})`);
   restoreSessions();
 });
 

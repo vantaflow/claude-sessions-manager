@@ -4,7 +4,7 @@
   "name": "Revue de code",
   "version": "1.0.0",
   "description": "Relecture des modifications en cours, avec la liste des problèmes et les actions pour les corriger.",
-  "author": "Claude Sessions",
+  "author": "Kalyxo Sessions",
   "templates": [
     {
       "id": "revue",

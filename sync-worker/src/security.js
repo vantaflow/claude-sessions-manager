@@ -172,7 +172,7 @@ export async function cancelWipe(env, space, dev) {
 }
 // ordre d'effacement (il détruit des données) : d'une machine reconnue à sa clé, dès que le compte en a une. Le code seul
 // peut toujours couper une machine volée
-const wipeStop = req => (whoIs(req).keyed && !whoIs(req).trusted ? json({ error: 'effacer une machine se fait depuis Claude Sessions (3.128 ou plus récent), sur une de tes machines reconnues : Réglages › Sécurité. D’ici, tu peux couper son accès tout de suite', fromMachine: true }, 403) : null);
+const wipeStop = req => (whoIs(req).keyed && !whoIs(req).trusted ? json({ error: 'effacer une machine se fait depuis Kalyxo Sessions (3.128 ou plus récent), sur une de tes machines reconnues : Réglages › Sécurité. D’ici, tu peux couper son accès tout de suite', fromMachine: true }, 403) : null);
 const BY_ADMIN = 'effacement ordonné par l’administrateur : lui seul peut l’annuler';
 // confirmation de la machine : déclarée par elle, jamais prouvée ; refusée sans ordre en cours. Sa clé ne sert plus, et elle
 // reste refusée (csm_wipes.done) jusqu'à ce qu'une machine autorisée la retire de la liste

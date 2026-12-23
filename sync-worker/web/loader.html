@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Claude Sessions — pilotage</title>
+<title>Kalyxo Sessions — pilotage</title>
 <style>
   :root { color-scheme: dark light; --bg: #111214; --panel: #16171a; --fg: #e8e6e1; --dim: #8c8f96; --accent: #d97757; --warn: #e5734e; --line: #26282d; }
   @media (prefers-color-scheme: light) { :root { --bg: #f7f6f3; --panel: #fff; --fg: #1c1c1e; --dim: #5e6168; --accent: #b8552f; --warn: #c4492b; --line: #e2dfd8; } }
@@ -25,14 +25,14 @@
 </head>
 <body>
 <form id="gate" autocomplete="off">
-  <h1>Claude Sessions</h1>
+  <h1>Kalyxo Sessions</h1>
   <p>Pilotage à distance : saisis le mot de passe choisi sur la machine à piloter. Tout est chiffré dans ce navigateur ; le serveur ne voit rien.</p>
   <input id="pw" type="password" aria-label="Mot de passe" placeholder="Mot de passe" autocomplete="current-password" required minlength="12">
   <button type="submit" id="go">Ouvrir</button>
   <p id="msg"></p>
 </form>
 <div id="bar"><span id="barTxt">Pilotage à distance</span><button type="button" id="quit">Se déconnecter et oublier</button></div>
-<iframe id="app" title="Claude Sessions" sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
+<iframe id="app" title="Kalyxo Sessions" sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox" allow="clipboard-write" referrerpolicy="no-referrer"></iframe>
 <script>
 'use strict';
 // Chargeur du pilotage à distance dans un navigateur sans CSM (servi par le Worker) : mot de passe → clé web
