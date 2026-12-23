@@ -25,3 +25,11 @@ test('journal → nouveautés : non publié et auto-hébergement laissés de cô
   const page = '<!-- version : début -->x<!-- version : fin --><!-- quoi de neuf : début (npm run site) -->x<!-- quoi de neuf : fin -->';
   const out = build(page, '## [2.0.0] — 2026-01-02\n### Ajouté\n- `csm` **bien** <img>\n'); assert.match(out, /<code>csm<\/code> <b>bien<\/b> &lt;img&gt;/); assert.match(out, /Version 2\.0\.0/); assert.match(out, /2 janvier 2026/);
 });
+
+test('vente : prix identiques partout, liens de paiement, pages liées entre elles', () => {
+  const tar = read('docs/tarifs.html'), con = read('docs/conditions.html'), idx = read('docs/index.html');
+  const offers = [...tar.matchAll(/class="price">(\d+)&nbsp;€.*?<b>(\d+) (?:ordinateurs|computers).*?product\/(prod_\w+)"/g)].map(m => m.slice(1).join(' '));
+  assert.equal(offers.length, 6); assert.deepEqual(offers.slice(0, 3), offers.slice(3), 'français et anglais'); assert.deepEqual(offers.slice(0, 3).map(o => o.split(' ').slice(0, 2).join('/')), ['9/2', '19/5', '45/10']);
+  for (const h of [tar, con, idx]) assert.match(h, /mailto:hello@kalyxo\.cc/);
+  for (const [h, n] of [[tar, 'tarifs'], [con, 'conditions'], [idx, 'index'], [read('docs/privacy.html'), 'privacy']]) for (const [, f, id] of h.matchAll(/href="((?:tarifs|conditions|privacy|guide)\.html)(?:#([^"]+))?"/g)) if (id) assert.ok(read('docs/' + f).includes(`id="${id}"`), `${n} → ${f}#${id}`);
+});
