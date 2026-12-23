@@ -359,7 +359,8 @@ test('mémoire centrale : fiches verrouillées filtrées des résultats du serve
   assert.doesNotMatch(tl, /secret|verrou/, 'session précédente verrouillée retirée de la chronologie');
 });
 
-test('mémoire centrale : repli sur la recherche locale (inactive, format, hors ligne, délai, 404, 409, 429, 503, forme), refroidissement', async () => {
+test('mémoire centrale : repli sur la recherche locale (inactive, format, hors ligne, délai, 404, 409, 429, 503, forme), refroidissement', async t => {
+  const alive = setInterval(() => { }, 1000); t.after(() => clearInterval(alive)); // le délai du module n'est pas retenu (unref) : dans l'app, le serveur garde Node en vie
   for (const [why, setup, reply] of [
     ['inactive', r => { r.active = false; }, null],
     ['format', r => { r.formatOk = false; }, null],

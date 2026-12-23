@@ -60,7 +60,13 @@ async function space() {
   const getPart = (uid, ver, n) => fetch(`${U}/transcripts/${uid}/${ver}/${n}`, { headers: H });
   return { key, H, j, putPart, getPart };
 }
-const sql = cmd => TURSO ? (tdb || (tdb = openDb(TFILE))).prepare(cmd).all() : JSON.parse(execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--json', '--command', cmd], { cwd: DIR, encoding: 'utf8' }))[0].results;
+// lecture synchrone de la base : bloque ce processus plusieurs secondes sur une machine lente. Une connexion gardée ouverte
+// expire pendant ce temps ; la requête suivante laisse d'abord la boucle voir sa fermeture, au lieu de la réutiliser morte
+let stalled = false;
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (...a) => { if (stalled) { stalled = false; await new Promise(r => setTimeout(r, 50)); } return realFetch(...a); };
+const readDb = cmd => TURSO ? (tdb || (tdb = openDb(TFILE))).prepare(cmd).all() : JSON.parse(execFileSync(WRANGLER, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--json', '--command', cmd], { cwd: DIR, encoding: 'utf8' }))[0].results;
+const sql = cmd => { const rows = readDb(cmd); stalled = true; return rows; };
 const usage = key => sql(`SELECT bytes FROM csm_usage WHERE space = '${sha(key)}'`)[0]?.bytes || 0;
 // clé propre à une machine (3.128.0) : à envoyer dès qu'une machine de l'espace est coupée ou en cours d'effacement
 async function deviceKey(s, dev) {
