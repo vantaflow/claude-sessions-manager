@@ -1,6 +1,6 @@
 {
   "name": "claude-sessions-manager",
-  "version": "3.129.6",
+  "version": "3.129.7",
   "description": "Une fenêtre pour piloter plusieurs sessions Claude Code (Windows et macOS) : sessions persistantes, état en direct, historique, reprise automatique.",
   "bin": {
     "csm": "bin/csm.js"
@@ -28,7 +28,7 @@
     "lint": "eslint server.js lib electron hook.js statusline.js bin memory-server test/tools",
     "test:memory-server": "npm --prefix memory-server test",
     "test:memory-e2e": "node --test --test-force-exit test/memory-e2e.js",
-    "test": "npm run lint && node --test --test-concurrency=1 --test-force-exit test/sync.test.js test/memory.test.js test/memai.test.js test/vault.test.js test/remote.test.js test/copytext.test.js test/convsearch.test.js test/skills.test.js test/hookdata.test.js test/updater.test.js test/psenv.test.js test/site.test.js test/tz.test.js test/statusline.test.js test/sleep.test.js test/startwatch.test.js test/sysmem.test.js test/envintel.test.js test/engineering.test.js test/extupdate.test.js test/server.test.js test/party.test.js test/machineid.test.js test/icone.test.js",
+    "test": "npm run lint && node --test --test-concurrency=1 --test-force-exit test/sync.test.js test/memory.test.js test/memai.test.js test/vault.test.js test/remote.test.js test/copytext.test.js test/convsearch.test.js test/skills.test.js test/hookdata.test.js test/updater.test.js test/psenv.test.js test/site.test.js test/tz.test.js test/statusline.test.js test/sleep.test.js test/startwatch.test.js test/sysmem.test.js test/envintel.test.js test/engineering.test.js test/extupdate.test.js test/server.test.js test/party.test.js test/machineid.test.js test/icone.test.js test/tracer.test.js",
     "test:app": "node --test --test-concurrency=1 --test-force-exit test/app.test.js test/firstrun.test.js",
     "guide": "node scripts/build-guide.js",
     "site": "node scripts/build-site.js && node scripts/build-en.js",

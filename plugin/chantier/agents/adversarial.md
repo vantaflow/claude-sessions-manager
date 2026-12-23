@@ -17,6 +17,10 @@ Analyse :
 8. **Contrats d'API** et changements de comportement visibles.
 9. **Performance** avec un impact concret (boucle sur réseau, requête N+1, fichier entier en mémoire).
 
+Puis deux passes à part, une fois l'analyse finie :
+- **Trou de vérification** : pour chaque critère `S-nn.c`, quel défaut du code laisserait tous les tests au vert ? Preuve qui ne regarde pas le résultat, double de test qui remplace ce qu'il fallait vérifier, chemin d'erreur jamais lancé, test ignoré. Constat sur la ligne du test ou du code non couvert.
+- **Cas limites** : parcourir **chaque** condition, boucle, conversion et appel externe du diff ; pour chacun, la valeur ou l'échec non traité. Ne citer que ceux qui manquent, avec leur scénario.
+
 Pour chaque défaut :
 
 ```

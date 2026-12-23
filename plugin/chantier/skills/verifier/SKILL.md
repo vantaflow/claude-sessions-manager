@@ -11,7 +11,7 @@ Discipline : verification-before-completion de Superpowers. On ne fait **pas con
 
 Lancer l'agent `verificateur` en mode **vérification finale**, à neuf, avec seulement : le dossier du dépôt, la plage du diff du chantier et le dossier du chantier. Il :
 1. **Relance** la barrière build et qualité et la **suite de tests complète** (pas seulement les tests touchés) : les commandes de la section « Barrière » de `conception.md`, outils vérifiés présents dans la section Environnement de `etat-des-lieux.md` (absent → limitation), et compare aux preuves enregistrées ;
-2. vérifie que chaque story est faite et que **chaque critère d'acceptation** est prouvé par un test ou une commande qu'il cite ;
+2. relance le contrôle de **traçabilité** (`etape` `final`, « COMPLÈTE » exigé sauf ancien chantier), puis vérifie que chaque story est faite et que **chaque critère d'acceptation** est vraiment prouvé par le test ou la commande de `criteres.md` ;
 3. vérifie que les fichiers de `preuves/` et `rapports/` **existent** et correspondent à ce que le journal annonce ;
 4. pour chaque constat de `constats.md` : statut clos et justifié ; un « corrigé » est réellement corrigé dans le code au commit cité ;
 5. lit le rapport de mutation (score, équivalents justifiés) et les rapports de sécurité / transactions ;
@@ -28,6 +28,7 @@ Les constats `VER` entrent au registre et passent par `/chantier:corriger`, puis
 ## 3. `rapport-final.md`
 
 - Contrôles réussis (barrière, tests : nombres, mutation : score, sécurité, transactions, architecture) avec le lien vers chaque preuve.
+- **Traçabilité** : le tableau exigence → stories → critères prouvés rendu par l'outil, tel quel.
 - Constats : nombre par statut ; les **risques acceptés** et anomalies restantes, en clair.
 - Limitations (outil absent, Vibe indisponible, CI non lancée, capacités : applicables non confidentielles seulement (`id`, statut), confidentielle → `id` et statut, manquants détaillés hors du dépôt…).
 - **Plan de retour arrière** adapté au chantier (d'après « Migration et retour arrière » de `conception.md`) : commit ou version à restaurer, migration inverse, données à surveiller.

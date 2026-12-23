@@ -1476,7 +1476,25 @@ test('Chantier 2.1 : niveau du chantier et cadrage PRD / UX', () => {
     'agents/mistral.md': [/au niveau 3 `prd\.md` et `ux\.md`/],
   };
   for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
-  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.2.0');
+  assert.equal(JSON.parse(read('.claude-plugin/plugin.json')).version, '2.3.0');
+});
+
+// Chantier 2.3 : exigences EARS, traçabilité contrôlée sans IA, deux passes de relecture, rétrospective
+test('Chantier 2.3 : exigences, traçabilité, passes de relecture et rétrospective', () => {
+  const P = path.join(__dirname, '..', 'plugin', 'chantier');
+  const read = f => fs.readFileSync(path.join(P, f), 'utf8');
+  const rules = {
+    'skills/methode/SKILL.md': [/## Exigences et traçabilité/, /\*\*EARS\*\*/, /criteres\.md/, /NON VÉRIFIABLE/, /pas que le test est bon/],
+    'skills/cadrer/SKILL.md': [/`- CR-1 : …`/, /format EARS/, /`- FR-1 \[doit\] Quand …, le système doit …`/, /« Rétrospective »/],
+    'skills/decouper/SKILL.md': [/`etape` `decoupage`/, /- Couvre : CR-n, D-n/, /`- État : annulée`/, /limitation notée/, /entre crochets/, /\(retiré\)/],
+    'skills/realiser/SKILL.md': [/preuves\/S-nn\/criteres\.md/, /`etape` `story`/],
+    'skills/verifier/SKILL.md': [/`etape` `final`/, /\*\*Traçabilité\*\*/],
+    'skills/livrer/SKILL.md': [/\*\*Rétrospective\*\*/, /par agent/, /trois au plus/, /`CLAUDE\.md` n'est jamais modifié sans l'accord/],
+    'agents/verificateur.md': [/mcp__csm-memoire__tracabilite/, /\*\*échouerait\*\*/],
+    'agents/adversarial.md': [/\*\*Trou de vérification\*\*/, /\*\*Cas limites\*\*/],
+  };
+  for (const [f, rs] of Object.entries(rules)) for (const r of rs) assert.match(read(f), r, `${f} : ${r}`);
+  for (const f of ['methode', 'cadrer', 'decouper', 'realiser', 'verifier', 'livrer']) assert.ok(read(`skills/${f}/SKILL.md`).split('\n').length < 140, `${f} : < 140 lignes`);
 });
 
 // Chantier P1a : environnement lu par l'outil de CSM d'abord, repli sur les commandes de détection

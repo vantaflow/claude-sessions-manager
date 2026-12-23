@@ -229,7 +229,14 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.equal((await answer(1)).result.serverInfo.name, 'csm-memoire');
   rpc(2, 'tools/list', {});
-  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'coffre', 'coffre_charger', 'amis', 'environnement', 'capacites']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
+  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'coffre', 'coffre_charger', 'amis', 'environnement', 'capacites', 'tracabilite']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
+  // traçabilité de Chantier : lue sur place par le serveur MCP, chemin absolu exigé
+  const chantier = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-mcp-trace-')); fs.mkdirSync(path.join(chantier, 'stories'));
+  fs.writeFileSync(path.join(chantier, 'brief.md'), '- CR-1 : Le système doit compter.\n- CR-2 : Le système doit trier.\n'); fs.writeFileSync(path.join(chantier, 'stories', 'S-01.md'), "- Couvre : CR-1\n\n## Critères d'acceptation\n1. a\n");
+  rpc(90, 'tools/call', { name: 'tracabilite', arguments: { dossier: chantier, etape: 'decoupage', depot: chantier } });
+  const trace = (await answer(90)).result; assert.ok(!trace.isError, JSON.stringify(trace)); assert.match(trace.content[0].text, /- CR-2 : aucune story ne la couvre[\s\S]*TRAÇABILITÉ : INCOMPLÈTE/);
+  rpc(91, 'tools/call', { name: 'tracabilite', arguments: { dossier: 'relatif', etape: 'final' } }); const refus = await answer(91); assert.match(JSON.stringify(refus), /chemin absolu attendu/);
+  fs.rmSync(chantier, { recursive: true, force: true });
   rpc(3, 'tools/call', { name: 'chercher', arguments: { q: 'choix' } });
   const found = (await answer(3)).result.content[0].text;
   const id = (found.match(/· id ([\w-]+:\d+)$/m) || [])[1];

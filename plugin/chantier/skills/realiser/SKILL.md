@@ -20,7 +20,7 @@ Capacités de kind `plan` (skill `methode`) : `capacites` avec `phase` `story`, 
 ## 3. Développement — test d'abord
 
 Suivre le plan, les conventions du dépôt et les critères d'acceptation. Pour chaque tâche :
-1. Écrire le test, le lancer : il doit **échouer** pour la bonne raison (garder la sortie). Tests de caractérisation d'abord si l'état des lieux en demande.
+1. Écrire le test, le lancer : il doit **échouer** pour la bonne raison (sortie gardée dans `preuves/S-nn/barriere.md`) ; déjà vert → le casser exprès une fois pour voir qu'il sait échouer, le noter. Tests de caractérisation d'abord si l'état des lieux en demande.
 2. Écrire le code **minimal** qui le fait passer ; relancer : vert. Nettoyer, tests toujours verts.
 3. Échec inattendu → **débogage méthodique** : reproduire, lire l'erreur entière, cause racine avant toute correction ; trois corrections ratées → remettre l'approche en question.
 4. Une tentative qui part mal → « Revenir avant cette demande » (onglet Prompts de CSM).
@@ -31,6 +31,7 @@ Test d'abord **quand c'est pertinent**, c'est-à-dire par défaut ; une exceptio
 
 C'est **toujours la session principale** qui lance la barrière et enregistre ses preuves, même si l'agent `developpeur` a rendu ses propres sorties. Lancer **toutes** les commandes de la section « Barrière » de `conception.md` : compilation de tous les projets concernés, lint, tests unitaires et d'intégration pertinents, analyse statique, Sonar si disponible, et les tests des fonctionnalités touchées (non-régression).
 - Enregistrer chaque commande et sa sortie (nombre de réussites et d'échecs) dans `preuves/S-nn/barriere.md`, chemins nettoyés : dossier du dépôt (ou du worktree) → `<dépôt>`, dossier personnel → `~` (aucun nom de compte dans une preuve).
+- **Preuve de chaque critère** dans `preuves/S-nn/criteres.md`, tableau `| critère | fichier | texte exact |`, au moins une ligne par critère, plusieurs s'il faut plusieurs preuves : `| S-nn.1 | test/x.test.js | <nom exact du test> |` ou `| S-nn.2 | preuves/S-nn/barriere.md | <ligne exacte de la sortie> |`. Chemin relatif au dépôt, ou au dossier du chantier pour `preuves/` ; un « | » du texte s'écrit `\|`. Que le test **passe** se lit dans `barriere.md`. Puis outil `mcp__csm-memoire__tracabilite` (`etape` `story`, `story` `S-nn`) : la story n'est « fait » que sur « COMPLÈTE » (outil absent → limitation).
 - Suite complète et build complet sont du travail lourd (skill `methode`) : jamais en même temps qu'une mutation ou des E2E ; délai par commande, serveurs et ports de test arrêtés et nettoyés (noté).
 - Un échec qui ne figurait pas dans la dette de départ (`etat-des-lieux.md`) **bloque** : corriger, relancer la barrière entière. La story suivante ne démarre pas tant qu'elle n'est pas verte.
 - Deux échecs de fond de suite → « suspendu » et compte rendu.

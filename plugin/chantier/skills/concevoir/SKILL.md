@@ -13,7 +13,7 @@ Profondeur selon le niveau (skill `methode`) : niveau 0 → une seule approche, 
 
 
 1. **Approches** : 2 à 3 approches comparées dans un tableau (simplicité, risque, sécurité, compatibilité Mac / Windows, réutilisation de l'existant). En mode création : le choix de stack est la décision `D-1`, avec ses critères.
-2. **Décisions** `D-1`, `D-2`… : une ligne chacune, avec la raison. Corriger une hypothèse du brief → le dire et mettre `brief.md` à jour.
+2. **Décisions** `D-1`, `D-2`… : une ligne chacune (puce ou ligne de tableau commençant par l'identifiant), avec la raison. Corriger une hypothèse du brief → le dire et mettre `brief.md` à jour.
 3. **Composants, données, intégrations** touchés (fichiers ou modules nommés, d'après `etat-des-lieux.md`).
 4. **Barrière build et qualité** : les commandes exactes qui seront lancées après chaque story (compilation de tous les projets concernés, lint, tests unitaires et d'intégration, analyse statique, Sonar si disponible) et le résultat attendu de chacune.
 5. **Migration et retour arrière** : changements de schéma ou de données, ordre de déploiement, compatibilité avec l'ancienne version, et comment revenir en arrière (commande, script inverse, sauvegarde). « Aucune migration » s'écrit explicitement.

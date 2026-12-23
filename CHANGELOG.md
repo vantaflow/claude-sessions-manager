@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.129.7] — 2026-12-23
+### Ajouté
+- Méthode Chantier 2.3 : chaque exigence a un numéro et une phrase vérifiable, et un contrôle sans IA la suit jusqu'à la story, au critère et au test qui la prouve. Une story sans preuve n'est pas finie.
+- Méthode Chantier : rétrospective en fin de chantier (ce qui a échoué, trois leçons au plus), relue au début du suivant.
+- Relecture adversariale en deux passes de plus : ce qui laisserait les tests au vert malgré un défaut, et chaque cas limite non traité.
+
 ## [3.129.6] — 2026-12-23
 ### Corrigé
 - Windows : plus de page blanche à la place de l'icône après une mise à jour. L'icône est rangée hors du programme et les raccourcis (bureau, menu Démarrer, barre des tâches) sont réparés au démarrage.

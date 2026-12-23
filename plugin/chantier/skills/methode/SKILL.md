@@ -38,7 +38,7 @@ Dans `docs/chantiers/<slug>/` du dépôt — ou **hors du dépôt** (`~/.csm-cha
 | `conception.md` (Débat, Barrière, Migration et retour arrière) | concevoir |
 | `stories/S-nn.md` | découper |
 | `stories/S-nn.plan.md` | réaliser (plan rendu par le `planificateur`) |
-| `preuves/S-nn/barriere.md`, `preuves/mutation/`, `preuves/final/` | réaliser, auditer, vérifier |
+| `preuves/S-nn/barriere.md`, `preuves/S-nn/criteres.md`, `preuves/mutation/`, `preuves/final/` | réaliser, auditer, vérifier |
 | `rapports/<agent>[-S-nn].md`, `rapports/<agent>-relance-<n>.md` | session principale : la sortie **brute** de chaque agent, un fichier par agent et par passage (les agents de revue n'ont pas le droit d'écrire : la session enregistre leur rapport sans le retoucher) |
 | `constats.md` | registre unique, écrit **seulement** par l'agrégation (auditer) et par corriger |
 | `rapport-final.md` | vérifier puis livrer |
@@ -48,6 +48,10 @@ Hors du dépôt, les documents ne se commitent pas : seul le code l'est, et le j
 
 Les agents de revue ne modifient aucun fichier : ils **rendent** leur rapport, que la session principale enregistre tel quel dans `rapports/`. Personne n'écrit directement dans `constats.md` pendant les audits. Les rapports de Claude et de Mistral restent séparés (`adversarial.md`, `adversarial-mistral.md`) pour comparer leurs constats et leurs angles morts.
 
+## Exigences et traçabilité
+
+- **EARS**, une phrase vérifiable par exigence (`CR-n`, `FR-n`, `NFR-n`), toujours avec « le système doit » : « Le système doit … » ; « Quand <événement>, le système doit … » ; « Tant que <état>, le système doit … » ; « Si <erreur>, alors le système doit … » ; « Là où <option>, le système doit … ». Un seul déclencheur par exigence ; plusieurs effets du même déclencheur restent ensemble. Une mesure plutôt que « rapide » ou « simple ». Abandonnée → `[abandonnée]` après l'identifiant, numéro jamais réutilisé.
+- Chaîne : exigence → story (`Couvre`) → critère `S-nn.c` qui la cite entre crochets → preuve dans `preuves/S-nn/criteres.md`. Outil `mcp__csm-memoire__tracabilite`, sans IA : il prouve que le lien existe, pas que le test est bon (rôle du `verificateur`). Chantier sans `CR-n` → « NON VÉRIFIABLE », contrôle à la main, sans le renuméroter.
 ## Format d'un constat (tous les agents de revue)
 
 ```
