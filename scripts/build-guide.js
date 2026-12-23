@@ -139,7 +139,7 @@ footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(
 <body>
 <header><div class="in">
   <a class="brand" href="./"><img src="icon.svg" alt=""> Kalyxo Sessions</a>
-  <nav><a href="./">Accueil</a><a class="on keep" href="guide.html">Guide</a><a href="./#telecharger">Télécharger</a><a href="https://github.com/vantaflow/kalyxo-sessions" class="keep">GitHub</a></nav>
+  <nav><a class="keep" href="./">Accueil</a><a class="on keep" href="guide.html">Guide</a><a href="./#telecharger">Télécharger</a><a href="https://github.com/vantaflow/kalyxo-sessions">GitHub</a></nav>
 </div></header>
 <div class="layout">
   <aside class="toc"><b>Sommaire</b>

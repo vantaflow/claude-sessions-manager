@@ -18,6 +18,8 @@ header { border-bottom: 1px solid var(--line); margin-bottom: 36px; }
 header .wrap { display: flex; align-items: center; gap: 10px; height: 60px; padding-bottom: 0; }
 header a { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 650; }
 header img { width: 28px; height: 28px; }
+header a.back { margin-left: auto; padding: 10px 0; color: var(--accent); font-size: 15px; font-weight: 500; white-space: nowrap; }
+header a.back:hover { text-decoration: underline; }
 h1 { font-size: 32px; margin: 0 0 4px; }
 h2 { font-size: 21px; margin: 32px 0 8px; }
 .updated { color: var(--dim); font-size: 14px; margin: 0 0 24px; }
@@ -28,7 +30,7 @@ ul { padding-left: 22px; }
 </style>
 </head>
 <body>
-<header><div class="wrap"><a href="./"><img src="icon.svg" alt=""> Kalyxo Sessions</a></div></header>
+<header><div class="wrap"><a href="./"><img src="icon.svg" alt=""> Kalyxo Sessions</a><a class="back" href="./">← Retour à l’accueil</a></div></header>
 <div class="wrap">
 
 <h1>Privacy Policy</h1>

@@ -44,3 +44,8 @@ test('nom du produit : Kalyxo Sessions partout, l’ancien seulement pour dire d
 test('« CSM » : plus jamais le nom du produit sur le site, seulement des noms de dossiers, commandes ou variables', () => {
   for (const p of ['index', 'guide', 'tarifs', 'conditions', 'privacy']) assert.deepEqual([...read(`docs/${p}.html`).matchAll(/(?<![\w/.:#-])CSM(?! Partage| Sync|[\w/-])(?!\))/g)].map(m => m.input.slice(m.index - 30, m.index + 30)).filter(x => !/saisie directe dans CSM/.test(x)), [], p);
 });
+
+test('chaque page secondaire a un retour visible vers l’accueil', () => {
+  for (const f of ['tarifs', 'conditions', 'privacy']) assert.match(read(`docs/${f}.html`), /<a class="back" href="\.\/">← Retour à l’accueil<\/a>/, f);
+  assert.match(read('docs/guide.html'), /<a class="keep" href="\.\/">Accueil<\/a>/);
+});
