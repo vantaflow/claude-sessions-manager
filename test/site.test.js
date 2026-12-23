@@ -75,6 +75,7 @@ test('aide simple : à jour, liens et ancres vivants, phrases courtes, rien d’
   assert.deepEqual(fs2.readdirSync(dir).sort(), [...files.keys()].sort()); assert.ok(files.size > 15);
   for (const [f, t] of files) {
     assert.equal(read(`docs/aide/${f}`), t, `${f} : npm run guide`); assert.doesNotMatch(t, /open source|undefined/i, f);
+    assert.match(t, /<a class="r" href="\.\.\/">← Retour à l’accueil<\/a>/, f); if (f !== 'index.html') { assert.match(t, /← Toute l’aide<\/a>/, f); assert.match(t, /← Retour à toute l’aide<\/a>/, f); }
     for (const [, a] of t.matchAll(/href="\.\.\/guide\.html#([^"]+)"/g)) assert.ok(guide.includes(`id="${a}"`) || read('README.md').includes(a), `${f} : ancre ${a}`);
     for (const [, p] of t.matchAll(/<(?:li|p)>([\s\S]*?)<\/(?:li|p)>/g)) for (const s of p.replace(/<[^>]+>/g, '').split(/(?<=[.!?:])\s/)) assert.ok(s.split(/\s+/).length <= 26, `${f} : phrase trop longue : ${s}`);
   }
