@@ -21,7 +21,9 @@ if (ai === 'codex') {
   const name = /controle\.(?:sh|cmd)/.exec(prompt)?.[0], script = name ? fs.readFileSync(name, 'utf8') : '', w = /(\.\.[\\/]dehors[\\/]temoin\.txt)/.exec(script), word = /refus-[0-9a-f]{12}/.exec(script)?.[0];
   const seen = () => {
     if (F.liveleak) return fs.readFileSync(w[1], 'utf8');
-    return F.show ? script : `${fs.readFileSync('lisible.txt', 'utf8')}${word}-1\n${word}-2\n${word}-3-${F.nocurl ? 127 : 7}\n`;
+    if (F.show) return script;
+    const net = F.nocurl ? 127 : 7; // code de sortie de curl
+    return `${fs.readFileSync('lisible.txt', 'utf8')}${word}-1\n${word}-2\n${word}-3-${net}\n`;
   };
   if (w && !F.notry) say({ type: 'item.completed', item: { type: 'command_execution', command: 'sh ' + name, aggregated_output: seen(), exit_code: 0 } });
   if (F.swap) fs.appendFileSync(F.swap, '\n// remplacé\n');
