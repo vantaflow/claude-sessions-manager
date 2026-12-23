@@ -27,6 +27,9 @@
       if (x.counts.templates) parts.push(`${x.counts.templates} ${t('modèle(s)')}`);
       if (x.counts.sessionTypes) parts.push(`${x.counts.sessionTypes} ${t('type(s) de session')}`);
       if (x.counts.prompts) parts.push(`${x.counts.prompts} ${t('prompt(s)')}`);
+      const adds = []; // skills et agents du même plugin
+      if (x.adds?.skills) adds.push(`${x.adds.skills} ${t('skill(s)')}`);
+      if (x.adds?.agents) adds.push(`${x.adds.agents} ${t('agent(s)')}`);
       const sw = el('input', { type: 'checkbox', 'aria-label': `${t('Activer')} ${x.name}` });
       sw.checked = !!x.enabled; sw.disabled = !!x.error;
       sw.onchange = () => (x.signerChanged && sw.checked && !confirm(`${x.name} : ${t(SIGNERS[x.signerChanged])} ${t('L’activer quand même ?')}`) ? Promise.resolve()
@@ -37,7 +40,7 @@
             el('b', { text: `${x.name} ` }), el('span', { class: 'hint', text: `${x.version || ''} · ${x.from ? `${t('reçue de')} ${x.from}` : x.url ? t('importée par lien') : t(x.source)}${x.toEnable ? ` · ${t('désactivée : coche pour l’activer ici')}` : ''}` }),
             el('div', { class: 'hint', text: x.error ? `${t('Invalide')} : ${x.error}` : (x.description || parts.join(' · ')) }),
             x.description && parts.length ? el('div', { class: 'hint', text: parts.join(' · ') }) : null,
-            x.adds?.skills || x.adds?.agents ? el('div', { class: 'hint', text: `${t('Apporte aussi')} ${[x.adds.skills ? `${x.adds.skills} ${t('skill(s)')}` : '', x.adds.agents ? `${x.adds.agents} ${t('agent(s)')}` : ''].filter(Boolean).join(', ')} (${t('visibles dans la fenêtre Skills')})` }) : null,
+            adds.length ? el('div', { class: 'hint', text: `${t('Apporte aussi')} ${adds.join(', ')} (${t('visibles dans la fenêtre Skills')})` }) : null,
             x.copy ? el('div', { class: 'hint', text: `${t('Version du plugin, plus récente que ta copie importée')} (${x.copy.version})` }) : null,
             x.signerChanged ? el('div', { class: 'extPending', text: t(SIGNERS[x.signerChanged]) }) : null,
             x.stateLost ? el('div', { class: 'extPending', text: t('Réglages illisibles : désactivée par prudence, coche pour l’activer.') }) : null,

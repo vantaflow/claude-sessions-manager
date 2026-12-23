@@ -67,7 +67,8 @@
     const fav = Object.keys(keys).sort((a, b) => a.localeCompare(b)).map(k => ({ k, cmd: keys[k] }));
     const favHtml = fav.length && !words.length
       ? `<li class="skHead">${t('Raccourcis')}</li><li class="skFav">${fav.map(f => `<button data-f="${esc(f.cmd)}" title="Ctrl+Maj+${f.k}"><kbd>${f.k}</kbd> ${esc(f.cmd)}</button>`).join('')}</li>` : '';
-    const body = [...groups].map(([g, l]) => `<li class="skHead">${esc(g)} <small>${l.length}</small>${notes.get(g) ? `<span class="skNote">${esc(notes.get(g))}</span>` : ''}</li>${l.map(item).join('')}`).join('');
+    const noteHtml = g => (notes.get(g) ? `<span class="skNote">${esc(notes.get(g))}</span>` : '');
+    const body = [...groups].map(([g, l]) => `<li class="skHead">${esc(g)} <small>${l.length}</small>${noteHtml(g)}</li>${l.map(item).join('')}`).join('');
     const ul = $('#skillList');
     ul.innerHTML = favHtml + (body || `<li class="hint">${list.length ? t('Aucun skill ne correspond.') : t('Aucun skill installé.')}</li>`);
     ul.querySelectorAll('li[data-c]').forEach(li => {
