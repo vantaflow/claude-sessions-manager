@@ -71,8 +71,9 @@ for (let i = 0; i < lines.length; i++) {
   if (/^---\s*$/.test(l) || !l.trim()) continue;
   let m;
   if (/^(<a id="[^"]+"><\/a>)+$/.test(l)) {
+    const mark = l.replaceAll('<a id=', '<span id=').replaceAll('</a>', '</span>'); // simple repère, pas un lien
     const next = lines.slice(i + 1).find(x => x.trim()) || '';
-    if (/^### /.test(next) && SPLIT.has(chapter)) anchors += l; else out.push(l);
+    if (/^### /.test(next) && SPLIT.has(chapter)) anchors += mark; else out.push(mark);
     continue;
   } // ancres de compatibilité (anciens liens)
   if ((m = l.match(/^## (\d+)\. (.*)$/))) {
@@ -216,7 +217,7 @@ gq.addEventListener('input', () => {
   for (const { s, txt, folds } of secs) { s.hidden = !has(txt); n += !s.hidden; for (const f of folds) f.d.open = words.length > 0 && has(f.txt); }
   document.getElementById('gnone').hidden = n > 0;
 });
-gall.addEventListener('click', () => { const on = gall.textContent === 'Tout déplier'; for (const { folds } of secs) for (const f of folds) f.d.open = on; gall.textContent = on ? 'Tout replier' : 'Tout déplier'; });
+gall.addEventListener('click', () => { const on = gall.textContent === 'Tout déplier'; for (const f of secs.flatMap(x => x.folds)) { f.d.open = on; } gall.textContent = on ? 'Tout replier' : 'Tout déplier'; });
 // Bouton de retour : seulement après avoir descendu ; sur téléphone, il rouvre le sommaire.
 const up = document.querySelector('.up'), mtoc = document.querySelector('.mtoc');
 const showUp = () => { up.hidden = scrollY < 700; };
