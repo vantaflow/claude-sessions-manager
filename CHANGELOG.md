@@ -3,6 +3,11 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté
+- Boutique : deux nouvelles extensions gratuites, « Répondre à un e-mail » et « Découvrir un projet ».
+
+### Sécurité
+- Boutique : chaque extension est signée par Kalyxo, et l'application vérifie la signature avant de l'installer ou de la mettre à jour.
 
 ## [3.137.0] — 2026-12-25
 ### Ajouté

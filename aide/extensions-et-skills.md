@@ -57,7 +57,7 @@ Dans la même fenêtre, clique sur ⌨ à côté du skill. Il reçoit un raccour
 3. Clique sur **Installer**.
 4. Ouvre **Nouvelle session** : ses modèles y sont.
 
-Les extensions de la boutique sont faites par Kalyxo et gratuites. La boutique demande la version 3.136 ou plus.
+Les extensions de la boutique sont faites et signées par Kalyxo. Elles sont gratuites. La boutique demande la version 3.136 ou plus.
 
 ## Installer une extension reçue
 

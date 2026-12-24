@@ -2,10 +2,10 @@
   "csm": 1,
   "id": "enquete-bug",
   "name": "Enquête sur un bug",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "De la description du problème à sa cause prouvée, puis à la correction, étape par étape.",
   "author": "Kalyxo Sessions",
-  "updateUrl": "https://csm.kalyxo.cc/boutique/enquete-bug.csm.json",
+  "updateUrl": "https://csm.kalyxo.cc/boutique/enquete-bug.csmx-ext",
   "templates": [
     {
       "id": "bug",
@@ -50,5 +50,6 @@
         }
       ]
     }
-  ]
+  ],
+  "updateSigner": "CIFOxiPP_XscAtan1DamX6C6lDgqbOmPaKs71TVdLNU"
 }

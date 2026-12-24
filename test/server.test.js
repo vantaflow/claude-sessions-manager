@@ -12,13 +12,14 @@ const { spawn, execFileSync } = require('child_process');
 const WebSocket = require('ws');
 
 const ROOT = path.join(__dirname, '..');
+const SHOP_KEY = require('../lib/extsign').newSigner(), OTHER_KEY = require('../lib/extsign').newSigner(); // boutique de test
 const PORT = 17000 + Math.floor(Math.random() * 2000);
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-test-'));
 const HOME = path.join(TMP, 'home'), DATA = path.join(TMP, 'data'), WORK = path.join(TMP, 'work');
 for (const d of [HOME, DATA, WORK, path.join(TMP, 'mem')]) fs.mkdirSync(d, { recursive: true });
 const ENV = {
   ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', CSM_HARDWARE_FILE: path.join(DATA, '..', 'materiel.txt'), HOME, USERPROFILE: HOME,
-  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_SYNC_NET_WAIT_MS: '100', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_EXT_ALLOW_LOCAL: '1', CSM_SHOP_URL: `http://127.0.0.1:${PORT + 4}/b/`, CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_CHECKPOINT_MAX_FILES: '40', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
+  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_SYNC_NET_WAIT_MS: '100', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_EXT_ALLOW_LOCAL: '1', CSM_SHOP_URL: `http://127.0.0.1:${PORT + 4}/b/`, CSM_SHOP_SIGNER: SHOP_KEY.signer, CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_CHECKPOINT_MAX_FILES: '40', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
   CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
   CSM_MEMAI_CENTRAL_COOLDOWN: '1500', CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
   // effacement : claude, trousseau, désinstalleur et arrêt de processus faux ; ces tests refusent de démarrer hors cage et CI
@@ -4512,13 +4513,14 @@ test('chantiers : dépôt verrouillé jamais lu, nom porté par deux projets non
 });
 
 test('boutique : liste, installation en un clic, refus (inconnue, déjà installée, mauvais fichier), panne annoncée', async () => {
-  const mk = id => JSON.stringify({ csm: 1, id, name: 'Boutique ' + id, version: '1.0.0', prompts: [{ name: 'p', text: 'x' }] });
-  const asked = [];
+  const { seal } = require('../lib/extsign');
+  const mk = (id, key = SHOP_KEY, more = {}) => seal(JSON.stringify({ csm: 1, id, name: 'Boutique ' + id, version: '1.0.0', updateSigner: SHOP_KEY.signer, prompts: [{ name: 'p', text: 'x' }], ...more }), { version: '1.0.0', secret: key.secret });
+  const asked = [], files = { 'shop-a': mk('shop-a'), 'shop-faux': mk('autre-id'), 'shop-pirate': mk('shop-pirate', OTHER_KEY), 'shop-nue': '{"csm":1,"id":"shop-nue","name":"x","version":"1.0.0"}', 'shop-autre': mk('shop-autre', SHOP_KEY, { updateSigner: OTHER_KEY.signer }) };
   const shop = http.createServer((q, r) => {
     asked.push(q.url);
-    if (q.url === '/b/catalogue.json') return r.end(JSON.stringify({ boutique: 1, extensions: ['shop-a', 'shop-faux', 'shop-absent'].map(id => ({ id, name: id, version: '1.0.0' })) }));
-    if (q.url === '/b/shop-a.csm.json') return r.end(mk('shop-a'));
-    if (q.url === '/b/shop-faux.csm.json') return r.end(mk('autre-id'));
+    if (q.url === '/b/catalogue.json') return r.end(JSON.stringify({ boutique: 1, extensions: [...Object.keys(files), 'shop-absent'].map(id => ({ id, name: id, version: '1.0.0' })) }));
+    const f = files[/^\/b\/([\w-]+)\.csmx-ext$/.exec(q.url)?.[1]];
+    if (f) return r.end(f);
     r.writeHead(404); r.end();
   }).listen(PORT + 4, '127.0.0.1');
   const list = () => api('GET', '/api/shop');
@@ -4527,9 +4529,15 @@ test('boutique : liste, installation en un clic, refus (inconnue, déjà install
     const inst = id => req('POST', '/api/shop/install', { id });
     assert.equal((await inst('shop-a')).status, 200);
     const e = (await api('GET', '/api/extensions')).find(x => x.id === 'shop-a');
-    assert.equal(e.enabled, true); assert.match(e.url, /\/b\/shop-a\.csm\.json$/, 'suivie depuis la boutique');
+    assert.equal(e.enabled, true); assert.match(e.url, /\/b\/shop-a\.csmx-ext$/, 'suivie depuis la boutique');
+    for (const id of ['shop-pirate', 'shop-nue', 'shop-autre']) { assert.equal((await inst(id)).status, 400, id); assert.ok(!(await api('GET', '/api/extensions')).some(x => x.id === id), 'jamais installée : ' + id); }
     assert.equal((await list()).find(x => x.id === 'shop-a').installed, true);
     assert.equal((await inst('shop-a')).status, 409, 'déjà installée : rien de remplacé');
+    // mise à jour : signée par Kalyxo, appliquée ; signée par un autre, refusée
+    const next = (v, key) => seal(JSON.stringify({ csm: 1, id: 'shop-a', name: 'Boutique ' + v, version: v, updateSigner: SHOP_KEY.signer, prompts: [{ name: 'p', text: 'y' }] }), { version: v, secret: key.secret });
+    const check = async () => (await api('POST', '/api/extensions/shop-a/check')).result, nameNow = async () => (await api('GET', '/api/extensions')).find(x => x.id === 'shop-a').name;
+    files['shop-a'] = next('1.2.0', OTHER_KEY); assert.equal(await check(), 'error'); assert.equal(await nameNow(), 'Boutique shop-a');
+    files['shop-a'] = next('1.1.0', SHOP_KEY); assert.equal(await check(), 'applied'); assert.equal(await nameNow(), 'Boutique 1.1.0');
     assert.equal((await inst('../secret')).status, 404); assert.equal((await inst('hors-catalogue')).status, 404);
     assert.equal((await inst('shop-faux')).status, 400); assert.ok(!(await api('GET', '/api/extensions')).some(x => x.id === 'autre-id'), 'autre extension jamais installée');
     assert.equal((await inst('shop-absent')).status, 400);

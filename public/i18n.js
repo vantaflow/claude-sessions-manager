@@ -970,6 +970,7 @@ const EN = {
   "écris une question": "write a question",
   "une question est déjà en cours": "a question is already running",
   "dossier introuvable": "folder not found",
+  "extension non signée : refusée": "unsigned extension: refused",
   "Boutique injoignable": "Store unreachable",
   "Installée": "Installed",
   "gratuite": "free",

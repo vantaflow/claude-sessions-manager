@@ -3,7 +3,7 @@
   "extensions": [
     {
       "id": "compte-rendu",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "name": "Compte rendu de réunion",
       "description": "Colle tes notes : décisions, actions avec leur responsable, points ouverts et message prêt à envoyer.",
       "en": {
@@ -12,8 +12,18 @@
       }
     },
     {
+      "id": "decouvrir-projet",
+      "version": "1.0.0",
+      "name": "Découvrir un projet",
+      "description": "Un projet que tu ne connais pas : à quoi il sert, comment le lancer, par où commencer.",
+      "en": {
+        "name": "Discover a project",
+        "description": "A project you do not know: what it is for, how to run it, where to start."
+      }
+    },
+    {
       "id": "enquete-bug",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "name": "Enquête sur un bug",
       "description": "De la description du problème à sa cause prouvée, puis à la correction, étape par étape.",
       "en": {
@@ -22,8 +32,18 @@
       }
     },
     {
+      "id": "repondre-email",
+      "version": "1.0.0",
+      "name": "Répondre à un e-mail",
+      "description": "Colle un e-mail reçu : ce qu'on te demande, ce qui manque, et une réponse prête à relire.",
+      "en": {
+        "name": "Reply to an email",
+        "description": "Paste an email you received: what is asked of you, what is missing, and a reply ready to review."
+      }
+    },
+    {
       "id": "revue-de-code",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "name": "Revue de code",
       "description": "Relecture des modifications en cours, avec la liste des problèmes et les actions pour les corriger.",
       "en": {
