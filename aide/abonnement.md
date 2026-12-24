@@ -41,6 +41,17 @@ Ton offre est pleine ? Libère la place de l'ancien :
 1. Ouvre **Réglages › Sécurité**.
 2. À côté de l'ordinateur qui ne sert plus, clique sur **Retirer**. Rien n'y est effacé.
 
+## Changer d'offre
+
+1. Ouvre [Mon compte › Mon offre](https://sync.kalyxo.cc/compte#offre), puis **Changer d'offre**.
+2. Clique sur **Gérer mon abonnement** et connecte-toi avec l'adresse du paiement.
+3. Choisis **Change plan**, puis ta nouvelle offre.
+
+- **Offre plus grande** : tu paies seulement la différence. Les places s'ouvrent dès que c'est payé.
+- **Offre plus petite** : la différence t'est remboursée. Trop d'ordinateurs ? Tu as 3 jours pour retirer ceux que tu veux. Ensuite, les moins utilisés perdent la synchro, la mémoire commune et l'accès à distance. Rien n'y est effacé.
+
+Ne prends pas un second abonnement depuis la page des tarifs : tu paierais deux fois.
+
 ## Arrêter
 
 1. Ouvre le lien reçu de Creem par e-mail, ou écris à hello@kalyxo.cc.

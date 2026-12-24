@@ -3,6 +3,8 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté
+- Mon compte › Mon offre : changer d'offre soi-même. Seule la différence est payée ou remboursée.
 
 ## [3.133.0] — 2026-12-24
 ### Ajouté

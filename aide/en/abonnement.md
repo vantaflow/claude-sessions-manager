@@ -41,6 +41,17 @@ Is your plan full? Free the place of the old computer:
 1. Open **Settings › Security**.
 2. Next to the computer you no longer use, click **Remove**. Nothing is erased on it.
 
+## Change plan
+
+1. Open [My account › Mon offre](https://sync.kalyxo.cc/compte#offre), then **Changer d'offre** (Change plan).
+2. Click **Gérer mon abonnement** (Manage my subscription) and sign in with the email address used to pay.
+3. Choose **Change plan**, then your new plan.
+
+- **Larger plan**: you only pay the difference. The places open as soon as it is paid.
+- **Smaller plan**: the difference is refunded. Too many computers? You have 3 days to remove the ones you want. After that, the least used ones lose sync, shared memory and remote access. Nothing is erased on them.
+
+Do not take a second subscription from the pricing page: you would pay twice.
+
 ## Stop
 
 1. Open the link Creem sent you by email, or write to hello@kalyxo.cc.
