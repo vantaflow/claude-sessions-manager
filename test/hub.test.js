@@ -47,6 +47,44 @@ test('secrets d’un texte : configuration, coffre, titres, jeton à cheval sur 
   assert.ok(!all.includes('ZZZZ'));
 });
 
+// zip minimal (sans compression, ou compressé) : { nom: texte }
+function zip(files, { method = 8 } = {}) {
+  const zlib = require('node:zlib'), parts = [], heads = []; let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const raw = Buffer.from(text), data = method ? zlib.deflateRawSync(raw) : raw, n = Buffer.from(name), l = Buffer.alloc(30), c = Buffer.alloc(46);
+    l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(method, 8); l.writeUInt32LE(data.length, 18); l.writeUInt32LE(raw.length, 22); l.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(method, 10); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    parts.push(l, n, data); heads.push(c, n); at += 30 + n.length + data.length;
+  }
+  const dir = Buffer.concat(heads), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(Object.keys(files).length, 8); e.writeUInt16LE(Object.keys(files).length, 10); e.writeUInt32LE(dir.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...parts, dir, e]);
+}
+const { officeText } = require('../lib/hub/office');
+
+test('Word, Excel, PowerPoint, LibreOffice : texte, titres, tableaux et caractères spéciaux', async () => {
+  const p = (t, s = '') => `<w:p>${s ? `<w:pPr><w:pStyle w:val="${s}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+  assert.equal(await officeText(zip({ 'word/document.xml': `<w:document><w:body>${p('Résiliation', 'Titre1')}${p('Préavis de 3 mois &amp; 10 &lt; 20 &#233;t&#xE9;')}<w:instrText>CACHÉ</w:instrText><w:p><w:r><w:t/></w:r></w:p></w:body></w:document>` }), 'docx'), '# Résiliation\nPréavis de 3 mois & 10 < 20 été\n');
+  const x = { 'xl/workbook.xml': '<workbook><sheets><sheet name="Budget 2027" sheetId="1"/></sheets></workbook>', 'xl/sharedStrings.xml': '<sst><si><t>Loyer</t></si><si><r><t>Eau </t></r><r><t>chaude</t></r></si></sst>',
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row><c t="s"><v>0</v></c><c><f>1+1</f><v>1200</v></c></row><row><c t="s"><v>1</v></c><c t="inlineStr"><is><t>offerte</t></is></c></row></sheetData></worksheet>' };
+  for (const method of [0, 8]) assert.equal(await officeText(zip(x, { method }), 'xlsx'), '## Budget 2027\nLoyer | 1200\nEau chaude | offerte\n');
+  assert.equal(await officeText(zip({ 'ppt/slides/slide10.xml': '<a:p><a:r><a:t>Dix</a:t></a:r></a:p>', 'ppt/slides/slide2.xml': '<a:p><a:r><a:t>Deux</a:t></a:r></a:p>' }), 'pptx'), '## Diapositive 1\nDeux\n## Diapositive 2\nDix\n');
+  assert.match(await officeText(zip({ 'content.xml': '<text:h text:outline-level="2">Un</text:h><text:p>deux</text:p>' }), 'odt'), /^\n## Un\ndeux\n$/);
+});
+
+test('document piégé : bombe de décompression, zip tronqué, faux zip, XML énorme', async () => {
+  const bombe = zip({ 'word/document.xml': '<w:p>' + ' '.repeat(60 * 1024 * 1024) });
+  await assert.rejects(officeText(bombe, 'docx'));
+  await assert.rejects(officeText(Buffer.from('pas un zip'), 'docx')); await assert.rejects(officeText(Buffer.alloc(0), 'xlsx'));
+  assert.equal(await officeText(zip({ autre: 'x' }), 'docx'), '');
+  const ok = zip({ 'word/document.xml': '<w:p><w:t>abc</w:t></w:p>' });
+  for (let i = 0; i < ok.length; i += 3) { const b = Buffer.from(ok); b[i] ^= 0xff; await officeText(b, 'docx').catch(() => { }); await officeText(ok.subarray(0, i), 'docx').catch(() => { }); }
+  const t = Date.now(); for (const u of ['<', '<w:t>', '<w:p>', '<w:pStyle w:val="', '&#', '<c t="s"><v>9']) for (const [f, e] of [['word/document.xml', 'docx'], ['xl/worksheets/sheet1.xml', 'xlsx'], ['content.xml', 'odt']]) await officeText(zip({ [f]: u.repeat(4e6 / u.length) }), e);
+  assert.ok(Date.now() - t < 15000, `${Date.now() - t} ms`);
+  const d = dir(); fs.writeFileSync(path.join(d, 'casse.docx'), 'x'); fs.writeFileSync(path.join(d, 'bon.docx'), ok); fs.writeFileSync(path.join(d, '~$bon.docx'), 'x');
+  assert.deepEqual((await scan(d)).files.map(f => f.rel).sort(), ['bon.docx', 'casse.docx']);
+  assert.equal(await readText(d, 'casse.docx'), null); assert.equal(await readText(d, 'bon.docx'), 'abc\n');
+});
+
 test('page piégée ou texte énorme : jamais plus d’une seconde', () => {
   const t0 = Date.now(), N = 512 * 1024;
   for (const u of ['<script', '<script>', '<', '<a', 'password', 'password:', 'secret-', '-----BEGIN PRIVATE KEY-----', 'eyJ-']) for (const f of ['x.html', 'x.txt', 'x.md']) {

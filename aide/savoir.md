@@ -4,7 +4,7 @@ resume: Chercher dans tes documents et ta mémoire, ou poser une question à Cla
 groupe: Travailler
 ordre: 9
 ---
-Le **Savoir** réunit tes dossiers de documents et la [mémoire de tes sessions](memoire.md). Tu cherches à un seul endroit. Tu peux aussi poser une question : Claude répond en citant tes documents. Il faut la version 3.137 ou plus.
+Le **Savoir** réunit tes dossiers de documents et la [mémoire de tes sessions](memoire.md). Tu cherches à un seul endroit. Tu peux aussi poser une question : Claude répond en citant tes documents. Il faut la version 3.137 ou plus, et la 3.138 pour Word, Excel et PowerPoint.
 
 ## Ajouter un dossier
 
@@ -26,8 +26,8 @@ Dans une session, écris par exemple : « cherche dans mon Savoir le préavis du
 
 | Lu | Pas lu |
 |---|---|
-| Notes, texte, Markdown, pages web, tableaux CSV, code | PDF, Word, Excel, images |
-| Les fichiers jusqu'à 512 Ko | Les fichiers plus gros |
+| Word, Excel, PowerPoint, LibreOffice (jusqu'à 15 Mo) | PDF, images, anciens fichiers .doc et .xls |
+| Notes, texte, Markdown, pages web, tableaux CSV, code (jusqu'à 512 Ko) | Les fichiers plus gros, ou protégés par un mot de passe |
 | Les dossiers que tu as choisis | Les fichiers cachés, et ceux qui portent un mot de passe ou une clé dans leur nom |
 
 Les clés et jetons reconnus dans un texte sont masqués. Un dossier où une session est verrouillée ne donne aucun résultat.

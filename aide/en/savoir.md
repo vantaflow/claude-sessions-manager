@@ -4,7 +4,7 @@ resume: Search your documents and your memory, or ask Claude a question and get 
 groupe: Working
 ordre: 9
 ---
-**Knowledge** brings together your document folders and the [memory of your sessions](memoire.md). You search in one place. You can also ask a question: Claude answers by citing your documents. You need version 3.137 or later.
+**Knowledge** brings together your document folders and the [memory of your sessions](memoire.md). You search in one place. You can also ask a question: Claude answers by citing your documents. You need version 3.137 or later, and 3.138 for Word, Excel and PowerPoint.
 
 ## Add a folder
 
@@ -26,8 +26,8 @@ In a session, write for example: “search my Knowledge for the notice period of
 
 | Read | Not read |
 |---|---|
-| Notes, text, Markdown, web pages, CSV tables, code | PDF, Word, Excel, images |
-| Files up to 512 KB | Larger files |
+| Word, Excel, PowerPoint, LibreOffice (up to 15 MB) | PDF, images, old .doc and .xls files |
+| Notes, text, Markdown, web pages, CSV tables, code (up to 512 KB) | Larger files, or files protected by a password |
 | The folders you chose | Hidden files, and files named like a password or a key |
 
 Keys and tokens recognized in a text are masked. A folder with a locked session gives no result.

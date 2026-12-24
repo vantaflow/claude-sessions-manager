@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ## [Non publié]
 ### Ajouté
 - Boutique : deux nouvelles extensions gratuites, « Répondre à un e-mail » et « Découvrir un projet ».
+- Savoir : les documents Word, Excel, PowerPoint et LibreOffice sont lus.
 
 ### Sécurité
 - Boutique : chaque extension est signée par Kalyxo, et l'application vérifie la signature avant de l'installer ou de la mettre à jour.
