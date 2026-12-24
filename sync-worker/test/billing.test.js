@@ -21,10 +21,11 @@ function shop(vars = {}) {
     const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* page */ }
     return { status: r.status, body: json, text, headers: r.headers };
   };
-  const event = (eventType, object, { secret = HOOK } = {}) => { const b = JSON.stringify({ id: 'evt_' + hex(8), eventType, created_at: Date.now(), object }); return send('POST', '/billing/creem', { 'creem-signature': crypto.createHmac('sha256', secret).update(b).digest('hex') }, b); };
+  const state = { status: 'completed', http: 200, subs: {} };
+  const event = (eventType, object, { secret = HOOK } = {}) => { if (eventType === 'subscription.update' && !state.down && !state.subs[object.id]) state.subs[object.id] = object; const b = JSON.stringify({ id: 'evt_' + hex(8), eventType, created_at: Date.now(), object }); return send('POST', '/billing/creem', { 'creem-signature': crypto.createHmac('sha256', secret).update(b).digest('hex') }, b); };
   const pay = (sub, end, { product = P.solo, name = 'Camille', email = 'camille@exemple.test' } = {}) => event('subscription.paid', { id: sub, object: 'subscription', product: { id: product }, customer: { id: 'cust_1', name, email }, status: 'active', current_period_end_date: new Date(end).toISOString() });
   // faux Creem : un paiement par abonnement, « ch_ » + son numéro
-  const asked = [], state = { status: 'completed', http: 200, subs: {} };
+  const asked = [];
   globalThis.fetch = async (u, o) => { asked.push([String(u), o]); const s = /\/v1\/subscriptions\?subscription_id=(\w+)$/.exec(String(u)); if (state.forbidden && s) return new Response('{}', { status: 403 }); if (/\/v1\/subscriptions\//.test(String(u))) return new Response('{}', { status: 404 }); if (s) return state.subs[s[1]] ? Response.json(state.subs[s[1]]) : new Response('{}', { status: 404 }); const id = new URL(u).searchParams.get('checkout_id'), sub = id.replace(/^ch_/, 'sub_'); return state.http !== 200 ? new Response('{}', { status: state.http }) : /inexistant/.test(id) ? new Response('{}', { status: 404 }) : Response.json({ id, status: state.status, subscription: { id: sub } }); };
   const back = sub => `/merci?${new URLSearchParams({ checkout_id: sub.replace(/^sub_/, 'ch_'), subscription_id: 'sub_mensonge000001', signature: 'x' })}`;
   const code = async sub => /<b id="k">([A-Z0-9-]+)<\/b>/.exec((await send('GET', back(sub))).text)?.[1];
@@ -125,17 +126,95 @@ test('page de retour : rechargée de moins en moins souvent ; client sans nom da
 });
 test('offre changée chez Creem : machines tout de suite, fin d’accès inchangée ; remboursement sans période : accès coupé ; remboursement avant le paiement : retenu', async () => {
   const x = shop(), end = Date.now() + 30 * DAY; await x.pay(SUB, end); const a = await x.join(await x.code(SUB)), acc = () => x.one('SELECT until, machines FROM csm_accounts WHERE space = ?', a.space);
-  await x.event('subscription.update', sub(SUB, end + 300 * DAY, { product: { id: P.pro } })); assert.equal(acc().machines, 5); assert.ok(near(acc().until, end + 3 * DAY));
+  const pro = sub(SUB, end, { product: { id: P.pro } }); await x.event('subscription.update', { ...pro, current_period_end_date: new Date(end + 300 * DAY).toISOString() }); assert.equal(acc().machines, 2, 'montée pas encore payée'); x.state.subs[SUB] = pro; await x.event('subscription.paid', pro); assert.equal(acc().machines, 5); assert.ok(near(acc().until, end + 3 * DAY));
   await x.event('refund.created', { id: 'ref_9', status: 'succeeded', refund_amount: 900, subscription: { id: SUB }, transaction: { amount_paid: 900, period_end: null } }); assert.ok(acc().until <= Date.now());
   const y = shop(); await y.event('refund.created', { id: 'ref_8', status: 'succeeded', refund_amount: 900, subscription: { id: SUB }, transaction: { amount_paid: 900, period_end: end } }); await y.pay(SUB, end);
   assert.ok(y.one('SELECT until FROM csm_billing').until <= Date.now(), 'mois remboursé : pas ouvert'); await y.pay(SUB, end + 30 * DAY); assert.ok(y.one('SELECT until FROM csm_billing').until > end);
+});
+test('offre montée puis réduite : l’ajustement remboursé ne coupe pas l’accès ; le mois remboursé et le litige, si', async () => {
+  const end = Date.now() + 30 * DAY, back = (o = {}) => ({ id: 'ref_5', status: 'succeeded', refund_amount: 1000, reason: 'requested_by_customer', subscription: { id: SUB }, transaction: { type: 'invoice', amount: 1000, amount_paid: 1000, refunded_amount: null, status: 'paid', period_end: end, description: 'Subscription proration charge', ...o } });
+  const x = shop(); await x.pay(SUB, end); const a = await x.join(await x.code(SUB)), acc = () => x.one('SELECT until, machines FROM csm_accounts WHERE space = ?', a.space);
+  const pro = sub(SUB, end, { product: { id: P.pro } }); x.state.subs[SUB] = pro; await x.event('subscription.update', pro); await x.event('subscription.paid', pro); assert.equal(acc().machines, 5);
+  x.state.subs[SUB] = sub(SUB, end); assert.equal((await x.event('refund.created', back())).status, 200, 'remboursement avant l’événement d’offre'); await x.event('subscription.update', sub(SUB, end));
+  assert.equal(acc().machines, 2); assert.ok(near(acc().until, end + 3 * DAY), 'accès gardé'); assert.equal(x.one('SELECT status FROM csm_billing').status, 'actif');
+  await x.pay(SUB, end + 30 * DAY); assert.ok(near(acc().until, end + 33 * DAY), 'mois suivant prolongé');
+  const y = shop(); await y.event('refund.created', back()); assert.equal(y.one('SELECT COUNT(*) AS n FROM csm_billing').n, 0, 'arrivé avant le paiement : rien de retenu');
+  for (const [type, o] of [['refund.created', { description: 'Subscription payment' }], ['dispute.created', {}]]) { const z = shop(); await z.pay(SUB, end); await z.event(type, back(o)); assert.ok(z.one('SELECT until FROM csm_billing').until <= Date.now(), type); }
+});
+test('achat direct d’une grande offre, réduction, puis le reste remboursé : coupé ; un événement renvoyé ne compte qu’une fois', async () => {
+  const end = Date.now() + 30 * DAY, part = (id, n, tx = 'tran_1') => ({ id, status: 'succeeded', refund_amount: n, subscription: { id: SUB }, transaction: { id: tx, amount_paid: 1900, period_end: end, description: 'Subscription payment' } });
+  const x = shop(), b = () => x.one('SELECT * FROM csm_billing'); await x.pay(SUB, end, { product: P.pro }); await x.event('subscription.update', sub(SUB, end)); assert.equal(b().machines, 2);
+  await x.event('refund.created', part('ref_a', 1000)); await x.event('refund.created', part('ref_a', 1000)); assert.equal(b().status, 'actif', 'renvoyé : compté une fois'); await x.event('refund.created', part('ref_c', 900, 'tran_2')); assert.equal(b().status, 'actif', 'autre transaction');
+  await x.event('refund.created', { ...part('ref_d', 900), status: 'failed' }); assert.equal(b().status, 'actif', 'remboursement échoué'); await x.event('refund.created', part('ref_b', 900)); assert.equal(b().status, 'remboursement'); assert.ok(b().until <= Date.now());
+});
+test('offre : montée seulement une fois payée ; vieille montée pendant une panne de Creem : renvoyée ; ordinateurs en trop et offre inconnue : signalés', async () => {
+  const end = Date.now() + 30 * DAY, pro = sub(SUB, end, { product: { id: P.pro } }), x = shop({ ALERT_WEBHOOK: 'https://alerte.test/x' }), m = () => x.one('SELECT machines FROM csm_accounts').machines, told = w => x.asked.some(([u, o]) => u.startsWith('https://alerte.test') && w.test(String(o?.body))); await x.pay(SUB, end); const a = await x.join(await x.code(SUB));
+  x.state.down = true; await x.event('subscription.update', pro); assert.equal(m(), 2); assert.equal((await x.event('subscription.paid', pro)).status, 503, 'Creem ne répond pas'); assert.equal(m(), 2);
+  x.env.DB.raw.exec('UPDATE csm_rise SET at = 1'); await cron(x); assert.ok(told(/paiement n'est pas confirmé/), 'montée sans paiement : signalée'); await x.event('subscription.update', pro); x.state.subs[SUB] = pro; await x.event('subscription.paid', pro); assert.equal(m(), 5); assert.equal(x.one('SELECT COUNT(*) AS n FROM csm_rise').n, 0);
+  delete x.state.subs[SUB]; assert.equal((await x.event('subscription.update', sub(SUB, end))).status, 503, 'vieille réduction pendant une panne'); assert.equal(m(), 5);
+  for (const d of ['1', '2', '3']) x.env.DB.raw.prepare("INSERT INTO csm_device_keys (space, dev, name, at, h, state) VALUES (?, ?, 'pc', 1, ?, 'ok')").run(a.space, d.repeat(12), hex(8));
+  x.state.subs[SUB] = sub(SUB, end); await x.event('subscription.update', sub(SUB, end)); assert.equal(m(), 2, 'réduction tout de suite'); assert.ok(told(/réduit son offre : 4 ordinateurs pour 2 permis/));
+  assert.equal((await x.event('subscription.update', x.state.subs[SUB] = sub(SUB, end, { product: { id: 'prod_inconnu' } }))).body.ignored, 'produit inconnu'); assert.equal(m(), 2); assert.ok(told(/offre inconnue/));
+});
+test('offre réduite : trois jours pour choisir, puis seuls les ordinateurs les plus récemment vus gardent la synchro', async () => {
+  const end = Date.now() + 30 * DAY, x = shop(), S = q => x.env.DB.raw.exec(q), one = q => x.one(q).n; await x.pay(SUB, end, { product: P.pro }); const a = await x.join(await x.code(SUB)); S('DELETE FROM csm_machines_ok');
+  const put = (d, seen) => { x.env.DB.raw.prepare("INSERT INTO csm_device_keys (space, dev, name, at, used, h, state) VALUES (?, ?, 'pc', 1, ?, ?, 'ok')").run(a.space, d.repeat(12), seen, hex(8)); x.env.DB.raw.prepare('INSERT INTO csm_devices (space, dev, name, seen) VALUES (?, ?, ?, ?)').run(a.space, d.repeat(12), d, seen); };
+  ['1', '2', '3', '4'].forEach((d, i) => put(d, Date.now() - i * 3600e3)); S(`INSERT INTO csm_machines_ok (space, fp, src, at) VALUES ('${a.space}', 'attendue', 'invitation', 1)`);
+  await cron(x); assert.equal(one('SELECT COUNT(*) AS n FROM csm_over'), 0, 'dans l’offre : rien');
+  x.state.subs[SUB] = sub(SUB, end); await x.event('subscription.update', sub(SUB, end)); await cron(x); assert.equal(one("SELECT COUNT(*) AS n FROM csm_device_keys WHERE state = 'ok'"), 4, 'rien de coupé avant trois jours');
+  // machines 1 (récente) et 4 (ancienne) avec une vraie clé : tout ce qui passe par le serveur, avant et après
+  const secret = { 1: hex(32), 4: hex(32) }, fps = { 1: hex(32), 4: hex(32) }; for (const d of [1, 4]) x.env.DB.raw.prepare('UPDATE csm_device_keys SET h = ? WHERE dev = ?').run(sha(secret[d]), String(d).repeat(12));
+  Object.assign(x.env, { MEMORY_URL: 'http://127.0.0.1:9', MEMORY_SECRET: 's'.repeat(40) }); x.env.DB.raw.prepare('INSERT INTO csm_memory_opt (space, enabled, since, at) VALUES (?, 1, 1, 1)').run(a.space);
+  const shut = async (d, [method, path]) => { const r = await x.send(method, path, { authorization: 'Bearer ' + a.key, 'x-csm-dev': String(d).repeat(12), 'x-csm-dev-key': secret[d], 'x-csm-fp': fps[d], 'x-csm-version': '3.132.2' }, method === 'POST' ? {} : undefined); x.last = r.status + ' ' + r.text.slice(0, 200); return r.status === 403 && r.body?.deviceKey === 'refused'; };
+  const DOORS = [['GET', '/sessions'], ['GET', '/transcripts'], ['GET', '/usage'], ['GET', '/live'], ['GET', '/relay?role=pilot'], ['POST', '/memory/search'], ['GET', '/memory/items'], ['PUT', '/memory/items/fiche-0001'], ['GET', '/memory/status'], ['GET', '/web-access']];
+  for (const d of [1, 4]) for (const door of DOORS) { assert.equal(await shut(d, door), false, `avant : ${d} ${door}`); if (!/^\/(live|relay)/.test(door[1])) assert.ok(!x.last.startsWith('404'), `adresse réelle : ${door}`); }
+  const seen = d => x.env.DB.raw.prepare('UPDATE csm_devices SET seen = ? WHERE dev = ?').run(Date.now() - d * 3600e3, String(d).repeat(12)); seen(1); seen(4); x.env.DB.raw.exec("UPDATE csm_device_keys SET used = (SELECT seen FROM csm_devices d WHERE d.dev = csm_device_keys.dev)");
+  S('UPDATE csm_over SET since = since - 4 * 86400000'); await cron(x);
+  assert.deepEqual(x.env.DB.raw.prepare("SELECT dev FROM csm_device_keys WHERE state = 'ok' ORDER BY dev").all().map(r => r.dev[0]), ['1', '2']); assert.deepEqual(x.env.DB.raw.prepare('SELECT dev FROM csm_devices ORDER BY dev').all().map(r => r.dev[0]), ['1', '2']);
+  assert.equal(one('SELECT COUNT(*) AS n FROM csm_machines_ok') + one('SELECT COUNT(*) AS n FROM csm_over') + one('SELECT COUNT(*) AS n FROM csm_wipes'), 0, 'place réservée libérée, aucun effacement');
+  for (const door of DOORS) { assert.equal(await shut(4, door), true, `retirée : fermé ${door} ${x.last}`); assert.equal(await shut(1, door), false, `gardée : ouvert ${door}`); }
+  await cron(x); assert.equal(one("SELECT COUNT(*) AS n FROM csm_device_keys WHERE state = 'ok'"), 2);
+  // le client a choisi, est remonté d'offre, ou n'a pas d'abonnement : rien
+  put('5', 1); await cron(x); assert.equal(one('SELECT COUNT(*) AS n FROM csm_over'), 0, 'admise en plus par l’administrateur, sans réduction : jamais touchée'); assert.equal(one("SELECT COUNT(*) AS n FROM csm_device_keys WHERE state = 'ok'"), 3);
+});
+test('offre réduite : rien n’est retiré à qui choisit, remonte, est propriétaire ou a une machine admise en plus ; ni pendant une panne', async () => {
+  const end = Date.now() + 30 * DAY, solo = sub(SUB, end), pro = sub(SUB, end, { product: { id: P.pro } });
+  const make = async (n, vars) => { const x = shop(vars); await x.pay(SUB, end, { product: P.pro }); const a = await x.join(await x.code(SUB)); x.env.DB.raw.exec('DELETE FROM csm_machines_ok');
+    for (let i = 1; i <= n; i++) x.env.DB.raw.prepare("INSERT INTO csm_device_keys (space, dev, name, at, used, h, state) VALUES (?, ?, 'pc', 1, ?, ?, 'ok')").run(a.space, String(i).repeat(12), i, hex(8));
+    return { x, a, ok: () => x.one("SELECT COUNT(*) AS n FROM csm_device_keys WHERE state = 'ok'").n, over: () => x.one('SELECT COUNT(*) AS n FROM csm_over').n, late: () => x.env.DB.raw.exec('UPDATE csm_over SET since = 1') }; };
+  const down = async s => { s.x.state.subs[SUB] = solo; await s.x.event('subscription.update', solo); };
+  let s = await make(4); await down(s); s.late(); s.x.env.DB.raw.exec("UPDATE csm_device_keys SET state = 'gone', h = '' WHERE used <= 2"); await cron(s.x); assert.deepEqual([s.ok(), s.over()], [2, 0], 'a choisi');
+  s = await make(4); await down(s); s.late(); s.x.state.subs[SUB] = pro; await cron(s.x); assert.equal(s.ok(), 4, 'montée vue chez Creem'); await s.x.event('subscription.paid', pro); await cron(s.x); assert.deepEqual([s.ok(), s.over()], [4, 0], 'remonté');
+  s = await make(4); await down(s); s.late(); delete s.x.state.subs[SUB]; await cron(s.x); assert.deepEqual([s.ok(), s.over()], [4, 1], 'Creem en panne : plus tard');
+  s = await make(4); s.x.env.OWNER_SPACE = s.a.space; await down(s); s.late(); await cron(s.x); assert.deepEqual([s.ok(), s.over()], [4, 0], 'propriétaire : jamais touché');
+  // code de synchro changé pendant les trois jours : le délai suit le compte
+  s = await make(4); await down(s); s.x.env.DB.raw.exec(`UPDATE csm_over SET since = ${Date.now() - 2 * DAY}`); const was = s.x.one('SELECT since FROM csm_over').since, B = sha('nouveau code');
+  { const D = s.x.env.DB.raw, cols = D.prepare('SELECT * FROM csm_accounts WHERE space = ?').get(s.a.space), next = { ...cols, space: B, line: s.a.space, replaced: null, prev: '' }, k = Object.keys(next); D.prepare('UPDATE csm_accounts SET replaced = 1 WHERE space = ?').run(s.a.space); D.prepare(`INSERT INTO csm_accounts (${k.join(',')}) VALUES (${k.map(() => '?').join(',')})`).run(...Object.values(next)); D.prepare('UPDATE csm_device_keys SET space = ?').run(B); }
+  await cron(s.x); assert.deepEqual([s.ok(), s.x.one('SELECT since FROM csm_over').since], [4, was], 'délai gardé, pas remis à zéro'); s.late(); await cron(s.x); assert.deepEqual([s.ok(), s.over()], [2, 0], 'après un changement de code aussi');
+  // réduction apprise seulement au paiement suivant
+  s = await make(4); s.x.state.subs[SUB] = sub(SUB, end + 30 * DAY); await s.x.event('subscription.paid', sub(SUB, end + 30 * DAY)); assert.equal(s.over(), 1); s.late(); await cron(s.x); assert.equal(s.ok(), 2);
+  // geste de l'administrateur entre les deux offres ; puis deux abonnements, le plus petit réduit : le plus grand compte encore
+  s = await make(4); s.x.env.DB.raw.prepare('INSERT INTO csm_gifts (line, until, machines, mend) VALUES (?, 0, 3, 0)').run(s.a.space); await down(s); s.late(); await cron(s.x); assert.deepEqual([s.ok(), s.over()], [3, 0], 'geste gardé');
+  s = await make(4); s.x.env.DB.raw.exec("INSERT INTO csm_billing SELECT 'sub_autre00000001', customer, product, 5, person, email, 'actif', until, 0, 'inv2', at FROM csm_billing"); s.x.env.DB.raw.exec("INSERT INTO csm_invitations (id, h, person, kind, months, note, machines, until, created, exp, used, space) SELECT 'inv2', 'h2', person, kind, months, note, machines, until, created, exp, 1, space FROM csm_invitations LIMIT 1"); await down(s); s.late(); await cron(s.x); assert.deepEqual([s.ok(), s.over()], [4, 0], 'plus grande offre encore payée');
+  // compte introuvable un instant (changement de code en cours) : le délai attend
+  s = await make(4); await down(s); s.late(); s.x.env.DB.raw.exec(`UPDATE csm_over SET since = ${Date.now() - 5 * DAY}`); s.x.env.DB.raw.exec('UPDATE csm_accounts SET gone = 1'); await cron(s.x); assert.deepEqual([s.ok(), s.over()], [4, 1]);
+  s = await make(6); await down(s); s.late(); await cron(s.x); assert.deepEqual([s.ok(), s.over()], [3, 0], 'une machine admise en plus : deux de l’offre et une');
+  s = await make(4); await down(s); s.late(); s.x.env.DB.raw.prepare("INSERT INTO csm_wipes (space, dev, at, origin) VALUES (?, '111111111111', 1, 'compte')").run(s.a.space); await cron(s.x); assert.equal(s.x.one("SELECT state FROM csm_device_keys WHERE dev = '111111111111'").state, 'ok', 'à effacer : gardée'); assert.equal(s.ok(), 2);
+});
+test('changer d’offre : proposé seulement si le réglage est ouvert et l’abonnement actif', async () => {
+  const { offerInfo } = await import('../src/billing.js'), end = Date.now() + 30 * DAY;
+  for (const [v, status, open] of [[{}, '', false], [{ CREEM_CHANGE: '0' }, '', false], [{ CREEM_CHANGE: '1' }, '', true], [{ CREEM_CHANGE: '1' }, 'subscription.scheduled_cancel', false], [{ CREEM_CHANGE: '1' }, 'subscription.past_due', false]]) {
+    const x = shop(v); await x.pay(SUB, end); const a = await x.join(await x.code(SUB)); if (status) await x.event(status, sub(SUB, end));
+    const o = await offerInfo(x.env, a.space); assert.equal(!!o.plans, open, JSON.stringify(v) + status);
+    if (open) { assert.equal(o.max, 2); assert.deepEqual(o.plans.map(p => p.max), [...o.plans.map(p => p.max)].sort((p, q) => p - q)); assert.ok(o.plans.some(p => p.offer === 'Pro' && p.max === 5)); assert.ok(!JSON.stringify(o).includes('prod_'), 'aucun numéro de produit envoyé à la page'); }
+  }
 });
 test('cas limites : remboursement sans période avant le paiement, montée d’offre refusée, vieil événement d’offre, compte rendu, abonné résilié mais payé', async () => {
   const end = Date.now() + 30 * DAY, full = { id: 'ref_7', status: 'succeeded', refund_amount: 900, subscription: { id: SUB }, transaction: { amount_paid: 900 } };
   const x = shop(); await x.event('refund.created', full); await x.pay(SUB, end); assert.ok(x.one('SELECT until FROM csm_billing').until <= Date.now(), 'mois remboursé : pas ouvert'); await x.pay(SUB, end + 31 * DAY); assert.ok(x.one('SELECT until FROM csm_billing').until > end);
   const y = shop(), m = () => y.one('SELECT machines FROM csm_billing').machines; await y.pay(SUB, end);
   await y.event('subscription.update', sub(SUB, end, { status: 'past_due', product: { id: P.pro } })); assert.equal(m(), 2, 'paiement refusé : même offre');
-  y.state.subs[SUB] = sub(SUB, end, { product: { id: P.pro } }); await y.event('subscription.update', sub(SUB, end)); assert.equal(m(), 5, 'l’offre du moment, relue'); await y.pay(SUB, end); assert.equal(m(), 5, 'vieil événement renvoyé');
+  y.state.subs[SUB] = sub(SUB, end, { product: { id: P.pro } }); await y.event('subscription.update', sub(SUB, end)); assert.equal(m(), 2, 'montée : attend le paiement'); await y.event('subscription.paid', y.state.subs[SUB]); assert.equal(m(), 5, 'l’offre du moment, relue'); await y.pay(SUB, end); assert.equal(m(), 5, 'vieil événement renvoyé');
   // remboursement d'un abonné de longue date, sans période : jamais coupé tout seul
   y.env.DB.raw.exec('UPDATE csm_billing SET at = 1'); await y.event('refund.created', full); assert.ok(y.one('SELECT until FROM csm_billing').until > Date.now());
   // compte supprimé puis rendu : le nouveau code suit le renouvellement

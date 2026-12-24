@@ -1022,6 +1022,9 @@ button.coBadge { cursor: pointer; color: var(--work); border-color: color-mix(in
 #dlgSettings label.check > input[type=checkbox]:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 /* options rarement touchées */
 details.setAdv { border: 1px dashed var(--line); border-radius: 12px; margin: 0 0 14px; max-width: 760px; }
+#dlgSettings.simple:not(.searching) .adv { display: none !important; }
+#setAdvBtn { margin-top: auto; justify-content: center; font-size: 12px; white-space: normal; text-align: center; border: 1px dashed var(--line); }
+#dlgSettings.searching #setAdvBtn { display: none; }
 details.setAdv > summary { padding: 11px 16px; cursor: pointer; color: var(--dim); font-weight: 600; }
 details.setAdv > .setCard { margin: 0 10px 10px; }
 /* sous-onglets (Bibliothèque, Maintenance) */

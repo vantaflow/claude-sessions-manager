@@ -39,6 +39,10 @@ A session that is **asleep** rests to free memory. Click it: it wakes up by itse
 - **⋯** opens all the actions. It is the same menu as a right-click on the session.
 - **Pause** and **Close** are at the far right.
 
+## Simple or advanced settings
+
+A new installation only shows the settings everyone needs. To see the others, open **Settings**, then click **Show advanced settings** at the bottom left. The search also finds hidden settings.
+
 ## See all your sessions on a board
 
 1. Click the **Sessions board** icon, on the left.

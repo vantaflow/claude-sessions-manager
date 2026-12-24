@@ -27,7 +27,7 @@ import { mirrorStatus } from './mirror.js';
 import { ipOf, jsonBody, count, plain } from './limits.js';
 import { WIPE_FAILS } from './wipe-labels.js';
 import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs, full } from './devices.js';
-import { listBilling, billingCode, offerInfo, attachCode, billingOn } from './billing.js';
+import { listBilling, billingCode, offerInfo, attachCode, billingOn, overUntil } from './billing.js';
 import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf, planOf, SLOT_USED, contactOf } from './signup.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -347,13 +347,27 @@ export async function wipeRoutes(req, env, url, space, ctx) {
 //      /account/device-name { dev, name } ; /account/forget { dev } ; /account/web { w } (révoquer un lien) ;
 //      /account/salon-close { id } ; /account/delete-space { confirm: 'SUPPRIMER' }
 // offre du compte, pour la page Mon compte : ordinateurs pris et permis, ancien code remplacé, abonnement, à qui écrire
+// machine retirée de la liste : sa clé est révoquée et sa place se libère ; un accès coupé le reste. Rien n'est effacé dessus
+export async function releaseDevice(env, space, dev, keyed) {
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO csm_device_keys (space, dev, h, state, at) VALUES (?1, ?2, '', 'gone', ?3) ON CONFLICT(space, dev) DO UPDATE SET used = CASE WHEN state = 'ok' AND h <> '' THEN COALESCE(used, at) ELSE used END, h = '', state = 'gone'`).bind(space, dev, Date.now()),
+    env.DB.prepare('DELETE FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev),
+    // la place libérée ne revient pas d'office à une demande déjà en attente (quelqu'un qui aurait le code) : accord demandé
+    ...(keyed ? [env.DB.prepare(`UPDATE csm_machines SET need = 'accord' WHERE space = ?1 AND need = 'place' AND dev IN (SELECT dev FROM csm_device_keys WHERE space = ?1 AND state = 'pending')`).bind(space)] : []),
+    env.DB.prepare('DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NOT NULL').bind(space, dev),
+    env.DB.prepare('DELETE FROM csm_wipe_orders WHERE space = ?1 AND dev = ?2 AND NOT EXISTS (SELECT 1 FROM csm_wipes w WHERE w.space = ?1 AND w.dev = ?2)').bind(space, dev), // effacement en attente : son ordre reste entier
+    env.DB.prepare('DELETE FROM csm_device_labels WHERE space = ? AND dev = ?').bind(space, dev),
+    env.DB.prepare(`DELETE FROM csm_machines WHERE space = ?1 AND dev = ?2 AND NOT EXISTS (SELECT 1 FROM csm_device_keys WHERE space = ?1 AND dev = ?2 AND state = 'ok')`).bind(space, dev),
+  ]);
+  if (keyed) await cutSockets(env, space, dev);
+}
 async function planInfo(env, space) {
   if (modeOf(env) === 'open') return undefined;
   const a = await env.DB.prepare(`SELECT kind, machines, owner, replaced, prev, until, ${SLOT_USED} AS used FROM csm_accounts WHERE space = ?1`).bind(space).first();
   if (!a) return { contact: contactOf(env) };
   // ancien code, remplacé : plus rien de l'abonnement (il a peut-être été changé parce que quelqu'un le connaissait)
   const mine = a.kind === 'payant' && !a.replaced, p = mine ? await planOf(env, space) : null, offer = mine ? await offerInfo(env, space) : null;
-  return { contact: contactOf(env), ...(a.owner ? {} : { used: a.used, max: a.machines }), ...(a.replaced ? { replaced: true } : {}), ...(p ? { paid: p.status } : {}), ...(offer ? { sub: offer } : {}), ...(billingOn(env) && a.until !== null && !a.replaced && !a.prev && !signupOwner(env, space, a) ? { attach: true, until: a.until } : {}) };
+  return { contact: contactOf(env), ...(a.owner ? {} : { used: a.used, max: a.machines }), ...(a.replaced ? { replaced: true } : {}), ...(p ? { paid: p.status } : {}), ...(offer ? { sub: offer } : {}), ...(offer && a.used > a.machines ? { trim: await overUntil(env, space) } : {}), ...(billingOn(env) && a.until !== null && !a.replaced && !a.prev && !signupOwner(env, space, a) ? { attach: true, until: a.until } : {}) };
 }
 // machines qui attendent l'accord d'une machine autorisée (src/devices.js)
 // admin : hors du nombre de machines du compte, à approuver par l'administrateur (src/signup.js)
@@ -544,17 +558,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     // machine en service : sa place dans l'offre se libère, donc sa clé est révoquée. Jamais au code seul (il suffirait alors, volé, pour
     // prendre la place) : depuis une machine reconnue, ou avec le code de secours
     if (held.keyed && !proof && !whoIs(req).trusted) return json({ error: LOOSEN, fromMachine: true, ...((await rescueInfo(env, space)).rescue || (await rescueInfo(env, space)).rescueOld ? { rescue: true } : {}) }, 403, sec);
-    await env.DB.batch([
-      env.DB.prepare(`INSERT INTO csm_device_keys (space, dev, h, state, at) VALUES (?1, ?2, '', 'gone', ?3) ON CONFLICT(space, dev) DO UPDATE SET used = CASE WHEN state = 'ok' AND h <> '' THEN COALESCE(used, at) ELSE used END, h = '', state = 'gone'`).bind(space, dev, Date.now()),
-      env.DB.prepare('DELETE FROM csm_devices WHERE space = ? AND dev = ?').bind(space, dev),
-      // la place libérée ne revient pas d'office à une demande déjà en attente (quelqu'un qui aurait le code) : accord demandé
-      ...(held.keyed ? [env.DB.prepare(`UPDATE csm_machines SET need = 'accord' WHERE space = ?1 AND need = 'place' AND dev IN (SELECT dev FROM csm_device_keys WHERE space = ?1 AND state = 'pending')`).bind(space)] : []),
-      env.DB.prepare('DELETE FROM csm_wipes WHERE space = ? AND dev = ? AND done IS NOT NULL').bind(space, dev),
-      env.DB.prepare('DELETE FROM csm_wipe_orders WHERE space = ?1 AND dev = ?2 AND NOT EXISTS (SELECT 1 FROM csm_wipes w WHERE w.space = ?1 AND w.dev = ?2)').bind(space, dev), // effacement en attente : son ordre reste entier
-      env.DB.prepare('DELETE FROM csm_device_labels WHERE space = ? AND dev = ?').bind(space, dev),
-      env.DB.prepare(`DELETE FROM csm_machines WHERE space = ?1 AND dev = ?2 AND NOT EXISTS (SELECT 1 FROM csm_device_keys WHERE space = ?1 AND dev = ?2 AND state = 'ok')`).bind(space, dev),
-    ]);
-    if (held.keyed) await cutSockets(env, space, dev);
+    await releaseDevice(env, space, dev, held.keyed);
     void audit(env, ctx, req, 'compte', 'machine retirée de la liste', { space, dev, detail: name });
     return json({ ok: true }, 200, sec);
   }

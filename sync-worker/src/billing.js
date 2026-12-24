@@ -14,10 +14,10 @@
 //
 // Le code n'est jamais gardé : il se recalcule (HMAC du numéro d'abonnement), la base n'en a que l'empreinte.
 import { layout, para, badge, steps, link, rule } from './mail.js';
-import { audit, alert, sha256 } from './security.js';
+import { audit, alert, sha256, releaseDevice } from './security.js';
 import { count, ipOf, plain } from './limits.js';
 import { readBody } from './read-body.js';
-import { managed, codeFrom, hashCode, LINE, inviteTries, contactOf, isOwner } from './signup.js';
+import { managed, codeFrom, hashCode, LINE, inviteTries, contactOf, isOwner, SLOT_USED } from './signup.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const enc = new TextEncoder(), HOUR = 3600e3, DAY = 864e5, GRACE = 3 * DAY, KEEP = 400 * DAY; // GRACE : le temps que Creem retente un paiement refusé
@@ -59,6 +59,9 @@ const applied = (env, sub, now = Date.now()) => [
 // ---------------------------------------------------------------- « Mon offre » (page Mon compte)
 const LIVE_SUB = ['actif', 'paiement refusé', 'résilié', 'en pause'];
 const masked = m => (MAIL.test(m) ? m.replace(/^(.).*(@.).*(\.[^.]+)$/, '$1•••$2•••$3') : '');
+// CREEM_CHANGE=1 : le changement d'offre est ouvert dans le portail de Creem (lot de produits « self-service »). Éteint sans ce réglage
+const changeable = (env, b, now) => String(env.CREEM_CHANGE || '') === '1' && b.status === 'actif' && b.until > now;
+const plansOf = env => [...new Set(productsOf(env).values())].sort((a, b) => a - b).map(n => ({ offer: offerOf(n), max: n }));
 // abonnement montré : encore payé, et le plus grand ; sinon le dernier. twice : deux abonnements se renouvellent
 export async function offerInfo(env, space) {
   if (!billingOn(env)) return null;
@@ -66,7 +69,7 @@ export async function offerInfo(env, space) {
   const b = results[0];
   if (!b) return null;
   const cut = ['remboursement', 'litige'].includes(b.status); // fin immédiate : pas de délai de grâce à retirer
-  return { offer: offerOf(b.machines), status: b.status, end: cut ? b.until : b.until - GRACE, live: b.until > now && LIVE_SUB.includes(b.status), mail: masked(b.email), twice: results.filter(x => ['actif', 'paiement refusé'].includes(x.status) && x.until > now).length > 1 };
+  return { offer: offerOf(b.machines), status: b.status, end: cut ? b.until : b.until - GRACE, live: b.until > now && LIVE_SUB.includes(b.status), mail: masked(b.email), ...(changeable(env, b, now) ? { max: b.machines, plans: plansOf(env) } : {}), twice: results.filter(x => ['actif', 'paiement refusé'].includes(x.status) && x.until > now).length > 1 };
 }
 // Code d'accès d'un nouvel abonnement, saisi sur un compte qui existe déjà (réabonnement, autre offre, ami qui s'abonne) : l'abonnement
 // s'y rattache. Le code est pris et les droits posés dans la même transaction. Même réponse pour tout code qui ne va pas.
@@ -111,20 +114,28 @@ async function paid(env, ctx, req, o) {
   // produit retiré des réglages (hausse des prix) : l'abonné en place garde son offre. Produit jamais vu : refusé (503), Creem renvoie
   // l'événement plus tard, le temps d'ajouter le produit
   // même période, autre offre : montée d'offre, ou vieil événement renvoyé ? L'abonnement est relu chez Creem
-  if (before && before.product !== product && end + GRACE <= before.until && !o.fresh) return paid(env, ctx, req, { ...o, product: (await current(env, ctx, sub))?.product || o.product, fresh: true });
+  if (before && before.product !== product && end + GRACE <= before.until && !o.fresh) {
+    const seen = await current(env, ctx, sub);
+    if (!seen) return json({ error: 'offre à vérifier' }, 503); // Creem ne répond pas : l'événement sera renvoyé
+    return paid(env, ctx, req, { ...o, product: seen?.product || o.product, fresh: true });
+  }
   const machines = productsOf(env).get(product) || (before?.product === product ? before.machines : 0);
   if (!machines) { await warn(env, ctx, sub, `un client a payé un produit inconnu de ce serveur (${plain(product)}) : l'ajouter à CREEM_PRODUCTS, sinon il reste sans accès`); return json({ error: 'produit inconnu' }, 503); }
   const now = Date.now(), known = text(o.customer?.name, 80) || text(o.customer?.email, 80), who = known || 'Client Creem', mail = String(o.customer?.email ?? '').trim(), email = mail.length <= 200 ? text(mail, 200) : '', until = end + GRACE;
   const id = (await sha256('csm-abonnement|' + sub)).slice(0, 16), h = await hashCode(await codeOf(env, sub));
+  const less = !!before && machines < before.machines; // réduction apprise par le paiement (son événement s'est perdu)
   await env.DB.batch([
+    ...(less ? [overStmt(env, sub, machines, now)] : []),
     env.DB.prepare(`INSERT INTO csm_billing (sub, customer, product, machines, person, email, status, until, stop, invite, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'actif', ?7, 0, ?8, ?9)
       ON CONFLICT(sub) DO UPDATE SET product = excluded.product, machines = excluded.machines, person = CASE WHEN ?10 = 1 OR csm_billing.person = '' THEN excluded.person ELSE csm_billing.person END, customer = CASE WHEN excluded.customer <> '' THEN excluded.customer ELSE csm_billing.customer END, email = CASE WHEN excluded.email <> '' THEN excluded.email ELSE csm_billing.email END, status = 'actif', until = excluded.until WHERE excluded.until >= csm_billing.until AND excluded.until > csm_billing.stop`)
       .bind(sub, text(o.customer?.id || (typeof o.customer === 'string' ? o.customer : ''), 80), product, machines, who, email, until, id, now, known ? 1 : 0),
     env.DB.prepare(`INSERT INTO csm_invitations (id, h, person, kind, months, note, machines, until, created, exp) SELECT ?2, ?3, person, 'payant', 0, 'abonnement Creem', machines, until, ?4, ?5 FROM csm_billing WHERE sub = ?1 ON CONFLICT DO NOTHING`).bind(sub, id, h, now, now + 365 * DAY),
     ...applied(env, sub),
+    env.DB.prepare('DELETE FROM csm_rise WHERE sub = ?').bind(sub),
     env.DB.prepare('DELETE FROM csm_billing WHERE until < ?').bind(now - KEEP),
   ]);
   ctx.waitUntil(mailCodes(env, ctx, sub));
+  if (less) await tooMany(env, ctx, sub, who);
   if (!before) {
     // même client déjà abonné : il a peut-être voulu changer d'offre, et paie maintenant deux fois
     const twin = await env.DB.prepare(`SELECT o.machines FROM csm_billing o JOIN csm_billing n ON n.sub = ?1 WHERE o.sub <> ?1 AND o.status IN ('actif', 'paiement refusé') AND o.until > ?2 AND ((n.customer <> '' AND o.customer = n.customer) OR (n.email <> '' AND o.email = n.email)) LIMIT 1`).bind(sub, now).first();
@@ -226,14 +237,31 @@ async function mailOne(env, ctx, sub) {
   if (status === 409 || status === 429 || status >= 500) return void console.error(`e-mail du code, abonnement ${b.sub} : réponse`, status); // en cours ou passager : repris plus tard
   return stop('réponse ' + status);
 }
+// total remboursé sur cette transaction : un mois rendu en deux fois compte comme rendu en entier ; un événement renvoyé ne compte qu'une fois
+async function backOf(env, o, t, why) {
+  const amount = Number(o.refund_amount) || 0, tx = String(t.id || ''), id = String(o.id || '');
+  if (why === 'litige' || amount <= 0 || !tx || !id || /^(failed|cancell?ed)$/.test(String(o.status))) return amount;
+  await env.DB.prepare('INSERT INTO csm_refunds (id, tx, amount, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO NOTHING').bind(id.slice(0, 80), tx.slice(0, 80), amount, Date.now()).run();
+  return (await env.DB.prepare('SELECT SUM(amount) AS n FROM csm_refunds WHERE tx = ?').bind(tx.slice(0, 80)).first())?.n || amount;
+}
 // remboursement ou litige : l'accès s'arrête. Un remboursement partiel ne fait que prévenir
 async function stopped(env, ctx, req, o, why) {
   const t = o.transaction || {}, sub = String(o.subscription?.id || o.subscription || t.subscription || ''), 
     // vu en vrai : transaction.refunded_amount encore vide à l'envoi, le montant est dans refund_amount
-    back = Math.max(Number(o.refund_amount) || 0, Number(t.refunded_amount) || 0), full = why === 'litige' || (back > 0 && back >= Number(t.amount_paid));
+    back = Math.max(await backOf(env, o, t, why), Number(t.refunded_amount) || 0), full = why === 'litige' || (back > 0 && back >= Number(t.amount_paid));
   if (why !== 'litige' && /^(failed|cancell?ed)$/.test(String(o.status))) return json({ ok: true, ignored: 'remboursement échoué' });
   if (!SUB.test(sub)) return json({ ok: true, ignored: 'sans abonnement' });
   const b = await env.DB.prepare('SELECT person, until, at FROM csm_billing WHERE sub = ?').bind(sub).first();
+  // offre changée puis réduite : Creem rembourse en entier l'ajustement payé à la montée (vu en vrai : « Subscription proration charge »),
+  // jamais le mois lui-même. L'abonnement reste payé : l'accès aussi
+  if (why !== 'litige' && /\bproration\b/i.test(String(t.description || ''))) {
+    // l'offre du moment est relue ; l'administrateur est prévenu : remboursé à la main, le client garderait la grande offre
+    const now = b && await current(env, ctx, sub);
+    if (now) await changed(env, ctx, now);
+    const left = b && await env.DB.prepare('SELECT machines FROM csm_billing WHERE sub = ?').bind(sub).first();
+    if (b) { void audit(env, ctx, req, 'serveur', 'ajustement d’offre remboursé', { detail: b.person }); await warn(env, ctx, sub, `ajustement d'offre remboursé à ${plain(b.person)} : accès gardé, offre du moment ${offerOf(left.machines)}${now ? '' : ' (Creem ne répond pas : à vérifier)'}. Normal après une réduction d'offre`); }
+    return json({ ok: true, ignored: 'ajustement' });
+  }
   if (!b) {
     // arrivé avant le paiement (ou paiement jamais reçu) : retenu, pour que cette période n'ouvre pas d'accès ensuite
     if (full) {
@@ -257,17 +285,94 @@ async function stopped(env, ctx, req, o, why) {
   void audit(env, ctx, req, 'serveur', 'abonnement : ' + why, { detail: b.person });
   return json({ ok: true });
 }
-// offre changée chez Creem : le nombre d'ordinateurs suit tout de suite ; la fin d'accès, elle, ne bouge qu'avec un paiement
+// Offre réduite par le client, avec plus d'ordinateurs que permis : trois jours pour choisir, puis les moins récemment vus sont retirés de
+// la liste, comme par lui-même (ils redemandent une place, rien n'y est effacé). Seule une vraie réduction démarre ce délai. Le
+// compte propriétaire n'est jamais touché, et les places accordées en plus par l'administrateur avant la réduction restent. Une machine à
+// effacer est gardée : son ordre doit l'atteindre
+const CHOOSE = 3 * DAY;
+export const overUntil = async (env, space) => { const o = await env.DB.prepare(`SELECT since FROM csm_over WHERE line = ${LINE('?1')}`).bind(space).first(); return o ? o.since + CHOOSE : 0; };
+// places prises et permises du moment ; null : compte à ne pas toucher
+async function placesOf(env, space) {
+  const c = await env.DB.prepare(`SELECT machines, owner, replaced, person, ${SLOT_USED} AS used FROM csm_accounts WHERE space = ?1 AND kind = 'payant' AND machines > 0 AND replaced IS NULL AND gone IS NULL`).bind(space).first();
+  return c && !isOwner(env, space, c) ? c : null;
+}
+const IN_USE = K => `replaced IS NULL AND gone IS NULL AND ${LINE('a.space')} = ${K}`;
+// délai démarré dans la même transaction que la réduction, et avant elle : les places d'avant sont encore dans le compte
+const overStmt = (env, sub, machines, now) => env.DB.prepare(`INSERT INTO csm_over (line, sub, since, extra) SELECT ${LINE('a.space')}, ?1, ?3, MAX(0, ${SLOT_USED.replaceAll('?1', 'a.space')} - a.machines) FROM csm_accounts a
+  WHERE a.kind = 'payant' AND ${IN_USE(lineOfSub())} AND a.machines > ?2 AND ${SLOT_USED.replaceAll('?1', 'a.space')} > ?2 LIMIT 1 ON CONFLICT(line) DO NOTHING`).bind(sub, machines, now);
+const spaceOfLine = async (env, line) => (await env.DB.prepare(`SELECT a.space FROM csm_accounts a WHERE ${IN_USE('?1')} LIMIT 1`).bind(line).first())?.space;
+async function tooMany(env, ctx, sub, person) {
+  const o = await env.DB.prepare('SELECT line, extra FROM csm_over WHERE sub = ?').bind(sub).first(), space = o && await spaceOfLine(env, o.line), c = space && await placesOf(env, space);
+  if (c && c.used > c.machines + o.extra) await warn(env, ctx, 'trop:' + sub, `${plain(person)} a réduit son offre : ${c.used} ordinateurs pour ${c.machines + o.extra} permis. Sans choix de sa part, les moins utilisés perdent la synchro dans 3 jours`);
+}
+export async function trimPlaces(env, ctx) {
+  if (!billingOn(env)) return;
+  try {
+    const now = Date.now();
+    for (const o of (await env.DB.prepare('SELECT line, sub, since, extra FROM csm_over ORDER BY since LIMIT 50').all()).results) {
+      try { await trimOne(env, ctx, o, now); } catch (e) { console.error('ordinateurs en trop :', e.message); } // les autres comptes d'abord
+    }
+    for (const r of (await env.DB.prepare('DELETE FROM csm_rise WHERE at < ? RETURNING sub, machines').bind(now - HOUR).all()).results) {
+      const b = await env.DB.prepare('SELECT person, machines FROM csm_billing WHERE sub = ?').bind(r.sub).first();
+      if (b && b.machines < r.machines) void alert(env, ctx, `${plain(b.person)} a demandé l'offre ${offerOf(r.machines)} et son paiement n'est pas confirmé : à vérifier dans Creem`);
+    }
+  } catch (e) { console.error('ordinateurs en trop :', e.message); } // n'arrête jamais le reste de la minuterie
+}
+async function trimOne(env, ctx, { line, sub, since, extra }, now) {
+  const space = await spaceOfLine(env, line), left = async () => { const c = await placesOf(env, space); return c && c.used > c.machines + extra ? c : null; };
+  if (!space) {
+    // changement de code en cours : le délai attend
+    if (since < now - 60 * DAY) { await env.DB.prepare('DELETE FROM csm_over WHERE line = ?').bind(line).run(); }
+    return;
+  }
+  let c = await left(), gone = 0;
+  if (c && since > now - CHOOSE) return;
+  if (c) {
+    // dernière relecture chez Creem : une montée récente, ou une panne, et rien n'est retiré
+    const seen = await current(env, ctx, sub), m = productsOf(env).get(String(seen?.product?.id || seen?.product || ''));
+    if (!m || m > c.machines) return;
+    c = await left(); // le temps de cette relecture, le client a pu choisir
+  }
+  // places relues avant chaque retrait : le client a pu choisir ou changer d'offre entre-temps
+  while (c) {
+    // d'abord une place réservée à une machine jamais venue, puis un accès déjà coupé, puis la moins récemment vue
+    const free = await env.DB.prepare(`DELETE FROM csm_machines_ok WHERE space = ?1 AND src <> 'admin' AND fp = (SELECT fp FROM csm_machines_ok WHERE space = ?1 AND src <> 'admin' ORDER BY at LIMIT 1)`).bind(space).run();
+    if (!free.meta.changes) {
+      const d = await env.DB.prepare(`SELECT m.dev, MAX(m.keyed) AS keyed, MAX(m.seen) AS seen, EXISTS (SELECT 1 FROM csm_device_blocks b WHERE b.space = ?1 AND b.dev = m.dev) AS cut FROM (
+          SELECT dev, 0 AS keyed, seen FROM csm_devices WHERE space = ?1 UNION ALL SELECT dev, 1, COALESCE(used, at) FROM csm_device_keys WHERE space = ?1 AND state = 'ok' AND h <> '') m
+        WHERE NOT EXISTS (SELECT 1 FROM csm_wipes w WHERE w.space = ?1 AND w.dev = m.dev AND w.done IS NULL) GROUP BY m.dev ORDER BY cut DESC, seen LIMIT 1`).bind(space).first();
+      if (!d) return; // il ne reste que des machines à effacer : repris quand elles l'auront été
+      await releaseDevice(env, space, d.dev, d.keyed); gone++;
+    }
+    c = await left();
+  }
+  await env.DB.prepare('DELETE FROM csm_over WHERE line = ?').bind(line).run();
+  if (!gone) return;
+  void audit(env, ctx, null, 'serveur', 'ordinateurs en trop retirés', { space, detail: `${gone} après une offre réduite` });
+  void alert(env, ctx, `${gone} ordinateur(s) en trop retiré(s), trois jours après une offre réduite`, space);
+}
+// offre réduite chez Creem : le nombre d'ordinateurs suit tout de suite ; la fin d'accès, elle, ne bouge qu'avec un paiement
 async function changed(env, ctx, event) {
   // relu chez Creem : un vieil événement renvoyé ne remet pas l'ancienne offre, et une montée dont le paiement est refusé n'ouvre rien
-  const o = await current(env, ctx, String(event.id || '')) || event;
+  const seen = await current(env, ctx, String(event.id || '')), o = seen || event;
   if (!settled(o)) return json({ ok: true, ignored: 'non payé' });
   const sub = String(o.id || ''), product = String(o.product?.id || o.product || ''), machines = productsOf(env).get(product);
-  if (!SUB.test(sub) || !machines || !await env.DB.prepare(`SELECT 1 AS x FROM csm_billing WHERE sub = ? AND status NOT IN ('remboursement', 'litige')`).bind(sub).first()) return json({ ok: true, ignored: 'offre' });
+  const b = SUB.test(sub) && await env.DB.prepare(`SELECT person, machines FROM csm_billing WHERE sub = ? AND status NOT IN ('remboursement', 'litige')`).bind(sub).first();
+  if (!b) return json({ ok: true, ignored: 'offre' });
+  if (!machines) { await warn(env, ctx, sub, `${plain(b.person)} a choisi une offre inconnue de ce serveur (${plain(product)}) : l'ajouter à CREEM_PRODUCTS`); return json({ ok: true, ignored: 'produit inconnu' }); }
+  // montée : ouverte par « subscription.paid », une fois la différence encaissée (envoyé juste après par Creem)
+  if (machines > b.machines) {
+    await env.DB.prepare('INSERT INTO csm_rise (sub, machines, at) VALUES (?1, ?2, ?3) ON CONFLICT(sub) DO UPDATE SET machines = excluded.machines').bind(sub, machines, Date.now()).run();
+    return json({ ok: true, ignored: 'montée : attend le paiement' });
+  }
+  if (machines < b.machines && !seen) return json({ error: 'offre à vérifier' }, 503); // Creem ne répond pas : l'événement sera renvoyé
   await env.DB.batch([
+    ...(machines < b.machines ? [overStmt(env, sub, machines, Date.now())] : []),
+    env.DB.prepare('DELETE FROM csm_rise WHERE sub = ?').bind(sub),
     env.DB.prepare(`UPDATE csm_billing SET product = ?2, machines = ?3 WHERE sub = ?1 AND status NOT IN ('remboursement', 'litige')`).bind(sub, product, machines),
     ...applied(env, sub),
   ]);
+  if (machines < b.machines) await tooMany(env, ctx, sub, b.person);
   return json({ ok: true });
 }
 // ---------------------------------------------------------------- rattrapage : événement jamais arrivé

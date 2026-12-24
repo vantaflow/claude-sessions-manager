@@ -408,6 +408,11 @@
     $('#syncNew').disabled = s.mode === 'closed';
     $('#syncPrivate').hidden = !priv;
     $('#syncPrivate').textContent = priv ? t(s.mode === 'invite' ? 'Ce serveur est privé : demande un code à son propriétaire' : 'Ce serveur n’accepte pas de nouveau compte') + (s.contact ? ` : ${s.contact}` : '') + '.' : '';
+    // synchro hébergée par Kalyxo : le code vient avec l'abonnement
+    if (priv && s.mode === 'invite' && /^https:\/\/sync\.kalyxo\.cc\/?$/.test(srv)) {
+      const a = document.createElement('a'); a.href = 'https://csm.kalyxo.cc/tarifs.html'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('Voir les offres');
+      $('#syncPrivate').replaceChildren(t('Le code d’accès arrive dès l’abonnement, par e-mail et à l’écran.'), ' ', a, s.contact ? ` · ${s.contact}` : '');
+    }
     $('#syncHardware').hidden = !s.machineId;
     $('#syncMachineId').textContent = s.machineId;
   }

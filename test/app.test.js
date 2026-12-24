@@ -1237,6 +1237,27 @@ test('barre latérale : session vide en double proposée, jamais retirée sans c
   assert.equal(r.text, '1 session vide en double'); assert.equal(r.cut, false); assert.match(r.asked, /« UTV » \(MAC\)/); assert.match(r.asked, /toutes tes machines/); assert.equal(r.refused, 0, 'annulé : rien d’envoyé'); assert.equal(r.hidden, true, 'gardée : plus proposée'); assert.equal(r.sent.length, 1); assert.match(r.sent[0], /shells\/vide1\/remove$/); assert.equal(r.usage, false);
 });
 
+test('réglages simples : l’essentiel seul, la recherche et un réglage modifié restent visibles, rien n’est perdu', async () => {
+  const see = sel => win.evaluate(s => { const el = document.querySelector('#dlgSettings ' + s); return !!el && el.getClientRects().length > 0; }, sel), go = st => win.evaluate(s => window.csmFeatures.openSettings(s), st);
+  await go('sessions'); await win.waitForSelector('#setAdvBtn');
+  assert.equal(await win.evaluate(() => SETTINGS.advancedSettings), true, 'installation existante : tout reste affiché'); assert.equal(await see('[data-set=trustFolders]'), true); assert.equal(await see('.setNav [data-st=party]'), true);
+  try {
+    await win.click('#setAdvBtn'); await win.waitForFunction(() => document.querySelector('#dlgSettings').classList.contains('simple'));
+    assert.equal(await win.evaluate(() => SETTINGS.trustFolders), true, 'caché, pas éteint');
+    for (const [st, shown, hidden] of [['general', ['[data-set=lang]', '[data-set=theme]'], ['.setNav [data-st=party]', '.setNav [data-st=quality]', '.setNav [data-st=transfer]', '[data-set=compactSidebar]']], ['sessions', ['[data-set=defaultModel]', '[data-set=sleepMinutes]', '[data-set=remoteAll]'], ['[data-set=trustFolders]', '[data-set=rtk]', '[data-set=claudeCleanDays]']],
+      ['security', ['[data-set=lockOnHide]', '#wipeMachines, .setCard:has(#wipeMachines)'], []], ['quota', ['[data-set=queueQuotaPause]'], ['[data-set=authWarnDays]']], ['friends', ['[data-set=friendMessages]'], []]]) {
+      await go(st); for (const s of shown) assert.equal(await see(s), true, `${st} : ${s} visible`); for (const s of hidden) assert.equal(await see(s), false, `${st} : ${s} caché`);
+    }
+    assert.ok(await win.evaluate(() => [...document.querySelectorAll('#dlgSettings .setPages [data-set]')].filter(e => !(e.closest('label') || e).classList.contains('adv')).length) < 30, 'peu de réglages visibles');
+    await win.click('.setNav [data-grp=library]'); assert.equal(await see('.setPages > section[data-st=prompts]'), true); assert.equal(await see('section[data-st=prompts] [data-sub=schedules]'), false); assert.equal(await see('section[data-st=prompts] [data-sub=extensions]'), true);
+    await win.fill('#setSearch', 'faire confiance'); assert.equal(await see('[data-set=trustFolders]'), true, 'la recherche trouve un réglage caché'); await win.fill('#setSearch', '');
+    await win.evaluate(() => saveSettings({ trustFolders: false })); await go('sessions'); assert.equal(await see('[data-set=trustFolders]'), true, 'modifié : visible'); assert.equal(await see('[data-set=rtk]'), false);
+  } finally {
+    await win.evaluate(() => saveSettings({ trustFolders: true, advancedSettings: true })); await go('sessions'); assert.equal(await see('[data-set=rtk]') || await win.evaluate(() => !document.querySelector('#dlgSettings').classList.contains('simple')), true);
+    await win.evaluate(() => document.querySelector('#dlgSettings').close());
+  }
+});
+
 test('synchro : guide de première utilisation, champ du code prêt à la saisie (curseur, collage, bien visible)', async () => {
   await win.evaluate(() => window.csmFeatures.openSettings('general'));
   await win.click('.setNav [data-st=sync]');

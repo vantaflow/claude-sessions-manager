@@ -603,7 +603,7 @@ function render() {
   (d.pending || []).forEach(function (x) { add('bad', esc(x.name || 'Une machine') + ' demande l’accès', 'Vérifie que c’est bien la tienne avant d’approuver.', 'machines', 'Voir'); });
   d.devices.forEach(function (x) { if (x.ver && d.latest && older(x.ver, d.latest) && x.seen && Date.now() - x.seen < 14 * 864e5) add('warn', esc(label(x)) + ' n’est pas à jour', 'Kalyxo ' + esc(x.ver) + ' ; dernière version : ' + esc(d.latest) + '. La mise à jour se fait dans Kalyxo, sur cette machine.', 'machines', 'Voir'); });
   if (pl.replaced) add('bad', 'Ce code de synchro a été remplacé', 'Il ne sert plus qu’à lire. Dans Kalyxo, saisis le nouveau code : Réglages › Synchronisation.', 'machines', 'Voir');
-  if (pl.max && pl.used > pl.max) add('bad', 'Trop d’ordinateurs pour ton offre', 'Ton offre en permet ' + pl.max + ', tu en as ' + pl.used + '. Retire ceux qui ne servent plus.', 'machines', 'Voir');
+  if (pl.max && pl.used > pl.max) add('bad', 'Trop d’ordinateurs pour ton offre', 'Ton offre en permet ' + pl.max + ', tu en as ' + pl.used + '. Retire ceux qui ne servent plus.' + (pl.trim ? ' Sans choix de ta part, les moins utilisés perdent, le ' + day(pl.trim) + ', la synchro, la mémoire commune et l’accès à distance. Rien n’y est effacé.' : ''), 'machines', 'Voir');
   if (pl.sub && pl.sub.status === 'paiement refusé') add('bad', 'Ton paiement a été refusé', 'Mets ta carte à jour chez Creem pour garder la synchro.', 'offre', 'Voir');
   if (pl.sub && pl.sub.twice) add('bad', 'Tu paies deux abonnements', 'Arrête celui qui ne te sert plus chez Creem.', 'offre', 'Voir');
   if (pct >= 85) add('bad', 'Stockage bientôt plein', pct + ' % utilisés.', 'stockage', 'Voir');
@@ -632,6 +632,12 @@ function offerText(s) {
   if (s.status === 'en pause') return 'Abonnement en pause. Période payée jusqu’au ' + day(s.end) + '.';
   return 'Prochain paiement le ' + day(s.end) + '.';
 }
+function changeHtml(pl) {
+  var s = pl.sub, now = s.max;
+  return '<details class="small" id="offerChange"><summary>Changer d’offre</summary><div class="stack" style="margin-top:10px">'
+    + s.plans.map(function (p) { return '<div class="row"><div class="grow"><b>' + esc(p.offer) + '</b> <span class="muted">' + p.max + ' ordinateurs</span>' + (p.max < pl.used && !(pl.max > now) ? '<div class="muted small">Tu en utilises ' + pl.used + ' : tu auras 3 jours pour en retirer ' + (pl.used - p.max) + '. Sinon, les moins utilisés perdent la synchro, la mémoire commune et l’accès à distance. Rien n’y est effacé.</div>' : '') + '</div>' + (p.max === now ? '<span class="tag ok">Ton offre</span>' : '') + '</div>'; }).join('')
+    + '<ol style="margin:0;padding-left:20px"><li>Clique sur <b>Gérer mon abonnement</b>.</li><li>Connecte-toi avec l’adresse du paiement.</li><li>Choisis <b>Change plan</b>, puis ton offre.</li></ol><p class="muted small" style="margin:0">Creem affiche le montant avant de confirmer. Tes sessions, ton code de synchro et tes ordinateurs restent. Ne reprends pas un abonnement depuis la page des tarifs : tu paierais deux fois.</p></div></details>';
+}
 function offerHtml(pl) {
   var s = pl.sub, places = pl.max ? '<div class="row"><div class="grow"><b>' + pl.used + ' ordinateur(s) sur ' + pl.max + '</b><div class="gauge" style="margin-top:8px"><i style="width:' + Math.min(100, Math.round(pl.used / pl.max * 100)) + '%"></i></div></div><button type="button" class="btn sm" data-go="machines">Mes machines</button></div>' : '';
   if (!s) return '<p style="margin:0">' + (pl.until ? 'Accès offert jusqu’au <b>' + day(pl.until) + '</b>.' : 'Ce compte n’a pas de date de fin : rien à payer.') + '</p>' + places + (pl.attach ? '<p class="muted small" style="margin:0"><a href="https://csm.kalyxo.cc/tarifs.html" target="_blank" rel="noopener">Voir les offres</a></p>' : '');
@@ -639,7 +645,8 @@ function offerHtml(pl) {
   return '<div class="memn">' + esc(s.offer) + ' <span class="tag ' + st[0] + '">' + esc(st[1]) + '</span></div><p style="margin:0">' + esc(offerText(s)) + '</p>'
     + (pl.until > s.end + 4 * 864e5 ? '<p style="margin:0">Cadeau : ton accès est ouvert jusqu’au <b>' + day(pl.until) + '</b>.</p>' : '') + places
     + '<div><a class="btn pri" href="https://creem.io/portal/login" target="_blank" rel="noopener noreferrer">Gérer mon abonnement</a></div>'
-    + '<p class="muted small" style="margin:0">Factures, carte bancaire et arrêt : tout se fait chez Creem, qui encaisse le paiement. Connecte-toi avec l’adresse du paiement' + (s.mail ? ' (<b>' + esc(s.mail) + '</b>)' : '') + '.' + (pl.contact ? ' Pour changer d’offre, écris à ' + esc(pl.contact) + '.' : '') + '</p>';
+    + (s.plans ? changeHtml(pl) : '')
+    + '<p class="muted small" style="margin:0">Factures, carte bancaire et arrêt : tout se fait chez Creem, qui encaisse le paiement. Connecte-toi avec l’adresse du paiement' + (s.mail ? ' (<b>' + esc(s.mail) + '</b>)' : '') + '.' + (pl.contact && !s.plans ? ' Pour changer d’offre, écris à ' + esc(pl.contact) + '.' : '') + '</p>';
 }
 $('#attachForm').onsubmit = async function (e) {
   e.preventDefault();

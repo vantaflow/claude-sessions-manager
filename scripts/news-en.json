@@ -1,4 +1,8 @@
 {
+  "3.133.0": [
+    "Simpler settings: a new installation only shows the essentials.",
+    "Settings › Sync: newcomers now see how to get their access code, with a link to the plans."
+  ],
   "3.132.2": [
     "Sync: an empty session with the same name as a real one, coming from another computer, is listed at the bottom of the sidebar; one click and a confirmation remove it from all your machines."
   ],

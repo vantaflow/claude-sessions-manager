@@ -434,7 +434,7 @@ test('coffre : ajout sans valeur renvoyée, copier, PAT choisi selon l’organis
 });
 
 test('coffre : un secret court (ex. utilisateur SQL de 3 caractères) est accepté ; vide, refusé', async () => {
-  const it = await api('POST', '/api/vault', { name: 'SQL_TEST_USER', kind: 'secret', value: 'b3g', targets: {} });
+  const it = await api('POST', '/api/vault', { name: 'SQL_TEST_USER', kind: 'secret', value: 'abc', targets: {} });
   try {
     assert.ok(it.id, 'secret de 3 caractères ajouté');
     assert.equal((await req('POST', '/api/vault', { name: 'SQL_VIDE', kind: 'secret', value: '  ', targets: {} })).status, 400, 'vide');
@@ -446,13 +446,13 @@ test('mémoire : recherche tolérante (pluriels, mots en partie présents, débu
   const st = require('../lib/memai/store').open(dir);
   const fiche = (id, title, obs, extra = {}) => st.save({ v: 1, id, updated: Date.now(), project: '{home}/Projects/x', machine: 'm', summary: { title, request: '', state: '', next: '' },
     obs: obs.map((o, i) => ({ id: `${id}:${i}`, type: 'decision', title: o[0], body: o[1], keywords: o[2] || [], files: [] })), ...extra });
-  fiche('aaaaaa01', 'Certificat de signature TunTrustApi', [['Certificats expirés en recette', 'Le certificat de la recette est expiré.', ['tls']]], { sessionName: 'ANY JASMIN' });
+  fiche('aaaaaa01', 'Certificat de signature CertPlusApi', [['Certificats expirés en recette', 'Le certificat de la recette est expiré.', ['tls']]], { sessionName: 'PROJET LAURIER' });
   fiche('aaaaaa02', 'Party mode', [['Installer Vibe', 'uv tool install mistral-vibe']]);
   const ids = q => st.search(q).map(h => h.id);
   assert.ok(ids('certificat').includes('aaaaaa01:0'), 'pluriel');
   assert.ok(ids('certificat expiré tunisie').includes('aaaaaa01:0'), 'un mot absent n\'élimine plus');
-  assert.ok(ids('tuntrust').includes('aaaaaa01'), 'début d\'un mot plus long');
-  assert.ok(ids('jasmin').includes('aaaaaa01'), 'nom de la session');
+  assert.ok(ids('certplus').includes('aaaaaa01'), 'début d\'un mot plus long');
+  assert.ok(ids('laurier').includes('aaaaaa01'), 'nom de la session');
   assert.equal(st.search('certificat expiré')[0].id, 'aaaaaa01:0', 'tous les mots présents d\'abord');
   assert.deepEqual(ids('zzzz'), [], 'rien');
   fiche('aaaaaa03', 'Certificat renouvelé', []);
@@ -3210,6 +3210,11 @@ test('synchro : une session créée juste après la saisie d’un nouveau code n
     fake.srv.close();
     ENV.CSM_SYNC_INTERVAL = '700'; await stopServer(); await startServer();
   }
+});
+
+test('réglages simples : nouvelle installation seulement ; une installation existante garde tout affiché', () => {
+  const run = before => { const DATA = fs.mkdtempSync(path.join(TMP, 'simple-')); if (before) fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify(before)); const ctx = { DATA, route() { }, json() { }, readBody() { }, sessions: new Map(), publicView: s => s, persist() { }, broadcast() { } }; const once = () => { require('../lib/settings')(ctx); return JSON.parse(fs.readFileSync(path.join(DATA, 'settings.json'), 'utf8')).advancedSettings; }; return [once(), once()]; };
+  assert.deepEqual(run(null), [false, false], 'neuve, et encore au deuxième démarrage'); assert.deepEqual(run({ onboarded: true, lang: 'fr' }), [true, true]); assert.deepEqual(run({ onboarded: true, advancedSettings: false }), [false, false], 'choix gardé');
 });
 
 test('synchro : doublons d’un ancien changement de code fusionnés de la même façon sur chaque machine', () => {
@@ -6760,11 +6765,14 @@ test('collaboration : connexion morte refaite et messages rattrapés, garde-fous
     // tour ouvert par un contact, qui ferme aussitôt : ses garde-fous restent jusqu'à la fin du tour
     const hook = (event, data) => req('POST', '/api/hook', { csm: S.id, event, data }).then(r => r.body);
     const rm = () => hook('guard', { tool_name: 'Bash', tool_input: { command: 'rm -rf build' } });
+    // le dernier message peut être encore en file (got l'accepte) : parti ensuite, la fin de son tour fermerait celui ouvert ici
+    let calm = 0; await waitFor(async () => { const x = await session(S.id); calm = x.status === 'idle' && !x.queue?.length ? calm + 1 : 0; return calm >= 8; }, 30000, 'file vide et tour fini');
     await hook('idle', {}); await hook('working', { prompt: 'Message de « Karim » (autre utilisateur…' });
     await api('PUT', '/api/settings', { friendMessages: false });
     assert.equal((await rm()).decision, 'ask'); await hook('idle', {}); assert.equal((await rm()).decision, undefined);
     await api('PUT', '/api/settings', { friendMessages: true });
     // réponse du serveur perdue : le message renvoyé n'arrive qu'une fois
+    await waitFor(async () => (await mine()).online, 15000, 'revenu'); await sleep(2000); // ses propres envois de reconnexion prendraient la panne simulée
     R.lose = 2; assert.equal((await say('zzz-une-fois')).status, 502); assert.equal((await say('zzz-une-fois')).status, 200);
     await waitFor(async () => (await mine()).online, 15000, 'reconnecté');
     const twice = async () => (await api('GET', `/api/salons/${inv.id}/feed`)).log.filter(e => e.dir === 'in' && e.text === 'zzz-une-fois').length;

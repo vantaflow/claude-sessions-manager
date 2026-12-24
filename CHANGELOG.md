@@ -4,6 +4,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.133.0] — 2026-12-24
+### Ajouté
+- Réglages plus simples : une nouvelle installation ne montre que l'essentiel. « Afficher les réglages avancés » montre le reste, et la recherche trouve tout. Rien ne change pour les installations existantes.
+
+### Modifié
+- Réglages › Synchronisation : un nouveau venu voit comment obtenir son code d'accès, avec un lien vers les offres.
+
+### Auto-hébergement
+- Serveur de synchro : appliquer `sync-worker/migrations/2026-12-24-changement-offre.sql` avant de le mettre à jour.
+
 ## [3.132.2] — 2026-12-23
 ### Corrigé
 - Synchro : une session vide du même nom qu'une vraie, venue d'un autre ordinateur, est signalée en bas de la liste ; un clic, puis une confirmation, la retire de toutes tes machines. Rien n'est retiré sans toi.

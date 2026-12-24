@@ -39,6 +39,10 @@ Une session **en veille** se repose pour libérer de la mémoire. Clique dessus 
 - **⋯** ouvre toutes les actions. C'est le même menu que le clic droit sur la session.
 - **Pause** et **Fermer** sont tout à droite.
 
+## Réglages simples ou avancés
+
+Une nouvelle installation montre seulement les réglages utiles à tous. Pour voir les autres, ouvre **Réglages**, puis clique sur **Afficher les réglages avancés**, en bas à gauche. La recherche trouve aussi les réglages cachés.
+
 ## Voir toutes tes sessions en tableau
 
 1. Clique sur l'icône **Tableau des sessions**, à gauche.
