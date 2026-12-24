@@ -19,7 +19,8 @@
   }
   const button = (text, onclick, props = {}) => el('button', { type: 'button', text, onclick, ...props });
   const size = n => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} ${t('Ko')}` : `${(n / 1e6).toFixed(1)} ${t('Mo')}`);
-  const day = ms => (ms ? new Date(ms).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'fr-FR') : '');
+  const LOCALE = LANG === 'en' ? 'en-GB' : 'fr-FR';
+  const day = ms => (ms ? new Date(ms).toLocaleDateString(LOCALE) : '');
   const failed = e => toast(t(e.message), true);
 
   // ---------------------------------------------------------------- dossiers
@@ -41,7 +42,7 @@
       el('div', { class: 'row' }, [
         r.files && !r.already ? button(t('Ajouter ce dossier'), async e => {
           e.currentTarget.disabled = true;
-          try { state = await api('POST', '/api/hub/folders/add', { path: r.path }); toast(t('Dossier ajouté : lecture en cours')); } catch (x) { failed(x); }
+          try { state = await api('POST', '/api/hub/folders/add', { path: r.path }); toast(t('Dossier ajouté : lecture en cours')); } catch (error_) { failed(error_); }
           render();
         }, { class: 'primary', id: 'hubAdd' }) : null,
         r.already ? el('span', { class: 'hint', text: t('Déjà dans ton Savoir.') }) : null,
@@ -49,8 +50,12 @@
     ]);
     body.replaceChildren(box);
   }
+  function folderState(f) {
+    if (f.error) return t(f.error);
+    return f.files === undefined ? t('lecture en cours…') : `${f.files} ${t('documents')}`;
+  }
   function folderRow(f) {
-    return el('li', {}, [el('div', {}, [el('b', { text: f.name }), el('small', { class: 'hint', text: f.error ? t(f.error) : f.files === undefined ? t('lecture en cours…') : `${f.files} ${t('documents')}` }), el('small', { class: 'hint hubPath', text: f.path })]),
+    return el('li', {}, [el('div', {}, [el('b', { text: f.name }), el('small', { class: 'hint', text: folderState(f) }), el('small', { class: 'hint hubPath', text: f.path })]),
       button(t('Retirer'), async () => {
         if (!confirm(`${t('Retirer de ton Savoir')} « ${f.name} » ? ${t('Tes fichiers ne sont pas touchés.')}`)) return;
         try { state = await api('POST', '/api/hub/folders/remove', { path: f.path }); } catch (e) { failed(e); }
@@ -74,24 +79,33 @@
     return li;
   }
   const results = () => $('#hubResults');
+  const nothing = () => el('p', { class: 'hint', text: t('Rien trouvé. Essaie d’autres mots, ou ajoute un dossier.') });
+  const wrong = e => el('p', { class: 'err', text: t(e.message) });
+  const hitList = list => el('ul', { class: 'hubHits' }, list.map(hit));
+  // réponse d'une recherche dépassée, ou écran changé : ignorée
+  function answerTo(my, nodes) { if (my === seq) results()?.replaceChildren(...nodes); }
+  function answerNodes(r) {
+    if (!r.answer) return [nothing()];
+    const text = el('p', { text: r.answer });
+    if (!r.sources.length) return [el('section', { class: 'chCard', id: 'hubAnswer' }, [text, el('small', { class: 'hint', text: t('Réponse sans source : à vérifier.') })])];
+    return [el('section', { class: 'chCard', id: 'hubAnswer' }, [text]), el('h4', { text: t('Sources') }), hitList(r.sources)];
+  }
   async function find(q) {
     const my = ++seq;
     if (!q.trim()) { results().replaceChildren(); return; }
-    let list; try { list = await api('GET', `/api/hub/search?q=${encodeURIComponent(q)}&src=${src}`); } catch (e) { if (my === seq) results().replaceChildren(el('p', { class: 'err', text: t(e.message) })); return; }
-    if (my !== seq || !results()) return; // réponse d'une recherche dépassée
-    results().replaceChildren(list.length ? el('ul', { class: 'hubHits' }, list.map(hit)) : el('p', { class: 'hint', text: t('Rien trouvé. Essaie d’autres mots, ou ajoute un dossier.') }));
+    let shownNow;
+    try {
+      const list = await api('GET', `/api/hub/search?q=${encodeURIComponent(q)}&src=${src}`);
+      shownNow = [list.length ? hitList(list) : nothing()];
+    } catch (e) { shownNow = [wrong(e)]; }
+    answerTo(my, shownNow);
   }
   async function ask(q, btn) {
     if (!q.trim()) { $('#hubQ').focus(); return; }
     const my = ++seq;
     btn.disabled = true;
     results().replaceChildren(el('p', { class: 'hint', text: t('Claude lit les passages trouvés…') }));
-    try {
-      const r = await api('POST', '/api/hub/ask', { q });
-      if (my === seq && results()) results().replaceChildren(...(r.answer ? [el('section', { class: 'chCard', id: 'hubAnswer' }, [el('p', { text: r.answer }), r.sources.length ? null : el('small', { class: 'hint', text: t('Réponse sans source : à vérifier.') })]),
-        r.sources.length ? el('h4', { text: t('Sources') }) : null, r.sources.length ? el('ul', { class: 'hubHits' }, r.sources.map(hit)) : null].filter(Boolean)
-        : [el('p', { class: 'hint', text: t('Rien trouvé. Essaie d’autres mots, ou ajoute un dossier.') })]));
-    } catch (e) { if (my === seq && results()) results().replaceChildren(el('p', { class: 'err', text: t(e.message) })); }
+    try { answerTo(my, answerNodes(await api('POST', '/api/hub/ask', { q }))); } catch (e) { answerTo(my, [wrong(e)]); }
     btn.disabled = false;
   }
   function searchBox() {
