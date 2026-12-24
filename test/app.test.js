@@ -208,8 +208,9 @@ test('liens du terminal : URL en clair et lien OSC 8 de Claude Code s’ouvrent 
       await win.evaluate(l => new Promise(r => terms.get(active).term.write('\r\n' + l + '\r\n', r)), line);
       // écran redessiné entre le survol et le clic (machine chargée) : le lien a bougé, nouvel essai à sa place actuelle
       for (let k = 0; k < 3 && !(await app.evaluate(() => global.__opened.length)); k++) {
-        await win.mouse.move(1, 1);
         const p = await at(txt);
+        // nouvel essai : la souris repart d'une autre ligne du terminal (jamais du coin de la fenêtre : barre de titre sous Windows)
+        if (k) await win.mouse.move(p.x + 60, p.y - 40);
         await win.mouse.move(p.x, p.y);
         await new Promise(r => setTimeout(r, 300)); // survol : xterm repère le lien
         await win.mouse.click(p.x, p.y);

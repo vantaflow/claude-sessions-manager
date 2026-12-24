@@ -134,7 +134,10 @@
     if (SETTINGS.chantier === false) { offForm(); return; }
     mode = 'list';
     let list;
-    try { list = await api('GET', '/api/chantiers'); } catch (e) { if (mode === 'list' && !auto) body.replaceChildren(el('p', { class: 'err', text: t(e.message) })); return; }
+    try { list = await api('GET', '/api/chantiers'); } catch (e) {
+      if (mode === 'list' && !auto) body.replaceChildren(el('p', { class: 'err', text: t(e.message) }));
+      return;
+    }
     if (!shown() || mode !== 'list' || (auto && busy())) return; // formulaire ouvert ou saisie commencée entre-temps
     if (!list.length) { startForm(); return; }
     body.replaceChildren(...list.map(card));
@@ -154,7 +157,11 @@
   }
   F.openChantiers = show; F.chantierHide = hide; F.chantierMessage = startMessage;
   $('#chNew').onclick = () => { if (mode !== 'new') startForm(); };
-  $('#chList').onclick = () => { if (mode === 'new' && dirty() && !confirm(t('Abandonner ce que tu as écrit ?'))) return; dirty = () => false; load().catch(() => { }); };
+  $('#chList').onclick = () => {
+    if (mode === 'new' && dirty() && !confirm(t('Abandonner ce que tu as écrit ?'))) return;
+    dirty = () => false;
+    load().catch(() => { });
+  };
   $('#chClose').onclick = hide;
   $('#nsChantier').onclick = () => { $('#dlgNew').close(); show(); if (mode !== 'new' || !dirty()) startForm(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && shown() && !document.querySelector('dialog[open]')) { e.preventDefault(); hide(); } });

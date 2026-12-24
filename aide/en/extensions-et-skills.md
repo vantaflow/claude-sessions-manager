@@ -57,7 +57,7 @@ In the same window, click ⌨ next to the skill. It gets a shortcut, from Ctrl+S
 3. Click **Install**.
 4. Open **New session**: its templates are there.
 
-The extensions in the store are made by Kalyxo and free. The store needs version 3.135 or later.
+The extensions in the store are made by Kalyxo and free. The store needs version 3.136 or later.
 
 ## Install an extension you received
 

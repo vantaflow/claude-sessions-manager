@@ -7,12 +7,6 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ## [3.136.0] — 2026-12-24
 ### Ajouté
 - Écran Chantiers : démarre un développement avec une idée ou des documents, suis ses étapes et change les choix pris par Claude. Depuis Nouvelle session ou la palette.
-
-### Corrigé
-- Extensions : l'affichage dédié d'une session se remplit sans demander d'accord. Claude ne peut écrire que ce fichier-là ; tout autre fichier demande toujours ton accord.
-
-## [3.135.0] — 2026-12-24
-### Ajouté
 - Boutique d'extensions (Réglages › Bibliothèque › Extensions) : installation en un clic et mise à jour automatique. Trois extensions gratuites pour commencer : compte rendu de réunion, enquête sur un bug et revue de code.
 - Mon compte › Mon offre : changer d'offre soi-même. Seule la différence est payée ou remboursée.
 - Au démarrage, Kalyxo rouvre les sessions qui étaient ouvertes sur ton autre ordinateur, si c'est le dernier utilisé et qu'il est éteint. Réglages › Sessions pour le couper.
@@ -21,6 +15,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Party mode › IA : « Vérifier » disparaît une fois l'IA prête. Mistral a le même bouton que les autres, et les étapes de connexion ne s'affichent que s'il n'est pas connecté.
 - Party mode : un dossier trop gros ne bloque plus le débat. Il démarre sans les fichiers, et c'est indiqué.
 - Palette (Ctrl+K, ⌘+K sur Mac) : les sessions sont rangées par dernière utilisation (ouverte, mise en veille ou arrêtée), la plus récente en haut.
+
+### Corrigé
+- Extensions : l'affichage dédié d'une session se remplit sans demander d'accord. Claude ne peut écrire que ce fichier-là ; tout autre fichier demande toujours ton accord.
 
 ## [3.133.0] — 2026-12-24
 ### Ajouté

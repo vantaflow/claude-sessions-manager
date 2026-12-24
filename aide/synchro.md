@@ -34,7 +34,7 @@ C'est prêt quand les deux ordinateurs affichent « ✓ Synchronisé ». Les ses
 
 Éteins le premier ordinateur, puis ouvre Kalyxo sur le second. Les sessions qui étaient ouvertes se rouvrent toutes seules, l'une après l'autre (12 au plus). Compte environ 30 secondes, ou 2 à 3 minutes si l'ordinateur a été coupé brutalement.
 
-Rien ne se rouvre tant que l'autre ordinateur est allumé : deux Claude écriraient dans la même conversation. Les sessions fermées, en pause, en veille ou verrouillées ne se rouvrent pas. Les deux ordinateurs doivent avoir la version 3.135 ou plus.
+Rien ne se rouvre tant que l'autre ordinateur est allumé : deux Claude écriraient dans la même conversation. Les sessions fermées, en pause, en veille ou verrouillées ne se rouvrent pas. Les deux ordinateurs doivent avoir la version 3.136 ou plus.
 
 Pour couper cette option : **Réglages › Sessions › Au démarrage, rouvrir les sessions de l'autre ordinateur**.
 
