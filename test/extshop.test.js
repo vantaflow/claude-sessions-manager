@@ -21,7 +21,7 @@ test('boutique publiée : chaque extension est valide, à la même version, avec
     assert.equal(ext.updateUrl, `https://csm.kalyxo.cc/boutique/${x.id}.csm.json`);
     assert.ok(ext.templates.length && x.en?.name && x.en.description, x.id);
     assert.ok(!ext.secrets?.length && !o.engineering, 'ni jeton ni expert dans une extension gratuite');
-    assert.ok(ext.templates.every(m => m.mode === 'plan'), 'aucun modèle ne modifie de fichier de lui-même');
+    assert.ok(ext.templates.every(m => m.mode === 'default'), 'chaque modification de fichier demande l’accord ; « plan » empêcherait aussi d’écrire l’affichage');
   }
 });
 

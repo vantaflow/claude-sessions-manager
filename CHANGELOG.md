@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.136.0] — 2026-12-24
+### Ajouté
+- Écran Chantiers : démarre un développement avec une idée ou des documents, suis ses étapes et change les choix pris par Claude. Depuis Nouvelle session ou la palette.
+
+### Corrigé
+- Extensions : l'affichage dédié d'une session se remplit sans demander d'accord. Claude ne peut écrire que ce fichier-là ; tout autre fichier demande toujours ton accord.
+
 ## [3.135.0] — 2026-12-24
 ### Ajouté
 - Boutique d'extensions (Réglages › Bibliothèque › Extensions) : installation en un clic et mise à jour automatique. Trois extensions gratuites pour commencer : compte rendu de réunion, enquête sur un bug et revue de code.

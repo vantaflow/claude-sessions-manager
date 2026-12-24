@@ -2,7 +2,7 @@
   "csm": 1,
   "id": "compte-rendu",
   "name": "Compte rendu de réunion",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Colle tes notes : décisions, actions avec leur responsable, points ouverts et message prêt à envoyer.",
   "author": "Kalyxo Sessions",
   "updateUrl": "https://csm.kalyxo.cc/boutique/compte-rendu.csm.json",
@@ -11,7 +11,7 @@
       "id": "reunion",
       "name": "Compte rendu de réunion",
       "description": "À partir de tes notes, même en vrac",
-      "mode": "plan",
+      "mode": "default",
       "type": "reunion",
       "input": {
         "label": "Notes de la réunion",

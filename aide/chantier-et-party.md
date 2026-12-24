@@ -8,16 +8,20 @@ Deux outils pour les gros sujets. La méthode **Chantier** mène un développeme
 
 ## Lancer un chantier
 
-1. Ouvre une session dans le dossier du projet.
-2. Tape `/chantier` suivi de ton besoin. Par exemple : `/chantier ajouter un export en PDF des factures`.
-3. Appuie sur Entrée et laisse travailler.
+1. Clique sur **+ Nouvelle**, puis sur **Démarrer un chantier**.
+2. Écris ton idée, ou ajoute tes documents.
+3. Choisis le dossier du projet, puis clique sur **Démarrer**.
+
+Avant la version 3.136, ouvre une session dans le projet et tape `/chantier` suivi de ton besoin. Cela marche toujours.
 
 Claude suit huit étapes : cadrer, concevoir, découper, réaliser, auditer, corriger, vérifier, livrer. Il ne te pose pas de questions en route. Il note ses choix et ses preuves dans le dossier `docs/chantiers` du projet.
 
 Une action qui efface quelque chose ou sort du projet demande quand même ton accord.
 
-- **Reprendre un chantier arrêté** : tape `/chantier` sans rien d'autre.
-- **Changer une décision** : elles sont numérotées. Écris par exemple « DC-3 : plutôt en anglais ».
+Pour suivre l'avancement, ouvre la palette (Ctrl+K, ⌘+K sur Mac) et tape « chantiers ». L'écran montre les projets de tes sessions.
+
+- **Reprendre un chantier arrêté** : clique sur **Reprendre**, ou tape `/chantier` dans sa session.
+- **Changer une décision** : ouvre **Choix pris pour toi**, puis clique sur **Changer**.
 
 Un chantier consomme beaucoup de quota. Pour une petite correction, une demande normale suffit. Tu peux aussi poser un [plafond](limites-claude.md).
 

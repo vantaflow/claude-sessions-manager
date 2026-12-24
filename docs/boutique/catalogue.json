@@ -3,7 +3,7 @@
   "extensions": [
     {
       "id": "compte-rendu",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Compte rendu de réunion",
       "description": "Colle tes notes : décisions, actions avec leur responsable, points ouverts et message prêt à envoyer.",
       "en": {
@@ -13,7 +13,7 @@
     },
     {
       "id": "enquete-bug",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Enquête sur un bug",
       "description": "De la description du problème à sa cause prouvée, puis à la correction, étape par étape.",
       "en": {
@@ -23,7 +23,7 @@
     },
     {
       "id": "revue-de-code",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "Revue de code",
       "description": "Relecture des modifications en cours, avec la liste des problèmes et les actions pour les corriger.",
       "en": {

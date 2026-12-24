@@ -8,16 +8,20 @@ Two tools for big topics. The **Chantier** method runs a development from start 
 
 ## Start a chantier
 
-1. Open a session in the project folder.
-2. Type `/chantier` followed by what you need. For example: `/chantier add a PDF export of the invoices`.
-3. Press Enter and let it work.
+1. Click **+ New**, then **Start a chantier**.
+2. Write your idea, or add your documents.
+3. Choose the project folder, then click **Start**.
+
+Before version 3.136, open a session in the project and type `/chantier` followed by what you need. This still works.
 
 Claude follows eight steps: scope, design, split, build, audit, fix, check, deliver. It asks you no questions along the way. It writes its choices and its evidence in the project's `docs/chantiers` folder.
 
 An action that erases something or leaves the project still needs your agreement.
 
-- **Resume a stopped chantier**: type `/chantier` and nothing else.
-- **Change a decision**: decisions are numbered. For example, write “DC-3: in English instead”.
+To follow the progress, open the palette (Ctrl+K, ⌘+K on Mac) and type “chantiers”. The screen shows the projects of your sessions.
+
+- **Resume a stopped chantier**: click **Resume**, or type `/chantier` in its session.
+- **Change a decision**: open **Choices made for you**, then click **Change**.
 
 A chantier uses a lot of quota. For a small fix, a normal request is enough. You can also set a [cap](limites-claude.md).
 

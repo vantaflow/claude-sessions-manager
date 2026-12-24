@@ -87,6 +87,7 @@
     const a = [
       ['plus', t('Nouvelle session'), () => openNew(), `${CTRL_ALT}N`],
       ['group', t('Nouveau groupe'), () => newGroup()],
+      ['bolt', t('Chantiers : démarrer ou suivre un développement'), () => F.openChantiers?.()],
       ['key', t('Renouveler la connexion à Claude (/login)'), () => F.renewLogin?.()],
       ['history', t('Historique des conversations'), () => openHistory(), `${CTRL_ALT}H`],
       ['search', t('Rechercher dans toutes les sessions'), () => F.openSearch(), `${MOD}+Maj+F`],

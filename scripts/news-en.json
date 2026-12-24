@@ -1,4 +1,8 @@
 {
+  "3.136.0": [
+    "Chantiers screen: start a development from an idea or documents, follow its steps and change the choices made by Claude.",
+    "Extensions: the dedicated display of a session now fills in without asking for approval."
+  ],
   "3.135.0": [
     "Extension store (Settings › Library › Extensions): one-click install and automatic updates.",
     "My account › My plan: change plan yourself.",

@@ -134,6 +134,10 @@
     <header><b>Tableau des sessions</b><span class="spacer"></span><button id="boardRefresh" class="icon" title="Actualiser">⟳</button><button id="boardClose" class="icon" title="Revenir au terminal (Échap)">✕</button></header>
     <div id="boardCols" class="boardCols"></div>
   </section>
+  <section id="chantierView" class="boardView" aria-label="Chantiers" hidden>
+    <header><b>Chantiers</b><span class="spacer"></span><button type="button" id="chList">Mes chantiers</button><button type="button" id="chNew" class="primary">+ Nouveau chantier</button><button type="button" id="chClose" class="icon" title="Revenir au terminal (Échap)" aria-label="Revenir au terminal">✕</button></header>
+    <div id="chBody" class="chBody"></div>
+  </section>
   <section id="partyView" class="partyView" aria-label="Party mode" hidden>
     <header><div class="ptTitle"><b>Party mode</b> <span id="ptHeadTopic"></span></div>
       <span class="acts"><button type="button" id="ptBtnList">Débats</button><button type="button" id="ptBtnNew" class="primary">+ Nouveau débat</button><button type="button" id="ptBtnSetup" title="Claude, Mistral Vibe, Codex, Antigravity : installation, connexion, vérification">IA</button><button type="button" id="ptClose" aria-label="Revenir au terminal" title="Revenir au terminal">✕</button></span></header>
@@ -233,6 +237,7 @@
 <dialog id="dlgNew">
   <form method="dialog" id="formNew">
     <h2 class="nsHead"><span>Nouvelle session</span> <kbd id="nsKbd" class="nsKbd" title="Raccourci"></kbd></h2>
+    <button type="button" id="nsChantier" class="link nsChantier">Un développement à faire de A à Z ? Démarrer un chantier</button>
     <div id="tplRow" hidden>
       <div class="secTitle">Partir d'un modèle</div>
       <div id="tplCards" class="tplCards" role="radiogroup" aria-label="Modèle de session"></div>
@@ -1138,6 +1143,7 @@
 <script src="mdview.js"></script>
 <script src="party.js"></script>
 <script src="board.js"></script>
+<script src="chantiers.js"></script>
 <script src="wipe.js"></script>
 <script src="remote.js"></script>
 <script src="quotastop.js"></script>

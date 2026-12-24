@@ -2,7 +2,7 @@
   "csm": 1,
   "id": "revue-de-code",
   "name": "Revue de code",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Relecture des modifications en cours, avec la liste des problèmes et les actions pour les corriger.",
   "author": "Kalyxo Sessions",
   "templates": [
@@ -10,7 +10,7 @@
       "id": "revue",
       "name": "Revue de code",
       "description": "Relit le diff, sans rien modifier",
-      "mode": "plan",
+      "mode": "default",
       "prompt": "Relis les modifications en cours (git diff) et remplis l'affichage de la session.",
       "type": "revue"
     }

@@ -54,6 +54,8 @@ async function waitFor(fn, ms = 15000, what = 'condition') {
   throw new Error(`délai dépassé : ${what} (${last instanceof Error ? last.message : JSON.stringify(last)})`);
 }
 
+const findFile = (dir, name) => { for (const e of fs.readdirSync(dir, { withFileTypes: true, recursive: true })) if (e.name === name) return path.join(e.parentPath || e.path, e.name); return null; };
+
 function startServer() {
   server = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: ENV, stdio: 'ignore' });
   // serveur mort en cours de route (pas arrêté par le test) : code de sortie et fin de son journal, pour le diagnostic
@@ -4093,6 +4095,11 @@ test('extensions : import d’un fichier, modèles, session typée avec sa vue e
   await waitFor(() => (c.out[s.id] || '').includes('FAUX CLAUDE prêt'), 15000, 'démarrage');
   c.ws.send(JSON.stringify({ t: 'input', id: s.id, d: 'montre-consignes\r' }));
   await waitFor(() => /CONSIGNES:Tu es en mode revue\.\|VUE:oui/.test(c.out[s.id] || ''), 10000, 'consignes et fichier de vue');
+  // son affichage, et lui seul, s'écrit sans demande d'accord
+  const vue = path.join(DATA, 'views', `${s.id}.json`), { rulePath } = require('../lib/extensions');
+  const conf = JSON.parse(fs.readFileSync(findFile(path.join(HOME, '.claude'), `${(await session(s.id)).claudeSessionId}.settings.json`), 'utf8'));
+  assert.deepEqual(conf.permissions.allow.filter(r => /^(Edit|Write|Read|Bash)/.test(r)), [`Edit(${rulePath(vue)})`, `Read(${rulePath(vue)})`]);
+  assert.equal(rulePath('C:\\Users\\a b\\x.json'), '//c/Users/a b/x.json'); assert.equal(rulePath('/Users/a/x.json'), '//Users/a/x.json');
   c.ws.send(JSON.stringify({ t: 'input', id: s.id, d: 'ecris-vue\r' }));
   const v = await waitFor(async () => (await api('GET', `/api/sessions/${s.id}/view`)).view, 10000, 'vue écrite');
   assert.equal(v.title, 'Analyse <b>test</b>', 'texte brut conservé (échappé à l’affichage)');
@@ -4406,6 +4413,58 @@ test('synchro : document d’usage publié (chiffré, agrégats) et reçu des au
     await api('PUT', '/api/settings', { syncCode: '', syncUsage: true });
     fake.srv.close();
   }
+});
+
+test('chantiers : ceux du projet des sessions, message à la session ; ni lien suivi, ni session verrouillée, ni entrée invalide', async () => {
+  const proj = path.join(TMP, 'projet-chantier'), dir = path.join(proj, 'docs', 'chantiers', 'export-pdf');
+  fs.mkdirSync(path.join(dir, 'stories'), { recursive: true }); fs.mkdirSync(path.join(proj, '.git'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'journal.md'), '# Export — journal\n\n| date | étape | état | fait | preuve |\n|---|---|---|---|---|\n| 2026-12-24 | cadrer | fait | brief | — |\n');
+  fs.writeFileSync(path.join(dir, 'decisions.md'), '| DC-1 | Format ? | A4 | usage | supposé | par défaut |\n');
+  if (process.platform !== 'win32') { // journal qui est un lien vers un fichier d'ailleurs : ignoré
+    const bad = path.join(proj, 'docs', 'chantiers', 'lien'); fs.mkdirSync(bad); fs.writeFileSync(path.join(TMP, 'ailleurs.md'), '# Secret — journal'); fs.symlinkSync(path.join(TMP, 'ailleurs.md'), path.join(bad, 'journal.md'));
+  }
+  const S = await api('POST', '/api/sessions', { cwd: proj, name: 'chantier-ici' }), c = await wsClient();
+  const mine = async () => (await api('GET', '/api/chantiers')).filter(x => x.project === 'projet-chantier');
+  const say = b => req('POST', '/api/chantiers/say', { session: S.id, slug: 'export-pdf', ...b });
+  try {
+    await idle(S.id);
+    const l = await mine();
+    assert.deepEqual(l.map(x => x.slug), ['export-pdf']); assert.equal(l[0].title, 'Export'); assert.equal(l[0].steps[0].state, 'done');
+    assert.equal(l[0].decisions[0].choice, 'A4'); assert.deepEqual(l[0].sessions.map(s => s.id), [S.id]);
+    c.ws.send(JSON.stringify({ t: 'sub', ids: [S.id] }));
+    assert.equal((await say({ decision: 'DC-1', choice: ' A5\nen couleur ' })).status, 200);
+    await waitFor(() => /Chantier export-pdf — DC-1 : A5 en couleur/.test(c.out[S.id] || ''), 15000, 'décision reçue par la session');
+    for (const b of [{ slug: '../x' }, { slug: '' }, { decision: 'DC-1', choice: ' ' }, { decision: 'rm', choice: 'x' }]) assert.equal((await say(b)).status, 400, JSON.stringify(b));
+    assert.equal((await say({ session: 'inconnue' })).status, 404);
+    assert.equal((await say({ slug: 'autre-projet' })).status, 404, 'chantier d’un autre projet');
+  } finally { c.ws.close(); await api('DELETE', `/api/sessions/${S.id}`); }
+  assert.deepEqual(await mine(), [], 'plus de session dans ce projet : plus lu');
+});
+
+test('chantiers : dépôt verrouillé jamais lu, nom porté par deux projets non plus, worktree rattaché à son dépôt, dossier lié ignoré', async () => {
+  const T = path.join(TMP, 'ch2'), J = t => `# ${t} — journal\n\n| 2026-12-24 | cadrer | fait | brief | — |\n`;
+  const put = (dir, slug) => { fs.mkdirSync(path.join(dir, slug), { recursive: true }); fs.writeFileSync(path.join(dir, slug, 'journal.md'), J(slug)); };
+  const repo = d => { fs.mkdirSync(path.join(T, d, '.git'), { recursive: true }); return path.join(T, d); };
+  const main = repo('principal'), wt = path.join(T, 'copie'), a = repo('a/api-ch'), b = repo('b/api-ch'), lie = repo('lie');
+  fs.mkdirSync(path.join(main, '.git', 'worktrees', 'copie'), { recursive: true }); fs.mkdirSync(wt); fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${path.join(main, '.git', 'worktrees', 'copie')}\n`);
+  const out = path.join(HOME, '.csm-chantiers');
+  put(path.join(out, 'principal'), 'hors-depot'); put(path.join(out, 'api-ch'), 'secret-api'); put(path.join(a, 'docs', 'chantiers'), 'dedans-a');
+  fs.mkdirSync(path.join(lie, 'docs')); if (process.platform !== 'win32') fs.symlinkSync(path.join(a, 'docs', 'chantiers'), path.join(lie, 'docs', 'chantiers'));
+  const ids = [], open = async cwd => { const s = await api('POST', '/api/sessions', { cwd, name: path.basename(cwd) }); ids.push(s.id); return s; };
+  const slugs = async () => (await api('GET', '/api/chantiers')).filter(x => ['hors-depot', 'secret-api', 'dedans-a'].includes(x.slug)).map(x => `${x.project}/${x.slug}`).sort();
+  try {
+    await open(wt); assert.deepEqual(await slugs(), ['principal/hors-depot'], 'worktree : documents de son dépôt principal');
+    await open(lie); assert.deepEqual(await slugs(), ['principal/hors-depot'], 'docs/chantiers en lien vers un autre projet');
+    const A = await open(a); assert.deepEqual(await slugs(), ['api-ch/dedans-a', 'api-ch/secret-api', 'principal/hors-depot']);
+    await open(b); assert.deepEqual(await slugs(), ['api-ch/dedans-a', 'principal/hors-depot'], 'deux projets du même nom : documents hors dépôt pas montrés');
+    await open(a);
+    assert.equal((await req('POST', `/api/sessions/${A.id}/lock`, { password: 'motdepasse' })).status, 200);
+    assert.deepEqual(await slugs(), ['principal/hors-depot'], 'une session verrouillée dans ce dépôt : rien n’en est lu');
+    assert.notEqual((await req('POST', '/api/chantiers/say', { session: A.id, slug: 'dedans-a' })).status, 200);
+    await api('PUT', '/api/settings', { chantier: false });
+    assert.equal((await req('POST', '/api/chantiers/say', { session: ids[0], slug: 'hors-depot' })).status, 409, 'méthode désactivée');
+    await req('POST', `/api/sessions/${A.id}/unlock`, { password: 'motdepasse', remove: true });
+  } finally { await api('PUT', '/api/settings', { chantier: true }); for (const id of ids) await req('DELETE', `/api/sessions/${id}`); fs.rmSync(out, { recursive: true, force: true }); }
 });
 
 test('boutique : liste, installation en un clic, refus (inconnue, déjà installée, mauvais fichier), panne annoncée', async () => {

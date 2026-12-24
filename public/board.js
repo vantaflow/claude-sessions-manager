@@ -69,7 +69,7 @@
     render();
   }
   function show() {
-    window.csmFeatures.partyHide?.();
+    window.csmFeatures.partyHide?.(); window.csmFeatures.chantierHide?.();
     view.hidden = false; document.body.classList.add('boardOn');
     load().catch(() => { });
     clearInterval(timer); timer = setInterval(() => { if (shown() && !document.hidden) load().catch(() => { }); }, 15000);
