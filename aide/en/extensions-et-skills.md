@@ -50,7 +50,16 @@ In the same window, click ⌨ next to the skill. It gets a shortcut, from Ctrl+S
 4. In **Instructions**, explain the work to do, step by step.
 5. Click **Save**.
 
-## Install an extension
+## Install from the store
+
+1. Open **Settings › Library › Extensions**.
+2. Under **Store**, choose an extension.
+3. Click **Install**.
+4. Open **New session**: its templates are there.
+
+The extensions in the store are made by Kalyxo and free. The store needs version 3.135 or later.
+
+## Install an extension you received
 
 1. Open **Settings › Library › Extensions**.
 2. Click **Import a file…** and choose the `.csm.json` file you received.

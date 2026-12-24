@@ -18,7 +18,7 @@ const HOME = path.join(TMP, 'home'), DATA = path.join(TMP, 'data'), WORK = path.
 for (const d of [HOME, DATA, WORK, path.join(TMP, 'mem')]) fs.mkdirSync(d, { recursive: true });
 const ENV = {
   ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', CSM_HARDWARE_FILE: path.join(DATA, '..', 'materiel.txt'), HOME, USERPROFILE: HOME,
-  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_SYNC_NET_WAIT_MS: '100', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_EXT_ALLOW_LOCAL: '1', CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_CHECKPOINT_MAX_FILES: '40', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
+  CSM_SYNC_INTERVAL: '700', CSM_SYNC_DELAY: '300', CSM_SYNC_NET_WAIT_MS: '100', CSM_MEM_DB: path.join(TMP, 'mem', 'claude-mem.db'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_EXT_ALLOW_LOCAL: '1', CSM_SHOP_URL: `http://127.0.0.1:${PORT + 4}/b/`, CSM_SEMANTIC_FAKE: '1', CSM_SEMANTIC_DELAY: '300', CSM_CHECKPOINT_MAX_FILES: '40', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', CSM_TOKENOPT_DELAY: '86400000', CSM_DEFAULT_SYNC_SERVER: 'http://127.0.0.1:9', CSM_QUOTA_MARGIN: '300', CSM_SCHEDULE_EVERY: '300', CSM_SYS_LANG: 'fr', CSM_GITHUB_API: `http://127.0.0.1:${PORT + 3}`, CSM_NO_GH_TOKEN: '1',
   CSM_QUOTA7_MIN_H: '0.000001', CSM_SCROLL_SAVE_MS: '500', CSM_SONAR_FAKE: path.join(TMP, 'sonar-fake.json'),
   CSM_MEMAI_CENTRAL_COOLDOWN: '1500', CSM_MEMAI_IDLE: '400', CSM_MEMAI_END_DELAY: '200', CSM_MEMAI_QUOTA_RETRY: '400', CSM_MEMAI_BACKLOG_GAP: '300', CSM_AZDO_BASE: `http://127.0.0.1:${PORT + 7}`,
   // effacement : claude, trousseau, désinstalleur et arrêt de processus faux ; ces tests refusent de démarrer hors cage et CI
@@ -3142,7 +3142,7 @@ test('pilotage : une machine pilote tout CSM d’une autre, chiffré, routes ré
     // le code de synchro (clé de tout l'espace) n'est jamais lu à distance
     assert.equal((await viaProxy(px.port, 'GET', '/api/settings', undefined, cookie)).body.syncCode, '••••');
     assert.equal((await viaProxy(px.port, 'GET', '/api/sync', undefined, cookie)).body.code, '••••');
-    for (const u of ['/api/extensions', '/api/transfer/import', '/api/auth/renew', '/api/claude-sync/decide', `/api/sessions/${A.id}/lock`, `/api/sessions/${A.id}/open`]) {
+    for (const u of ['/api/extensions', '/api/shop/install', '/api/transfer/import', '/api/auth/renew', '/api/claude-sync/decide', `/api/sessions/${A.id}/lock`, `/api/sessions/${A.id}/open`]) {
       assert.equal((await viaProxy(px.port, 'POST', u, {}, cookie)).status, 403, 'réservé : ' + u);
     }
     assert.equal((await api('GET', '/api/settings')).remoteControl, true, 'toujours pilotable');
@@ -3498,7 +3498,9 @@ test('démarrage : les sessions ouvertes sur la dernière machine en ligne sont 
     assert.equal((await copy('suivie-ouverte')).alive, false, 'A allumée : pas de deuxième Claude');
     await B.stop();
     await sleep(50); await api('POST', `/api/sessions/${S.id}/meta`, { noSleep: true }); await api('POST', '/api/sync/now');
-    await stopServer(); // A s'éteint
+    // A s'éteint comme avec l'application (sous Windows aussi : SIGTERM y tue net, sans dernière synchro)
+    server = null; await api('POST', '/api/shutdown');
+    await waitFor(async () => { try { await req('GET', '/'); return false; } catch { return true; } }, 20000, 'arrêt de A');
     B = await secondServer(FAST);
     await waitFor(async () => (await copy('suivie-ouverte'))?.alive, 30000, 'rouverte sur B');
     assert.equal((await copy('suivie-fermee')).alive, false, 'arrêtée sur A : pas rouverte');
@@ -4404,6 +4406,36 @@ test('synchro : document d’usage publié (chiffré, agrégats) et reçu des au
     await api('PUT', '/api/settings', { syncCode: '', syncUsage: true });
     fake.srv.close();
   }
+});
+
+test('boutique : liste, installation en un clic, refus (inconnue, déjà installée, mauvais fichier), panne annoncée', async () => {
+  const mk = id => JSON.stringify({ csm: 1, id, name: 'Boutique ' + id, version: '1.0.0', prompts: [{ name: 'p', text: 'x' }] });
+  const asked = [];
+  const shop = http.createServer((q, r) => {
+    asked.push(q.url);
+    if (q.url === '/b/catalogue.json') return r.end(JSON.stringify({ boutique: 1, extensions: ['shop-a', 'shop-faux', 'shop-absent'].map(id => ({ id, name: id, version: '1.0.0' })) }));
+    if (q.url === '/b/shop-a.csm.json') return r.end(mk('shop-a'));
+    if (q.url === '/b/shop-faux.csm.json') return r.end(mk('autre-id'));
+    r.writeHead(404); r.end();
+  }).listen(PORT + 4, '127.0.0.1');
+  const list = () => api('GET', '/api/shop');
+  try {
+    assert.equal((await list()).find(x => x.id === 'shop-a').installed, false);
+    const inst = id => req('POST', '/api/shop/install', { id });
+    assert.equal((await inst('shop-a')).status, 200);
+    const e = (await api('GET', '/api/extensions')).find(x => x.id === 'shop-a');
+    assert.equal(e.enabled, true); assert.match(e.url, /\/b\/shop-a\.csm\.json$/, 'suivie depuis la boutique');
+    assert.equal((await list()).find(x => x.id === 'shop-a').installed, true);
+    assert.equal((await inst('shop-a')).status, 409, 'déjà installée : rien de remplacé');
+    assert.equal((await inst('../secret')).status, 404); assert.equal((await inst('hors-catalogue')).status, 404);
+    assert.equal((await inst('shop-faux')).status, 400); assert.ok(!(await api('GET', '/api/extensions')).some(x => x.id === 'autre-id'), 'autre extension jamais installée');
+    assert.equal((await inst('shop-absent')).status, 400);
+    // fichier de l'utilisateur illisible (faute de frappe) : jamais écrasé
+    const mine = path.join(DATA, 'extensions', 'shop-faux.csm.json');
+    fs.writeFileSync(mine, '{ mon travail');
+    assert.equal((await inst('shop-faux')).status, 409); assert.equal(fs.readFileSync(mine, 'utf8'), '{ mon travail'); fs.rmSync(mine);
+    assert.equal(asked.filter(u => u.endsWith('catalogue.json')).length, 1, 'catalogue gardé quelques minutes');
+  } finally { await req('DELETE', '/api/extensions/shop-a'); shop.close(); }
 });
 
 test('extensions : import par lien (fichier GitHub, dépôt, adresse https), mise à jour', async () => {

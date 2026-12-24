@@ -81,12 +81,21 @@
     return `PYTHONUTF8=1 PYTHONIOENCODING=utf-8 ${/[^\w@%+=:,./-]/.test(bin) ? `"${bin.replace(/(["\\$`])/g, '\\$1')}"` : bin} --setup`;
   }
   function checkMessage(v) {
-    if (v.connected) return ['ok', `${t('Connecté à Mistral')} ✓`];
     if (v.reason === 'auth') return ['warn', t('Connecte-toi à Mistral : lance la commande ci-dessus dans un terminal, puis « Vérifier ».')];
     if (v.reason === 'timeout' || v.reason === 'exit') return ['warn', t('Mistral ne répond pas (réseau ?). Réessaie « Vérifier » dans un instant.')];
     if (v.reason === 'absent') return ['warn', t('Vibe introuvable : réinstalle-le.')];
     return ['', t('Connexion pas encore vérifiée.')];
   }
+  function vibeDot(v) {
+    if (!v.installed) return 'off';
+    return v.connected ? 'ok' : 'att';
+  }
+  function vibeState(v) {
+    if (!v.installed) return t('non installé');
+    const version = v.version ? ` (${v.version})` : '', link = v.connected ? ` · ${t('connecté')}` : '';
+    return t('installé') + version + link;
+  }
+  let recheck = false; // boutons « Vérifier » redemandés pour des IA déjà prêtes
   function renderSetup() {
     const box = $('#pt-setup'), st = setup;
     box.replaceChildren();
@@ -96,19 +105,22 @@
     const rows = el('div', { class: 'ptAis' });
     rows.append(el('div', { class: 'ptAi' }, [el('span', { class: `ptDot ${st.claude?.ok ? 'ok' : 'off'}` }), el('b', { text: 'Claude' }),
       el('small', { text: st.claude?.ok ? t('disponible') : t('Claude Code introuvable') })]));
-    const vibeRow = el('div', { class: 'ptAi' }, [el('span', { class: `ptDot ${v.installed ? (v.connected ? 'ok' : 'att') : 'off'}` }), el('b', { text: 'Mistral Vibe' }),
-      el('small', { text: v.installed ? `${t('installé')}${v.version ? ` (${v.version})` : ''}${v.connected ? ` · ${t('connecté')}` : ''}` : t('non installé') })]);
+    const [cls, msg] = checkMessage(v);
+    const vibeRow = el('div', { class: 'ptAi', 'data-ai': 'vibe' }, [el('span', { class: `ptDot ${vibeDot(v)}` }), el('b', { text: 'Mistral Vibe' }), el('small', { text: vibeState(v) })]);
     if (!v.installed) vibeRow.append(el('button', { type: 'button', id: 'ptInstallOpen', text: t('Installer Mistral Vibe…'), onclick: () => openInstall() }));
+    // « Vérifier » : sur la ligne de chaque IA, seulement tant qu'elle n'est pas prête (ou à la demande : recheck)
+    else if (!v.connected || recheck) vibeRow.append(el('button', { type: 'button', id: 'ptCheck', text: t('Vérifier'), onclick: e => check(e.currentTarget) }));
     rows.append(vibeRow, ...(st.others || []).map(otherRow));
     box.append(rows);
-    if (v.installed) {
+    const ready = v.connected || (st.others || []).some(o => o.installed && o.safe);
+    if (ready && !recheck) box.append(el('button', { type: 'button', class: 'link', id: 'ptRecheck', text: t('Une IA ne répond plus ? La revérifier'), onclick: () => { recheck = true; renderSetup(); } }));
+    if (v.installed && !v.connected) {
       const cmd = setupCommand(v.path);
-      const [cls, msg] = checkMessage(v);
       box.append(el('div', { class: 'ptConnect' }, [
         el('h4', { text: t('Se connecter à Mistral') }),
         el('p', { class: 'hint', text: t('Ouvre un terminal, colle cette commande et suis les étapes (clé d\'API Mistral), puis clique « Vérifier ». Kalyxo vérifie par un vrai appel gratuit (--max-price 0).') }),
         el('div', { class: 'ptCmd' }, [el('code', { id: 'ptSetupCmd', text: cmd }), el('button', { type: 'button', text: t('Copier'), onclick: () => { void clip.copy(cmd); toast(t('Commande copiée')); } })]),
-        el('div', { class: 'row' }, [el('button', { type: 'button', id: 'ptCheck', text: t('Vérifier'), onclick: e => check(e.currentTarget) }), el('small', { id: 'ptCheckMsg', class: cls, text: msg })]),
+        el('small', { id: 'ptCheckMsg', class: cls, text: msg }),
       ]));
     }
     const act = el('div', { class: 'ptActRow' });
@@ -141,21 +153,19 @@
     const row = el('div', { class: 'ptAi', 'data-ai': o.ai }, [el('span', { class: `ptDot ${dot}` }), el('b', { text: o.label }), el('span', { class: 'ptExp', text: IS_WIN ? t('expérimental, pas encore essayé sous Windows') : t('expérimental') }),
       el('small', { text: version + text })]);
     if (!o.installed) row.append(el('a', { href: GET[o.ai], target: '_blank', rel: 'noopener', text: t('Installer…') }));
-    else row.append(el('button', { type: 'button', text: t('Vérifier'), title: o.ai === 'agy' ? t('Deux courts appels avec ton compte : lire ce qui est permis, se faire refuser le reste') : t('Essaie son bac à sable, avec un court appel la première fois'), onclick: e => checkOther(o.ai, e.currentTarget) }));
+    else if (!o.safe || recheck) row.append(el('button', { type: 'button', text: t('Vérifier'), title: o.ai === 'agy' ? t('Deux courts appels avec ton compte : lire ce qui est permis, se faire refuser le reste') : t('Essaie son bac à sable, avec un court appel la première fois'), onclick: e => checkOther(o.ai, e.currentTarget) }));
     return row;
   }
   async function checkOther(ai, btn) {
     btn.disabled = true; btn.textContent = t('Vérification…');
-    try { setup = await api('POST', '/api/party/setup/check', { ai }); } catch (e) { toast(errMsg(e), true); }
+    try { setup = await api('POST', '/api/party/setup/check', { ai }); recheck = false; } catch (e) { toast(errMsg(e), true); }
     renderSetup();
   }
   const usable = () => ['claude', ...(setup?.vibe?.installed ? ['vibe'] : []), ...(setup?.others || []).filter(o => o.safe).map(o => o.ai)];
   async function check(btn) {
-    btn.disabled = true; $('#ptCheckMsg').className = ''; $('#ptCheckMsg').textContent = t('Vérification (appel test à Mistral)…');
-    try { setup = await api('POST', '/api/party/setup/check'); renderSetup(); } catch (e) {
-      btn.disabled = false; $('#ptCheckMsg').className = 'warn';
-      $('#ptCheckMsg').textContent = /installation/.test(e.message) ? t('Installation en cours : réessaie après.') : errMsg(e);
-    }
+    btn.disabled = true; btn.textContent = t('Vérification…');
+    try { setup = await api('POST', '/api/party/setup/check'); recheck = false; } catch (e) { toast(/installation/.test(e.message) ? t('Installation en cours : réessaie après.') : errMsg(e), true); }
+    renderSetup();
   }
   // activer ne lance rien ; Vibe absent : la fenêtre d'installation est proposée (rien sans clic sur « Installer »)
   // inDialog : appelé depuis la fenêtre du party mode (sinon depuis Réglages : seule l'installation est proposée)
@@ -755,7 +765,7 @@
   };
   $('#ptBtnList').onclick = () => { openList().catch(() => { }); };
   $('#ptBtnNew').onclick = () => openNew();
-  $('#ptBtnSetup').onclick = async () => { try { await loadSetup(); } catch { } renderSetup(); show('setup'); };
+  $('#ptBtnSetup').onclick = async () => { recheck = false; try { await loadSetup(); } catch { } renderSetup(); show('setup'); };
   $('#ptClose').onclick = () => { closeView(); if (active) select(active); };
   $('#btnParty').onclick = () => { void F.openParty(); };
   // Débattre de… depuis une session (spec 8.2) : sujet = sélection du terminal s'il y en a une, dossier de la session,

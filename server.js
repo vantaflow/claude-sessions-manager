@@ -748,7 +748,7 @@ function claudeTooOld(bin) {
   if (v && (!claudeBest || verCmp(v, claudeBest) > 0) && !claudeFallback) claudeBest = v;
   return !!claudeBest && (!v || verCmp(v, claudeBest) < 0);
 }
-function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
+function spawnSession(s, { resume, fork, restored } = {}, waitedSince = 0) {
   if (ctx.isWiping?.()) return; // effacement en cours (lib/wipe.js) : aucun claude n'est relancé
   // attendre la fin de la mise à jour de Claude Code : nouvel essai toutes les 3 s, au plus CLAUDE_WAIT_MS
   const waitClaude = () => {
@@ -760,7 +760,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
     s.claudeWait = setTimeout(() => {
       if (!sessions.has(s.id) || s.pty) return;
       claudeAt = 0; // relit tout de suite les Claude Code installés (sinon une fois par minute pendant un repli)
-      spawnSession(s, { resume, fork }, since);
+      spawnSession(s, { resume, fork, restored }, since);
     }, 3000);
     s.claudeWait.unref?.();
     return true;
@@ -871,7 +871,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   if (s.paused || s.sleeping) { delete s.paused; delete s.sleeping; persist(); } // reprise : plus en pause ni en veille (lib/sleep.js)
   s.pty = p;
   if (s.wantRun !== true) { s.wantRun = true; persist(); }
-  ctx.touchSession?.(s); // lib/lastuse.js
+  if (!restored) ctx.touchSession?.(s); // lib/lastuse.js : relancée par le démarrage de l'app = pas une utilisation
   s.spawnAt = Date.now(); s.spawnPos = bufEnd(s); // repères de ce lancement (lib/startwatch.js)
   setStatus(s, 'starting');
   p.onData(d => { if (s.pty !== p) return; s.lastActivity = Date.now(); appendOut(s, d); emit('data', s, d); }); // ancien claude : ignoré
@@ -1137,7 +1137,7 @@ async function restoreOne(s, netState) {
   appendOut(s, `\x1b[90m[Kalyxo] Session restaurée.\x1b[0m\r\n`);
   if (!netState.ok) appendOut(s, `\x1b[33m[Kalyxo] Réseau pas encore prêt (${netState.missing.join(', ')}) : des serveurs MCP peuvent manquer, tape /mcp pour les reconnecter.\x1b[0m\r\n`);
   try { followModel(s); } catch { } // changé juste avant l'arrêt : pas encore retenu
-  spawnSession(s, { resume: s.claudeSessionId || undefined });
+  spawnSession(s, { resume: s.claudeSessionId || undefined, restored: true });
 }
 
 // ---------------------------------------------------------------- historique (~/.claude/projects)
@@ -1391,7 +1391,7 @@ function remoteForbidden(method, rawPath, kind) {
   if (p === '/api/pick-folder') return 'folder';
   if (p === '/api/shutdown' || p.startsWith('/api/wipe') || p === '/api/sync/rotate' || p === '/api/sync/code' || p === '/api/sync/account-link' || p.startsWith('/api/sync/machines')) return 'local';
   if (p.startsWith('/api/remote') && !(method === 'GET' && p === '/api/remote/status')) return 'local';
-  if (method !== 'GET' && (p.startsWith('/api/transfer') || p.startsWith('/api/extensions') || p === '/api/skills' || p.startsWith('/api/auth/') || p.startsWith('/api/secrets')
+  if (method !== 'GET' && (p.startsWith('/api/transfer') || p.startsWith('/api/extensions') || p.startsWith('/api/shop') || p === '/api/skills' || p.startsWith('/api/auth/') || p.startsWith('/api/secrets')
     || p === '/api/claude-sync/decide' || p === '/api/claude-sync/restore' || p === '/api/sync/plugins/decide' || /^\/api\/sessions\/\w+\/(open|lock)$/.test(p))) return 'local';
   if (kind === 'web' && /^\/api\/vault\/[0-9a-f]{12}\/reveal$/.test(p)) return 'local';
   return '';

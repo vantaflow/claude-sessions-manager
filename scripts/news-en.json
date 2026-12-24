@@ -1,10 +1,9 @@
 {
-  "3.134.1": [
-    "Palette (Ctrl+K, ⌘+K on Mac): sessions are sorted by last use (opened, put to sleep or stopped), the most recent first."
-  ],
-  "3.134.0": [
-    "My account › My plan: change plan yourself. Only the difference is charged or refunded.",
-    "At startup, Kalyxo reopens the sessions that were open on your other computer, if it was the last one used and it is off. Settings › Sessions to turn it off."
+  "3.135.0": [
+    "Extension store (Settings › Library › Extensions): one-click install and automatic updates.",
+    "My account › My plan: change plan yourself.",
+    "At startup, Kalyxo reopens the sessions that were open on your other computer, if it was the last one used and it is off.",
+    "Party mode › AI: “Check” disappears once the AI is ready."
   ],
   "3.133.0": [
     "Simpler settings: a new installation only shows the essentials.",

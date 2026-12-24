@@ -50,7 +50,16 @@ Dans la même fenêtre, clique sur ⌨ à côté du skill. Il reçoit un raccour
 4. Dans **Consignes**, explique le travail à faire, étape par étape.
 5. Clique sur **Enregistrer**.
 
-## Installer une extension
+## Installer depuis la boutique
+
+1. Ouvre **Réglages › Bibliothèque › Extensions**.
+2. Sous **Boutique**, choisis une extension.
+3. Clique sur **Installer**.
+4. Ouvre **Nouvelle session** : ses modèles y sont.
+
+Les extensions de la boutique sont faites par Kalyxo et gratuites. La boutique demande la version 3.135 ou plus.
+
+## Installer une extension reçue
 
 1. Ouvre **Réglages › Bibliothèque › Extensions**.
 2. Clique sur **Importer un fichier…** et choisis le fichier `.csm.json` reçu.

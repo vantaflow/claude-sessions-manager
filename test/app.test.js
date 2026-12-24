@@ -18,7 +18,7 @@ fs.writeFileSync(path.join(TMP, 'materiel.txt'), 'NUMERODETEST\n11112222-3333-44
 fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ onboarded: true, lang: 'fr', autoUpdate: false }));
 
 const env = {
-  ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', CSM_HARDWARE_FILE: path.join(TMP, 'materiel.txt'), CSM_EXT_ALLOW_LOCAL: '1', CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', HOME, USERPROFILE: HOME,
+  ...process.env, CSM_PORT: String(PORT), CSM_DATA: DATA, CSM_SECRETS_FILE_ONLY: '1', CSM_HARDWARE_FILE: path.join(TMP, 'materiel.txt'), CSM_EXT_ALLOW_LOCAL: '1', CSM_SHOP_URL: `http://127.0.0.1:${PORT + 7}/`, CSM_SLEEP_PRESSURE: '0', CSM_SLEEP_RESTORE: '0', HOME, USERPROFILE: HOME,
   CSM_HIDE_WINDOW: '1', CSM_READY_WATCH_MS: '15000', CSM_WATCH_MS: '4000', NO_COLOR: '1', CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`,
 };
 // mode party : faux CLI Claude, Vibe absent (surcharge vers un chemin qui n'existe pas), faux installeur (aucune vraie CLI)
@@ -206,11 +206,15 @@ test('liens du terminal : URL en clair et lien OSC 8 de Claude Code s’ouvrent 
     // chaque lien est écrit juste avant son clic (la session redessine son écran entre deux)
     for (const [line, txt, url] of [['A https://plain.example.com/a', 'plain.example', 'https://plain.example.com/a'], ['B \x1b]8;;https://osc.example.com/b\x07lien osc8\x1b]8;;\x07', 'lien osc8', 'https://osc.example.com/b']]) {
       await win.evaluate(l => new Promise(r => terms.get(active).term.write('\r\n' + l + '\r\n', r)), line);
-      const p = await at(txt);
-      await win.mouse.move(p.x, p.y);
-      await new Promise(r => setTimeout(r, 300)); // survol : xterm repère le lien
-      await win.mouse.click(p.x, p.y);
-      for (let i = 0; i < 20 && !(await app.evaluate(() => global.__opened.length)); i++) await new Promise(r => setTimeout(r, 100));
+      // écran redessiné entre le survol et le clic (machine chargée) : le lien a bougé, nouvel essai à sa place actuelle
+      for (let k = 0; k < 3 && !(await app.evaluate(() => global.__opened.length)); k++) {
+        await win.mouse.move(1, 1);
+        const p = await at(txt);
+        await win.mouse.move(p.x, p.y);
+        await new Promise(r => setTimeout(r, 300)); // survol : xterm repère le lien
+        await win.mouse.click(p.x, p.y);
+        for (let i = 0; i < 20 && !(await app.evaluate(() => global.__opened.length)); i++) await new Promise(r => setTimeout(r, 100));
+      }
       assert.deepEqual(await app.evaluate(() => global.__opened.splice(0)), [url]);
     }
   } finally { await app.evaluate(({ shell }) => { shell.openExternal = global.__openExternal; }); }
@@ -1016,6 +1020,27 @@ test('notifications et pastille : test depuis les réglages, nombre sur l’icô
   if (process.platform === 'win32') assert.equal(await app.evaluate(({ BrowserWindow }) => !!BrowserWindow.getAllWindows()[0]), true);
 });
 
+test('boutique : panne annoncée, puis une extension installée en un clic, modèle prêt dans Nouvelle session', async () => {
+  await win.evaluate(() => window.csmFeatures.openSettings('extensions'));
+  await win.waitForFunction(() => /Boutique injoignable/.test(document.querySelector('#shopList').textContent));
+  // vrais fichiers publiés (docs/boutique)
+  const dir = path.join(__dirname, '..', 'docs', 'boutique');
+  const shop = require('http').createServer((q, r) => { const f = path.join(dir, path.basename(q.url)); if (fs.existsSync(f)) r.end(fs.readFileSync(f)); else { r.writeHead(404); r.end(); } });
+  await new Promise(r => shop.listen(PORT + 7, '127.0.0.1', r));
+  try {
+    await win.click('#shopList button');
+    await win.waitForSelector('#shopList li[data-id=compte-rendu] button:not([disabled])');
+    assert.equal(await win.$$eval('#shopList li', l => l.length), 3);
+    await win.click('#shopList li[data-id=compte-rendu] button');
+    await win.waitForFunction(() => /Installée/.test(document.querySelector('#shopList li[data-id=compte-rendu] button').textContent) && /Compte rendu/.test(document.querySelector('#extsList').textContent));
+    const tpl = await win.evaluate(() => api('GET', '/api/extensions/templates'));
+    assert.ok(tpl.some(x => /Compte rendu de réunion/.test(x.name)));
+  } finally {
+    shop.close();
+    await win.evaluate(async () => { await api('DELETE', '/api/extensions/compte-rendu').catch(() => { }); document.querySelector('#dlgSettings').close(); });
+  }
+});
+
 test('extensions : modèle dans Nouvelle session, affichage dédié rempli par Claude, action', async () => {
   const ext = { csm: 1, id: 'ext-e2e', name: 'Extension e2e', templates: [{ id: 'rev', name: 'Revue e2e', type: 'rev', prompt: 'analyse-e2e {input}', input: { label: 'Numéros', placeholder: '123 456' } }],
     sessionTypes: [{ id: 'rev', name: 'Revue', badge: 'REVUE', color: '#7A9BEA', instructions: 'mode revue', actions: [{ id: 'go', label: 'Corriger', send: 'corrige-e2e', primary: true }],
@@ -1743,6 +1768,29 @@ test('party mode : activation propose l’installation de Vibe avec les limites'
   assert.equal(await win.textContent('#ptInstGo'), 'Réessayer');
   await win.click('#ptInstLater');
   await win.waitForSelector('#dlgPartyInstall', { state: 'hidden' });
+});
+
+test('party mode › IA : « Vérifier » seulement pour une IA pas encore prête, Mistral comme les autres ; revérifier à la demande', async () => {
+  const st = { enabled: true, claude: { ok: true }, vibe: { installed: true, version: '3.2.1', path: '/x/vibe', connected: null },
+    others: [{ ai: 'codex', label: 'Codex', installed: true, version: '1', safe: true }, { ai: 'agy', label: 'Antigravity', installed: true, version: '1', safe: false }] };
+  const reply = r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(st) });
+  const buttons = () => win.$$eval('#pt-setup .ptAi', l => l.filter(x => /Vérifier/.test(x.textContent)).map(x => x.dataset.ai));
+  await win.route('**/api/party/setup', reply);
+  await win.route('**/api/party/setup/check', r => { st.vibe.connected = true; return reply(r); });
+  try {
+    if (!(await win.isVisible('#partyView'))) await win.click('#btnParty');
+    await win.click('#ptBtnSetup');
+    await win.waitForSelector('#pt-setup .ptConnect');
+    assert.deepEqual(await buttons(), ['vibe', 'agy']);
+    await win.click('#ptCheck');
+    await win.waitForSelector('#pt-setup .ptConnect', { state: 'detached' });
+    assert.deepEqual(await buttons(), ['agy'], 'Mistral connecté : ni bouton ni étapes de connexion');
+    await win.click('#ptRecheck');
+    assert.deepEqual(await buttons(), ['vibe', 'codex', 'agy']);
+    await win.click('#ptBtnSetup');
+    await win.waitForFunction(() => document.querySelector('#ptRecheck'));
+    assert.deepEqual(await buttons(), ['agy'], 'écran rouvert : boutons de nouveau rangés');
+  } finally { await win.unroute('**/api/party/setup'); await win.unroute('**/api/party/setup/check'); await win.click('#ptBtnSetup'); await win.waitForFunction(() => /non installé/.test(document.querySelector('#pt-setup [data-ai=vibe]').textContent)); await win.click('#ptBtnList'); }
 });
 
 test('party mode : une réponse d’agent qui imite l’utilisateur ne s’affiche jamais comme un message de l’utilisateur', async () => {

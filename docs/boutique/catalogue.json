@@ -1,0 +1,35 @@
+{
+  "boutique": 1,
+  "extensions": [
+    {
+      "id": "compte-rendu",
+      "version": "1.0.0",
+      "name": "Compte rendu de réunion",
+      "description": "Colle tes notes : décisions, actions avec leur responsable, points ouverts et message prêt à envoyer.",
+      "en": {
+        "name": "Meeting notes",
+        "description": "Paste your notes: decisions, actions with their owner, open points and a message ready to send."
+      }
+    },
+    {
+      "id": "enquete-bug",
+      "version": "1.0.0",
+      "name": "Enquête sur un bug",
+      "description": "De la description du problème à sa cause prouvée, puis à la correction, étape par étape.",
+      "en": {
+        "name": "Bug investigation",
+        "description": "From the description of the problem to its proven cause, then to the fix, step by step."
+      }
+    },
+    {
+      "id": "revue-de-code",
+      "version": "1.1.0",
+      "name": "Revue de code",
+      "description": "Relecture des modifications en cours, avec la liste des problèmes et les actions pour les corriger.",
+      "en": {
+        "name": "Code review",
+        "description": "Reviews your current changes, lists the problems and offers actions to fix them."
+      }
+    }
+  ]
+}

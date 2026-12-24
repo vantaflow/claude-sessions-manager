@@ -1039,9 +1039,16 @@ test('party createRunner : copie filtrée supprimée à la fin du débat, refait
   await runner.released(dbt.id);
   assert.deepEqual(seen, [true, true, true, true]);
   assert.ok(!fs.existsSync(path.join(data, dbt.id, 'files')));
-  // limites citées dans le refus d'un dossier trop gros
+  // dossier trop gros : débat dans un dossier vide, limites citées dans le fil
   const big = createRunner({ dataDir: data, smoke: async () => true, copyLimits: { maxFiles: 0 } });
-  assert.match((await big.prepare({ id: 'c'.repeat(16), cwd: src })).error, /dossier trop gros.*200 Mo.*20 000 fichiers/);
+  const vide = await big.prepare({ id: 'c'.repeat(16), cwd: src });
+  assert.equal(vide.ok, true); assert.match(vide.note, /sans les fichiers : dossier trop gros.*200 Mo.*20 000 fichiers/);
+  assert.deepEqual(fs.readdirSync(vide.workdir), [], 'aucun fichier copié');
+  assert.equal((await big.prepare({ id: 'e'.repeat(16), cwd: path.join(src, 'absent') })).ok, false, 'dossier introuvable : toujours refusé');
+  const e2 = createEngine({ store, prepare: big.prepare, runAgent: async () => ({ ok: true, text: 'avis' }), release: big.release });
+  const sans = e2.start({ topic: 'Question générale', cwd: src, agents: [{ key: 'a', ai: 'vibe', role: 'r' }], rounds: 1 });
+  await e2.settled(sans.id); await big.released(sans.id);
+  assert.ok(store.log(sans.id).some(x => x.type === 'system' && /sans les fichiers/.test(x.text)) && store.log(sans.id).some(x => x.type === 'agent' && x.text === 'avis'));
   // signal d'interruption passé à chaque appel ; release / abortAll l'interrompent
   const sigs = [];
   const r2 = createRunner({ dataDir: data, smoke: async () => true, run: async o => { sigs.push(o.signal); return { ok: true, text: 'x' }; },

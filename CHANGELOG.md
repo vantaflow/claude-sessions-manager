@@ -4,14 +4,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
-## [3.134.1] — 2026-12-24
-### Modifié
-- Palette (Ctrl+K, ⌘+K sur Mac) : les sessions sont rangées par dernière utilisation (ouverte, mise en veille ou arrêtée), la plus récente en haut.
-
-## [3.134.0] — 2026-12-24
+## [3.135.0] — 2026-12-24
 ### Ajouté
+- Boutique d'extensions (Réglages › Bibliothèque › Extensions) : installation en un clic et mise à jour automatique. Trois extensions gratuites pour commencer : compte rendu de réunion, enquête sur un bug et revue de code.
 - Mon compte › Mon offre : changer d'offre soi-même. Seule la différence est payée ou remboursée.
 - Au démarrage, Kalyxo rouvre les sessions qui étaient ouvertes sur ton autre ordinateur, si c'est le dernier utilisé et qu'il est éteint. Réglages › Sessions pour le couper.
+
+### Modifié
+- Party mode › IA : « Vérifier » disparaît une fois l'IA prête. Mistral a le même bouton que les autres, et les étapes de connexion ne s'affichent que s'il n'est pas connecté.
+- Party mode : un dossier trop gros ne bloque plus le débat. Il démarre sans les fichiers, et c'est indiqué.
+- Palette (Ctrl+K, ⌘+K sur Mac) : les sessions sont rangées par dernière utilisation (ouverte, mise en veille ou arrêtée), la plus récente en haut.
 
 ## [3.133.0] — 2026-12-24
 ### Ajouté

@@ -1,0 +1,54 @@
+{
+  "csm": 1,
+  "id": "enquete-bug",
+  "name": "Enquête sur un bug",
+  "version": "1.0.0",
+  "description": "De la description du problème à sa cause prouvée, puis à la correction, étape par étape.",
+  "author": "Kalyxo Sessions",
+  "updateUrl": "https://csm.kalyxo.cc/boutique/enquete-bug.csm.json",
+  "templates": [
+    {
+      "id": "bug",
+      "name": "Enquête sur un bug",
+      "description": "Cherche la cause avant de corriger",
+      "mode": "plan",
+      "type": "bug",
+      "input": {
+        "label": "Le problème",
+        "placeholder": "Ce qui se passe, ce qui était attendu, le message d'erreur"
+      },
+      "prompt": "Cherche la cause de ce bug, sans rien corriger pour l'instant, et remplis l'affichage de la session. Problème :\n{input}"
+    }
+  ],
+  "prompts": [
+    {
+      "id": "bien-decrire",
+      "title": "Bien décrire un bug",
+      "text": "Pose-moi, une par une, les questions utiles pour décrire ce bug : étapes, résultat attendu, résultat obtenu, version, fréquence. Rédige ensuite la fiche.",
+      "tags": "bug ticket"
+    }
+  ],
+  "sessionTypes": [
+    {
+      "id": "bug",
+      "name": "Enquête",
+      "badge": "BUG",
+      "color": "#C8703C",
+      "instructions": "Tu cherches la cause d'un bug. Ne corrige rien tant que l'utilisateur ne le demande pas. Une cause n'est « prouvée » que si tu l'as reproduite ou montrée dans le code (fichier et ligne). Écris dans la langue de l'utilisateur. N'invente rien : ce qui manque est noté « à préciser ». Dans l'affichage : « verdict » avec la cause en une phrase et ta confiance, « steps » (Reproduit, Cause trouvée, Corrigé, Vérifié), une section « kv » Constat, une section « list » Preuves, une section « table » Pistes (colonnes Piste, Pour, Contre, État), une section « checklist » À vérifier.",
+      "actions": [
+        {
+          "id": "corriger",
+          "label": "Corriger",
+          "send": "Écris d'abord un test qui échoue à cause de ce bug, corrige la cause prouvée avec le plus petit changement possible, relance les tests, puis mets à jour l'affichage.",
+          "primary": true,
+          "confirm": true
+        },
+        {
+          "id": "creuser",
+          "label": "Chercher encore",
+          "send": "La cause n'est pas assez prouvée : teste la piste la plus probable qui reste, puis mets à jour l'affichage."
+        }
+      ]
+    }
+  ]
+}

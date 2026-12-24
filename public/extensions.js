@@ -48,11 +48,31 @@
         x.update?.url && x.enabled ? el('button', { type: 'button', text: t('Mettre à jour'), title: x.update.url, onclick: e => checkUpdate(x, e.currentTarget) }) : null,
         x.removable || x.copy ? el('button', { type: 'button', class: 'danger', text: x.copy ? t('Supprimer ma copie') : t('Supprimer'), onclick: async () => {
           if (!confirm(`${x.copy ? t('Supprimer ta copie importée de') : t('Supprimer l’extension')} « ${x.name} » ?`)) return;
-          try { await api('DELETE', `/api/extensions/${encodeURIComponent(x.id)}`); renderList().catch(() => { }); } catch (e) { toast(e.message, true); }
+          try { await api('DELETE', `/api/extensions/${encodeURIComponent(x.id)}`); renderAll(); } catch (e) { toast(e.message, true); }
         } }) : null,
         x.update ? updateBox(x) : null);
     }));
   }
+
+  // ---------------------------------------------------------------- boutique (lib/extshop.js)
+  async function renderShop() {
+    const ul = $('#shopList'); if (!ul) return;
+    let list;
+    try { list = await api('GET', '/api/shop'); } catch (e) {
+      ul.replaceChildren(el('li', { class: 'hint' }, `${t('Boutique injoignable')} : ${t(e.message)} `, el('button', { type: 'button', class: 'link', text: t('Réessayer'), onclick: () => renderShop() })));
+      return;
+    }
+    ul.replaceChildren(...list.map(x => {
+      const txt = LANG === 'en' && x.en?.name ? x.en : x;
+      const btn = el('button', { type: 'button', class: x.installed ? '' : 'primary', disabled: x.installed, text: x.installed ? t('Installée') : t('Installer'), 'aria-label': `${x.installed ? t('Installée') : t('Installer')} ${txt.name}`, onclick: async () => {
+        btn.disabled = true;
+        try { await api('POST', '/api/shop/install', { id: x.id }); toast(`${t('Extension ajoutée')} : ${txt.name}. ${t('Ses modèles sont dans Nouvelle session.')}`); } catch (e) { toast(t(e.message), true); }
+        renderAll();
+      } });
+      return el('li', { class: 'extItem', 'data-id': x.id }, el('div', { class: 'extMain' }, el('span', {}, el('b', { text: `${txt.name} ` }), el('span', { class: 'hint', text: t('gratuite') }), el('div', { class: 'hint', text: txt.description }))), btn);
+    }));
+  }
+  const renderAll = () => { renderList().catch(() => { }); renderShop().catch(() => { }); };
 
   // ---------------------------------------------------------------- mises à jour (lib/extupdate.js)
   const when = ms => new Date(ms).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -154,7 +174,7 @@
         toast(`${r.replaced ? t('Extension mise à jour') : t('Extension ajoutée')} : ${r.name}`);
       } catch (e) { toast(`${f.name} : ${e.message}`, true); }
     }
-    renderList().catch(() => { });
+    renderAll();
   }
   // lien GitHub (fichier, dossier, dépôt), gist ou adresse https : récupéré par le serveur (lib/extfetch.js)
   async function importUrl(url) {
@@ -167,7 +187,7 @@
       $('#extUrl').value = '';
     } catch (e) { toast(e.message, true); }
     btn.disabled = false;
-    renderList().catch(() => { });
+    renderAll();
   }
   $('#extUrlGo').onclick = () => importUrl($('#extUrl').value);
   $('#extUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); importUrl($('#extUrl').value).catch(() => { }); } });
@@ -178,10 +198,16 @@
   zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('dropping'); });
   zone.addEventListener('drop', e => { zone.classList.remove('dropping'); const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) { e.preventDefault(); e.stopPropagation(); importFiles(fs).catch(() => { }); } });
   // page Extensions (sous-onglet de la Bibliothèque depuis la 3.98) : liste relue à chaque affichage
-  window.addEventListener('csm:settings-page', e => { if (e.detail === 'extensions') void renderList(); });
+  window.addEventListener('csm:settings-page', e => { if (e.detail === 'extensions') renderAll(); });
   // ouverture directe sur la page Extensions (palette, lien) : la liste se charge aussi
   const open0 = F.openSettings;
-  if (open0) F.openSettings = async (which, ...rest) => { const r = await open0(which, ...rest); if (which === 'extensions') renderList().catch(() => { }); return r; };
+  if (open0) {
+    F.openSettings = async (which, ...rest) => {
+      const r = await open0(which, ...rest);
+      if (which === 'extensions') renderAll();
+      return r;
+    };
+  }
   F.renderExtensions = renderList;
   window.addEventListener('csm:extensions', () => {
     if (zone.hidden || (document.activeElement?.closest('#extsList') && document.activeElement.matches('input[type=url]'))) return; // lien en cours de saisie
