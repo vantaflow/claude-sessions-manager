@@ -875,6 +875,8 @@ const EN = {
   "Compaction, /clear : il reste en remontant dans le terminal": "Compaction, /clear: it stays when you scroll up in the terminal",
   "Mémoire presque pleine : mettre en veille sans attendre": "Memory almost full: put to sleep without waiting",
   "Les sessions au repos depuis le plus longtemps d'abord": "Sessions idle the longest first",
+  "Au démarrage, rouvrir les sessions de l'autre ordinateur": "At startup, reopen the other computer's sessions",
+  "Celles qui étaient ouvertes sur la dernière machine en ligne, si elle est éteinte": "Those that were open on the last machine online, if it is off",
   "Garder l'app dans la zone de notification à la fermeture": "Keep the app in the notification area when closed",
   "Sinon l'app se ferme ; les sessions continuent dans tous les cas": "Otherwise the app quits; sessions keep running either way",
   "Installer la mise à jour et redémarrer tout seul": "Install the update and restart on its own",

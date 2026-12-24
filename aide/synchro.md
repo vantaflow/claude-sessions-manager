@@ -30,6 +30,14 @@ La synchro copie tes sessions et leurs conversations entre tes ordinateurs. Tu c
 
 C'est prêt quand les deux ordinateurs affichent « ✓ Synchronisé ». Les sessions venues d'ailleurs portent le signe ⇄. Clique sur l'une d'elles, puis sur **Reprendre**.
 
+## Passer d'un ordinateur à l'autre
+
+Éteins le premier ordinateur, puis ouvre Kalyxo sur le second. Les sessions qui étaient ouvertes se rouvrent toutes seules, l'une après l'autre (12 au plus). Compte environ 30 secondes, ou 2 à 3 minutes si l'ordinateur a été coupé brutalement.
+
+Rien ne se rouvre tant que l'autre ordinateur est allumé : deux Claude écriraient dans la même conversation. Les sessions fermées, en pause, en veille ou verrouillées ne se rouvrent pas. Les deux ordinateurs doivent avoir la version 3.134 ou plus.
+
+Pour couper cette option : **Réglages › Sessions › Au démarrage, rouvrir les sessions de l'autre ordinateur**.
+
 ## Le dossier partagé
 
 Le dossier **Kalyxo Drive** se trouve dans ton dossier personnel. Ce que tu y mets arrive sur tes autres ordinateurs. Avant la version 3.131, il s'appelle « CSM Partage » : il change de nom tout seul. La limite est de 30 Mo par fichier.

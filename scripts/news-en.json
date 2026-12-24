@@ -1,4 +1,8 @@
 {
+  "3.134.0": [
+    "My account › My plan: change plan yourself. Only the difference is charged or refunded.",
+    "At startup, Kalyxo reopens the sessions that were open on your other computer, if it was the last one used and it is off. Settings › Sessions to turn it off."
+  ],
   "3.133.0": [
     "Simpler settings: a new installation only shows the essentials.",
     "Settings › Sync: newcomers now see how to get their access code, with a link to the plans."

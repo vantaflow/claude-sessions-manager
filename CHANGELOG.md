@@ -3,8 +3,11 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+
+## [3.134.0] — 2026-12-24
 ### Ajouté
 - Mon compte › Mon offre : changer d'offre soi-même. Seule la différence est payée ou remboursée.
+- Au démarrage, Kalyxo rouvre les sessions qui étaient ouvertes sur ton autre ordinateur, si c'est le dernier utilisé et qu'il est éteint. Réglages › Sessions pour le couper.
 
 ## [3.133.0] — 2026-12-24
 ### Ajouté

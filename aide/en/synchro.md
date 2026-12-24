@@ -30,6 +30,14 @@ Sync copies your sessions and their conversations between your computers. You st
 
 It is ready when both computers show “✓ Synced”. Sessions from another computer have the ⇄ sign. Click one of them, then **Resume**.
 
+## Move from one computer to the other
+
+Shut down the first computer, then open Kalyxo on the second one. The sessions that were open reopen by themselves, one after the other (12 at most). It takes about 30 seconds, or 2 to 3 minutes if the computer was cut off abruptly.
+
+Nothing reopens while the other computer is on: two Claudes would write in the same conversation. Closed, paused, sleeping or locked sessions do not reopen. Both computers need version 3.134 or later.
+
+To turn this off: **Settings › Sessions › At startup, reopen the other computer's sessions**.
+
 ## The shared folder
 
 The **Kalyxo Drive** folder is in your home folder. What you put there arrives on your other computers. Before version 3.131, it is called “CSM Partage”: it changes its name by itself. The limit is 30 MB per file.

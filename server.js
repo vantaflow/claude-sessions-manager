@@ -874,13 +874,14 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   s.spawnAt = Date.now(); s.spawnPos = bufEnd(s); // repères de ce lancement (lib/startwatch.js)
   setStatus(s, 'starting');
   p.onData(d => { if (s.pty !== p) return; s.lastActivity = Date.now(); appendOut(s, d); emit('data', s, d); }); // ancien claude : ignoré
-  p.onExit(({ exitCode }) => {
+  p.onExit(({ exitCode, signal }) => {
     if (s.pty !== p) return; // relancée entre-temps
     ctx.vaultUnload?.(s.id); // secrets chargés en cours de session : pas laissés sur le disque
     if (!sessions.has(s.id)) return; // fermée
     s.pty = null;
     // Sortie volontaire (/exit) => ne pas la relancer au prochain démarrage. Le délai évite de marquer
     // "arrêtées" les sessions tuées par l'extinction de Windows (le serveur meurt avant l'échéance).
+    if (s.wantRun === true && !shuttingDown && (exitCode !== 0 || signal)) s.lostAt = Date.now(); // tué, pas quitté par /exit (lib/handover.js)
     setTimeout(() => {
       if (!shuttingDown && !s.pty && sessions.has(s.id)) { s.wantRun = false; persist(); }
     }, 8000);
@@ -1115,6 +1116,15 @@ async function memoryRoomFor(s) {
 
 async function restoreOne(s, netState) {
   if (!sessions.has(s.id) || s.pty || s.sleeping) return;
+  // rouverte entre-temps sur une autre machine, allumée : laissée arrêtée ici (lib/handover.js)
+  const there = await ctx.runningElsewhere?.(s).catch(() => '');
+  if (!sessions.has(s.id) || s.pty || s.sleeping) return;
+  if (there) {
+    s.wantRun = false; s.liveOn = there; persist();
+    appendOut(s, `\x1b[90m[Kalyxo] Ouverte sur ${there} : pas relancée ici. « Reprendre » pour continuer sur cette machine.\x1b[0m\r\n`);
+    broadcast({ t: 'session', s: publicView(s) });
+    return;
+  }
   if (ctx.sleepOnRestore?.(s)) return; // au repos et pas affichée : en veille, relancée à l'affichage (lib/sleep.js)
   if (!(await memoryRoomFor(s))) return;
   // rien d'enregistré (première fois, ou conversation venue d'une autre machine) : discussion d'avant la compaction
@@ -1951,7 +1961,7 @@ Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // c
 ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
 // effacement interrompu (lib/wipemark.js) : connu avant tout module, rien n'est synchronisé, relancé ni écrit
 if (require('./lib/wipemark').read(DATA)) ctx.isWiping = () => true;
-for (const mod of ['csmcontext', 'lock', 'master', 'git', 'checkpoints', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'conflicts', 'projectcard', 'tests', 'preview', 'board', 'tokenopt-remove', 'sleep', 'startwatch', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait', 'claudeclean', 'engineering']) {
+for (const mod of ['csmcontext', 'lock', 'master', 'git', 'checkpoints', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'conflicts', 'projectcard', 'tests', 'preview', 'board', 'tokenopt-remove', 'sleep', 'startwatch', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait', 'claudeclean', 'engineering', 'handover']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
   // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log

@@ -3474,6 +3474,49 @@ test('synchro fluide : un gros rattrapage avance par tranches, en tours enchaîn
   }
 });
 
+test('démarrage : les sessions ouvertes sur la dernière machine en ligne sont rouvertes ici, jamais tant qu’elle est allumée', async () => {
+  const { encodeCode } = require('../lib/sync');
+  const KEY = 'h'.repeat(32), FAST = { CSM_HANDOVER_DELAY: '300', CSM_HANDOVER_GAP_MS: '100', CSM_HANDOVER_PAUSE_MS: '100', CSM_HANDOVER_LONG_MS: '200', CSM_SLEEP_PRESSURE: '0' };
+  const fake = await fakeSyncServer([KEY]);
+  let B = await secondServer(FAST);
+  const S = await api('POST', '/api/sessions', { cwd: WORK, name: 'suivie-ouverte' });
+  const T = await api('POST', '/api/sessions', { cwd: WORK, name: 'suivie-fermee' });
+  const copy = async name => (await B.call('GET', '/api/sessions')).body.find(x => x.name === name);
+  try {
+    await idle(S.id); await idle(T.id);
+    await B.call('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'mac-suivi' });
+    await B.call('POST', '/api/sync/now');
+    await B.stop();
+    await api('PUT', '/api/settings', { syncCode: encodeCode(fake.url, KEY), syncMachine: 'pc-suivi' });
+    await api('POST', `/api/sessions/${T.id}/kill`);
+    await waitFor(async () => (await api('GET', '/api/remote/status')).host.connected, 10000, 'A joignable');
+    await api('POST', '/api/sync/now');
+    // A encore allumée : rien n'est rouvert sur B
+    B = await secondServer(FAST);
+    await waitFor(() => copy('suivie-ouverte'), 20000, 'copie reçue');
+    await sleep(3000);
+    assert.equal((await copy('suivie-ouverte')).alive, false, 'A allumée : pas de deuxième Claude');
+    await B.stop();
+    await sleep(50); await api('POST', `/api/sessions/${S.id}/meta`, { noSleep: true }); await api('POST', '/api/sync/now');
+    await stopServer(); // A s'éteint
+    B = await secondServer(FAST);
+    await waitFor(async () => (await copy('suivie-ouverte'))?.alive, 30000, 'rouverte sur B');
+    assert.equal((await copy('suivie-fermee')).alive, false, 'arrêtée sur A : pas rouverte');
+    // A revient pendant que B l'a rouverte : même « jamais en veille », pas de deuxième Claude
+    await waitFor(async () => (await B.call('GET', '/api/remote/status')).body.host.connected, 10000, 'B joignable');
+    await startServer();
+    await sleep(6000);
+    assert.equal((await session(S.id)).alive, false, 'ouverte sur B : pas relancée sur A');
+    assert.equal((await session(S.id)).sleeping || false, false);
+  } finally {
+    await B.stop(); if (!(await api('GET', '/api/sessions').then(() => true, () => false))) await startServer();
+    await api('PUT', '/api/settings', { syncCode: '' });
+    await api('DELETE', `/api/sessions/${S.id}`); await api('DELETE', `/api/sessions/${T.id}`);
+    fake.srv.close();
+    fs.rmSync(path.join(TMP, 'data-b'), { recursive: true, force: true });
+  }
+});
+
 test('synchro : la copie d’une session ouverte, toujours active et partagée ailleurs le montre (ouverte sur, jamais en veille, partagée)', async () => {
   const { encodeCode } = require('../lib/sync');
   const KEY = 's'.repeat(32);

@@ -319,7 +319,7 @@ function createWindow({ hidden = false } = {}) {
   });
   win.on('show', () => { if (win && !win.isDestroyed()) updates?.onFocus?.(); });
   // fermeture de la session Windows ou extinction : synchro tout de suite (le serveur s'arrête avec)
-  win.on('query-session-end', () => { serverPost('/api/sync/now').catch(() => { }); });
+  win.on('query-session-end', () => { serverPost('/api/sync/now?ending=1').catch(() => { }); });
 
   // Affichage tué (mémoire saturée, plantage) ou figé : la fenêtre resterait noire, et Cmd+R n'y peut
   // rien puisqu'il n'y a plus de page pour l'exécuter. On recrée la fenêtre ; serveur et sessions intacts.
@@ -798,7 +798,7 @@ app.on('web-contents-created', (e, wc) => { wc.on('will-attach-webview', ev => e
 
 app.whenReady().then(async () => {
   // mise en veille (capot fermé) ou extinction : ce qui n'est pas encore parti est envoyé avant la coupure
-  for (const ev of ['suspend', 'shutdown', 'lock-screen']) powerMonitor.on(ev, () => { serverPost('/api/sync/now').catch(() => { }); });
+  for (const ev of ['suspend', 'shutdown', 'lock-screen']) powerMonitor.on(ev, () => { serverPost(ev === 'shutdown' ? '/api/sync/now?ending=1' : '/api/sync/now').catch(() => { }); });
   // réveil : connexion temps réel refaite tout de suite, puis synchro (lib/sync.js)
   for (const ev of ['resume', 'unlock-screen']) powerMonitor.on(ev, () => { serverPost('/api/sync/wake').catch(() => { }); });
   await resetProfile(); // demandé pendant que l'app était fermée
