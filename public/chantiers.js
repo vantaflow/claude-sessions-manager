@@ -145,7 +145,7 @@
   // relu seul, sauf pendant une saisie ou un choix déplié
   const busy = () => mode !== 'list' || !!body.querySelector('.chEdit, details[open]') || body.contains(document.activeElement);
   function show() {
-    F.partyHide?.(); F.boardHide?.();
+    F.partyHide?.(); F.boardHide?.(); F.hubHide?.();
     view.hidden = false; document.body.classList.add('chantierOn');
     if (mode !== 'new' || !dirty()) load().catch(() => { }); // idée commencée : gardée
     clearInterval(timer); timer = setInterval(() => { if (shown() && !document.hidden && !busy()) load(true).catch(() => { }); }, 15000);

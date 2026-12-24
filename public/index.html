@@ -138,6 +138,10 @@
     <header><b>Chantiers</b><span class="spacer"></span><button type="button" id="chList">Mes chantiers</button><button type="button" id="chNew" class="primary">+ Nouveau chantier</button><button type="button" id="chClose" class="icon" title="Revenir au terminal (Échap)" aria-label="Revenir au terminal">✕</button></header>
     <div id="chBody" class="chBody"></div>
   </section>
+  <section id="hubView" class="boardView" aria-label="Savoir" hidden>
+    <header><b>Savoir</b><span class="spacer"></span><button type="button" id="hubClose" class="icon" title="Revenir au terminal (Échap)" aria-label="Revenir au terminal">✕</button></header>
+    <div id="hubBody" class="chBody"></div>
+  </section>
   <section id="partyView" class="partyView" aria-label="Party mode" hidden>
     <header><div class="ptTitle"><b>Party mode</b> <span id="ptHeadTopic"></span></div>
       <span class="acts"><button type="button" id="ptBtnList">Débats</button><button type="button" id="ptBtnNew" class="primary">+ Nouveau débat</button><button type="button" id="ptBtnSetup" title="Claude, Mistral Vibe, Codex, Antigravity : installation, connexion, vérification">IA</button><button type="button" id="ptClose" aria-label="Revenir au terminal" title="Revenir au terminal">✕</button></span></header>
@@ -789,6 +793,7 @@
         </form>
       </section>
       <section data-st="memory" hidden>
+        <div class="row"><button type="button" id="memHub">Ouvrir le Savoir : chercher dans tes documents et ta mémoire</button></div>
         <p class="setLead">Ce que tes sessions retiennent d’une fois sur l’autre.</p>
         <div class="setCard memChoice">
           <h3>Mémoire IA</h3>
@@ -1144,6 +1149,7 @@
 <script src="party.js"></script>
 <script src="board.js"></script>
 <script src="chantiers.js"></script>
+<script src="hub.js"></script>
 <script src="wipe.js"></script>
 <script src="remote.js"></script>
 <script src="quotastop.js"></script>

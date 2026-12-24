@@ -1,4 +1,8 @@
 {
+  "3.137.0": [
+    "Knowledge: choose your document folders, then search them and the memory of your sessions.",
+    "Sessions: Claude can search your Knowledge (`savoir` tool)."
+  ],
   "3.136.0": [
     "Chantiers screen: start a development from an idea or documents, follow its steps and change the choices made by Claude.",
     "Extension store (Settings › Library › Extensions): one-click install and automatic updates.",

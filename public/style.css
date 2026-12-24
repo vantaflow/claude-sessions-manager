@@ -1363,7 +1363,7 @@ body.winTitle .boardView > header button { -webkit-app-region: no-drag; }
 .bd-attention h3 { color: var(--work); } .bd-review h3 { color: var(--accent); }
 
 /* écran Chantier (public/chantiers.js) */
-body.chantierOn #bar, body.chantierOn #work, body.chantierOn #splitBar, body.chantierOn #paneHint, body.chantierOn #empty { display: none !important; }
+body.chantierOn #bar, body.chantierOn #work, body.chantierOn #splitBar, body.chantierOn #paneHint, body.chantierOn #empty, body.hubOn #bar, body.hubOn #work, body.hubOn #splitBar, body.hubOn #paneHint, body.hubOn #empty { display: none !important; }
 .chBody { flex: 1; min-height: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .chBody > * { width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; }
 .chForm { display: flex; flex-direction: column; gap: 14px; } .chForm label:not(.check) { display: flex; flex-direction: column; gap: 4px; }
@@ -1380,6 +1380,14 @@ body.chantierOn #bar, body.chantierOn #work, body.chantierOn #splitBar, body.cha
 .chDec { padding: 10px 0; border-top: 1px solid var(--line2); display: flex; flex-direction: column; gap: 4px; align-items: flex-start; overflow-wrap: anywhere; } .chDec.block b { color: var(--work); }
 .chTag { margin-left: 8px; font-size: 11px; color: var(--dim); } .chEdit { width: 100%; } .chEdit input { flex: 1; min-width: 0; }
 .nsChantier { align-self: flex-start; text-align: left; }
+
+/* écran Savoir (public/hub.js) */
+.hubSearch input { flex: 1 1 260px; min-width: 0; } #hubAnswer p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hubHits, .hubFolders ul, .hubSamples { list-style: none; margin: 0; padding: 0; } .hubSamples { font-size: 12.5px; color: var(--dim); overflow-wrap: anywhere; }
+.hubHit { border-bottom: 1px solid var(--line2); } .hubOpen { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 4px; cursor: pointer; overflow-wrap: anywhere; }
+.hubOpen:hover b, .hubOpen:focus-visible b { color: var(--accent); } .hubOpen span { font-size: 12.5px; color: var(--dim); }
+.hubFull { padding: 0 4px 12px; } .hubFull pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow: auto; padding: 10px; background: var(--panel); border-radius: 8px; }
+.hubFolders li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line2); } .hubFolders li div { display: flex; flex-direction: column; min-width: 0; } .hubPath { overflow-wrap: anywhere; } .hubFolders .row { margin-top: 10px; }
 
 /* work items Azure Boards (barre de l'hébergeur, lecture seule, 3.114) */
 .wiList { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; }

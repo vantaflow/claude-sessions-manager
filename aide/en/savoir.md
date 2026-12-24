@@ -1,0 +1,45 @@
+---
+titre: Knowledge
+resume: Search your documents and your memory, or ask Claude a question and get an answer with its sources.
+groupe: Working
+ordre: 9
+---
+**Knowledge** brings together your document folders and the [memory of your sessions](memoire.md). You search in one place. You can also ask a question: Claude answers by citing your documents. You need version 3.137 or later.
+
+## Add a folder
+
+1. Open the palette: Ctrl+K on Windows, ⌘+K on Mac.
+2. Type “knowledge”, then press Enter.
+3. Click **Choose a folder…**.
+4. Look at what will be read, then click **Add this folder**.
+
+The folder must be inside your home folder. Changed files are read again every ten minutes.
+
+## Search or ask
+
+- **Search**: type a few words. Click a result to read it in full.
+- **Ask**: write a question, then click **Ask Claude**. The sources appear under the answer. Each question counts toward your Claude quota.
+
+In a session, write for example: “search my Knowledge for the notice period of the contract”.
+
+## What is read, and what is not
+
+| Read | Not read |
+|---|---|
+| Notes, text, Markdown, web pages, CSV tables, code | PDF, Word, Excel, images |
+| Files up to 512 KB | Larger files |
+| The folders you chose | Hidden files, and files named like a password or a key |
+
+Keys and tokens recognized in a text are masked. A folder with a locked session gives no result.
+
+## Where do my documents go?
+
+Your documents stay on your computer. They are not synced: choose your folders on each computer. Excerpts go to Claude in two cases: you ask it a question, or a session searches your Knowledge.
+
+To stop, open **My folders**, then click **Remove**. Your files are not touched.
+
+## If it does not work
+
+- **“This folder cannot be added”**: choose a specific folder, not your whole home folder.
+- **A document is missing**: check its type and size in the table, then click **Read again now**.
+- **The answer is wrong**: open the source to check. Claude can make mistakes.

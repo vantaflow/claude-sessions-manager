@@ -485,7 +485,7 @@ function sessionSettings(withStatusLine, collab = false, s = null) {
   // et outils des sessions entre elles (voir et réveiller une autre session, lib/peers.js)
   // session partagée avec un contact (3.96) : seulement les outils de collaboration (ni mémoire, ni autres sessions)
   const allow = collab ? ['mcp__csm-memoire__ami', 'mcp__csm-memoire__amis']
-    : [...(st.memoryAI !== false ? ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] : []), ...(st.peerMessages !== false ? ['mcp__csm-memoire__sessions', 'mcp__csm-memoire__reveiller', 'mcp__csm-memoire__ami', 'mcp__csm-memoire__amis'] : [])];
+    : ['mcp__csm-memoire__savoir', ...(st.memoryAI !== false ? ['mcp__csm-memoire__chercher', 'mcp__csm-memoire__details', 'mcp__csm-memoire__chronologie'] : []), ...(st.peerMessages !== false ? ['mcp__csm-memoire__sessions', 'mcp__csm-memoire__reveiller', 'mcp__csm-memoire__ami', 'mcp__csm-memoire__amis'] : [])];
   if (!collab) allow.push(...(ctx.typeAllow?.(s) || [])); // affichage d'une session d'extension
   if (allow.length) o.permissions = { allow };
   // Langue des réponses de Claude (réglage « language » de Claude Code) : par défaut celle de l'app
@@ -1392,7 +1392,7 @@ function remoteForbidden(method, rawPath, kind) {
   if (p === '/api/pick-folder') return 'folder';
   if (p === '/api/shutdown' || p.startsWith('/api/wipe') || p === '/api/sync/rotate' || p === '/api/sync/code' || p === '/api/sync/account-link' || p.startsWith('/api/sync/machines')) return 'local';
   if (p.startsWith('/api/remote') && !(method === 'GET' && p === '/api/remote/status')) return 'local';
-  if (method !== 'GET' && (p.startsWith('/api/transfer') || p.startsWith('/api/extensions') || p.startsWith('/api/shop') || p === '/api/skills' || p.startsWith('/api/auth/') || p.startsWith('/api/secrets')
+  if (method !== 'GET' && (p.startsWith('/api/transfer') || p.startsWith('/api/extensions') || p.startsWith('/api/shop') || p.startsWith('/api/hub/folders') || p === '/api/skills' || p.startsWith('/api/auth/') || p.startsWith('/api/secrets')
     || p === '/api/claude-sync/decide' || p === '/api/claude-sync/restore' || p === '/api/sync/plugins/decide' || /^\/api\/sessions\/\w+\/(open|lock)$/.test(p))) return 'local';
   if (kind === 'web' && /^\/api\/vault\/[0-9a-f]{12}\/reveal$/.test(p)) return 'local';
   return '';
@@ -1410,6 +1410,7 @@ function sessionRoute(method, p) {
   if (method === 'POST' && (p === '/api/hook' || p === '/api/hook/raw')) return 'collab';
   if ((method === 'GET' && p === '/api/salons/mine') || (method === 'POST' && p === '/api/salons/send')) return 'collab'; // salons entre utilisateurs (lib/salons.js)
   if (method === 'GET' && /^\/api\/memory\/ai\/(search|item|timeline)(\/|$)/.test(p)) return 'own'; // MCP csm-memoire (lib/memai/mcp.js)
+  if (method === 'GET' && p === '/api/hub/search') return 'own'; // outil `savoir` (lib/hub)
   if ((method === 'GET' && p === '/api/peers') || (method === 'POST' && p === '/api/peers/wake')) return 'own'; // sessions entre elles (lib/peers.js)
   if (method === 'POST' && (p === '/api/vault/from-session' || p === '/api/vault/load-session')) return 'own'; // outils `coffre` (ajout seul) et `coffre_charger` (lib/vault)
   if (method === 'GET' && (p === '/api/engineering/environment' || p === '/api/engineering/capabilities')) return 'own'; // outils `environnement` et `capacites` (lib/engineering.js)
@@ -1963,7 +1964,7 @@ Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // c
 ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
 // effacement interrompu (lib/wipemark.js) : connu avant tout module, rien n'est synchronisé, relancé ni écrit
 if (require('./lib/wipemark').read(DATA)) ctx.isWiping = () => true;
-for (const mod of ['csmcontext', 'lock', 'master', 'git', 'checkpoints', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'conflicts', 'projectcard', 'tests', 'preview', 'board', 'tokenopt-remove', 'sleep', 'startwatch', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait', 'claudeclean', 'engineering', 'handover', 'lastuse', 'chantiers']) {
+for (const mod of ['csmcontext', 'lock', 'master', 'git', 'checkpoints', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'conflicts', 'projectcard', 'tests', 'preview', 'board', 'tokenopt-remove', 'sleep', 'startwatch', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait', 'claudeclean', 'engineering', 'handover', 'lastuse', 'chantiers', 'hub/index']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
   // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log

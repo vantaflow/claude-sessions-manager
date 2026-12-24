@@ -49,7 +49,7 @@
   function show(name) {
     pane = name;
     const was = shown();
-    window.csmFeatures.chantierHide?.();
+    window.csmFeatures.chantierHide?.(); window.csmFeatures.hubHide?.();
     window.csmFeatures.boardHide?.(); // un seul affichage à la place du terminal
     view.hidden = false;
     document.body.classList.add('partyOn');

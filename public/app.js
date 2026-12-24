@@ -1130,7 +1130,7 @@ function renderBar() {
 // principale reste affiché ; une sélection par l'utilisateur ramène le terminal
 function select(id, { keepParty = false } = {}) {
   window.csmFeatures?.boardHide?.(); // ouvrir une session depuis la liste : retour au terminal
-  if (!keepParty) { window.csmFeatures.partyHide?.(); window.csmFeatures.chantierHide?.(); }
+  if (!keepParty) { window.csmFeatures.partyHide?.(); window.csmFeatures.chantierHide?.(); window.csmFeatures.hubHide?.(); }
   if (!id || !sessions.has(id)) { active = null; LS.set('csm.active', null); render(); return; }
   active = id; LS.set('csm.active', id);
   // en veille : réveillée à l'ouverture, même si elle était déjà affichée (le message « shown » ne part que si la liste change)

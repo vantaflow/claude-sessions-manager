@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.137.0] — 2026-12-25
+### Ajouté
+- Savoir : choisis tes dossiers de documents, puis cherche dedans et dans la mémoire de tes sessions. Pose une question à Claude, il répond en citant ses sources. Tout reste sur ton ordinateur, sauf les extraits envoyés à Claude.
+- Sessions : Claude peut chercher dans ton Savoir (outil `savoir`).
+
 ## [3.136.0] — 2026-12-24
 ### Ajouté
 - Écran Chantiers : démarre un développement avec une idée ou des documents, suis ses étapes et change les choix pris par Claude. Depuis Nouvelle session ou la palette.

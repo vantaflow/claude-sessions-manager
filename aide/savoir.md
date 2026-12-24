@@ -1,0 +1,45 @@
+---
+titre: Le Savoir
+resume: Chercher dans tes documents et ta mémoire, ou poser une question à Claude qui cite ses sources.
+groupe: Travailler
+ordre: 9
+---
+Le **Savoir** réunit tes dossiers de documents et la [mémoire de tes sessions](memoire.md). Tu cherches à un seul endroit. Tu peux aussi poser une question : Claude répond en citant tes documents. Il faut la version 3.137 ou plus.
+
+## Ajouter un dossier
+
+1. Ouvre la palette : Ctrl+K sur Windows, ⌘+K sur Mac.
+2. Tape « savoir », puis appuie sur Entrée.
+3. Clique sur **Choisir un dossier…**.
+4. Regarde ce qui sera lu, puis clique sur **Ajouter ce dossier**.
+
+Le dossier doit être dans ton dossier personnel. Les fichiers modifiés sont relus toutes les dix minutes.
+
+## Chercher ou demander
+
+- **Chercher** : tape quelques mots. Clique sur un résultat pour le lire en entier.
+- **Demander** : écris une question, puis clique sur **Demander à Claude**. Les sources s'affichent sous la réponse. Chaque question compte dans ton quota Claude.
+
+Dans une session, écris par exemple : « cherche dans mon Savoir le préavis du contrat ».
+
+## Ce qui est lu, ce qui ne l'est pas
+
+| Lu | Pas lu |
+|---|---|
+| Notes, texte, Markdown, pages web, tableaux CSV, code | PDF, Word, Excel, images |
+| Les fichiers jusqu'à 512 Ko | Les fichiers plus gros |
+| Les dossiers que tu as choisis | Les fichiers cachés, et ceux qui portent un mot de passe ou une clé dans leur nom |
+
+Les clés et jetons reconnus dans un texte sont masqués. Un dossier où une session est verrouillée ne donne aucun résultat.
+
+## Où vont mes documents ?
+
+Tes documents restent sur ton ordinateur. Ils ne sont pas synchronisés : choisis tes dossiers sur chaque ordinateur. Des extraits partent chez Claude dans deux cas : tu lui poses une question, ou une session cherche dans ton Savoir.
+
+Pour arrêter, ouvre **Mes dossiers**, puis clique sur **Retirer**. Tes fichiers ne sont pas touchés.
+
+## Si ça ne marche pas
+
+- **« Ce dossier ne peut pas être ajouté »** : choisis un dossier précis, pas ton dossier personnel entier.
+- **Un document manque** : regarde son type et sa taille dans le tableau, puis clique sur **Relire maintenant**.
+- **La réponse est fausse** : ouvre la source pour vérifier. Claude peut se tromper.

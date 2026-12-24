@@ -235,7 +235,7 @@ test('mémoire IA : outil de recherche pour Claude (MCP), jeton des hooks limit�
   rpc(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.equal((await answer(1)).result.serverInfo.name, 'csm-memoire');
   rpc(2, 'tools/list', {});
-  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'sessions', 'reveiller', 'ami', 'coffre', 'coffre_charger', 'amis', 'environnement', 'capacites', 'tracabilite']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
+  assert.deepEqual((await answer(2)).result.tools.map(t => t.name), ['chercher', 'details', 'chronologie', 'savoir', 'sessions', 'reveiller', 'ami', 'coffre', 'coffre_charger', 'amis', 'environnement', 'capacites', 'tracabilite']); // + sessions entre elles (lib/peers.js), salons entre utilisateurs (lib/salons.js)
   // traçabilité de Chantier : lue sur place par le serveur MCP, chemin absolu exigé
   const chantier = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-mcp-trace-')); fs.mkdirSync(path.join(chantier, 'stories'));
   fs.writeFileSync(path.join(chantier, 'brief.md'), '- CR-1 : Le système doit compter.\n- CR-2 : Le système doit trier.\n'); fs.writeFileSync(path.join(chantier, 'stories', 'S-01.md'), "- Couvre : CR-1\n\n## Critères d'acceptation\n1. a\n");
@@ -3144,7 +3144,7 @@ test('pilotage : une machine pilote tout CSM d’une autre, chiffré, routes ré
     // le code de synchro (clé de tout l'espace) n'est jamais lu à distance
     assert.equal((await viaProxy(px.port, 'GET', '/api/settings', undefined, cookie)).body.syncCode, '••••');
     assert.equal((await viaProxy(px.port, 'GET', '/api/sync', undefined, cookie)).body.code, '••••');
-    for (const u of ['/api/extensions', '/api/shop/install', '/api/transfer/import', '/api/auth/renew', '/api/claude-sync/decide', `/api/sessions/${A.id}/lock`, `/api/sessions/${A.id}/open`]) {
+    for (const u of ['/api/extensions', '/api/shop/install', '/api/hub/folders/add', '/api/hub/folders/check', '/api/transfer/import', '/api/auth/renew', '/api/claude-sync/decide', `/api/sessions/${A.id}/lock`, `/api/sessions/${A.id}/open`]) {
       assert.equal((await viaProxy(px.port, 'POST', u, {}, cookie)).status, 403, 'réservé : ' + u);
     }
     assert.equal((await api('GET', '/api/settings')).remoteControl, true, 'toujours pilotable');
@@ -4413,6 +4413,42 @@ test('synchro : document d’usage publié (chiffré, agrégats) et reçu des au
     await api('PUT', '/api/settings', { syncCode: '', syncUsage: true });
     fake.srv.close();
   }
+});
+
+test('savoir : dossier ajouté, recherche, question avec sources, fichier changé, session verrouillée, refus', async () => {
+  const docs = path.join(HOME, 'Documents', 'Notes été'), put = (f, x) => { fs.mkdirSync(path.dirname(path.join(docs, f)), { recursive: true }); fs.writeFileSync(path.join(docs, f), x); };
+  put('contrat.md', '# Résiliation\nLe préavis zorglubien est de trois mois.\n'); put('mot-de-passe.txt', 'zorglubien secret'); put('b.txt', 'autre sujet');
+  const folder = (what, p) => req('POST', `/api/hub/folders/${what}`, { path: p });
+  const find = async (q, more = '') => (await api('GET', `/api/hub/search?q=${encodeURIComponent(q)}${more}`)).filter(h => h.source === 'file');
+  let S;
+  try {
+    for (const p of [HOME, path.join(HOME, '.claude'), DATA, '/', '/etc', path.join(docs, 'absent'), '', null, 'relatif']) assert.equal((await folder('check', p)).status, 400, 'refusé : ' + p);
+    const c = (await folder('check', docs)).body;
+    assert.equal(c.files, 2); assert.equal(c.skipped.secret, 1);
+    assert.equal((await api('GET', '/api/hub')).folders.length, 0, 'aperçu : rien d’ajouté');
+    assert.equal((await folder('add', docs)).status, 200); assert.equal((await folder('add', docs)).status, 409);
+    const [h] = await waitFor(async () => { const l = await find('preavis zorglubien'); return l.length && l; }, 15000, 'document trouvé, accents ignorés');
+    assert.equal(h.title, 'contrat.md › Résiliation'); assert.match(h.excerpt, /trois mois/); assert.ok(!('text' in h));
+    assert.equal((await find('zorglubien')).length, 1, 'fichier au nom secret jamais lu');
+    const item = await api('GET', '/api/hub/item/' + h.id); assert.match(item.text, /trois mois/); assert.equal(path.basename(item.path), 'contrat.md');
+    for (const id of ['../../etc/passwd', 'f' + '0'.repeat(16) + ':0', h.id.split(':')[0] + ':99']) assert.equal((await req('GET', '/api/hub/item/' + id)).status, 404);
+    // question : rien trouvé = Claude pas appelé
+    assert.deepEqual(await api('POST', '/api/hub/ask', { q: 'xyzzyplugh' }), { answer: '', sources: [] });
+    assert.equal((await req('POST', '/api/hub/ask', { q: ' ' })).status, 400);
+    // changé, supprimé : relu
+    put('contrat.md', '# Résiliation\nLe préavis est de six mois quinzomadaires.\n'); fs.utimesSync(path.join(docs, 'contrat.md'), new Date(), new Date(Date.now() + 5000)); fs.rmSync(path.join(docs, 'b.txt'));
+    await api('POST', '/api/hub/refresh');
+    await waitFor(async () => (await find('quinzomadaires')).length === 1 && !(await find('zorglubien')).length, 15000, 'relu');
+    assert.equal((await api('GET', '/api/hub')).folders[0].files, 1);
+    // session verrouillée dans ce dossier : plus rien n'en sort
+    S = await api('POST', '/api/sessions', { cwd: docs, name: 'verrou-savoir' }); const id = (await find('quinzomadaires'))[0].id;
+    await api('POST', `/api/sessions/${S.id}/lock`, { password: 'motdepasse' });
+    assert.deepEqual(await find('quinzomadaires'), []); assert.equal((await req('GET', '/api/hub/item/' + id)).status, 404);
+    // jeton d'une session : chercher seulement
+    assert.equal((await folder('remove', docs + 'x')).status, 404);
+    assert.equal((await folder('remove', c.path)).status, 200); assert.equal((await api('GET', '/api/hub')).folders.length, 0);
+    assert.ok(fs.existsSync(path.join(docs, 'contrat.md')), 'fichiers de l’utilisateur intacts');
+  } finally { if (S) { await req('POST', `/api/sessions/${S.id}/unlock`, { password: 'motdepasse', remove: true }); await req('DELETE', `/api/sessions/${S.id}`); } await folder('remove', fs.realpathSync(docs)); fs.rmSync(docs, { recursive: true, force: true }); }
 });
 
 test('chantiers : ceux du projet des sessions, message à la session ; ni lien suivi, ni session verrouillée, ni entrée invalide', async () => {
