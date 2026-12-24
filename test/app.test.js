@@ -344,6 +344,24 @@ test('vue partagée et palette', async () => {
   await win.keyboard.press('Escape');
 });
 
+test('palette : sessions rangées par dernière ouverture, mise en veille ou arrêt', async () => {
+  const labels = async () => {
+    await win.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K');
+    await win.waitForSelector('#dlgPalette[open]');
+    await win.waitForSelector('#palList li .pi.dot');
+    const l = await win.$$eval('#palList li:has(.pi.dot) .lb', x => x.map(e => e.textContent));
+    await win.keyboard.press('Escape');
+    return l;
+  };
+  await layoutTo('1');
+  const [a, b] = await win.evaluate(() => [...sessions.values()].slice(0, 2).map(s => ({ id: s.id, name: s.name })));
+  const use = async s => { await win.evaluate(id => select(id), s.id); await win.waitForFunction(id => [...sessions.values()].every(x => x.id === id || (x.usedAt || 0) < sessions.get(id).usedAt), s.id); };
+  await use(a); await use(b);
+  assert.deepEqual((await labels()).slice(0, 2), [b.name, a.name]);
+  await use(a);
+  assert.deepEqual((await labels()).slice(0, 2), [a.name, b.name]);
+});
+
 test('palette : sections, surlignage, préfixe > et Ctrl+Entrée dans un panneau', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   await layoutTo('1');

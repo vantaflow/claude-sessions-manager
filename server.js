@@ -533,7 +533,7 @@ sessionTokens = createSessionTokens(HOOK_SECRET, sessions);
 sessions.delete = function (id) { sessionTokens.drop(id); return Map.prototype.delete.call(this, id); };
 
 // Champs ajoutés par les modules (lib/*) : mémorisés et envoyés à l'interface tels quels.
-const EXTRA_FIELDS = ['group', 'pinned', 'color', 'worktree', 'queue', 'quotaWait', 'alerts', 'remote', 'syncId', 'origin', 'syncCwd', 'type', 'paused', 'quotaStop', 'sleeping', 'noSleep', 'sonar', 'sonarState'];
+const EXTRA_FIELDS = ['group', 'pinned', 'color', 'worktree', 'queue', 'quotaWait', 'alerts', 'remote', 'syncId', 'origin', 'syncCwd', 'type', 'paused', 'quotaStop', 'sleeping', 'noSleep', 'sonar', 'sonarState', 'usedAt'];
 const extra = s => Object.fromEntries(EXTRA_FIELDS.filter(k => s[k] !== undefined).map(k => [k, s[k]]));
 
 // Appelés après chaque écriture de sessions.json (lib/sync : repère les changements à envoyer).
@@ -871,6 +871,7 @@ function spawnSession(s, { resume, fork } = {}, waitedSince = 0) {
   if (s.paused || s.sleeping) { delete s.paused; delete s.sleeping; persist(); } // reprise : plus en pause ni en veille (lib/sleep.js)
   s.pty = p;
   if (s.wantRun !== true) { s.wantRun = true; persist(); }
+  ctx.touchSession?.(s); // lib/lastuse.js
   s.spawnAt = Date.now(); s.spawnPos = bufEnd(s); // repères de ce lancement (lib/startwatch.js)
   setStatus(s, 'starting');
   p.onData(d => { if (s.pty !== p) return; s.lastActivity = Date.now(); appendOut(s, d); emit('data', s, d); }); // ancien claude : ignoré
@@ -1961,7 +1962,7 @@ Object.defineProperty(ctx, 'CLAUDE', { get: claudeBin, enumerable: true }); // c
 ctx.claudePath = () => claudeBin(); ctx.sysNode = () => stablePath(which(IS_WIN ? 'node.exe' : 'node')) || ''; // exclusions Defender (lib/windefender.js)
 // effacement interrompu (lib/wipemark.js) : connu avant tout module, rien n'est synchronisé, relancé ni écrit
 if (require('./lib/wipemark').read(DATA)) ctx.isWiping = () => true;
-for (const mod of ['csmcontext', 'lock', 'master', 'git', 'checkpoints', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'conflicts', 'projectcard', 'tests', 'preview', 'board', 'tokenopt-remove', 'sleep', 'startwatch', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait', 'claudeclean', 'engineering', 'handover']) {
+for (const mod of ['csmcontext', 'lock', 'master', 'git', 'checkpoints', 'settings', 'auth', 'extensions', 'secrets', 'usage', 'tools', 'skills', 'queue', 'quotastop', 'remote', 'memory', 'memai', 'vault', 'githost', 'sync', 'remote/host', 'remote/pilot', 'schedule', 'transfer', 'rtk', 'devtools', 'conflicts', 'projectcard', 'tests', 'preview', 'board', 'tokenopt-remove', 'sleep', 'startwatch', 'sonar', 'peers', 'salons', 'wipe', 'windefender', 'party', 'netwait', 'claudeclean', 'engineering', 'handover', 'lastuse']) {
   const t = Date.now();
   try { require(`./lib/${mod}`)(ctx); } catch (e) { console.error(`module ${mod} :`, e); }
   // démarrage lent (Windows : serveur figé 16 s) : le module coupable est nommé dans server.log

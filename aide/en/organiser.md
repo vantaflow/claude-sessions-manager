@@ -35,7 +35,7 @@ To change panel: Ctrl+Alt+← or → on Windows, Ctrl+Option+← or → on Mac.
 ## Go fast with the palette
 
 1. Press Ctrl+K (Windows) or ⌘+K (Mac).
-2. Type a few letters: a session name, an action, an old topic.
+2. Your sessions appear, the last used first. Type a few letters: a session name, an action, an old topic.
 3. Choose with the arrows, then press Enter.
 
 ## Search for text

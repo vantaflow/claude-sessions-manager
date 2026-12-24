@@ -201,7 +201,8 @@
     const mode = raw[0] === '>' ? 'action' : raw[0] === '/' ? 'prompt' : raw[0] === '@' ? 'skill' : '';
     const q = (mode ? raw.slice(1) : raw).trim();
     const all = [
-      ...sorted().map(s => ({ sec: 'session', id: s.id, icon: 'session', cls: s.status, label: s.name, sub: sessionSub(s), run: () => select(s.id), runPane: () => openInPane(s.id) })),
+      // la dernière ouverte, mise en veille ou arrêtée d'abord (lib/lastuse.js)
+      ...sorted().sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0)).map(s => ({ sec: 'session', id: s.id, icon: 'session', cls: s.status, label: s.name, sub: sessionSub(s), run: () => select(s.id), runPane: () => openInPane(s.id) })),
       ...actions(),
       ...prompts.map(p => ({ sec: 'prompt', icon: 'note', label: p.title, sub: p.text.slice(0, 90), run: () => insertPrompt(active, p) })),
       ...extPrompts.map(p => ({ sec: 'prompt', icon: 'puzzle', label: p.title, sub: `${p.extName} · ${p.text.slice(0, 80)}`, run: () => insertPrompt(active, p) })),
@@ -209,7 +210,7 @@
       ...templates.map(x => ({ sec: 'template', icon: 'bolt', label: x.name, sub: x.cwd, run: () => openNew(x) })),
       ...(q.length >= 2 && !mode ? historyCache.filter(h => !h.managed).slice(0, 200).map(h => ({ sec: 'history', icon: 'chat', label: h.title, sub: `${h.cwd || ''} · ${new Date(h.mtime).toLocaleDateString()}`, run: () => resumeHistory(h) })) : []),
     ].filter(x => !mode || x.sec === mode);
-    const scored = all.map(x => ({ ...x, q, sc: score(q, `${x.label} ${x.sub || ''}`) + (RECENT.indexOf(x.label) >= 0 ? 50 - RECENT.indexOf(x.label) : 0) })).filter(x => x.sc > 0);
+    const scored = all.map(x => ({ ...x, q, sc: score(q, `${x.label} ${x.sub || ''}`) + (x.sec !== 'session' && RECENT.includes(x.label) ? 50 - RECENT.indexOf(x.label) : 0) })).filter(x => x.sc > 0);
     const out = [];
     for (const [sec, title, max] of SECTIONS) {
       const l = scored.filter(x => x.sec === sec).sort((a, b) => b.sc - a.sc).slice(0, max);

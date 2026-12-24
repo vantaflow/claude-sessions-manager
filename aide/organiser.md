@@ -35,7 +35,7 @@ Pour changer de panneau : Ctrl+Alt+← ou → sur Windows, Ctrl+Option+← ou �
 ## Aller vite avec la palette
 
 1. Appuie sur Ctrl+K (Windows) ou ⌘+K (Mac).
-2. Tape quelques lettres : un nom de session, une action, un ancien sujet.
+2. Les sessions s'affichent, la dernière utilisée en haut. Tape quelques lettres : un nom de session, une action, un ancien sujet.
 3. Choisis avec les flèches, puis appuie sur Entrée.
 
 ## Chercher un texte

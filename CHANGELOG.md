@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.134.1] — 2026-12-24
+### Modifié
+- Palette (Ctrl+K, ⌘+K sur Mac) : les sessions sont rangées par dernière utilisation (ouverte, mise en veille ou arrêtée), la plus récente en haut.
+
 ## [3.134.0] — 2026-12-24
 ### Ajouté
 - Mon compte › Mon offre : changer d'offre soi-même. Seule la différence est payée ou remboursée.
