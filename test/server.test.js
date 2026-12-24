@@ -5671,7 +5671,7 @@ test('Chantier coupé : matrice de non-régression (extensions, lancement, MCP, 
     assert.equal(c2, false); assert.notEqual(c1, false);
     assert.deepEqual(r1, r2);
     assert.deepEqual(sansChantier(on.ctx), sansChantier(off.ctx));
-    assert.match(on.ctx, /méthode Chantier/); assert.doesNotMatch(off.ctx, /Chantier|\/chantier/);
+    assert.match(on.ctx, /méthode Chantier/); assert.doesNotMatch(off.ctx.split('# Mémoire partagée')[0], /Chantier|\/chantier/); // consignes de Kalyxo ; la mémoire peut citer un ancien message
     for (const c of [on.ctx, off.ctx]) { assert.match(c, /^- Secrets/m); assert.match(c, /Skills et agents de Kalyxo/); assert.doesNotMatch(c, INCITE); }
     // 5. worktree : créé de la même façon, branche dans le contexte
     for (const [x, t] of [[on, 'on'], [off, 'off']]) {
