@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { maskAll, htmlText } = require('../lib/hub/mask');
 const { scan, readText, passages, entryOf, refusal } = require('../lib/hub/scan');
 const { askPrompt, excerpt } = require('../lib/hub');
 
@@ -24,7 +25,36 @@ test('dossier : documents lus ; ni secrets, ni cachés, ni liens, ni binaires, n
   put(d, 'bin.txt', 'a\0b'); assert.equal(await readText(d, 'bin.txt'), null, 'binaire');
   if (process.platform !== 'win32') { assert.equal(await readText(d, 'lien.md'), null, 'lien'); assert.equal(await readText(d, 'dossier-lie/dehors.md'), null, 'dossier devenu un lien'); }
   assert.equal((await scan(d, { maxFiles: 1 })).skipped.over, 3, 'plafond : compté');
-  assert.equal(refusal('credentials.md', 1), 'secret');
+  for (const n of ['credentials.md', 'mots-de-passe.txt', 'mdp.txt', 'pwd.txt', 'api-key.txt', 'apikeys.json', 'jeton.md']) assert.equal(refusal(n, 1), 'secret', n);
+  assert.equal(refusal('budget.md', 1), '');
+});
+
+test('git : règles de chaque dépôt rencontré, au-dessus compris ; dossiers de secrets jamais ouverts', async () => {
+  const { execFileSync } = require('node:child_process'), d = dir(), git = p => execFileSync('git', ['init', '-q'], { cwd: path.join(d, p) });
+  put(d, 'notes.md'); put(d, 'appli/a.md'); put(d, 'appli/local.yml'); put(d, 'appli/.gitignore', 'local.yml\n'); git('appli');
+  put(d, 'secrets/prod.yml'); put(d, 'appli/doc/b.md'); put(d, 'appli/doc/local.yml');
+  assert.deepEqual((await scan(d)).files.map(f => f.rel).sort(), ['appli/a.md', 'appli/doc/b.md', 'notes.md']);
+  assert.deepEqual((await scan(path.join(d, 'appli', 'doc'))).files.map(f => f.rel), ['b.md'], 'sous-dossier d’un dépôt');
+  assert.equal((await scan(d)).skipped.secret, 1);
+});
+
+test('secrets d’un texte : configuration, coffre, titres, jeton à cheval sur deux passages', () => {
+  for (const s of ['{"Password": "hunter-22"}', 'password: hunter-22', 'DB_PASSWORD=hunter-22', "apiKeyProd = 'hunter-22'", 'Mot de passe : hunter-22', 'client_secret => "hunter-22"']) assert.ok(!maskAll(s).includes('hunter-22'), s);
+  assert.equal(maskAll('Le jeton coûte deux dirhams.'), 'Le jeton coûte deux dirhams.');
+  assert.ok(!maskAll('a valeur-du-coffre b', ['valeur-du-coffre']).includes('valeur-du-coffre'));
+  assert.ok(!passages('# Password=hunter-22\nx', 'a.md')[0].title.includes('hunter'));
+  const gh = 'ghp_' + 'Z'.repeat(36), all = passages('mot '.repeat(370) + gh + ' ' + 'mot '.repeat(6000) + gh, 'a.txt').map(p => p.text).join('');
+  assert.ok(!all.includes('ZZZZ'));
+});
+
+test('page piégée ou texte énorme : jamais plus d’une seconde', () => {
+  const t0 = Date.now(), N = 512 * 1024;
+  for (const u of ['<script', '<script>', '<', '<a', 'password', 'password:', 'secret-', '-----BEGIN PRIVATE KEY-----', 'eyJ-']) for (const f of ['x.html', 'x.txt', 'x.md']) {
+    const t = Date.now(); passages(u.repeat(N / u.length), f); assert.ok(Date.now() - t < 1500, `${u} ${f} : ${Date.now() - t} ms`);
+  }
+  assert.ok(passages('# a\n'.repeat(N / 4), 'x.md').length <= 400);
+  assert.equal(htmlText('<STYLE>x</style ><p>a</p><scripture>b').replace(/\s+/g, ' ').trim(), 'a b');
+  assert.ok(Date.now() - t0 < 20000);
 });
 
 test('passages : par titres Markdown, 1 500 caractères au plus, secrets masqués même longs, code jamais pris pour un titre', () => {

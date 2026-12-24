@@ -24,7 +24,7 @@
   const failed = e => toast(t(e.message), true);
 
   // ---------------------------------------------------------------- dossiers
-  const WHY = { secret: 'avec un mot de passe ou une clé dans leur nom', big: 'trop gros (plus de 512 Ko)', type: 'd’un type non lu (images, PDF, Word…)', link: 'qui sont des liens', cloud: 'restés dans iCloud', over: 'au-delà de la limite' };
+  const WHY = { secret: 'avec un mot de passe ou une clé dans leur nom', big: 'trop gros (plus de 512 Ko)', type: 'd’un type non lu (images, PDF, Word…)', link: 'qui sont des liens', cloud: 'restés dans iCloud', git: 'projet que git n’a pas pu lire', over: 'au-delà de la limite' };
   const skippedText = s => Object.entries(WHY).filter(([k]) => s?.[k]).map(([k, l]) => `${s[k]} ${t(l)}`).join(' · ');
   async function pick() {
     const from = state?.folders[0]?.path || '';

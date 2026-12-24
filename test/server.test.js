@@ -4444,11 +4444,19 @@ test('savoir : dossier ajouté, recherche, question avec sources, fichier chang�
     S = await api('POST', '/api/sessions', { cwd: docs, name: 'verrou-savoir' }); const id = (await find('quinzomadaires'))[0].id;
     await api('POST', `/api/sessions/${S.id}/lock`, { password: 'motdepasse' });
     assert.deepEqual(await find('quinzomadaires'), []); assert.equal((await req('GET', '/api/hub/item/' + id)).status, 404);
-    // jeton d'une session : chercher seulement
+    if (process.platform === 'darwin') { // même dossier, écrit autrement
+      const C = await api('POST', '/api/sessions', { cwd: docs.toUpperCase().replace(HOME.toUpperCase(), HOME), name: 'casse' });
+      await api('POST', `/api/sessions/${S.id}/unlock-remove`, { password: 'motdepasse' }); await api('DELETE', `/api/sessions/${S.id}`); S = C;
+      await api('POST', `/api/sessions/${S.id}/lock`, { password: 'motdepasse' });
+      assert.deepEqual(await find('quinzomadaires'), [], 'casse différente : toujours caché');
+    }
+    assert.equal((await folder('check', docs)).status, 423, 'aperçu refusé aussi');
+    const vec = path.join(DATA, 'hub', 'semantic'); fs.mkdirSync(vec, { recursive: true }); fs.writeFileSync(path.join(vec, 'index.bin'), 'x');
     assert.equal((await folder('remove', docs + 'x')).status, 404);
     assert.equal((await folder('remove', c.path)).status, 200); assert.equal((await api('GET', '/api/hub')).folders.length, 0);
+    await waitFor(() => !fs.existsSync(vec), 10000, 'dernier dossier retiré : vecteurs effacés du disque');
     assert.ok(fs.existsSync(path.join(docs, 'contrat.md')), 'fichiers de l’utilisateur intacts');
-  } finally { if (S) { await req('POST', `/api/sessions/${S.id}/unlock`, { password: 'motdepasse', remove: true }); await req('DELETE', `/api/sessions/${S.id}`); } await folder('remove', fs.realpathSync(docs)); fs.rmSync(docs, { recursive: true, force: true }); }
+  } finally { if (S) { await req('POST', `/api/sessions/${S.id}/unlock-remove`, { password: 'motdepasse' }); await req('DELETE', `/api/sessions/${S.id}`); } await folder('remove', fs.realpathSync(docs)); fs.rmSync(docs, { recursive: true, force: true }); }
 });
 
 test('chantiers : ceux du projet des sessions, message à la session ; ni lien suivi, ni session verrouillée, ni entrée invalide', async () => {
@@ -4499,7 +4507,7 @@ test('chantiers : dépôt verrouillé jamais lu, nom porté par deux projets non
     assert.notEqual((await req('POST', '/api/chantiers/say', { session: A.id, slug: 'dedans-a' })).status, 200);
     await api('PUT', '/api/settings', { chantier: false });
     assert.equal((await req('POST', '/api/chantiers/say', { session: ids[0], slug: 'hors-depot' })).status, 409, 'méthode désactivée');
-    await req('POST', `/api/sessions/${A.id}/unlock`, { password: 'motdepasse', remove: true });
+    await req('POST', `/api/sessions/${A.id}/unlock-remove`, { password: 'motdepasse' });
   } finally { await api('PUT', '/api/settings', { chantier: true }); for (const id of ids) await req('DELETE', `/api/sessions/${id}`); fs.rmSync(out, { recursive: true, force: true }); }
 });
 
