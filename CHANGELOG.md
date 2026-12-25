@@ -4,7 +4,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 ### Ajouté
-- Kalyxo sur un serveur : « Mes fichiers ». Une session y dépose ce qui est fini et te donne un lien de téléchargement, utilisable sur téléphone. L'espace est aussi dans Mon compte.
+- Kalyxo sur un serveur : « Mes fichiers ». Une session y dépose ce qui est fini et te donne un lien de téléchargement, utilisable sur téléphone. Ils s'affichent aussi dans Mon compte, avec le même menu.
 - Kalyxo sur un serveur : « Parcourir… » liste tes projets avec leur chemin complet et la session qui s'en sert. Un appui choisit le dossier.
 
 ### Corrigé

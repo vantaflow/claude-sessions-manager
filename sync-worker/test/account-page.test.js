@@ -306,3 +306,61 @@ test('documents du Savoir : comptés, bouton pour les effacer ; rien sans la fon
   assert.doesNotMatch(html(m, o), /Savoir/); assert.match(html({ ...m, docs: { items: 2, bytes: 2048 } }, o), /2 documents de ton Savoir · 2 Ko.*data-a="docsclear"/s);
   assert.doesNotMatch(html({ ...m, docs: { items: 0, bytes: 0 } }, o), /docsclear/); assert.match(html({ ...m, docs: { items: null, bytes: null } }, o), /inconnu/);
 });
+
+// « Mes fichiers » dans la page : partie de la page entre ses repères, avec un faux navigateur
+function filesPage({ entrer = { url: 'https://sessions.exemple.test/__porte?t=1&vers=%2Ffichiers' }, info = { app: 'https://sessions.exemple.test' } } = {}) {
+  const a = ACCOUNT_PAGE.indexOf('/* ---- Mes fichiers ---- */'), b = ACCOUNT_PAGE.indexOf('/* ---- fin Mes fichiers ---- */');
+  assert.ok(a > 0 && b > a, 'repères de Mes fichiers présents');
+  const nodes = {}, asked = [], frames = [], timers = [], on = {}, shown = [];
+  const node = () => ({ hidden: true, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, replaceChildren(...k) { this.kids = k; }, innerHTML: '' });
+  const ctx = {
+    key: 'k'.repeat(64), view: 'fichiers', show: v => { shown.push(v); ctx.view = v; }, esc: s => s, $: s => (nodes[s] ||= node()),
+    document: { createElement: () => { const f = { ...node(), contentWindow: {} }; frames.push(f); return f; }, addEventListener: (n, f) => { on[n] = f; } },
+    window: { addEventListener: (n, f) => { on[n] = f; } }, setTimeout: f => timers.push(f),
+    fetch: async (u, o) => { asked.push([u, o?.body ? JSON.parse(o.body) : null]); const v = u === '/serveur/info' ? info : entrer; return { ok: !!v, json: async () => v || {} }; },
+  };
+  vm.runInNewContext(ACCOUNT_PAGE.slice(a, b) + '\nthis.filesLink = filesLink; this.filesOpen = filesOpen; this.filesReset = filesReset;', ctx);
+  const settle = () => new Promise(r => { setImmediate(r); });
+  return { ctx, nodes, asked, frames, on, shown, settle, late: async () => { timers.splice(0).forEach(f => f()); await settle(); }, ready: (f, h = 500, origin = 'https://sessions.exemple.test') => on.message({ origin, source: f.contentWindow, data: { t: 'kalyxo-fichiers', h } }) };
+}
+const DOCS = { memory: { docs: {} } };
+
+test('Mes fichiers : rubrique du menu comme les autres, jamais un lien vers un autre site', () => {
+  assert.match(ACCOUNT_PAGE, /<button type="button" class="nv" id="navFiles" data-v="fichiers" hidden>/);
+  assert.match(ACCOUNT_PAGE, /data-view="fichiers" hidden/);
+  assert.match(ACCOUNT_PAGE, /var VIEWS = \[[^\]]*'fichiers'/);
+});
+test('Mes fichiers : accès déjà ouvert, la page s’affiche dans le cadre, sans redemander d’accès', async () => {
+  const p = filesPage(); p.ctx.filesLink(DOCS); await p.settle();
+  assert.equal(p.nodes['#navFiles'].hidden, false); assert.equal(p.frames.length, 1);
+  const f = p.frames[0]; assert.equal(f.src, 'https://sessions.exemple.test/fichiers');
+  assert.equal(f.attrs.sandbox, 'allow-scripts allow-same-origin allow-downloads', 'ne peut ni changer la page ni ouvrir de fenêtre');
+  p.ready(f, 640); assert.equal(f.style.height, '640px'); await p.late();
+  assert.equal(p.frames.length, 1); assert.deepEqual(p.asked.map(x => x[0]), ['/serveur/info']);
+  p.ctx.filesOpen(); assert.equal(p.frames.length, 1, 'gardé d’une rubrique à l’autre');
+});
+test('Mes fichiers : accès fermé, ouvert avec la clé de la page ; toujours refusé : bouton vers la page seule', async () => {
+  const p = filesPage(); p.ctx.filesLink(DOCS); await p.settle(); await p.late();
+  assert.deepEqual(p.asked[1], ['/serveur/entrer', { key: 'k'.repeat(64), remember: false, next: '/fichiers' }]);
+  assert.equal(p.frames[1].src, 'https://sessions.exemple.test/__porte?t=1&vers=%2Ffichiers');
+  await p.late(); assert.match(p.nodes['#files'].innerHTML, /href="https:\/\/sessions\.exemple\.test\/fichiers"/);
+});
+test('Mes fichiers : cadre interdit par le serveur, bouton aussitôt et aucun accès demandé', async () => {
+  const p = filesPage(); p.ctx.filesLink(DOCS); await p.settle();
+  p.on.securitypolicyviolation({ effectiveDirective: 'frame-src' });
+  assert.match(p.nodes['#files'].innerHTML, /target="_blank"/); await p.late();
+  assert.equal(p.asked.length, 1);
+});
+test('Mes fichiers : message ou adresse d’ailleurs ignorés ; espace fermé : cadre retiré ; compte sans ce droit : accueil', async () => {
+  const p = filesPage({ entrer: { url: 'https://pirate.test/__porte?t=1' } }); p.ctx.filesLink(DOCS); await p.settle();
+  p.ready(p.frames[0], 900, 'https://pirate.test'); assert.notEqual(p.frames[0].style.height, '900px');
+  await p.late(); assert.equal(p.frames.length, 1, 'adresse étrangère jamais chargée');
+  const q = filesPage(); q.ctx.filesLink(DOCS); await q.settle(); q.ctx.key = ''; q.ctx.filesReset(); await q.late();
+  assert.equal(q.asked.length, 1); assert.deepEqual(q.nodes['#files'].kids, []);
+  const n = filesPage(); n.ctx.filesLink({}); assert.equal(n.nodes['#navFiles'].hidden, true); assert.deepEqual(n.shown, ['accueil']);
+});
+test('cadres permis par la page Mon compte : adresses voisines en https seulement', async () => {
+  const { framesOf } = await import('../src/account-page.js');
+  assert.equal(framesOf('sync.exemple.test'), 'https://*.exemple.test');
+  for (const h of ['exemple.test', 'localhost:8799', '127.0.0.1:8799', '[::1]:8799']) assert.equal(framesOf(h), "'none'", h);
+});
