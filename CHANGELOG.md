@@ -9,6 +9,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ### Auto-hébergement
 - Serveur de synchro : mettre à jour le Worker (`installer.sh worker`) pour ce correctif.
 
+### Retiré
+- Dépôt : documents de travail internes et fichiers du Microsoft Store, qui ne servaient plus.
+
 ## [3.138.0] — 2026-12-25
 ### Ajouté
 - Savoir : choisis tes dossiers de documents, puis cherche dedans et dans la mémoire de tes sessions. Pose une question à Claude, il répond en citant ses sources. Tout reste sur ton ordinateur, sauf les extraits envoyés à Claude.

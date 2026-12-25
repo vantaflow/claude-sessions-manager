@@ -74,8 +74,6 @@ jobs:
           - os: macos-15-intel # Mac Intel : les Mac arm64 de GitHub sont souvent saturés (job jamais attribué) ; arm64 et x64 produits quand même
             target: --mac --arm64 --x64
     runs-on: ${{ matrix.os }}
-    env:
-      APPX_PUBLISHER: ${{ secrets.APPX_PUBLISHER }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -103,20 +101,6 @@ jobs:
           exit 1
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - name: Paquet Microsoft Store (si les identifiants Partner Center sont configurés)
-        if: matrix.os == 'windows-latest' && env.APPX_PUBLISHER != ''
-        env:
-          APPX_IDENTITY_NAME: ${{ secrets.APPX_IDENTITY_NAME }}
-          APPX_PUBLISHER: ${{ secrets.APPX_PUBLISHER }}
-          APPX_PUBLISHER_DISPLAY_NAME: ${{ secrets.APPX_PUBLISHER_DISPLAY_NAME }}
-        run: |
-          node scripts/store-identity.js
-          npx electron-builder --win appx --publish never
-      - uses: actions/upload-artifact@v4
-        if: matrix.os == 'windows-latest' && env.APPX_PUBLISHER != ''
-        with:
-          name: store-package
-          path: dist/*.appx
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.os }}
@@ -143,7 +127,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
-          pattern: dist-*   # installeurs seulement (le paquet Store part vers Partner Center, pas dans la release)
+          pattern: dist-*
           merge-multiple: true
       # signature des empreintes (latest*.yml) : l'app n'installe que ce qui est signé avec la clé du projet
       - name: Signature de la mise à jour

@@ -1625,10 +1625,4 @@ test('Chantier (P1b corriger) : mémoire sans provenance, capacités confidentie
   assert.match(r, /preuves\/S-nn\/barriere\.md`, chemins nettoyés : dossier du dépôt[^\n]*`<dépôt>`[^\n]*dossier personnel → `~`/);
   for (const t of [r, a]) { assert.match(t, /git -c core\.quotePath=false diff --name-only/); assert.doesNotMatch(t, /`git diff --name-only/); }
   for (const [n, t] of [['methode', m], ['cadrer', c], ['realiser', r], ['auditer', a]]) assert.ok(t.split('\n').length <= 140, `${n} : ≤ 140 lignes`);
-  // preuves du lot P1b : aucun chemin personnel
-  const pr = path.join(__dirname, '..', 'docs', 'chantiers', 'p1b-extensions', 'preuves');
-  for (const d of fs.readdirSync(pr).filter(x => /^S-0\d$/.test(x))) {
-    const f = path.join(pr, d, 'barriere.md');
-    if (fs.existsSync(f)) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /(\/Users|\/home)\/[\w.-]+\/|[A-Z]:\\Users\\[\w.-]+\\/, d);
-  }
 });

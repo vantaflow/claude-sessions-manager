@@ -290,7 +290,7 @@ Une extension (souvent fournie par un plugin d'experts) peut déclarer des **cap
 - **Documenter une application existante** (2.4) : `/chantier:documenter` lit le code par zones et écrit `docs/application/`. Chaque affirmation renvoie à une ligne du code ; un contrôle sans IA vérifie que cette ligne existe.
 - **Rétrospective** (2.3) : à la fin, ce qui a échoué, les constats confirmés ou rejetés par agent et trois leçons au plus, relues au début du chantier suivant.
 - **Portes automatiques** (second avis, liste de contrôle, barrière, constats clos, vérification CONFORME) : seule une action destructive ou hors du projet te demande ton accord.
-- Fournie avec Kalyxo (plugin chargé dans chaque session), rien d'écrit dans `~/.claude` ; réglage `chantier` pour la couper. Exemple : [`docs/chantiers/chantier/`](docs/chantiers/chantier/) (première version de la méthode, construite avec elle-même).
+- Fournie avec Kalyxo (plugin chargé dans chaque session), rien d'écrit dans `~/.claude` ; réglage `chantier` pour la couper.
 
 ### Party mode : faire débattre Claude, Mistral, Codex et Antigravity
 

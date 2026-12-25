@@ -1,9 +1,6 @@
 User-agent: *
 Allow: /
-# documents de travail du projet et point d'accès MCP : pas d'indexation
-Disallow: /chantiers/
-Disallow: /specs/
-Disallow: /superpowers/
+# schémas et point d'accès MCP : pas d'indexation
 Disallow: /schemas/
 Disallow: /memory
 
