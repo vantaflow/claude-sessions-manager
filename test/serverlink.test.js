@@ -37,7 +37,7 @@ before(async () => {
   sync = http.createServer((q, r) => { r.writeHead(q.headers.authorization === `Bearer ${KEY}` ? 200 : 401); r.end('{}'); }); await new Promise(r => sync.listen(P + 3, '127.0.0.1', r));
   const cards = path.join(TMP, 'serveur', 'data', 'memory', 'ai'); fs.mkdirSync(cards, { recursive: true });
   fs.writeFileSync(path.join(cards, 'fiche-serveur.json'), JSON.stringify({ v: 1, id: 'fiche-serveur', updated: 1000, summary: { title: 'Fait sur le serveur' }, project: '~/projets/x', machine: 'serveur', obs: [] }));
-  srv = start('serveur', P + 1, { CSM_SERVER: '1' }); mac = start('mac', P, { CSM_SERVER_PULL_MS: '400' });
+  srv = start('serveur', P + 1, { CSM_SERVER: '1' }); mac = start('mac', P, { CSM_SERVER_PULL_MS: '400', CSM_REMOVED_SWEEP: '1000' });
   porte = createPorte({ loginUrl: `http://127.0.0.1:${GATE}`, appUrl: `http://localhost:${GATE}`, checkUrl: `http://127.0.0.1:${P + 3}/`, keysFile: path.join(TMP, 'cles'), stateFile: path.join(TMP, 'acces.json'), upstreamHost: '127.0.0.1', upstreamPort: P + 1, kalyxoHost: `127.0.0.1:${P + 1}` });
   await new Promise(r => porte.listen(GATE, '127.0.0.1', r));
   await until(async () => (await mac.list()) && (await srv.list()), 'démarrage');
@@ -282,6 +282,26 @@ test('reprendre ici : verrouillée là-bas après coup, même fermée : rien ne 
   await refused(); const unlock = await srv.api('POST', `/api/sessions/${far.id}/unlock-remove`, { password: 'motdepasse' }); assert.equal(unlock.status, 200, JSON.stringify(unlock.body));
   assert.equal((await mac.api('DELETE', `/api/sessions/${half.id}`)).status, 200);
   await until(async () => await t.offered() && !t.copy(), 'proposée de nouveau, sans copie incomplète ici');
+});
+test('reprendre ici : fini là-bas, réponse perdue, puis abandonnée ou fermée ici : la conversation complète reste ici', async () => {
+  for (const [n, leave] of [[3, id => mac.api('POST', `/api/serverlink/${id}/forget`)], [2, id => mac.api('DELETE', `/api/sessions/${id}`)]]) {
+    const t = bornTalk(n), all = fs.readFileSync(t.file, 'utf8'), stop = cutting('/done');
+    assert.notEqual((await t.take()).status, 200); stop();
+    const half = await t.here(); assert.equal((await srv.api('POST', `/api/server/work/${half.onServer.id}/done`, {})).status, 200);
+    assert.equal((await leave(half.id)).status, 200); await sleep(1500);
+    assert.equal(fs.readFileSync(t.copy(), 'utf8'), all); assert.ok((await mac.api('GET', '/api/history')).body.some(h => h.id === t.cid), 'dans l’Historique d’ici');
+  }
+});
+test('reprendre ici : copie locale disparue, ou /clear sans message là-bas : le retour aboutit', async () => {
+  const t = bornTalk(1), all = fs.readFileSync(t.file, 'utf8'), stop = cutting('/return');
+  assert.notEqual((await t.take()).status, 200); stop(); fs.rmSync(t.copy());
+  // /clear : la session a déjà un nouvel identifiant, dont le fichier n'existe pas encore
+  const far = (await srv.api('POST', '/api/sessions', { cwd: t.far, name: 'Vidée', resume: t.cid })).body, fresh = '77777777-1111-4111-8111-777777777777', now = async () => (await srv.list()).find(s => s.id === far.id);
+  const waiting = await t.here(); assert.equal((await srv.api('POST', `/api/server/work/${waiting.onServer.id}/release`, {})).status, 200);
+  const cut = cutting('/return'); await until(async () => (await now()).status !== 'starting', 'lancée là-bas'); await srv.api('POST', '/api/hook', { csm: far.id, event: 'idle', data: { session_id: t.cid } }); assert.notEqual((await t.take()).status, 200); cut();
+  assert.equal((await srv.api('POST', '/api/hook', { csm: far.id, event: 'idle', data: { session_id: fresh } })).status, 200); assert.equal((await now()).claudeSessionId, fresh);
+  const r = await t.take(); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.ok(fs.readFileSync(t.copy(), 'utf8').startsWith(all));
+  await until(async () => !await now(), 'partie de là-bas');
 });
 test('les autres ordinateurs savent d’où la session a été envoyée', () => {
   const { cleanMeta } = require('../lib/sync');
