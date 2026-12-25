@@ -1028,6 +1028,7 @@ test('savoir : accueil, aperçu d’un dossier, recherche, détail, question ave
   try {
     await win.evaluate(() => window.csmFeatures.openHub());
     await win.waitForSelector('#hubWelcome #hubPick');
+    assert.deepEqual(await win.$$eval('.hubSearch option', l => l.map(o => o.value)), ['', 'file', 'memory', 'conv'], 'conversations cherchables même sans dossier');
     await win.evaluate(d => window.csmFeatures.hubPreview(d), docs);
     assert.match(await win.textContent('#hubPreview'), /1 documents seront lus.*recette\.md.*Pas lus : 1 d’un type non lu/s);
     await win.click('#hubAdd');

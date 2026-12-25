@@ -4416,6 +4416,23 @@ test('synchro : document d’usage publié (chiffré, agrégats) et reçu des au
   }
 });
 
+test('savoir : conversations trouvées, lues, secrets masqués ; jamais celle d’une session verrouillée, ni la sienne pour une session', async () => {
+  const c = await wsClient(), S = await api('POST', '/api/sessions', { cwd: WORK, name: 'savoir-conv' });
+  const find = async () => (await api('GET', '/api/hub/search?src=conv&full=1&q=' + encodeURIComponent('clafoutis griottes')));
+  try {
+    const s = await idle(S.id);
+    c.input(S.id, 'recette clafoutis griottes password: hunter-22\r'); await waitFor(() => (c.out[S.id] || '').includes('echo: recette clafoutis'), 15000, 'réponse'); await idle(S.id);
+    const [h] = await waitFor(async () => { const l = await find(); return l.length && l; }, 15000, 'conversation trouvée');
+    assert.equal(h.source, 'conv'); assert.match(h.text, /Toi : recette clafoutis/); assert.ok(!h.text.includes('hunter-22'), 'secret masqué');
+    const item = await api('GET', '/api/hub/item/' + h.id); assert.match(item.text, /clafoutis/); assert.ok(!item.text.includes('hunter-22')); assert.equal(item.conv, s.claudeSessionId);
+    assert.ok((await api('GET', '/api/hub/search?q=' + encodeURIComponent('clafoutis griottes'))).some(x => x.source === 'conv'), 'partout'); assert.equal((await api('GET', '/api/hub/search?src=file&q=clafoutis')).length, 0);
+    const mine = await req('GET', '/api/hub/search?src=conv&q=clafoutis+griottes', undefined, { headers: { 'X-CSM-Token': await tokenOf(S.id) } });
+    assert.equal(mine.status, 200); assert.deepEqual(mine.body, [], 'sa propre conversation');
+    await api('POST', `/api/sessions/${S.id}/lock`, { password: 'motdepasse' });
+    assert.deepEqual(await find(), []); assert.equal((await req('GET', '/api/hub/item/' + h.id)).status, 404);
+  } finally { c.ws.close(); await req('POST', `/api/sessions/${S.id}/unlock-remove`, { password: 'motdepasse' }); await req('DELETE', `/api/sessions/${S.id}`); }
+});
+
 test('savoir : dossier ajouté, recherche, question avec sources, fichier changé, session verrouillée, refus', async () => {
   const docs = path.join(HOME, 'Documents', 'Notes été'), put = (f, x) => { fs.mkdirSync(path.dirname(path.join(docs, f)), { recursive: true }); fs.writeFileSync(path.join(docs, f), x); };
   put('contrat.md', '# Résiliation\nLe préavis zorglubien est de trois mois.\n'); put('mot-de-passe.txt', 'zorglubien secret'); put('b.txt', 'autre sujet');

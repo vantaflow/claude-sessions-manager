@@ -4,7 +4,7 @@ resume: Chercher dans tes documents et ta mémoire, ou poser une question à Cla
 groupe: Travailler
 ordre: 9
 ---
-Le **Savoir** réunit tes dossiers de documents et la [mémoire de tes sessions](memoire.md). Tu cherches à un seul endroit. Tu peux aussi poser une question : Claude répond en citant tes documents. Il faut la version 3.138 ou plus.
+Le **Savoir** réunit tes dossiers de documents, la [mémoire de tes sessions](memoire.md) et tes conversations avec Claude. Tu cherches à un seul endroit. Tu peux aussi poser une question : Claude répond en citant tes documents. Il faut la version 3.138 ou plus.
 
 ## Créer ton Savoir
 
@@ -29,6 +29,8 @@ Le dossier doit être dans ton dossier personnel. Les fichiers modifiés sont re
 
 - **Chercher** : tape quelques mots. Clique sur un résultat pour le lire en entier.
 - **Demander** : écris une question, puis clique sur **Demander à Claude**. Les sources s'affichent sous la réponse. Chaque question compte dans ton quota Claude.
+
+Le menu à côté de la recherche limite aux documents, à la mémoire ou aux **Conversations** (version 3.141 ou plus). Tes conversations ne partent jamais sur ton serveur.
 
 Dans une session, écris par exemple : « cherche dans mon Savoir le préavis du contrat ».
 

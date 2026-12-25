@@ -35,6 +35,21 @@ test('demandes et réponses trouvées, accents et casse ignorés, titre et dossi
   assert.equal(r.snippet.substr(r.at, r.len), 'Mémoire synchronisée');
 });
 
+test('Savoir : meilleur message de chaque conversation avec son voisin, mots rares d’abord, moitié des mots au moins, verrou', async () => {
+  const { projects, file, cs } = setup(), other = path.join(projects, '-p-demo', 'bbbbbbbb-1111-2222-3333-444444444444.jsonl');
+  fs.writeFileSync(file, line({ type: 'custom-title', customTitle: 'Garage' }) + user('Bonjour, une question sur le scooter', '2026-12-01T10:00:00Z') + user('Quand faire la vidange du scooter ?', '2026-12-01T10:01:00Z')
+    + claude('Tous les 3 000 km, en mars.', '2026-12-01T10:02:00Z') + user('merci', '2026-12-01T10:03:00Z'));
+  fs.writeFileSync(other, user('Le scooter est rouge', '2026-12-02T10:00:00Z') + claude('Très bien.', '2026-12-02T10:01:00Z'));
+  const [h, ...rest] = await cs.find(['vidange', 'scooter', 'mars', 'km']);
+  assert.equal(rest.length, 0, 'un mot sur quatre : pas assez'); assert.equal(h.title, 'Garage'); assert.equal(h.cwd, '/p/demo');
+  assert.equal(h.text, 'Toi : Quand faire la vidange du scooter ?\nClaude : Tous les 3 000 km, en mars.'); assert.equal(h.ts, Date.parse('2026-12-01T10:02:00Z'));
+  assert.deepEqual((await cs.find(['VIDANGÉ', 'scoot'])).map(x => x.conv[0]), ['a', 'b'], 'accents, casse, début de mot');
+  assert.deepEqual((await cs.find(['cooter'])), [], 'jamais au milieu d’un mot'); assert.deepEqual(await cs.find(['.*', '(', '']), []);
+  assert.deepEqual((await cs.find(['scooter'], { hidden: id => id.startsWith('a') })).map(x => x.conv[0]), ['b']); assert.equal((await cs.find(['scooter'], { limit: 1 })).length, 1);
+  const a = await cs.around(h.conv, h.at); assert.match(a.text, /^Toi : Bonjour[^]*vidange[^]*en mars\.\n\nToi : merci$/);
+  for (const [id, at] of [['../x', 0], [h.conv, h.at + 1], [h.conv, 1e9], [h.conv, -1], ['cccccccc-1111', 0]]) assert.equal(await cs.around(id, at), null, `${id} ${at}`);
+});
+
 test('ignorés : outils, messages système, méta, sous-agents, claude-mem ; recherche de moins de 2 caractères', async () => {
   const { projects, file, cs } = setup();
   fs.writeFileSync(file, claude('rien ici', '2026-12-01T10:00:00Z')

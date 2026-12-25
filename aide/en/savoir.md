@@ -4,7 +4,7 @@ resume: Search your documents and your memory, or ask Claude a question and get 
 groupe: Working
 ordre: 9
 ---
-**Knowledge** brings together your document folders and the [memory of your sessions](memoire.md). You search in one place. You can also ask a question: Claude answers by citing your documents. You need version 3.138 or later.
+**Knowledge** brings together your document folders, the [memory of your sessions](memoire.md) and your conversations with Claude. You search in one place. You can also ask a question: Claude answers by citing your documents. You need version 3.138 or later.
 
 ## Create your Knowledge
 
@@ -29,6 +29,8 @@ The folder must be inside your home folder. Changed files are read again every t
 
 - **Search**: type a few words. Click a result to read it in full.
 - **Ask**: write a question, then click **Ask Claude**. The sources appear under the answer. Each question counts toward your Claude quota.
+
+The menu next to the search limits it to documents, memory or **Conversations** (version 3.141 or later). Your conversations are never sent to your server.
 
 In a session, write for example: “search my Knowledge for the notice period of the contract”.
 
