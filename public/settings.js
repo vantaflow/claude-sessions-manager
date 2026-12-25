@@ -410,7 +410,7 @@
     $('#syncPrivate').textContent = priv ? t(s.mode === 'invite' ? 'Ce serveur est privé : demande un code à son propriétaire' : 'Ce serveur n’accepte pas de nouveau compte') + (s.contact ? ` : ${s.contact}` : '') + '.' : '';
     // synchro hébergée par Kalyxo : le code vient avec l'abonnement
     if (priv && s.mode === 'invite' && /^https:\/\/sync\.kalyxo\.cc\/?$/.test(srv)) {
-      const a = document.createElement('a'); a.href = 'https://csm.kalyxo.cc/tarifs.html'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('Voir les offres');
+      const a = document.createElement('a'); a.href = 'https://kalyxo.cc/sessions/tarifs.html'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('Voir les offres');
       $('#syncPrivate').replaceChildren(t('Le code d’accès arrive dès l’abonnement, par e-mail et à l’écran.'), ' ', a, s.contact ? ` · ${s.contact}` : '');
     }
     $('#syncHardware').hidden = !s.machineId;
@@ -420,7 +420,7 @@
   // compte à durée : rappel 14 jours avant la fin, 3 jours avant, le jour même, puis en lecture seule ; une fois chacun
   function renderAccess(st) {
     const a = st.access, left = a ? Math.ceil((a.until - Date.now()) / 864e5) : Infinity, date = x => new Date(x).toLocaleDateString();
-    const next = a?.plan ? 'Ton abonnement ne se renouvelle plus. Pour continuer : csm.kalyxo.cc/tarifs.html' : 'Pour continuer, demande une prolongation au propriétaire du serveur.';
+    const next = a?.plan ? 'Ton abonnement ne se renouvelle plus. Pour continuer : kalyxo.cc/sessions/tarifs.html' : 'Pour continuer, demande une prolongation au propriétaire du serveur.';
     const text = !a || left > 14 ? '' : a.readonly || left <= 0 ? `${t('Accès au serveur terminé : lecture seule jusqu’au')} ${date(a.closes)}. ${t('Tes données restent sur tes machines. Pour continuer, demande une prolongation au propriétaire du serveur.')}`
       : `${t('Ton accès au serveur se termine le')} ${date(a.until)}. ${t(next)}`;
     $('#syncAccess').hidden = !text; $('#syncAccess').textContent = text;

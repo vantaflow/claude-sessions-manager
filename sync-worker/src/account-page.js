@@ -698,7 +698,7 @@ function changeHtml(pl) {
 }
 function offerHtml(pl) {
   var s = pl.sub, places = pl.max ? '<div class="row"><div class="grow"><b>' + pl.used + ' ordinateur(s) sur ' + pl.max + '</b><div class="gauge" style="margin-top:8px"><i style="width:' + Math.min(100, Math.round(pl.used / pl.max * 100)) + '%"></i></div></div><button type="button" class="btn sm" data-go="machines">Mes machines</button></div>' : '';
-  if (!s) return '<p style="margin:0">' + (pl.until ? 'Accès offert jusqu’au <b>' + day(pl.until) + '</b>.' : 'Ce compte n’a pas de date de fin : rien à payer.') + '</p>' + places + (pl.attach ? '<p class="muted small" style="margin:0"><a href="https://csm.kalyxo.cc/tarifs.html" target="_blank" rel="noopener">Voir les offres</a></p>' : '');
+  if (!s) return '<p style="margin:0">' + (pl.until ? 'Accès offert jusqu’au <b>' + day(pl.until) + '</b>.' : 'Ce compte n’a pas de date de fin : rien à payer.') + '</p>' + places + (pl.attach ? '<p class="muted small" style="margin:0"><a href="https://kalyxo.cc/sessions/tarifs.html" target="_blank" rel="noopener">Voir les offres</a></p>' : '');
   var st = PAID[s.status] || ['', s.status];
   return '<div class="memn">' + esc(s.offer) + ' <span class="tag ' + st[0] + '">' + esc(st[1]) + '</span></div><p style="margin:0">' + esc(offerText(s)) + '</p>'
     + (pl.until > s.end + 4 * 864e5 ? '<p style="margin:0">Cadeau : ton accès est ouvert jusqu’au <b>' + day(pl.until) + '</b>.</p>' : '') + places

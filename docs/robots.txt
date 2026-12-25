@@ -4,4 +4,4 @@ Allow: /
 Disallow: /schemas/
 Disallow: /memory
 
-Sitemap: https://csm.kalyxo.cc/sitemap.xml
+Sitemap: https://kalyxo.cc/sessions/sitemap.xml

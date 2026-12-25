@@ -136,7 +136,7 @@ function buildEnglish(fr) {
 <title>Guide — Kalyxo Sessions</title>
 <meta name="description" content="Kalyxo Sessions guide: the essentials of every feature, with links to step-by-step pages.">
 <link rel="icon" href="icon.svg">
-<link rel="alternate" hreflang="fr" href="https://csm.kalyxo.cc/guide.html">
+<link rel="alternate" hreflang="fr" href="https://kalyxo.cc/sessions/guide.html">
 <!-- Généré par scripts/build-guide.js : ne pas modifier à la main. -->
 ${style}
 </head>

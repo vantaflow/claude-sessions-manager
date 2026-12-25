@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://csm.kalyxo.cc/</loc><lastmod>2026-12-21</lastmod></url>
-  <url><loc>https://csm.kalyxo.cc/en.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://csm.kalyxo.cc/guide.html</loc><lastmod>2026-12-21</lastmod></url>
-  <url><loc>https://csm.kalyxo.cc/privacy.html</loc><lastmod>2026-12-21</lastmod></url>
-  <url><loc>https://csm.kalyxo.cc/tarifs.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://csm.kalyxo.cc/conditions.html</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://csm.kalyxo.cc/aide/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://kalyxo.cc/sessions/</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://kalyxo.cc/sessions/en.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://kalyxo.cc/sessions/guide.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://kalyxo.cc/sessions/privacy.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://kalyxo.cc/sessions/tarifs.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://kalyxo.cc/sessions/conditions.html</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://kalyxo.cc/sessions/aide/</loc><lastmod>2026-12-23</lastmod></url>
 </urlset>

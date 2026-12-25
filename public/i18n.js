@@ -795,7 +795,7 @@ const EN = {
   "Le code enregistré ici n’est plus accepté. S’il a été changé sur une autre de tes machines, saisis le nouveau ci-dessous : il est affiché là-bas, dans Réglages › Synchronisation.": "The code saved here is no longer accepted. If it was changed on another of your computers, enter the new one below: it is shown there, in Settings › Sync.",
   "Retirer cet ordinateur de ton compte ? Sa place se libère ; rien n’y est effacé.": "Remove this computer from your account? Its slot is freed; nothing on it is erased.",
   "C’est un code d’accès (16 caractères) : colle-le au-dessus, dans « Code d’accès », puis « Créer un code ». Le code de synchro, lui, en a 20.": "This is an access code (16 characters): paste it above, in “Access code”, then “Create a code”. The sync code has 20.",
-  "Ton abonnement ne se renouvelle plus. Pour continuer : csm.kalyxo.cc/tarifs.html": "Your subscription no longer renews. To continue: csm.kalyxo.cc/tarifs.html",
+  "Ton abonnement ne se renouvelle plus. Pour continuer : kalyxo.cc/sessions/tarifs.html": "Your subscription no longer renews. To continue: kalyxo.cc/sessions/tarifs.html",
   "Trop gros pour le dossier partagé (30 Mo au plus par fichier), gardé seulement ici :": "Too big for the shared folder (30 MB per file at most), kept here only:",
   "Reçu, mais impossible à écrire pour l’instant (fichier ouvert dans un autre programme ?) :": "Received, but cannot be written for now (file open in another program?):",
   "Nouvel essai automatique.": "Retrying automatically.",

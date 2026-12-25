@@ -11,9 +11,9 @@ One window for all your [Claude Code](https://docs.claude.com/claude-code) sessi
 - **One git worktree per session**, so two sessions never edit the same files.
 - **Usage always visible**, with an optional limit per session.
 - **Session notes**: where you are, what's next, what was decided.
-- **Optional encrypted sync** between your computers: [host it yourself](sync-worker/) or use the [hosted plans](https://csm.kalyxo.cc/tarifs.html#en).
+- **Optional encrypted sync** between your computers: [host it yourself](sync-worker/) or use the [hosted plans](https://kalyxo.cc/sessions/tarifs.html#en).
 
-**[Website](https://csm.kalyxo.cc/en.html) · [Download](https://github.com/vantaflow/kalyxo-sessions/releases/latest)**. You need Claude Code installed. The app isn't code-signed yet, so expect a warning on first launch: on Windows, *More info* → *Run anyway*; on macOS, *System Settings › Privacy & Security › Open Anyway*.
+**[Website](https://kalyxo.cc/sessions/en.html) · [Download](https://github.com/vantaflow/kalyxo-sessions/releases/latest)**. You need Claude Code installed. The app isn't code-signed yet, so expect a warning on first launch: on Windows, *More info* → *Run anyway*; on macOS, *System Settings › Privacy & Security › Open Anyway*.
 
 The app is in English and French. The detailed guide below is in French for now; issues in English are welcome. No telemetry, no account. [FSL-1.1-MIT](LICENSE) license: any use except a competing product, and each version becomes MIT after two years. Not affiliated with Anthropic.
 
@@ -23,7 +23,7 @@ The app is in English and French. The detailed guide below is in French for now;
 
 Une seule fenêtre pour piloter plusieurs sessions [Claude Code](https://docs.claude.com/claude-code) au lieu d'une pile d'onglets de terminal. **Windows et macOS · gratuit, code source public.**
 
-**Site et guide : https://csm.kalyxo.cc/** · [Guide détaillé en ligne](https://csm.kalyxo.cc/guide.html) · [Journal des versions](CHANGELOG.md)
+**Site et guide : https://kalyxo.cc/sessions/** · [Guide détaillé en ligne](https://kalyxo.cc/sessions/guide.html) · [Journal des versions](CHANGELOG.md)
 
 ![Kalyxo Sessions : sessions par groupe avec leur état, terminal de la session active, quotas en bas de la barre latérale](docs/img/app-dark.png)
 
@@ -916,7 +916,7 @@ Sur Mac, <kbd>Ctrl</kbd>+<kbd>Alt</kbd> = <kbd>Ctrl</kbd>+<kbd>Option</kbd>. Dan
 
 ## 19. Données, sécurité, confidentialité
 
-- **Tout reste sur ta machine.** Le serveur de l'app écoute uniquement sur `127.0.0.1` (inaccessible depuis le réseau), exige un jeton aléatoire et vérifie l'en-tête Host. Aucune télémétrie : seules tes sessions Claude Code parlent à l'API d'Anthropic, comme d'habitude. Seule exception, si tu l'actives : la synchronisation (§ 16 bis) envoie la liste des sessions (noms, dossiers, groupes, options) et, sauf si tu le désactives, leurs conversations chiffrées de bout en bout, au serveur de synchro (celui du projet ou le tien). [Politique de confidentialité](https://csm.kalyxo.cc/privacy.html).
+- **Tout reste sur ta machine.** Le serveur de l'app écoute uniquement sur `127.0.0.1` (inaccessible depuis le réseau), exige un jeton aléatoire et vérifie l'en-tête Host. Aucune télémétrie : seules tes sessions Claude Code parlent à l'API d'Anthropic, comme d'habitude. Seule exception, si tu l'actives : la synchronisation (§ 16 bis) envoie la liste des sessions (noms, dossiers, groupes, options) et, sauf si tu le désactives, leurs conversations chiffrées de bout en bout, au serveur de synchro (celui du projet ou le tien). [Politique de confidentialité](https://kalyxo.cc/sessions/privacy.html).
 - **Fenêtre isolée** : pas d'accès système depuis la page, navigation limitée au serveur local, liens externes ouverts dans ton navigateur, permissions limitées aux notifications et au presse-papiers, aucun script extérieur (CSP).
 - **Données de l'app** : `%APPDATA%\claude-sessions` (Windows), `~/Library/Application Support/claude-sessions` (macOS) — sessions, réglages, modèles, prompts, demandes programmées, jeton, journal, copies et journal de la synchro de `~/.claude`. Désinstaller l'app ne les supprime pas.
 - **Mémoire des sessions** : `memory/` dans les données de l'app (§ 16 ter). Elle reste locale, sauf si la synchro et son option *Mémoire des sessions* sont actives ; elle est alors envoyée chiffrée.
@@ -1054,6 +1054,6 @@ Windows builds are not code-signed yet. How releases are produced:
 
 ## Privacy policy
 
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Full policy: https://csm.kalyxo.cc/privacy.html
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Full policy: https://kalyxo.cc/sessions/privacy.html
 
 Kalyxo Sessions runs a server bound to `127.0.0.1` only (not reachable from the network) and stores its data locally (`%APPDATA%\claude-sessions`, `~/Library/Application Support/claude-sessions`). It collects no telemetry. Network traffic comes only from the Claude Code sessions the user starts, which talk to Anthropic's API as Claude Code normally does.
