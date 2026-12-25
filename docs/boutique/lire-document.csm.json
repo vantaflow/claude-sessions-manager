@@ -2,10 +2,10 @@
   "csm": 1,
   "id": "lire-document",
   "name": "Lire un document",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Contrat, devis ou rapport : l'essentiel, les dates, les montants et les points à surveiller.",
   "author": "Kalyxo Sessions",
-  "updateUrl": "https://csm.kalyxo.cc/boutique/lire-document.csmx-ext",
+  "updateUrl": "https://kalyxo.cc/sessions/boutique/lire-document.csmx-ext",
   "templates": [
     {
       "id": "principal",

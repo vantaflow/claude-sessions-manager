@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://csm.kalyxo.cc/schemas/environment.schema.json",
+  "$id": "https://kalyxo.cc/sessions/schemas/environment.schema.json",
   "title": "EnvironmentReport",
   "description": "Rapport d'environnement de Claude Sessions Manager (Environment Intelligence) : présence et version des outils de la machine et d'un projet, recommandations. Jamais de chemin, de valeur d'environnement ni de contenu de fichier.",
   "$comment": "Version du contrat : api.engineering. Un ajout compatible (champ facultatif, nouvel outil dans une section) garde 1 ; une rupture passe à 2 et l'ancien schéma est gardé en environment.v1.schema.json. Un lecteur qui reçoit une version plus récente utilise ce qu'il comprend et le signale.",

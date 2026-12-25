@@ -2,10 +2,10 @@
   "csm": 1,
   "id": "decouvrir-projet",
   "name": "Découvrir un projet",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Un projet que tu ne connais pas : à quoi il sert, comment le lancer, par où commencer.",
   "author": "Kalyxo Sessions",
-  "updateUrl": "https://csm.kalyxo.cc/boutique/decouvrir-projet.csmx-ext",
+  "updateUrl": "https://kalyxo.cc/sessions/boutique/decouvrir-projet.csmx-ext",
   "templates": [
     {
       "id": "principal",

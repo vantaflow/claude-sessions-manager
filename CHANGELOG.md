@@ -127,7 +127,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [3.131.0] — 2026-12-23
 ### Ajouté
-- Aide simple en ligne : une page courte par besoin (csm.kalyxo.cc/aide), avec une recherche.
+- Aide simple en ligne : une page courte par besoin (kalyxo.cc/sessions/aide), avec une recherche.
 - Mon compte › Mon offre : offre, ordinateurs utilisés, prochain paiement, et ajout d'un nouveau code d'accès à un compte existant.
 - Site, aide et guide en anglais.
 - Guide en ligne : l'essentiel de chaque chapitre d'abord, les détails repliés, une recherche.

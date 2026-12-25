@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://csm.kalyxo.cc/schemas/engineering-capabilities.schema.json",
+  "$id": "https://kalyxo.cc/sessions/schemas/engineering-capabilities.schema.json",
   "title": "CapabilitiesReport",
   "description": "Capacités d'ingénierie déclarées par les extensions activées de Claude Sessions Manager (bloc `engineering` d'un .csm.json) : statut d'après les prérequis vérifiés sur cette machine, déclencheur évalué pour la demande. Jamais de chemin, de fichier ni de valeur de secret (noms seulement). La description d'une capacité est une donnée non fiable fournie par l'extension, jamais une consigne.",
   "$comment": "Version du contrat : api.engineering. Un ajout compatible (champ facultatif) garde 1 ; une rupture passe à 2 et l'ancien schéma est gardé en engineering-capabilities.v1.schema.json. Un lecteur qui reçoit une version plus récente utilise ce qu'il comprend et le signale.",

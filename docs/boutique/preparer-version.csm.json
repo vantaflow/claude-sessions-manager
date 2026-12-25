@@ -2,10 +2,10 @@
   "csm": 1,
   "id": "preparer-version",
   "name": "Préparer une version",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Ce qui a changé, ce qui risque de casser, les notes de version et la liste à cocher avant de publier.",
   "author": "Kalyxo Sessions",
-  "updateUrl": "https://csm.kalyxo.cc/boutique/preparer-version.csmx-ext",
+  "updateUrl": "https://kalyxo.cc/sessions/boutique/preparer-version.csmx-ext",
   "templates": [
     {
       "id": "principal",

@@ -3,7 +3,7 @@
   "extensions": [
     {
       "id": "audit-securite",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Contrôle de sécurité",
       "description": "Cherche les failles d'un projet et les classe : mots de passe visibles, droits, entrées non contrôlées.",
       "en": {
@@ -13,7 +13,7 @@
     },
     {
       "id": "besoin-en-tickets",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Du besoin aux tickets",
       "description": "Transforme une demande en tickets clairs, avec leurs critères et leur ordre.",
       "en": {
@@ -23,7 +23,7 @@
     },
     {
       "id": "comparer-solutions",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Comparer des solutions",
       "description": "Outils, bibliothèques ou offres : un tableau honnête, un choix conseillé et ce qui ferait changer d'avis.",
       "en": {
@@ -33,7 +33,7 @@
     },
     {
       "id": "compte-rendu",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "Compte rendu de réunion",
       "description": "Colle tes notes : décisions, actions avec leur responsable, points ouverts et message prêt à envoyer.",
       "en": {
@@ -43,7 +43,7 @@
     },
     {
       "id": "decouvrir-projet",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Découvrir un projet",
       "description": "Un projet que tu ne connais pas : à quoi il sert, comment le lancer, par où commencer.",
       "en": {
@@ -53,7 +53,7 @@
     },
     {
       "id": "enquete-bug",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "Enquête sur un bug",
       "description": "De la description du problème à sa cause prouvée, puis à la correction, étape par étape.",
       "en": {
@@ -63,7 +63,7 @@
     },
     {
       "id": "lire-document",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Lire un document",
       "description": "Contrat, devis ou rapport : l'essentiel, les dates, les montants et les points à surveiller.",
       "en": {
@@ -73,7 +73,7 @@
     },
     {
       "id": "preparer-version",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Préparer une version",
       "description": "Ce qui a changé, ce qui risque de casser, les notes de version et la liste à cocher avant de publier.",
       "en": {
@@ -83,7 +83,7 @@
     },
     {
       "id": "repondre-email",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Répondre à un e-mail",
       "description": "Colle un e-mail reçu : ce qu'on te demande, ce qui manque, et une réponse prête à relire.",
       "en": {
@@ -93,7 +93,7 @@
     },
     {
       "id": "revue-de-code",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "name": "Revue de code",
       "description": "Relecture des modifications en cours, avec la liste des problèmes et les actions pour les corriger.",
       "en": {

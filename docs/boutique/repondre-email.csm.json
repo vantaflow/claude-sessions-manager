@@ -2,10 +2,10 @@
   "csm": 1,
   "id": "repondre-email",
   "name": "Répondre à un e-mail",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Colle un e-mail reçu : ce qu'on te demande, ce qui manque, et une réponse prête à relire.",
   "author": "Kalyxo Sessions",
-  "updateUrl": "https://csm.kalyxo.cc/boutique/repondre-email.csmx-ext",
+  "updateUrl": "https://kalyxo.cc/sessions/boutique/repondre-email.csmx-ext",
   "templates": [
     {
       "id": "principal",
