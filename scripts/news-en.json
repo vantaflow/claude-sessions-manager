@@ -1,4 +1,7 @@
 {
+  "3.139.1": [
+    "Mac: the app is now called “Kalyxo Sessions” in Spotlight, Finder and the Applications folder. The name changes by itself at the next update, and opening at startup is kept."
+  ],
   "3.139.0": [
     "Store: five new free extensions. Security check, prepare a release, from need to tickets, read a document and compare solutions."
   ],

@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.139.1] — 2026-12-25
+### Corrigé
+- Mac : l'application s'appelle enfin « Kalyxo Sessions » dans Spotlight, le Finder et le dossier Applications. Le nom change tout seul à la prochaine mise à jour, et l'ouverture au démarrage est gardée.
+
 ## [3.139.0] — 2026-12-25
 ### Ajouté
 - Boutique : cinq nouvelles extensions gratuites. Contrôle de sécurité, préparer une version, du besoin aux tickets, lire un document et comparer des solutions. La boutique en compte dix, toutes gratuites et signées.

@@ -797,6 +797,9 @@ app.on('child-process-gone', (e, d) => { if (d.type === 'GPU' && d.reason !== 'c
 app.on('web-contents-created', (e, wc) => { wc.on('will-attach-webview', ev => ev.preventDefault()); });
 
 app.whenReady().then(async () => {
+  // app renommée par la mise à jour (electron/macinstall.js) : ouverture au démarrage redemandée pour son nouveau chemin
+  const relogin = path.join(app.getPath('userData'), 'relogin');
+  if (fs.existsSync(relogin)) try { setLoginItem(true); fs.rmSync(relogin, { force: true }); } catch { /* à recocher dans le menu */ }
   // mise en veille (capot fermé) ou extinction : ce qui n'est pas encore parti est envoyé avant la coupure
   for (const ev of ['suspend', 'shutdown', 'lock-screen']) powerMonitor.on(ev, () => { serverPost(ev === 'shutdown' ? '/api/sync/now?ending=1' : '/api/sync/now').catch(() => { }); });
   // réveil : connexion temps réel refaite tout de suite, puis synchro (lib/sync.js)

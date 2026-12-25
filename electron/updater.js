@@ -13,6 +13,7 @@
 // « Plus tard » (bulle de mise à jour) : cette version ne s'installe plus seule jusqu'au prochain lancement de l'app ;
 // elle reste installable à tout moment (Réglages › À propos, menu de l'icône). Une version plus récente repropose.
 const { app, net, shell, Notification } = require('electron');
+const { installScript, renamed } = require('./macinstall');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -234,28 +235,18 @@ module.exports = function setupUpdater({ enabled, canRestart = async () => false
     await beforeInstall({ auto });
     const mode = macMode(dest), who = os.userInfo().username.replace(/[^\w.-]/g, '');
     log(`[maj] installation macOS : ${mode}`);
-    // La copie (longue : ~400 Mo) se fait d'abord à côté (.new), l'ancienne app restant intacte ; l'échange
-    // ne prend ensuite que deux renommages. Avant la 3.87.2, l'app était vidée puis recopiée : un Mac éteint ou
-    // redémarré pendant la copie (installation en quittant) laissait une app sans Electron Framework, qui
-    // plantait au lancement (« Library not loaded »).
-    const steps = {
-      replace: 'rm -rf "$CSM_DEST.new" "$CSM_DEST.old"; ditto "$CSM_SRC" "$CSM_DEST.new" && mv "$CSM_DEST" "$CSM_DEST.old" && { mv "$CSM_DEST.new" "$CSM_DEST" || mv "$CSM_DEST.old" "$CSM_DEST"; }; rm -rf "$CSM_DEST.new" "$CSM_DEST.old"',
-      inplace: 'rm -rf "$CSM_DEST/Contents.new" "$CSM_DEST/Contents.old"; ditto "$CSM_SRC/Contents" "$CSM_DEST/Contents.new" && mv "$CSM_DEST/Contents" "$CSM_DEST/Contents.old" && { mv "$CSM_DEST/Contents.new" "$CSM_DEST/Contents" || mv "$CSM_DEST/Contents.old" "$CSM_DEST/Contents"; }; rm -rf "$CSM_DEST/Contents.new" "$CSM_DEST/Contents.old"',
-      admin: `osascript -e "do shell script \"rm -rf '$CSM_DEST.new' && ditto '$CSM_SRC' '$CSM_DEST.new' && rm -rf '$CSM_DEST' && mv '$CSM_DEST.new' '$CSM_DEST' && chown -R ${who}:staff '$CSM_DEST' && xattr -cr '$CSM_DEST'\" with prompt \"Kalyxo Sessions installe la version ${staged.version}. Mot de passe demandé une seule fois : les prochaines mises à jour s'installeront sans.\" with administrator privileges"`,
-    };
-    const script = [
-      // un seul script par app à remplacer : un second (installation demandée deux fois) s'arrête ici
-      'mkdir "${TMPDIR:-/tmp}/csm-update-$CSM_PID.lock" 2>/dev/null || { echo "installation déjà en cours"; exit 0; }',
-      'while kill -0 "$CSM_PID" 2>/dev/null; do sleep 0.3; done',
-      steps[mode],
-      'xattr -cr "$CSM_DEST" 2>/dev/null',
-      'rm -rf "$CSM_STAGE" "${TMPDIR:-/tmp}/csm-update-$CSM_PID.lock"',
-      '[ -n "$CSM_NO_OPEN" ] || open "$CSM_DEST"',
-    ].join('\n');
+    // ancien nom « Claude Sessions.app » : corrigé au passage, seulement si l'app se rouvre juste après. L'ouverture au
+    // démarrage vise l'ancien chemin : retirée ici, remise par l'app rouverte (main.js, fichier « relogin »).
+    const to = mode === 'replace' && relaunch ? renamed(dest) : dest;
+    if (to !== dest && app.getLoginItemSettings?.().openAtLogin) try {
+      fs.writeFileSync(path.join(app.getPath('userData'), 'relogin'), '');
+      app.setLoginItemSettings({ openAtLogin: false });
+    } catch (e) { log(`[maj] ouverture au démarrage : ${e.message}`); }
+    const script = installScript({ mode, who, version: staged.version });
     const out = path.join(os.tmpdir(), 'csm-update.log'), fd = fs.openSync(out, 'a');
     spawn('/bin/sh', ['-c', script], {
       detached: true, stdio: ['ignore', fd, fd],
-      env: { ...process.env, CSM_PID: String(process.pid), CSM_SRC: staged.app, CSM_DEST: dest, CSM_STAGE: STAGE, CSM_NO_OPEN: relaunch ? '' : '1' },
+      env: { ...process.env, CSM_PID: String(process.pid), CSM_SRC: staged.app, CSM_DEST: dest, CSM_TO: to, CSM_STAGE: STAGE, CSM_NO_OPEN: relaunch ? '' : '1' },
     }).unref();
     fs.closeSync(fd); // le script garde sa propre copie
     app.quit();
