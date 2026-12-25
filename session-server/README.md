@@ -14,7 +14,7 @@ Une session du serveur peut développer Kalyxo lui-même, ordinateurs éteints, 
 
 1. Elle pousse une branche `vps/<nom>` dans un dépôt local. Le facteur (`brouillons.js`, autre compte Linux, seul à avoir la clé) la contrôle : commits du propriétaire seulement, rien dans `.github/`, `session-server/` ni la clé de signature. Résultat dans `/var/lib/kalyxo-brouillons/resultats.json`.
 2. GitHub lance tous les tests puis ouvre une proposition (`.github/workflows/brouillon.yml`), avec un résumé tiré du code.
-3. Le propriétaire approuve depuis son téléphone. Les règles du dépôt interdisent à la clé du serveur de toucher `main` et les étiquettes.
+3. Le propriétaire approuve depuis son téléphone. L'application GitHub du serveur a sa propre identité : les règles du dépôt lui interdisent de toucher `main` et les étiquettes.
 4. `enligne.js` installe le commit si ses tests sont verts et qu'aucune session ne travaille ; il revient à l'ancienne version si la nouvelle ne répond pas. Une version nouvelle dans `package.json` donne au propriétaire un lien pour la publier.
 
 La porte et ces programmes ne se changent que depuis un ordinateur. Services : `deploy/kalyxo-brouillons.*`, `deploy/kalyxo-enligne.*`, réglages : `deploy/brouillons.env.exemple`.

@@ -26,16 +26,16 @@ function setup(t) {
   return { git, branch, pass, heads, p };
 }
 
-test('un brouillon correct part, une seule fois ; main ne bouge jamais', t => {
+test('un brouillon correct part, une seule fois ; main ne bouge jamais', async t => {
   const x = setup(t), before = x.git('rev-parse', 'main');
   x.branch('vps/essai', 'lib/b.js', 'x');
-  assert.deepStrictEqual(x.pass().map(r => [r.name, r.envoye]), [['vps/essai', true]]);
+  assert.deepStrictEqual((await x.pass()).map(r => [r.name, r.envoye]), [['vps/essai', true]]);
   assert.deepStrictEqual(x.heads(), ['main', 'vps/essai']);
-  assert.deepStrictEqual(x.pass(), []);
+  assert.deepStrictEqual((await x.pass()), []);
   assert.strictEqual(x.git('ls-remote', x.p('github'), 'refs/heads/main').split('\t')[0], before);
 });
 
-test('refusés : publication, porte d’entrée, autre auteur, lien, mauvais nom, autre branche', t => {
+test('refusés : publication, porte d’entrée, autre auteur, lien, mauvais nom, autre branche', async t => {
   const x = setup(t);
   x.branch('vps/actions', '.github/workflows/z.yml', 'x');
   x.branch('vps/porte', 'session-server/porte.js', 'x');
@@ -44,7 +44,7 @@ test('refusés : publication, porte d’entrée, autre auteur, lien, mauvais nom
   x.git('checkout', '-q', '-B', 'vps/lien', 'main'); x.git('update-index', '--add', '--cacheinfo', `120000,${x.git('rev-parse', 'main:a.txt')},lien`);
   x.git('commit', '-q', '-m', 'lien'); x.git('push', '-q', x.p('recu'), 'vps/lien');
   x.git('push', '-q', x.p('recu'), 'vps/porte:main'); // une session qui vise main : jamais regardée
-  const r = Object.fromEntries(x.pass().map(b => [b.name, b.raison]));
+  const r = Object.fromEntries((await x.pass()).map(b => [b.name, b.raison]));
   assert.match(r['vps/actions'], /ordinateur/); assert.match(r['vps/porte'], /ordinateur/);
   assert.match(r['vps/auteur'], /vantaflow/); assert.match(r['vps/lien'], /lien/); assert.match(r['vps/Mauvais_Nom'], /nom de branche/);
   assert.deepStrictEqual(x.heads(), ['main']);
