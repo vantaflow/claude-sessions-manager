@@ -149,6 +149,8 @@ function createPorte(o) {
     // script de service worker : installé par une page piégée, il lirait les billets d'entrée suivants (Kalyxo n'en a aucun)
     if (req.headers['service-worker'] || req.headers['sec-fetch-dest'] === 'serviceworker') return reply(res, 403, { error: 'service worker' });
     if (req.method === 'GET' && url.pathname === '/__porte') return enter(res, url);
+    // lien direct vers un fichier (lib/serverdrive.js) : adresse impossible à deviner, 24 h, créée par l'utilisateur ou à sa demande
+    if (req.method === 'GET' && /^\/partage\/[0-9a-f]{48}$/.test(req.url)) return proxy(req, res);
     if (req.method === 'GET' && req.url === '/icon.png') return proxy(req, res); // icône de l'écran d'accueil : demandée sans cookie par les téléphones
     if (!sessionOf(req)) {
       if (req.method === 'GET' && (url.pathname === '/' || NEXT.test(url.pathname))) { res.writeHead(302, { Location: `${login.origin}/serveur${url.pathname === '/' ? '' : '?vers=' + encodeURIComponent(url.pathname)}`, 'Cache-Control': 'no-store' }); return res.end(); }
