@@ -4426,7 +4426,7 @@ test('savoir : pages par sujet, écrites d’après la mémoire, cherchables ; a
 });
 
 test('savoir : conversations trouvées, lues, secrets masqués ; jamais celle d’une session verrouillée, ni la sienne pour une session', async () => {
-  const c = await wsClient(), S = await api('POST', '/api/sessions', { cwd: WORK, name: 'savoir-conv' });
+  const c = await wsClient(), S = await api('POST', '/api/sessions', { cwd: WORK, name: 'savoir-conv' }); let V = null;
   const find = async () => (await api('GET', '/api/hub/search?src=conv&full=1&q=' + encodeURIComponent('clafoutis griottes')));
   try {
     const s = await idle(S.id);
@@ -4437,9 +4437,11 @@ test('savoir : conversations trouvées, lues, secrets masqués ; jamais celle d�
     assert.ok((await api('GET', '/api/hub/search?q=' + encodeURIComponent('clafoutis griottes'))).some(x => x.source === 'conv'), 'partout'); assert.equal((await api('GET', '/api/hub/search?src=file&q=clafoutis')).length, 0);
     const mine = await req('GET', '/api/hub/search?src=conv&q=clafoutis+griottes', undefined, { headers: { 'X-CSM-Token': await tokenOf(S.id) } });
     assert.equal(mine.status, 200); assert.deepEqual(mine.body, [], 'sa propre conversation');
+    V = await api('POST', '/api/sessions', { cwd: WORK, name: 'voisine-verrouillee' }); await api('POST', `/api/sessions/${V.id}/lock`, { password: 'motdepasse' });
+    assert.equal((await find()).length, 1, 'autre session verrouillée dans le même dossier : sans effet');
     await api('POST', `/api/sessions/${S.id}/lock`, { password: 'motdepasse' });
     assert.deepEqual(await find(), []); assert.equal((await req('GET', '/api/hub/item/' + h.id)).status, 404);
-  } finally { c.ws.close(); await req('POST', `/api/sessions/${S.id}/unlock-remove`, { password: 'motdepasse' }); await req('DELETE', `/api/sessions/${S.id}`); }
+  } finally { c.ws.close(); for (const x of [S, V].filter(Boolean)) { await req('POST', `/api/sessions/${x.id}/unlock-remove`, { password: 'motdepasse' }); await req('DELETE', `/api/sessions/${x.id}`); } }
 });
 
 test('savoir : dossier ajouté, recherche, question avec sources, fichier changé, session verrouillée, refus', async () => {
