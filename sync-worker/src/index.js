@@ -702,7 +702,7 @@ export default {
     // mémoire IA lisible par le serveur (src/memory-routes.js) : sans MEMORY_URL ni MEMORY_SECRET, 404 avant tout
     // contrôle d'accès (Cloudflare, serveurs sans la fonction)
     const mem = /^\/memory(\/.*)?$/.test(url.pathname);
-    const memAcc = /^\/account\/memory(\/(tokens|revoke|search|recent|item))?$/.test(url.pathname);
+    const memAcc = /^\/account\/memory(\/(tokens|revoke|search|recent|item|docs-clear))?$/.test(url.pathname);
     if ((mem || memAcc) && !memoryEnabled(env)) {
       // fonction coupée après usage : un compte qui y a encore quelque chose peut le désactiver (revue sécurité de S-06, SEC-3)
       const left = url.pathname === '/account/memory' && await spaceOf(req, env);

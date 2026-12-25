@@ -25,8 +25,8 @@ export function memoryEnabled(env) {
 // « * ») ; absente, la fonction n'existe pas
 export const hubSpace = async space => hex(await crypto.subtle.digest('SHA-256', enc.encode('kalyxo-savoir\n' + space)));
 export function hubAllowed(env, space) {
-  const list = String(env?.HUB_SPACES || '').split(',').map(x => x.trim()).filter(Boolean);
-  return memoryEnabled(env) && (list.includes('*') || list.includes(space));
+  const list = new Set(String(env?.HUB_SPACES || '').split(',').map(x => x.trim()).filter(Boolean));
+  return memoryEnabled(env) && (list.has('*') || list.has(space));
 }
 
 export const canonical = ({ method, path, space, ts, bodyHash }) => [VERSION, method, path, space, ts, bodyHash].join('\n');

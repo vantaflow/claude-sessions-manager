@@ -300,3 +300,9 @@ test('fenêtres (renommer, confirmer…) opaques : leur texte ne se mêle jamais
     assert.ok(solid > glass, `${name} : la dernière règle de fond d'une fenêtre doit être opaque`);
   }
 });
+
+test('documents du Savoir : comptés, bouton pour les effacer ; rien sans la fonction', () => {
+  const html = loadMemory(), m = { on: true, since: 1, items: 1, bytes: 10, tokens: [], apps: [], max: 10, mcpUrl: 'https://x/memory/mcp' }, o = { host: 'x' };
+  assert.doesNotMatch(html(m, o), /Savoir/); assert.match(html({ ...m, docs: { items: 2, bytes: 2048 } }, o), /2 documents de ton Savoir · 2 Ko.*data-a="docsclear"/s);
+  assert.doesNotMatch(html({ ...m, docs: { items: 0, bytes: 0 } }, o), /docsclear/); assert.match(html({ ...m, docs: { items: null, bytes: null } }, o), /inconnu/);
+});

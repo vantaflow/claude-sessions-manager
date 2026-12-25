@@ -11,6 +11,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Savoir : les PDF sont lus, page par page. Un PDF numérisé, sans texte, ne l'est pas.
 - Savoir : les projets Azure DevOps ne partent jamais sur le serveur. Tu peux aussi écrire des mots interdits : un document qui en contient un reste sur ton ordinateur.
 
+### Corrigé
+- Mac : la mise à jour qui demande un mot de passe administrateur fonctionne.
+- Outils de fabrication : versions sans faille connue de `tar` et `minimatch`. L'application installée n'était pas concernée.
+
 ## [3.139.1] — 2026-12-25
 ### Corrigé
 - Mac : l'application s'appelle enfin « Kalyxo Sessions » dans Spotlight, le Finder et le dossier Applications. Le nom change tout seul à la prochaine mise à jour, et l'ouverture au démarrage est gardée.

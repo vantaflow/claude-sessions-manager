@@ -464,6 +464,12 @@ function memoryNewToken(t) {
     + '<input class="inp code" id="memValue" readonly aria-label="Valeur du jeton" value="' + esc(t.token) + '">'
     + '<div><button class="btn pri sm" data-a="memcopy">Copier</button> <button class="btn sm" data-a="memdone">C’est noté, masquer</button></div></div>';
 }
+// documents du Savoir mis sur le serveur depuis l'app (dossiers cochés)
+function memoryDocs(d) {
+  if (!d) return '';
+  var n = typeof d.items === 'number' ? d.items : null, text = n === null ? 'Nombre de documents inconnu : le service ne répond pas.' : n ? n + (n > 1 ? ' documents' : ' document') + ' de ton Savoir · ' + size(d.bytes) : 'Aucun document de ton Savoir sur le serveur.';
+  return '<div class="memtop"><div class="grow"><div class="memn">' + text + '</div><div class="muted small">Dossiers cochés « Aussi sur mon serveur » dans l’app</div></div>' + (n ? '<button class="btn bad sm" data-a="docsclear">Effacer les documents…</button>' : '') + '</div>';
+}
 function memoryHtml(m, o) {
   var host = '<b>' + esc(o.host) + '</b>', warn = 'l’administrateur de ' + host + ' pourra lire la mémoire de ce compte';
   if (m && m.suspended) {
@@ -482,6 +488,7 @@ function memoryHtml(m, o) {
   var count = m.busy ? 'Nombre de fiches pas relu : trop d’affichages, réessaie dans une minute.' : !known ? 'Nombre de fiches inconnu : le service mémoire ne répond pas.' : m.items ? m.items + (m.items > 1 ? ' fiches' : ' fiche') + ' · ' + size(m.bytes) + ' sur le serveur' : 'Aucune fiche sur le serveur pour l’instant.';
   return '<div class="memtop"><div class="grow"><div class="memn">' + count + '</div><div class="muted small">' + (since ? 'Activée le ' + esc(since) + ' · ' : '') + 'mise à jour par tes machines</div></div>'
     + '<span class="tag warn">Lisible par ' + esc(o.host) + '</span><button class="btn bad sm" data-a="memoff">Désactiver…</button></div>'
+    + memoryDocs(m.docs)
     + '<div class="memaddr"><div class="grow"><b>Adresse à donner à tes autres IA</b><div class="code">' + esc(m.mcpUrl) + '</div></div><button class="btn sm" data-a="memaddr" data-url="' + esc(m.mcpUrl) + '">Copier</button></div>'
     + '<div class="memcols">'
     + '<div class="mempane"><div><b>ChatGPT et Claude.ai</b><p class="muted small" style="margin:4px 0 0">Applications connectées par leur bouton d’ajout de connecteur.</p></div>'
@@ -842,6 +849,7 @@ document.addEventListener('click', async function (e) {
     if (a === 'gdstop') { var o = $('#gdopt'); if (o && o.hidden) { o.hidden = false; b.textContent = 'Confirmer l’arrêt'; return; } await mirrorStop(); return; }
     if (a === 'memon') { if (!(await ask({ title: 'Rendre la mémoire IA lisible par le serveur ?', text: 'L’administrateur de <b>' + esc(location.host) + '</b> pourra lire la mémoire de ce compte. Rien ne part tant que tu n’as pas confirmé dans l’app, sur chaque machine (Réglages › Mémoire).', ok: 'Activer' }))) return; await api('/memory', { on: true }); toast('Mémoire IA activée : confirme dans l’app, sur chaque machine'); }
     if (a === 'memoff') { if (!(await ask({ title: 'Désactiver la mémoire lisible par le serveur ?', text: '<b>Toutes les fiches et leur index sont effacés de ce serveur.</b> Tes machines arrêtent d’en envoyer, et tous les jetons et toutes les applications connectées sont révoqués. La mémoire reste sur tes machines, chiffrée entre elles.', must: 'DÉSACTIVER', ok: 'Désactiver', danger: true }))) return; var mo = await api('/memory', { on: false }); memToken = null; toast(mo && mo.purged === false ? 'Mémoire IA désactivée, accès révoqués. L’effacement des fiches est repris automatiquement.' : 'Mémoire IA désactivée, fiches effacées, accès révoqués'); }
+    if (a === 'docsclear') { if (!(await ask({ title: 'Effacer les documents de ton Savoir de ce serveur ?', text: 'Tes fichiers restent sur tes ordinateurs, et ta mémoire n’est pas touchée. Un dossier encore coché dans l’app sera renvoyé : décoche-le d’abord si tu ne le veux plus ici.', ok: 'Effacer', danger: true }))) return; await api('/memory/docs-clear', {}); toast('Documents effacés du serveur'); }
     if (a === 'memtok') { var ml = await askText('Nouveau jeton de lecture', 'Nom de l’IA ou du script qui s’en servira, pour le reconnaître dans la liste. Les résultats de ses recherches partiront chez son fournisseur.', ''); if (ml === null) return; memToken = await api('/memory/tokens', { label: ml.slice(0, 60) }); }
     if (a === 'memcopy') { try { await navigator.clipboard.writeText(memToken.token); toast('Jeton copié'); } catch (x3) { $('#memValue').select(); toast('Copie refusée par le navigateur : le jeton est sélectionné, copie-le au clavier.', 'bad'); } return; }
     if (a === 'memaddr') { try { await navigator.clipboard.writeText(b.dataset.url); toast('Adresse copiée'); } catch (x4) { toast('Copie refusée par le navigateur : sélectionne l’adresse.', true); } return; }

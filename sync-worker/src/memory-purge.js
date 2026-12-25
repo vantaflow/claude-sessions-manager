@@ -33,6 +33,8 @@ export const keySpaces = env => Promise.all(String(env.SYNC_KEYS || '').split(',
 
 // mémoire du compte, et ses documents du Hub (effacés même si le compte n'y a plus droit)
 const erase = async (env, space) => await eraseOne(env, space) && eraseOne(env, await hubSpace(space));
+// documents seulement (Mon compte) : la mémoire reste
+export const eraseDocs = async (env, space) => eraseOne(env, await hubSpace(space));
 async function eraseOne(env, space) {
   const ts = Date.now(), r = await serviceCall(env, space, 'DELETE', '/space', undefined, { timeout: PURGE_TIMEOUT_MS, ts });
   await r?.body?.cancel();
@@ -81,5 +83,5 @@ export async function retryPurges(env) {
 export function purgeRates(env) {
   const now = Date.now(), min = Math.floor(now / 60e3), hour = Math.floor(now / 3600e3);
   const q = (where, win) => env.DB.prepare(`DELETE FROM csm_memory_rate WHERE substr(space, 1, 6) <> ? AND win < ? AND (${where})`).bind(RATE_SPACE, win);
-  return env.DB.batch([q("kind IN ('read', 'write', 'tokens', 'usage') OR kind LIKE 'jeton:%'", min), q("kind IN ('creations', 'oauth')", hour)]);
+  return env.DB.batch([q("kind IN ('read', 'write', 'docs', 'tokens', 'usage') OR kind LIKE 'jeton:%'", min), q("kind IN ('creations', 'oauth')", hour)]);
 }

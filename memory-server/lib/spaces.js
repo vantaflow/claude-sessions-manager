@@ -254,10 +254,16 @@ function spaces({ data, model, maxSpaces = 20, maxMb = 2000, budgetMb = 1600, sm
   // document retiré pour de bon (Hub de savoir) : sans pierre tombale, il pourra revenir. Un envoi plus ancien encore en route
   // peut le remettre ; l'app le retire alors au tour suivant. → true s'il existait
   async function remove(space, id, ts) {
-    admitTs(space, ts);
-    const e = await find(space);
-    admitTs(space, ts);
-    if (!e || !e.store.get(id) || open.get(space) !== e) return false;
+    let e = null;
+    for (let i = 0; i < 5; i++) {
+      admitTs(space, ts);
+      e = await find(space);
+      admitTs(space, ts);
+      if (!e || open.get(space) === e) break; // sinon libéré entre-temps : relu
+      e = null;
+      if (i === 4) throw BUSY('service occupé, réessaie dans quelques secondes', 5);
+    }
+    if (!e?.store.get(id)) return false;
     e.store.remove(id);
     const old = e.size.by.get(id);
     if (old) { e.size.total -= old.weight; e.size.live -= old.live ? 1 : 0; e.size.by.delete(id); }

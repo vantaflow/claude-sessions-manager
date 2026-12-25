@@ -9,7 +9,7 @@ import { audit, alert, devOf, blockedStop } from './security.js';
 import { readBody } from './read-body.js';
 import { memoryMcp } from './memory-mcp.js';
 import { LOCAL, canonical, hubAllowed, hubSpace, memoryEnabled, serviceCall, signMemory } from './memory-service.js';
-import { askPurgeStmt, keySpaces, memoryLeft, pendingPurge, runPurge } from './memory-purge.js';
+import { askPurgeStmt, eraseDocs, keySpaces, memoryLeft, pendingPurge, runPurge } from './memory-purge.js';
 import { dropGrant, dropSpaceStmts, grantRow, grantsOf } from './oauth-store.js';
 
 export { canonical, memoryEnabled, signMemory };
@@ -115,20 +115,23 @@ function readRoute(env, space, what, raw) {
 // documents du Hub (HUB_SPACES), avec l'option de la mémoire : GET /memory/docs (liste), PUT | GET | DELETE /memory/docs/<id>,
 // POST /memory/docs/search (résultats avec leur passage)
 const DOC = /^doc-[0-9a-f]{16}(?:-\d{1,2})?$/, DOC_REF = /^doc-[0-9a-f]{16}(?:-\d{1,2})?(?::\d{1,6})?$/;
+const DOC_METHODS = { list: ['GET'], search: ['POST'], doc: ['GET', 'PUT', 'DELETE'] };
+const docsWhat = sub => ({ '': 'list', '/search': 'search' })[sub] || 'doc';
 async function docsRoutes(req, env, space, sub) {
-  if (!hubAllowed(env, space)) return json({ error: 'not found' }, 404);
-  const id = refOf(sub.slice(1)), what = sub === '' ? 'list' : sub === '/search' ? 'search' : 'doc';
-  if (what === 'doc' && !DOC_REF.test(id)) return json({ error: 'identifiant invalide' }, 400);
-  if (!{ list: ['GET'], search: ['POST'], doc: ['GET', 'PUT', 'DELETE'] }[what].includes(req.method)) return json({ error: 'method not allowed' }, 405);
+  // droit retiré au compte : la liste et le retrait restent possibles, pour que l'app enlève ce qu'elle avait envoyé
+  if (!hubAllowed(env, space) && !(sub === '' && req.method === 'GET') && req.method !== 'DELETE') return json({ error: 'not found' }, 404);
+  const id = refOf(sub.slice(1)), what = docsWhat(sub), writes = req.method === 'PUT' || req.method === 'DELETE';
+  if (what === 'doc' && !(writes ? DOC : DOC_REF).test(id)) return json({ error: 'identifiant invalide' }, 400);
+  if (!DOC_METHODS[what].includes(req.method)) return json({ error: 'method not allowed' }, 405);
   if (!(await optionOf(env, space)).on) return json({ error: OFF }, 409);
-  const writes = req.method === 'PUT' || req.method === 'DELETE', wait = await overRate(env, space, writes ? 'docs' : 'read');
+  const wait = await overRate(env, space, writes ? 'docs' : 'read');
   if (wait) return tooMany(wait);
   const docs = await hubSpace(space);
   if (what === 'list') return relay(env, docs, 'GET', '/items');
   if (what === 'search') return searchRoute(req, env, docs, undefined, { full: true });
-  if (req.method === 'GET') return relay(env, docs, 'GET', '/items/' + id);
-  if (!DOC.test(id)) return json({ error: 'identifiant invalide' }, 400);
-  if (req.method === 'DELETE') return relay(env, docs, 'DELETE', '/items/' + id);
+  return req.method === 'PUT' ? putDoc(req, env, space, docs, id) : relay(env, docs, req.method, '/items/' + id);
+}
+async function putDoc(req, env, space, docs, id) {
   const raw = await readBody(req, BODY_MAX);
   if (!raw) return json({ error: 'document trop gros' }, 413);
   // comme une fiche : option relue une fois le corps arrivé, après l'instant signé
@@ -333,10 +336,12 @@ export async function memoryAccount(env, url, space) {
   let use = null;
   const busy = opt.on && !suspended && !!await overRate(env, space, 'usage');
   if (opt.on && !suspended && !busy) try { use = await (await serviceCall(env, space, 'GET', '/usage', undefined, { timeout: 2000 })).json(); } catch { /* service muet */ }
+  let docs = null; // documents du Savoir en ligne : même s'il n'est plus permis, pour pouvoir les effacer
+  if (opt.on && !suspended && !busy) try { docs = await (await serviceCall(env, await hubSpace(space), 'GET', '/usage', undefined, { timeout: 2000 })).json(); } catch { /* service muet */ }
   // effacement en attente : l'afficher ne doit jamais empêcher la page de s'ouvrir
   const purging = !opt.on && await pendingPurge(env, space).catch(() => null) !== null;
   const num = v => (Number.isFinite(v) ? v : null);
-  return { ...opt, items: num(use?.items), bytes: num(use?.bytes), tokens: results.map(r => ({ ...r })), apps: await grantsOf(env, space), max: TOKENS_MAX, mcpUrl: mcpUrlOf(env, url), ...(busy ? { busy } : {}), ...(purging ? { purging } : {}), ...(suspended ? { suspended } : {}) };
+  return { ...opt, items: num(use?.items), bytes: num(use?.bytes), ...(num(docs?.items) || hubAllowed(env, space) ? { docs: { items: num(docs?.items), bytes: num(docs?.bytes) } } : {}), tokens: results.map(r => ({ ...r })), apps: await grantsOf(env, space), max: TOKENS_MAX, mcpUrl: mcpUrlOf(env, url), ...(busy ? { busy } : {}), ...(purging ? { purging } : {}), ...(suspended ? { suspended } : {}) };
 }
 
 // corps JSON des routes du compte, borné : { b } (null si illisible) ou { big : réponse 413 }
@@ -357,13 +362,14 @@ async function accountRead(env, space, sub, b) {
   return s.error ? json({ error: s.error }, 400) : relay(env, space, 'POST', '/search', s.body);
 }
 export async function accountMemory(req, env, space, ctx, url) {
-  const sub = url.pathname.slice('/account/memory'.length); // '' | '/tokens' | '/revoke' | '/search' | '/recent' | '/item'
+  const sub = url.pathname.slice('/account/memory'.length); // '' | '/tokens' | '/revoke' | '/search' | '/recent' | '/item' | '/docs-clear'
   const enabled = memoryEnabled(env); // coupée : lire l'option et désactiver seulement
   if (sub) {
     if (!enabled) return json({ error: 'not found' }, 404);
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
     const { b, big } = await accountBody(req);
     if (big) return big;
+    if (sub === '/docs-clear') return await eraseDocs(env, space) ? json({ ok: true }) : json({ error: DOWN }, 503);
     if (['/search', '/recent', '/item'].includes(sub)) return accountRead(env, space, sub, b);
     return sub === '/tokens' ? createToken(req, env, space, ctx, b) : revokeToken(req, env, space, ctx, b);
   }

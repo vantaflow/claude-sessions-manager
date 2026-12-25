@@ -15,6 +15,15 @@ test('nouveau nom : seulement pour l’ancien nom d’origine, jamais par-dessus
   assert.equal(renamed(j('Mon Kalyxo.app'), () => false), j('Mon Kalyxo.app')); assert.equal(renamed(j('Kalyxo Sessions.app'), () => true), j('Kalyxo Sessions.app'));
 });
 
+test('app installée par un autre compte : une seule commande passée à macOS, avec l’invite de mot de passe', { skip: process.platform === 'win32' }, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-adm ')), out = path.join(d, 'args'); // faux osascript : note ses arguments
+  fs.writeFileSync(path.join(d, 'osascript'), '#!/bin/sh\nprintf "%s\\n" "$#" "$2" > "$CSM_OUT"\n', { mode: 0o755 });
+  const app = path.join(d, 'Kalyxo Sessions.app');
+  spawnSync('/bin/sh', ['-c', installScript({ mode: 'admin', who: 'moi', version: '9.9.9' })], { env: { PATH: `${d}:${process.env.PATH}`, TMPDIR: d, CSM_OUT: out, CSM_PID: '999999', CSM_SRC: '/src.app', CSM_DEST: app, CSM_TO: app, CSM_STAGE: path.join(d, 'stage'), CSM_NO_OPEN: '1' } });
+  const [n, script] = fs.readFileSync(out, 'utf8').split('\n'); fs.rmSync(d, { recursive: true, force: true });
+  assert.equal(n, '2'); assert.match(script, /^do shell script "rm -rf '.*' && ditto '\/src\.app' .*" with prompt "Kalyxo Sessions installe la version 9\.9\.9\..*" with administrator privileges$/);
+});
+
 test('mise à jour : app renommée ou non, contenu nouveau, rien qui traîne ; copie ratée = ancienne app intacte', { skip: process.platform !== 'darwin' }, () => {
   const run = (from, { src = true, taken } = {}) => {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'csm-maj ')), dest = path.join(d, from), S = path.join(d, 'stage'), app = path.join(S, 'Kalyxo Sessions.app');

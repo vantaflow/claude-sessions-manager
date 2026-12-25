@@ -389,7 +389,7 @@ test('carte de Mon compte : état, fiches et place du service, jetons, adresse M
   const { env } = envOn(A);
   const url = new URL('https://sync.test/account');
   const t = await mint(env, A);
-  assert.deepEqual(await memoryAccount(env, url, A), { on: true, since: 1, items: 3, bytes: 4096, tokens: [{ id: t.id, label: 'Vibe', created: t.created, lastUsed: null }], apps: [], max: 10, mcpUrl: 'https://sync.test/memory/mcp' });
+  assert.deepEqual(await memoryAccount(env, url, A), { on: true, since: 1, items: 3, bytes: 4096, docs: { items: 3, bytes: 4096 }, tokens: [{ id: t.id, label: 'Vibe', created: t.created, lastUsed: null }], apps: [], max: 10, mcpUrl: 'https://sync.test/memory/mcp' });
   assert.deepEqual(await memoryAccount(env, url, B), { on: false, since: null, items: null, bytes: null, tokens: [], apps: [], max: 10, mcpUrl: 'https://sync.test/memory/mcp' }, 'option coupée : service pas joint');
   env.MEMORY_MCP_URL = 'https://site.test/memory/mcp';
   assert.equal((await memoryAccount(env, url, A)).mcpUrl, 'https://site.test/memory/mcp');

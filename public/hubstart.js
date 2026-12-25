@@ -15,7 +15,7 @@
   function page(n, title, intro, nodes, { next, nextText = 'Continuer', back } = {}) {
     const { el, button } = T;
     T.body.replaceChildren(el('section', { class: 'chCard hubStart', 'data-step': n }, [
-      el('small', { class: 'hint', text: `${t('Étape')} ${n} ${t('sur')} 4 · ${t(NAMES[n - 1])}` }), el('h3', { text: t(title), tabindex: '-1' }), el('p', { text: t(intro) }), ...nodes,
+      el('small', { class: 'hint', text: `${t('Étape {n} sur 4').replace('{n}', n)} · ${t(NAMES[n - 1])}` }), el('h3', { text: t(title), tabindex: '-1' }), el('p', { text: t(intro) }), ...nodes,
       el('div', { class: 'row' }, [back ? button(t('Retour'), back) : null, next ? button(t(nextText), next, { class: 'primary', id: 'hubNext' }) : null, button(t('Quitter l’assistant'), () => T.home())]),
     ]));
     T.body.querySelector('h3').focus();

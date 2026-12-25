@@ -11,8 +11,8 @@ const { online, cardsOf, cut, companyRepo } = require('../lib/hub/online');
 const tmp = () => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'csm-net-')));
 const entry = (root, rel, body = 'texte', updated = 1000) => ({ id: 'f-' + rel, root, rel, project: path.basename(root), updated, obs: [{ title: '', body }] });
 function server() {
-  const docs = new Map(), calls = [], s = { docs, calls, hub: true, fail: null };
-  s.central = { hub: () => s.hub, host: () => 'srv.test', request: async (m, p, b, o) => {
+  const docs = new Map(), calls = [], s = { docs, calls, hub: true, fail: null, target: 'compte-1', withdrawn: false };
+  s.central = { hub: () => s.hub, host: () => 'srv.test', target: () => s.target, withdrawn: () => s.withdrawn, request: async (m, p, b, o) => {
     if (o?.when && !o.when()) throw Object.assign(new Error('annulé'), { cancelled: true });
     const id = p.split('/')[3]; calls.push(`${m} ${id || ''}`.trim());
     if (s.fail) throw Object.assign(new Error('refus'), s.fail);
@@ -26,7 +26,7 @@ function server() {
   return s;
 }
 const box = (s, dev = 'pc1', more = {}) => online({ dir: path.join(tmp(), 'hub'), central: () => s.central, dev: () => dev, machine: () => dev, share: () => '', log: () => { }, ...more });
-const src = (entries, more = {}) => ({ entries: () => entries, hidden: () => () => false, missing: () => false, ...more });
+const src = (entries, more = {}) => ({ entries: () => entries, hidden: () => () => false, missing: () => false, ready: () => true, ...more });
 const texts = s => [...s.docs.values()].map(d => d.obs[0].body).sort();
 
 test('rien ne part sans dossier choisi ; décoché : retiré du serveur ; revenu : renvoyé', async () => {
@@ -48,14 +48,14 @@ test('contenu changé sans date plus récente (secret masqué depuis, ancienne v
 
 test('jamais envoyés : session verrouillée, dépôt Azure DevOps (et worktree), mots interdits sans accents ni casse', async () => {
   const s = server(), n = box(s), A = tmp(), git = (d, url) => { fs.mkdirSync(path.join(A, d, '.git'), { recursive: true }); fs.writeFileSync(path.join(A, d, '.git', 'config'), `[remote "origin"]\n\turl = ${url}\n`); };
-  git('boite', 'https://x@dev.azure.com/org/p/_git/r'); git('ancien', 'https://org.visualstudio.com/p'); git('perso', 'https://github.com/moi/x');
+  git('boite', 'https://x@dev.azure.com/org/p/_git/r'); git('ancien', 'https://org.visualstudio.com/p'); git('perso', 'https://github.com/moi/x'); git('interne', 'https://tfs.societe.local/C/_git/r'); git('boite/sous', 'https://github.com/moi/y');
   fs.mkdirSync(path.join(A, 'boite/.git/worktrees/w'), { recursive: true }); fs.writeFileSync(path.join(A, 'boite/.git/worktrees/w/commondir'), '../..\n');
   fs.mkdirSync(path.join(A, 'copie')); fs.writeFileSync(path.join(A, 'copie/.git'), `gitdir: ${path.join(A, 'boite/.git/worktrees/w')}\n`);
   fs.mkdirSync(path.join(A, 'casse')); fs.writeFileSync(path.join(A, 'casse/.git'), 'illisible');
   n.set(A, true); n.never(['Société Ébène']);
-  const all = ['boite/doc/a.md', 'ancien/a.md', 'copie/a.md', 'casse/a.md', 'perso/a.md', 'libre.md', 'verrou.md'].map(r => entry(A, r, r)).concat(entry(A, 'n.md', 'contrat SOCIETE EBENE'), entry(A, 'societe ebene/x.md'));
+  const all = ['boite/doc/a.md', 'boite/sous/a.md', 'interne/a.md', 'ancien/a.md', 'copie/a.md', 'casse/a.md', 'perso/a.md', 'libre.md', 'verrou.md'].map(r => entry(A, r, r)).concat(entry(A, 'n.md', 'contrat SOCIETE EBENE'), entry(A, 'societe ebene/x.md'));
   await n.push(src(all, { hidden: () => id => id === 'f-verrou.md' }));
-  assert.deepEqual(texts(s), ['libre.md', 'perso/a.md']); assert.equal(n.view().kept, 6);
+  assert.deepEqual(texts(s), ['libre.md', 'perso/a.md']); assert.equal(n.view().kept, 8);
   n.never([]); await n.push(src(all)); assert.equal(s.docs.size, 5);
   n.never(['libre']); await n.push(src(all)); assert.ok(!texts(s).includes('libre.md'), 'mot ajouté ensuite : retiré du serveur');
   assert.equal(companyRepo()(path.join(A, 'perso')), false);
@@ -87,8 +87,11 @@ test('recherche : seulement les documents des autres ordinateurs ; serveur sans 
   const [h, ...rest] = await a.search('vidange', 10);
   assert.equal(rest.length, 0); assert.deepEqual([h.text, h.title, h.machine, h.online], ['vidange pc', 'y.md', 'pc', true]); assert.match(h.id, /^o-doc-/);
   assert.equal((await a.item(h.id.slice(2))).title, 'titre'); assert.equal(await a.item('../x'), null);
+  assert.equal(await a.item([...s.docs.values()].find(d => d.obs[0].body === 'vidange mac').id), null, 'document d’ici, peut-être verrouillé : pas relu par le serveur');
+  const real = s.central.request; s.central.request = async () => [{ id: 'doc-' + 'a'.repeat(16), text: 'x', doc: { toString: 1 }, title: 3, project: { toString: 1 }, machine: null, date: { valueOf: 1 } }];
+  assert.deepEqual((await a.search('x', 5)).map(h => [h.title, h.project, h.machine, h.date]), [['', '', '', 0]], 'réponse piégée'); s.central.request = real;
   s.fail = { status: 503 }; assert.deepEqual(await a.search('vidange', 10), []);
-  s.hub = false; s.calls.length = 0; assert.deepEqual(await a.search('vidange', 10), []); await a.push(src([])); assert.deepEqual(s.calls, []); assert.equal(a.view().state, 'off');
+  s.fail = null; s.hub = false; s.calls.length = 0; assert.deepEqual(await a.search('vidange', 10), []); await a.push(src([entry(A, 'z.md')])); assert.ok(!s.calls.some(c => c.startsWith('PUT'))); assert.equal(a.view().state, 'off');
 });
 
 test('compte plein, serveur occupé, document refusé : état dit, le reste continue', async () => {
@@ -97,6 +100,56 @@ test('compte plein, serveur occupé, document refusé : état dit, le reste cont
   s.fail = { status: 413, reason: 'quota' }; await n.push(src([entry(A, 'a.md')])); assert.equal(n.view().state, 'full');
   s.fail = null; const real = s.central.request; s.central.request = (m, p, b, o) => (m === 'PUT' && b.summary.request === 'a.md' ? Promise.reject(Object.assign(new Error('x'), { status: 400 })) : real(m, p, b, o));
   await n.push(src([entry(A, 'a.md'), entry(A, 'b.md', 'b')])); assert.deepEqual(texts(s), ['b']); assert.equal(n.view().state, 'ok'); n.stop();
+});
+
+test('un dossier introuvable ne bloque pas les retraits des autres ; verrou et mot interdit passent toujours', async () => {
+  const s = server(), n = box(s), A = tmp(), B = tmp(), all = [entry(A, 'a.md', 'a'), entry(B, 'b.md', 'b'), entry(B, 'c.md', 'secret'), entry(B, 'd.md', 'd')], miss = { missing: r => r === A };
+  n.set(A, true); n.set(B, true); await n.push(src(all)); assert.equal(s.docs.size, 4);
+  const b = all.slice(1);
+  n.never(['secret']); await n.push(src(b, miss)); assert.deepEqual(texts(s), ['a', 'b', 'd']);
+  await n.push(src(b, { ...miss, hidden: () => id => id === 'f-b.md' })); assert.deepEqual(texts(s), ['a', 'd']);
+  n.set(B, false); await n.push(src(b, miss)); assert.deepEqual(texts(s), ['a']);
+  await n.push(src(all, { missing: () => true, hidden: () => () => true })); assert.deepEqual(texts(s), [], 'verrouillé, dossier introuvable');
+});
+
+test('mot interdit : coupé par une ligne, une espace insécable, deux passages, une autre apostrophe', async () => {
+  const s = server(), n = box(s), A = tmp(); n.set(A, true); n.never(['Banque Populaire', "l'Oréal"]);
+  const two = entry(A, 'coupe.md'); two.obs = [{ title: '', body: 'contrat Banque Popu' }, { title: '', body: 'laire' }];
+  await n.push(src([entry(A, 'a.md', 'banque\npopulaire'), entry(A, 'b.md', 'Banque\u00a0Populaire'), entry(A, 'c.md', 'chez L’Oreal'), two, entry(A, 'ok.md', 'banque de sang')]));
+  assert.deepEqual(texts(s), ['banque de sang']);
+});
+
+test('autre compte ou autre serveur : aucun dossier coché d’avance ; de retour, ce qui a été retiré du Savoir est bien effacé', async () => {
+  const s = server(), n = box(s), A = tmp(), all = [entry(A, 'a.md', 'a')]; n.set(A, true); await n.push(src(all));
+  const first = new Map(s.docs); s.docs.clear(); s.target = 'compte-2';
+  assert.equal(n.has(A), false); await n.push(src(all)); assert.equal(s.docs.size, 0);
+  n.set(A, true); await n.push(src(all)); assert.equal(s.docs.size, 1); n.keep([]); await n.push(src(all)); assert.equal(s.docs.size, 0);
+  s.target = 'compte-1'; for (const [k, v] of first) s.docs.set(k, v); assert.equal(n.pending(), true); await n.push(src([])); assert.equal(s.docs.size, 0);
+  s.target = 'compte-3'; n.set(A, true); // compte changé en plein envoi : rien ne part vers le nouveau
+  const real = s.central.request; s.central.request = async (m, p, b, o) => { const r = await real(m, p, b, o); if (m === 'GET') s.target = 'compte-4'; return r; };
+  await n.push(src(all)); assert.equal(s.docs.size, 0);
+});
+
+test('accord retiré : les documents sont retirés ; état inconnu au démarrage : rien ne bouge ; option du compte coupée : registre vidé', async () => {
+  const s = server(), n = box(s), A = tmp(), all = [entry(A, 'a.md', 'a')]; n.set(A, true); await n.push(src(all));
+  s.hub = false; await n.push(src(all)); assert.equal(s.docs.size, 1); s.withdrawn = true; await n.push(src(all)); assert.equal(s.docs.size, 0);
+  s.hub = true; s.withdrawn = false; await n.push(src(all)); assert.equal(s.docs.size, 1); s.fail = { status: 409 }; await n.push(src(all)); assert.equal(n.pending(), false); assert.equal(n.view().state, 'off');
+});
+
+test('retrait pas encore sûr : gardé au registre ; envoi arrivé en retard : retiré au tour suivant', async t => {
+  const s = server(), n = box(s), A = tmp(), all = [entry(A, 'a.md', 'a')]; n.set(A, true); await n.push(src(all)); const late = new Map(s.docs);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  n.set(A, false); await n.push(src(all)); assert.equal(s.docs.size, 0); assert.equal(n.pending(), true);
+  for (const [k, v] of late) s.docs.set(k, v); await n.push(src(all)); assert.equal(s.docs.size, 0);
+  t.mock.timers.tick(3 * 60e3); await n.push(src(all)); assert.equal(n.pending(), false);
+});
+
+test('choix changé ou session verrouillée pendant l’envoi : la suite ne part pas ; relecture en cours : rien', async () => {
+  const s = server(), n = box(s), A = tmp(), all = ['a', 'b', 'zinzolin'].map(x => entry(A, x + '.md', x)); n.set(A, true);
+  await n.push(src(all, { ready: () => false })); assert.deepEqual(s.calls, []);
+  const real = s.central.request; let lock = ''; const after = fn => { s.central.request = async (...a) => { const r = await real(...a); if (a[0] === 'PUT') fn(); return r; }; };
+  after(() => { lock = 'f-b.md'; }); await n.push(src(all, { hidden: () => id => id === lock })); assert.deepEqual(texts(s), ['a', 'zinzolin']);
+  s.docs.clear(); after(() => n.never(['zinzolin'])); await n.push(src(all)); assert.equal(s.docs.size, 1); s.central.request = real; await n.push(src(all)); assert.deepEqual(texts(s), ['a', 'b']);
 });
 
 test('fiches aux bornes du service : morceaux de 780, 200 par fiche, aucun texte perdu ; date jamais dans le futur', () => {

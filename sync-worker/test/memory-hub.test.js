@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
-import { accountMemory, memoryRoutes, memoryTokenRoutes } from '../src/memory-routes.js';
+import { accountMemory, memoryAccount, memoryRoutes, memoryTokenRoutes } from '../src/memory-routes.js';
 import { hubSpace } from '../src/memory-service.js';
 
 const { createApp } = createRequire(import.meta.url)('../../memory-server/lib/app.js');
@@ -75,7 +75,7 @@ scene('documents : envoyés, trouvés avec leur passage, lus ; jamais mêlés à
   assert.deepEqual((await mem(env, A, 'GET', '/docs')).body.map(x => x.id), [ID]);
   assert.deepEqual((await mem(env, A, 'GET', '/items')).body, [], 'mémoire du compte intacte');
   assert.deepEqual((await find(env, B, 'vidange')).body, []); assert.equal((await mem(env, B, 'GET', '/docs/' + ID)).status, 404);
-  for (const [m, p] of [['GET', '/docs'], ['PUT', '/docs/' + ID], ['DELETE', '/docs/' + ID], ['POST', '/docs/search']]) assert.equal((await mem(env, C, m, p, m === 'GET' ? undefined : {})).status, 404, 'compte sans Hub : ' + m + p);
+  for (const [m, p] of [['PUT', '/docs/' + ID], ['GET', '/docs/' + ID], ['POST', '/docs/search']]) assert.equal((await mem(env, C, m, p, m === 'GET' ? undefined : {})).status, 404, 'compte sans Hub : ' + m + p);
   for (const p of ['/docs/fiche-0001', '/docs/doc-..%2f..%2fx', '/docs/' + ID + '/x']) assert.equal((await mem(env, A, 'GET', p)).status, 400, p);
   assert.equal((await mem(env, A, 'POST', '/docs/' + ID, {})).status, 405);
   assert.ok(svc.logs.every(l => !/vidange|garage/.test(l)), 'aucun texte dans le journal');
@@ -94,6 +94,18 @@ scene('retiré pour de bon, puis revenu ; option coupée : tout est effacé', as
   assert.equal((await account(env, A, '', { on: false })).purged, true);
   assert.equal(svc.has(S), false, 'documents effacés du disque');
   assert.equal((await mem(env, A, 'GET', '/docs')).status, 409);
+});
+
+scene('droit retiré au compte : liste et retrait encore possibles ; Mon compte : documents comptés, puis effacés sans toucher à la mémoire', async ({ env, svc }) => {
+  await account(env, A, '', { on: true }); await mem(env, A, 'PUT', '/docs/' + ID, doc(ID, 'a.md', 'vidange'));
+  await mem(env, A, 'PUT', '/items/fiche-0001', { v: 1, id: 'fiche-0001', updated: NOW, summary: { title: 'Note', request: '', state: '', next: '' }, obs: [] });
+  const url = new URL('https://sync.test/account'), off = { ...env, HUB_SPACES: '' };
+  assert.equal((await memoryAccount(env, url, A)).docs.items, 1); assert.equal((await memoryAccount(off, url, A)).docs.items, 1); assert.equal((await memoryAccount(env, url, B)).docs.items, null);
+  assert.equal((await find(off, A, 'vidange')).status, 404); assert.deepEqual((await mem(off, A, 'GET', '/docs')).body.map(x => x.id), [ID]);
+  assert.equal((await mem(off, A, 'DELETE', '/docs/' + ID)).body.removed, true);
+  await mem(env, A, 'PUT', '/docs/' + ID, doc(ID, 'a.md', 'vidange'));
+  assert.deepEqual(await account(env, A, '/docs-clear', {}), { ok: true });
+  assert.equal(svc.has(await hubSpace(A)), false); assert.equal((await mem(env, A, 'GET', '/items')).body.length, 1);
 });
 
 scene('MCP : outil « savoir » pour un compte qui a un Hub, documents puis mémoire, balises neutralisées', async ({ env }) => {
