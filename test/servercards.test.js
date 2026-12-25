@@ -38,8 +38,11 @@ test('oubli croisé entre deux ordinateurs : la fiche du serveur ne revient pas,
   assert.equal(receive(gone, card('srv-aaa', 20)).taken, true); assert.equal(receive(card('srv-aaa', 20), gone).taken, false);
 });
 test('titre corrigé ici : gardé quand la fiche avance sur le serveur', () => {
-  const e = take(card('srv-aaa', 9), card('srv-aaa', 5, { fromServer: true, titleFixed: true, summary: { title: 'Mon titre' } }));
-  assert.equal(e.summary.title, 'Mon titre'); assert.equal(e.titleFixed, true); assert.equal(e.updated, 9);
+  const e = take(card('srv-aaa', 9), card('srv-aaa', 5, { fromServer: true, titleHere: true, summary: { title: 'Mon titre' } }));
+  assert.equal(e.summary.title, 'Mon titre'); assert.equal(e.titleHere, true); assert.equal(e.updated, 9);
+  // corrigé deux fois sur le serveur : la dernière correction arrive
+  const fixed = (n, title) => card('srv-aaa', n, { titleFixed: true, summary: { title } });
+  assert.equal(take(fixed(9, 'Deuxième'), take(fixed(5, 'Première'), null)).summary.title, 'Deuxième');
 });
 test('fiche reçue : champs connus seulement, marquée comme venue du serveur', () => {
   const e = take({ ...card('srv-aaa-p1', 5), of: 'srv-aaa', project: '~/projets/x', intrus: 'x', fromServer: false }, null);
