@@ -1401,6 +1401,8 @@ function sessionRoute(method, p) {
   if (method === 'GET' && (p === '/api/engineering/environment' || p === '/api/engineering/capabilities')) return 'own'; // outils `environnement` et `capacites` (lib/engineering.js)
   return '';
 }
+// page Mon compte (réglage du serveur hébergé) ; '' : aucune
+const ACCOUNT_PAGE = /^https:\/\/[\w./-]+$/.test(process.env.KALYXO_COMPTE || '') ? process.env.KALYXO_COMPTE : '';
 function hostOk(req) {
   const h = (req.headers.host || '').toLowerCase();
   return h === `127.0.0.1:${PORT}` || h === `localhost:${PORT}`;
@@ -1465,7 +1467,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
     const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8').replace('__CSM_TOKEN__', TOKEN)
-      .replace('<html ', process.env.CSM_SERVER === '1' ? `<html data-serveur data-compte="${/^https:\/\/[\w./-]+$/.test(process.env.KALYXO_COMPTE || '') ? process.env.KALYXO_COMPTE : ''}" ` : '<html ') // hébergé (session-server/) : sans la page Synchronisation
+      .replace('<html ', process.env.CSM_SERVER === '1' ? `<html data-serveur data-compte="${ACCOUNT_PAGE}" ` : '<html ') // hébergé (session-server/) : sans la page Synchronisation
       // version des fichiers sur disque (relue à chaque fois) : diffère de VERSION si le code a changé depuis le démarrage
       .replace('__CSM_VERSION__', (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return ''; } })());
     res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
