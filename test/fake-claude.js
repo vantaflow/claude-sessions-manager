@@ -156,7 +156,7 @@ async function prompt(text) {
   if (/compacte/.test(k)) { await hook('SessionStart', { source: 'compact' }); out('\r\nCOMPACTÉ\r\n'); await new Promise(r => setTimeout(r, 1500)); }
   if (/demande/.test(k)) { pending = 'ask'; await hook('Notification', { message: 'Claude needs your permission' }); out('\r\nDo you want to proceed? ❯ 1. Yes'); return; }
   // commande laissée en arrière-plan (outil Bash) : la session ne doit pas être mise en veille tant qu'elle tourne
-  if (/arriere-plan/.test(k)) require('child_process').spawn(process.execPath, ['-e', `setTimeout(() => {}, ${process.platform === 'win32' ? 30000 : 9000})`, 'CSM_FAKE_BG'], { stdio: 'ignore' });
+  if (/arriere-plan/.test(k)) require('node:child_process').spawn(process.execPath, ['-e', `setTimeout(() => {}, ${process.platform === 'win32' ? 30000 : 9000})`, 'CSM_FAKE_BG'], { stdio: 'ignore' });
   const images = (text.match(/(?<!\S)\S+\.(png|jpe?g|gif|webp)/gi) || []).length;
   const reply = `echo: ${text.replace(/(?<!\S)\S+\.(png|jpe?g|gif|webp)/gi, m => `[Image #${images}]`)}`;
   log({ type: 'assistant', message: { id: `msg_${turn}_${sessionId.slice(0, 6)}`, model: 'claude-haiku-4-5', role: 'assistant',
