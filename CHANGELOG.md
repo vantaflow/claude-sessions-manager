@@ -7,6 +7,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Kalyxo sur un serveur : un bouton pour le redémarrer, en bas de la liste des sessions.
 
 ### Modifié
+- Session partie sur le serveur : le bouton « Reprendre » de la barre la ramène, sans passer par le menu.
 - La ligne de commande s'appelle `kalyxo`. L'ancien nom, `csm`, marche encore.
 
 ### Corrigé

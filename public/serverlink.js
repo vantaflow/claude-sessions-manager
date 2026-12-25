@@ -71,6 +71,7 @@
     toast(t('Retour en cours…'));
     try { const r = await post(`/api/serverlink/${id}/bring`, {}); toast([r.branches.length ? `${t('Session revenue. Code du serveur dans une branche à part :')} ${r.branches.map(b => b.branch).join(', ')}` : t('Session revenue. Aucun code n’a changé.'), t('Appuie sur Entrée pour donner la suite à Claude.'), ...r.failed.map(f => `${t('non intégré :')} ${f.name}`), r.rest.length ? `${t('resté sur le serveur :')} ${r.rest.join(', ')}` : ''].filter(Boolean).join(' ')); } catch (e) { fail(e); }
   }
+  F.serverBring = bring;
   F.serverItems = id => {
     const s = sessions.get(id);
     if (!s || (!link.app && !s.onServer)) return [];
