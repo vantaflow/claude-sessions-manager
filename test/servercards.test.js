@@ -2,7 +2,7 @@
 // Fiches de la mémoire IA écrites sur le serveur et reprises par l'ordinateur (lib/servercards.js) : ce qui est accepté, ou non.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { wanted, take } = require('../lib/servercards');
+const { wanted, take, receive } = require('../lib/servercards');
 
 const NOW = 1e12, none = () => false;
 const card = (id, updated, more = {}) => ({ v: 1, id, updated, summary: { title: 'T' }, obs: [], ...more });
@@ -27,6 +27,19 @@ test('deux ordinateurs reprennent la même fiche : contenu identique, une seule 
   const e = card('srv-aaa', 5, { machine: 'serveur', project: 'x' });
   assert.equal(JSON.stringify(take(e, null)), JSON.stringify(take(JSON.parse(JSON.stringify(e)), null)));
   assert.deepEqual(want([{ id: 'srv-aaa', updated: 5 }], { 'srv-aaa': take(e, null) }), [], 'déjà reçue par la synchro : pas redemandée');
+});
+test('oubli croisé entre deux ordinateurs : la fiche du serveur ne revient pas, l’oubli atteint tout le monde', () => {
+  const gone = { v: 1, id: 'srv-aaa', updated: 10, forgotten: true }, newer = card('srv-aaa', 20, { fromServer: true });
+  // le PC a la version 20, l'oubli du Mac date de 10 : il s'applique quand même
+  assert.deepEqual(receive(newer, gone), { keep: { ...gone, updated: 21 }, taken: true });
+  // le Mac reçoit la version 20 : refusée, et son oubli repart plus récent qu'elle
+  assert.deepEqual(receive(gone, newer), { keep: { ...gone, updated: 21 }, taken: false });
+  // fiches ordinaires : la plus récente gagne, comme avant (« réanalyser » recrée des fiches oubliées)
+  assert.equal(receive(gone, card('srv-aaa', 20)).taken, true); assert.equal(receive(card('srv-aaa', 20), gone).taken, false);
+});
+test('titre corrigé ici : gardé quand la fiche avance sur le serveur', () => {
+  const e = take(card('srv-aaa', 9), card('srv-aaa', 5, { fromServer: true, titleFixed: true, summary: { title: 'Mon titre' } }));
+  assert.equal(e.summary.title, 'Mon titre'); assert.equal(e.titleFixed, true); assert.equal(e.updated, 9);
 });
 test('fiche reçue : champs connus seulement, marquée comme venue du serveur', () => {
   const e = take({ ...card('srv-aaa-p1', 5), of: 'srv-aaa', project: '~/projets/x', intrus: 'x', fromServer: false }, null);
