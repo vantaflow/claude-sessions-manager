@@ -6422,7 +6422,7 @@ test('veille : session au repos arrêtée et gardée, jamais si affichée, « ja
     assert.ok((await session(A.id)).alive, 'affichée : jamais en veille');
     assert.ok((await session(B.id)).alive, '« ne jamais mettre en veille »');
     // la commande finie, elle peut s'endormir
-    await waitFor(async () => (await session(D.id)).sleeping, 15000, 'veille après la commande');
+    await waitFor(async () => (await session(D.id)).sleeping, 60000, 'veille après la commande'); // Windows : commande de 30 s, plus longue que la mise en veille de C
     // réveil par un message (envoi direct, groupé, bibliothèque) : mis en file puis envoyé dans la conversation reprise
     const r = await api('POST', `/api/sessions/${C.id}/prompt`, { text: 'reveil-message' });
     assert.equal(r.queued, true);
