@@ -1942,6 +1942,7 @@ on('idle', s => {
 });
 
 const ctx = {
+  convs: convSearch, // Savoir (lib/hub)
   sessionsLost,
   route, on, emit, json, readBody, sessions, publicView, persist, persistHooks, broadcast, broadcastLocal, createSession, killSession, spawnSession,
   renameSession, history, transcriptPath, setStatus, pauseAndSave, restartSession, liveRename, lockedResume, splitArgs, DATA, ROOT, PORT, VERSION, IS_WIN, IS_MAC, TOKEN_FILE, CLAUDE_INSTALL, TOKEN, REMOTE_KEY,

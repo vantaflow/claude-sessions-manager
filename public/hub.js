@@ -93,6 +93,7 @@
     el('div', { class: 'row' }, [button(t('Ajouter un dossier…'), () => { pick().catch(failed); }), button(t('Assistant'), () => { F.hubStart(tools).catch(failed); }), state.folders.length ? button(t('Relire maintenant'), async () => { try { state = await api('POST', '/api/hub/refresh'); render(); } catch (e) { failed(e); } }) : null])]);
 
   // ---------------------------------------------------------------- recherche et question
+  const KIND = { file: 'document', memory: 'mémoire', conv: 'conversation' };
   async function openItem(h, li) {
     const old = li.querySelector('.hubFull');
     if (old) { old.remove(); return; }
@@ -102,7 +103,7 @@
   function hit(h) {
     const li = el('li', { class: 'hubHit', 'data-id': h.id });
     li.append(el('button', { type: 'button', class: 'hubOpen', onclick: () => { openItem(h, li).catch(failed); } }, [
-      el('b', { text: (h.n ? `[${h.n}] ` : '') + h.title }), el('small', { class: 'hint', text: [h.source === 'file' ? t('document') : t('mémoire'), h.project, h.online ? h.machine || t('serveur') : '', day(h.date)].filter(Boolean).join(' · ') }), el('span', { text: h.excerpt })]));
+      el('b', { text: (h.n ? `[${h.n}] ` : '') + h.title }), el('small', { class: 'hint', text: [t(KIND[h.source] || 'document'), h.project, h.online ? h.machine || t('serveur') : '', day(h.date)].filter(Boolean).join(' · ') }), el('span', { text: h.excerpt })]));
     return li;
   }
   const results = () => $('#hubResults');
@@ -141,17 +142,17 @@
     q.oninput = () => { clearTimeout(wait); wait = setTimeout(() => { find(q.value).catch(failed); }, 250); };
     const go = button(t('Demander à Claude'), () => { clearTimeout(wait); ask(q.value, go).catch(failed); }, { class: 'primary', id: 'hubAsk', title: t('Répond avec tes documents et ta mémoire, en citant ses sources. Compte dans ton quota Claude.') });
     q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } };
-    const only = el('select', { 'aria-label': t('Où chercher') }, [['', 'Partout'], ['file', 'Mes documents'], ['memory', 'Mémoire des sessions']].map(([v, l]) => el('option', { value: v, text: t(l), selected: v === src })));
+    const only = el('select', { 'aria-label': t('Où chercher') }, [['', 'Partout'], ['file', 'Mes documents'], ['memory', 'Mémoire des sessions'], ['conv', 'Conversations']].map(([v, l]) => el('option', { value: v, text: t(l), selected: v === src })));
     only.onchange = () => { src = only.value; find(q.value).catch(failed); };
-    return el('div', { class: 'row hubSearch' }, [q, state.memory && state.folders.length ? only : null, go]);
+    return el('div', { class: 'row hubSearch' }, [q, only, go]);
   }
   function render() {
     const none = !state.folders.length;
-    if (none) src = '';
+    if (none && src === 'file') src = '';
     body.replaceChildren(...[
       none ? el('section', { class: 'chCard', id: 'hubWelcome' }, [el('h3', { text: t('Retrouve tout ce que tu sais') }), el('p', { text: t('Ajoute tes dossiers de notes, de documentation ou de projets. Tu pourras y chercher, et poser tes questions à Claude, qui répond en citant tes documents.') }),
         el('div', { class: 'row' }, [button(t('Créer mon Savoir, étape par étape'), () => { F.hubStart(tools).catch(failed); }, { class: 'primary', id: 'hubStart' }), button(t('Choisir un dossier…'), () => { pick().catch(failed); }, { id: 'hubPick' })])]) : null,
-      none && !state.memory ? null : searchBox(), none && !state.memory ? null : el('div', { id: 'hubResults', 'aria-live': 'polite' }), none ? null : folders(false),
+      searchBox(), el('div', { id: 'hubResults', 'aria-live': 'polite' }), none ? null : folders(false),
     ].filter(Boolean));
     $('#hubQ')?.focus();
   }
