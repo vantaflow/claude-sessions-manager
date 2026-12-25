@@ -6,6 +6,8 @@
 import { SYNC_CODE_JS } from './sync-code-script.js';
 
 import { WIPE_FAILS } from './wipe-labels.js';
+// adresses que la page peut afficher dans un cadre (« Mes fichiers ») : les voisines de la sienne, en https ; aucune sans nom de domaine
+export const framesOf = host => /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z][a-z0-9-]*$/.test(host) && host.split('.').length > 2 ? `https://*.${host.slice(host.indexOf('.') + 1)}` : "'none'";
 export const ACCOUNT_PAGE = String.raw`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Mon compte · Kalyxo Sessions</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -113,7 +115,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <button class="btn sm" id="logout">Fermer</button>
   </header>
   <div class="shell">
-  <nav class="side" aria-label="Rubriques"><button type="button" class="nv" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i id="nb-accueil" hidden></i></button><button type="button" class="nv" data-v="machines"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Mes machines</span><i id="nb-machines" hidden></i></button><button type="button" class="nv" data-v="offre" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Mon offre</span></button><button type="button" class="nv" data-v="memoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Mémoire</span><i id="nb-memoire" hidden></i></button><a class="nv" id="navFiles" target="_blank" rel="noopener" style="text-decoration:none" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Mes fichiers</span></a><button type="button" class="nv" data-v="stockage"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span>Stockage</span><i id="nb-stockage" hidden></i></button><button type="button" class="nv" data-v="salons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Salons</span><i id="nb-salons" hidden></i></button><button type="button" class="nv" data-v="securite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.300-7-4.500-7-9V6z"/></svg><span>Sécurité</span><i id="nb-securite" hidden></i></button></nav>
+  <nav class="side" aria-label="Rubriques"><button type="button" class="nv" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i id="nb-accueil" hidden></i></button><button type="button" class="nv" data-v="machines"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Mes machines</span><i id="nb-machines" hidden></i></button><button type="button" class="nv" data-v="offre" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Mon offre</span></button><button type="button" class="nv" data-v="memoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Mémoire</span><i id="nb-memoire" hidden></i></button><button type="button" class="nv" id="navFiles" data-v="fichiers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Mes fichiers</span></button><button type="button" class="nv" data-v="stockage"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span>Stockage</span><i id="nb-stockage" hidden></i></button><button type="button" class="nv" data-v="salons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Salons</span><i id="nb-salons" hidden></i></button><button type="button" class="nv" data-v="securite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.300-7-4.500-7-9V6z"/></svg><span>Sécurité</span><i id="nb-securite" hidden></i></button></nav>
   <main>
     <div id="banner"></div>
     <div class="view" data-view="accueil">
@@ -139,6 +141,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <form id="cardsForm" role="search" class="find"><input class="inp" id="cardsQ" type="search" maxlength="300" placeholder="Chercher : une décision, un bug, un projet…" aria-label="Chercher dans mes fiches"><button class="btn pri">Chercher</button></form>
         <div id="cards" aria-live="polite"></div></div></section>
       <section class="box" id="memoryBox" hidden><h2><span class="grow">Mémoire commune : toutes tes machines et tes autres IA</span></h2><div class="pad stack" id="memory"></div></section>
+    </div>
+    <div class="view" data-view="fichiers" hidden>
+      <p class="lead">Ce que tes sessions du serveur ont préparé pour toi.</p>
+      <div id="files"></div>
     </div>
     <div class="view" data-view="stockage" hidden>
       <section class="box"><h2><span class="grow">Place utilisée</span></h2><div class="pad" id="usage"></div></section>
@@ -374,7 +380,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
 async function load() { try { data = await api(''); await loadReqs(); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
 // clés et données oubliées, retour à l'écran du code (déconnexion, départ vers Google)
-function resetSession() { key = ''; data = null; wkey = null; ckey = null; skey = null; webreqs = {}; storageErr = ''; memToken = null; $('#memory').innerHTML = ''; $('#cards').innerHTML = ''; cards = { q: null, busy: false }; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
+function resetSession() { key = ''; filesReset(); data = null; wkey = null; ckey = null; skey = null; webreqs = {}; storageErr = ''; memToken = null; $('#memory').innerHTML = ''; $('#cards').innerHTML = ''; cards = { q: null, busy: false }; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
 // durée pendant laquelle ce navigateur garde l'espace ouvert (« Se souvenir de moi » : 30 jours)
 var until = 0;
 function leftText(ms) {
@@ -446,6 +452,50 @@ function mirrorHtml(m, err) {
   return h + (err ? '<div class="err on" role="alert" style="margin:0">' + esc(err) + '</div>' : '');
 }
 /* ---- fin carte Stockage ---- */
+/* ---- Mes fichiers ---- */
+// Ce que les sessions du serveur ont déposé (session-server/, lib/serverdrive.js) ; seulement pour un compte qui a droit au Kalyxo
+// hébergé, si la porte répond. La page des fichiers s'affiche dans un cadre isolé : elle ne lit rien d'ici et n'annonce que sa hauteur.
+// Accès pas encore ouvert dans ce navigateur : demandé à la porte avec la clé de la page. Cadre impossible : bouton vers la page seule.
+var files = { app: '', frame: null, ready: false };
+function filesLink(d) {
+  var a = $('#navFiles');
+  if (!(d.memory && d.memory.docs)) { a.hidden = true; if (view === 'fichiers') show('accueil'); return; }
+  if (files.app) { a.hidden = false; if (view === 'fichiers') filesOpen(); return; }
+  fetch('/serveur/info').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+    if (!/^https:\/\/[\w.-]+$/.test(j.app || '')) throw new Error('pas de Kalyxo hébergé');
+    files.app = j.app; a.hidden = false; if (view === 'fichiers') filesOpen();
+  }).catch(function () { if (view === 'fichiers') show('accueil'); });
+}
+function filesReset() { files.frame = null; files.ready = false; $('#files').replaceChildren(); }
+function filesAlone() {
+  filesReset();
+  $('#files').innerHTML = '<div class="empty"><p>Tes fichiers ne peuvent pas s’afficher ici pour l’instant.</p><a class="btn pri" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(files.app) + '/fichiers">Ouvrir Mes fichiers</a></div>';
+}
+function filesFrame(src, next) {
+  var f = document.createElement('iframe'), done = false;
+  var check = function () { if (done || files.ready || files.frame !== f) return; done = true; next(); };
+  f.title = 'Mes fichiers'; f.allow = 'clipboard-write'; f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads');
+  f.style.cssText = 'display:block;width:100%;height:60px;border:0';
+  f.onload = function () { setTimeout(check, 2000); };
+  setTimeout(check, 15000);
+  files.ready = false; files.frame = f; f.src = src; $('#files').replaceChildren(f);
+}
+async function filesEnter() {
+  try {
+    var r = await fetch('/serveur/entrer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: key, remember: false, next: '/fichiers' }) });
+    var url = String((await r.json()).url || '');
+    if (!key) return;
+    if (r.ok && url.indexOf(files.app + '/__porte?') === 0) { filesFrame(url, filesAlone); return; }
+  } catch (e) { /* porte injoignable */ }
+  filesAlone();
+}
+function filesOpen() { if (key && files.app && !files.frame) filesFrame(files.app + '/fichiers', filesEnter); }
+window.addEventListener('message', function (e) {
+  if (!files.frame || e.origin !== files.app || e.source !== files.frame.contentWindow || !e.data || e.data.t !== 'kalyxo-fichiers') return;
+  files.ready = true; files.frame.style.height = Math.min(Math.max(Number(e.data.h) || 0, 200), 200000) + 'px';
+});
+document.addEventListener('securitypolicyviolation', function (e) { if (files.frame && e.effectiveDirective === 'frame-src') filesAlone(); });
+/* ---- fin Mes fichiers ---- */
 /* ---- carte Mémoire IA ---- */
 // Fonction pure (testée hors navigateur, test/account-page.test.js) : m = memory de GET /account ({ on, since, items, bytes,
 // tokens, max, mcpUrl }), o = { host : serveur nommé, token : { label, token } juste créé, montré une seule fois }.
@@ -463,16 +513,6 @@ function memoryNewToken(t) {
   return '<div class="stack" role="status" style="gap:8px"><div><b>Jeton « ' + esc(t.label) + ' » créé.</b> Copie-le maintenant : sa valeur ne sera plus montrée.</div>'
     + '<input class="inp code" id="memValue" readonly aria-label="Valeur du jeton" value="' + esc(t.token) + '">'
     + '<div><button class="btn pri sm" data-a="memcopy">Copier</button> <button class="btn sm" data-a="memdone">C’est noté, masquer</button></div></div>';
-}
-// « Mes fichiers » : ce que les sessions du serveur ont déposé (session-server/, lib/serverdrive.js) ; seulement pour un compte qui
-// a droit au Kalyxo hébergé, si la porte répond
-function filesLink(d) {
-  var a = $('#navFiles');
-  if (!(d.memory && d.memory.docs)) { a.hidden = true; return; }
-  if (a.href) { a.hidden = false; return; }
-  fetch('/serveur/info').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
-    if (/^https:\/\/[\w.-]+$/.test(j.app || '')) { a.href = j.app + '/fichiers'; a.hidden = false; }
-  }).catch(function () { /* pas de Kalyxo hébergé */ });
 }
 // documents du Savoir mis sur le serveur depuis l'app (dossiers cochés)
 function memoryDocs(d) {
@@ -677,13 +717,14 @@ $('#attachForm').onsubmit = async function (e) {
 };
 
 /* ---- rubriques ---- */
-var VIEWS = ['accueil', 'machines', 'offre', 'memoire', 'stockage', 'salons', 'securite'], view = 'accueil';
+var VIEWS = ['accueil', 'machines', 'offre', 'memoire', 'fichiers', 'stockage', 'salons', 'securite'], view = 'accueil';
 function show(v, keep) {
   view = VIEWS.indexOf(v) < 0 ? 'accueil' : v;
   document.querySelectorAll('.view').forEach(function (x) { x.hidden = x.dataset.view !== view; });
   document.querySelectorAll('.nv').forEach(function (x) { if (x.dataset.v === view) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   if (!keep) { history.replaceState(null, '', location.pathname + '#' + view); window.scrollTo(0, 0); }
   if (view === 'memoire') loadCards();
+  if (view === 'fichiers') filesOpen();
   if (view === 'salons' && data && data.salons) loadSalons();
 }
 document.addEventListener('click', function (e) {
