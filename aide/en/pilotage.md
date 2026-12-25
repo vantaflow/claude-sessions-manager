@@ -44,6 +44,18 @@ You need a Claude Pro, Max, Team or Enterprise subscription.
 
 This access is on at first for all sessions. It goes through Anthropic's servers. To remove it from a session: right-click › **Turn off Claude app access**. For all: **Settings › Sessions**, untick **Make every session reachable**.
 
+## Continue on a server, with your computer off
+
+If your server offers it, right-click a session, then **Continue on the server…**.
+
+1. Tick the projects to send. Your current work is sent too, not the history.
+2. Choose the discussion: a cleaned copy (recommended) or the full conversation.
+3. Write the words to keep to yourself. If Kalyxo finds one, or a secret file, it shows you before sending.
+
+On the computer, the session is paused. **View on the server** opens it in a browser, even on a phone. It uses the Claude account signed in there.
+
+**Bring back here** returns the code in a separate branch. A message for Claude is ready: read it, then press Enter.
+
 ## Stay safe
 
 The person in control has the same rights as you on the computer. Choose a long password that you use nowhere else.

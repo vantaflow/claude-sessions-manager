@@ -44,6 +44,18 @@ Il faut un abonnement Claude Pro, Max, Team ou Enterprise.
 
 Cet accès est actif au départ pour toutes les sessions. Il passe par les serveurs d'Anthropic. Pour l'enlever à une session : clic droit › **Désactiver l'accès depuis l'app Claude**. Pour toutes : **Réglages › Sessions**, décoche **Rendre toutes les sessions joignables**.
 
+## Continuer sur un serveur, ordinateur éteint
+
+Si ton serveur le propose, fais un clic droit sur une session, puis **Continuer sur le serveur…**.
+
+1. Coche les projets à envoyer. Ton travail en cours part aussi, pas l'historique.
+2. Choisis la discussion : une copie nettoyée (conseillé) ou la conversation complète.
+3. Écris les mots à garder pour toi. Si Kalyxo en trouve, ou un fichier secret, il te le montre avant d'envoyer.
+
+Sur l'ordinateur, la session est en pause. **Voir sur le serveur** l'ouvre dans un navigateur, même sur téléphone. Elle utilise le compte Claude connecté là-bas.
+
+**Reprendre ici** ramène le code dans une branche à part. Un message pour Claude est prêt : relis-le, puis appuie sur Entrée.
+
 ## Rester en sécurité
 
 Celui qui pilote a les mêmes droits que toi sur l'ordinateur. Choisis un mot de passe long, que tu n'utilises nulle part ailleurs.

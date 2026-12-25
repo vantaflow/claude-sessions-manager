@@ -43,6 +43,39 @@
     b.onclick = () => input(KEYS[+b.dataset.k][1]);
   });
 
+  // défilement au doigt dans le terminal (xterm ne connaît que la molette). Texte déjà passé : lignes défilées ; affichage
+  // plein écran de Claude (souris suivie) : crans de molette. L'élan continue un peu après le doigt.
+  let touch = null, glide = 0;
+  function wheel(g, dy) {
+    const { term, el } = g;
+    if (term.modes.mouseTrackingMode !== 'none' || term.buffer.active.type === 'alternate') { el.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, deltaMode: 0, clientX: g.x, clientY: g.last, bubbles: true, cancelable: true })); return; }
+    g.rest += dy / (el.clientHeight / term.rows);
+    const n = Math.trunc(g.rest); if (n) { g.rest -= n; term.scrollLines(n); }
+  }
+  $('#terms').addEventListener('touchstart', e => {
+    cancelAnimationFrame(glide);
+    const el = e.target.closest('.xterm')?.querySelector('.xterm-screen'), p = e.touches[0];
+    const term = terms.get(active)?.term;
+    touch = el && term && e.touches.length === 1 && document.body.classList.contains('mobile') ? { el, term, rest: 0, x: p.clientX, y: p.clientY, last: p.clientY, at: e.timeStamp, v: 0, on: false } : null;
+  }, { passive: true });
+  $('#terms').addEventListener('touchmove', e => {
+    if (!touch) return;
+    if (e.touches.length !== 1) { touch = null; return; }
+    const p = e.touches[0];
+    if (!touch.on && Math.abs(p.clientY - touch.y) < 8) return;
+    touch.on = true; e.preventDefault();
+    const dy = touch.last - p.clientY, dt = Math.max(1, e.timeStamp - touch.at);
+    touch.v = 0.6 * touch.v + 0.4 * (dy / dt); touch.last = p.clientY; touch.at = e.timeStamp;
+    if (dy) wheel(touch, dy);
+  }, { passive: false });
+  $('#terms').addEventListener('touchend', e => {
+    const g = touch; touch = null;
+    if (!g?.on || e.timeStamp - g.at > 80) return;
+    let v = g.v * 16;
+    const step = () => { v *= 0.94; if (Math.abs(v) < 0.6 || !g.el.isConnected) return; wheel(g, v); glide = requestAnimationFrame(step); };
+    glide = requestAnimationFrame(step);
+  });
+
   function apply() {
     const on = mq.matches;
     document.body.classList.toggle('mobile', on);

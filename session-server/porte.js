@@ -74,6 +74,7 @@ function createPorte(o) {
   }
   async function loginRoute(req, res, p) {
     if (req.method === 'GET' && (p === '/serveur' || p === '/serveur/')) { res.writeHead(200, HEADERS); return res.end(PAGE); }
+    if (req.method === 'GET' && p === '/serveur/info') return reply(res, 200, { app: app.origin }); // l'application y trouve l'adresse des sessions
     if (req.method !== 'POST' || !['/serveur/entrer', '/serveur/fermer'].includes(p)) return reply(res, 404, { error: 'introuvable' });
     if (req.headers.origin !== login.origin) return reply(res, 403, { error: 'origine' });
     const ip = ipOf(req), t = tries.get(ip) || { n: 0, until: now() + TRY_MS };
@@ -144,6 +145,7 @@ function createPorte(o) {
     // script de service worker : installé par une page piégée, il lirait les billets d'entrée suivants (Kalyxo n'en a aucun)
     if (req.headers['service-worker'] || req.headers['sec-fetch-dest'] === 'serviceworker') return reply(res, 403, { error: 'service worker' });
     if (req.method === 'GET' && url.pathname === '/__porte') return enter(res, url);
+    if (req.method === 'GET' && req.url === '/icon.png') return proxy(req, res); // icône de l'écran d'accueil : demandée sans cookie par les téléphones
     if (!sessionOf(req)) {
       if (req.method === 'GET' && url.pathname === '/') { res.writeHead(302, { Location: `${login.origin}/serveur`, 'Cache-Control': 'no-store' }); return res.end(); }
       return reply(res, 401, { error: 'porte' });
@@ -173,6 +175,7 @@ function createPorte(o) {
     u.on('error', () => sock.destroy()); u.on('close', () => sock.destroy());
     sock.on('close', () => { u.destroy(); live.get(id)?.delete(sock); });
   });
+  server.requestTimeout = 30 * 60e3; // envoi d'un projet (5 min par défaut)
   const timer = setInterval(prune, 60e3); timer.unref(); // connexions en direct coupées à la fin de leur accès
   server.on('close', () => clearInterval(timer));
   return server;

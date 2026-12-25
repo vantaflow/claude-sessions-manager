@@ -1,4 +1,10 @@
 {
+  "3.142.0": [
+    "A session can continue on your server with your computer off. Right-click the session, “Continue on the server…”. You choose the projects and the discussion to send. Your server must offer it.",
+    "Before sending, Kalyxo shows what deserves attention: secret files, words you want to keep to yourself, company repository. You decide.",
+    "“Bring back here” returns the work. The code arrives in a separate branch, your files are untouched.",
+    "Phone: one-line bar, finger scrolling in the discussion, clearer windows and buttons."
+  ],
   "3.141.0": [
     "Knowledge: pages by topic, written by Claude from the memory of your sessions. Where you are, what is decided, what is left to do, with the sources.",
     "Knowledge: your pages can be kept up to date every night. Add a note to correct Claude, it never erases it.",

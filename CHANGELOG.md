@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.142.0] — 2026-12-25
+### Ajouté
+- Une session peut continuer sur ton serveur, ordinateur éteint. Clic droit sur la session, « Continuer sur le serveur… ». Tu choisis les projets et la discussion à envoyer. Il faut un serveur qui le propose.
+- Avant l'envoi, Kalyxo te montre ce qui mérite attention : fichiers secrets, mots que tu veux garder pour toi, dépôt d'entreprise. C'est toi qui décides.
+- « Reprendre ici » ramène le travail. Le code arrive dans une branche à part, tes fichiers ne sont pas touchés.
+- Téléphone : barre sur une seule ligne, défilement au doigt dans la discussion, fenêtres et boutons plus lisibles.
+
 ## [3.141.0] — 2026-12-25
 ### Ajouté
 - Savoir : des pages par sujet, écrites par Claude d'après la mémoire de tes sessions. Où tu en es, ce qui est décidé, ce qui reste à faire, avec les sources.

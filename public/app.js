@@ -548,7 +548,10 @@ function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?token=${TOKEN}&lazy=1&master=${encodeURIComponent(window.csmMaster?.ticket || '')}`);
   let fresh = true; // 1re liste de cette connexion : suivie d'un replay, les terminaux peuvent être remis à zéro
   ws.onopen = () => { lastShown = ''; lastSub = ''; $('#conn').classList.remove('off'); serverDown(false); checkServerVersion().catch(() => { }); window.dispatchEvent(new Event('csm:online')); };
-  ws.onclose = ev => { if (ev.code === 4001 && window.csmMaster) { window.csmMaster.show(); window.csmMaster.wait().then(connect); return; } $('#conn').classList.add('off'); serverDown(true); setTimeout(connect, 1500); };
+  ws.onclose = ev => {
+    // accès de la porte terminé (12 h ou 30 jours) : retour à la page du code, au lieu d'un essai sans fin
+    if (HOSTED) fetch('/api/version', { headers: { 'X-CSM-Token': TOKEN } }).then(async r => { if (r.status === 401 && (await r.json().catch(() => ({}))).error === 'porte') location.replace('/'); }).catch(() => { });
+    if (ev.code === 4001 && window.csmMaster) { window.csmMaster.show(); window.csmMaster.wait().then(connect); return; } $('#conn').classList.add('off'); serverDown(true); setTimeout(connect, 1500); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     window.dispatchEvent(new CustomEvent('csm:ws', { detail: m })); // modules (verrouillage…)
@@ -1019,6 +1022,7 @@ setInterval(render, 15000);
 // état affiché : « en pause » (sur cette machine ou une autre) plutôt que « arrêtée — en pause »
 function stateText(s, sep) {
   if (!s.alive && s.liveOn) return `${t('ouverte sur')} ${s.liveOn}`; // copie d'une session qui tourne sur une autre machine
+  if (!s.alive && s.onServer) return t('sur le serveur');
   if (!s.alive && s.sleeping) return t('en veille');
   if (!s.alive && s.paused) return /^en pause sur /.test(s.message || '') ? t('en pause sur') + ' ' + s.message.slice(13) : t('en pause');
   const sh = s.alive && s.bgShells > 0 && s.status !== 'working' ? `${sep}${s.bgShells} ${t(s.bgShells > 1 ? 'shells en cours' : 'shell en cours')}` : '';
@@ -1114,6 +1118,7 @@ function renderBar() {
   $('#curCwd').title = s.cwd + (s.claudeSessionId ? `\nsession ${s.claudeSessionId}` : '');
   renderStateIcon(s);
   $('#btnKill').disabled = !s.alive;
+  document.body.classList.toggle('stopped', !s.alive); // téléphone : « Reprendre » dans la barre (public/mobile.css)
   $('#btnPause').hidden = !s.alive; // en pause / arrêtée : « Reprendre » à la place
   $('#btnRestart .lbl').textContent = s.alive ? t('Relancer') : (s.claudeSessionId ? t('Reprendre') : t('Relancer'));
   $('#btnRestart').title = $('#btnRestart .lbl').textContent + ' : ' + t('relancer / reprendre la conversation');
@@ -1347,6 +1352,7 @@ window.addEventListener('drop', e => {
   if (active && !e.target.closest('.term')) attachFiles(active, [...e.dataTransfer.files]).catch(() => { });
 });
 
+const HOSTED = 'serveur' in document.documentElement.dataset; // Kalyxo sur un serveur (session-server/)
 function sessionItems(id) {
   const s = sessions.get(id); if (!s) return [];
   return [
@@ -1356,8 +1362,9 @@ function sessionItems(id) {
     [t('Ouvrir dans…'), () => showMenu(openItems(id), ...lastMenuPos)],
     ['Copier le chemin', () => clip.copy(s.cwd)],
     '-',
-    ...(window.csmFeatures?.collabItems?.(id) || []), // collaboration (public/salons.js)
-    ...(window.csmFeatures?.partyItems?.(id) || []), // party mode, dossier de la session prérempli (public/party.js)
+    ...(window.csmFeatures?.serverItems?.(id) || []), // continuer sur le serveur (public/serverlink.js)
+    ...(HOSTED ? [] : window.csmFeatures?.collabItems?.(id) || []), // collaboration (public/salons.js)
+    ...(HOSTED ? [] : window.csmFeatures?.partyItems?.(id) || []), // party mode, dossier de la session prérempli (public/party.js)
     '-',
     ...moreItems(id),
     ...(s.claudeSessionId ? [['Copier l’identifiant de session', () => clip.copy(s.claudeSessionId)]] : []),
@@ -1495,7 +1502,7 @@ function moreItems(id) {
     '-',
     [t('Mettre en pause'), () => pauseSession(id), { disabled: !s.alive }],
     [t('Mettre en veille'), () => api('POST', `/api/sessions/${id}/sleep`).catch(e => toast(t(e.message), true)), { disabled: !s.alive || s.status === 'working' || s.status === 'attention' }],
-    [t('Synchroniser maintenant'), async () => { try { const r = await api('POST', `/api/sessions/${id}/sync`); toast(r.switched ? t('Conversation de l’autre machine reprise') : t('Session synchronisée')); } catch (e) { toast(e.message, true); } }],
+    ...(HOSTED ? [] : [[t('Synchroniser maintenant'), async () => { try { const r = await api('POST', `/api/sessions/${id}/sync`); toast(r.switched ? t('Conversation de l’autre machine reprise') : t('Session synchronisée')); } catch (e) { toast(e.message, true); } }]]),
     [s.noSleep ? t('Autoriser la mise en veille') : t('Ne jamais mettre en veille'), () => api('POST', `/api/sessions/${id}/meta`, { noSleep: !s.noSleep })],
     [sonarOn(s) ? t('Désactiver l’analyse Sonar pour cette session') : t('Activer l’analyse Sonar pour cette session'), () => api('POST', `/api/sessions/${id}/meta`, { sonar: !sonarOn(s) })],
     [window.csmFeatures.quotaStopLabel?.(s) || t('Plafond de quota…'), () => window.csmFeatures.openQuotaStop(id)],

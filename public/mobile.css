@@ -42,3 +42,15 @@ body.mobile.nosession #mobileInput { display: none; }
 #mobileInput textarea { flex: 1; min-width: 0; resize: none; font: inherit; font-size: 16px; /* 16 px : pas de zoom automatique sur iPhone */
   padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line2, var(--line)); background: var(--bg); color: var(--fg); max-height: 140px; }
 #mobileInput .mrow button { height: 40px; padding: 0 14px; border-radius: 10px; }
+/* téléphone : barre sur une ligne (relancer, pause et fermer restent dans « … »), menu et cibles assez grands pour le doigt */
+body.mobile #bar { flex-wrap: nowrap; padding-top: calc(6px + env(safe-area-inset-top)); }
+body.mobile #bar #curId { min-width: 0; flex: 1 1 auto; overflow: hidden; } body.mobile #bar .name { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.mobile #bar .spacer, body.mobile #bar #btnRestart, body.mobile #bar #btnPause, body.mobile #bar #btnClose, body.mobile #bar #btnDebate, body.mobile #bar #curSonar { display: none; }
+body.mobile.stopped #bar #btnRestart { display: inline-flex; }
+body.mobile kbd { display: none; }
+body.mobile #side { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+body.mobile.sideOpen .memAiBanner { display: none; } body.mobile .memAiBanner { left: 10px; right: 10px; width: auto; max-width: none; top: auto; bottom: calc(110px + env(safe-area-inset-bottom)); }
+body.mobile dialog { overflow-x: hidden; } body.mobile dialog input:not([type=checkbox], [type=radio]), body.mobile dialog select, body.mobile dialog textarea { font-size: 16px; }
+body.mobile #formNew .row { flex-direction: column; align-items: stretch; } body.mobile #formNew .row > * { width: 100%; }
+body.mobile dialog menu { flex-wrap: wrap; } body.mobile dialog menu button { height: auto; min-height: 44px; flex: 1 1 auto; }
+body.mobile #terms .xterm { touch-action: none; } body.mobile #dlgNew { width: 100vw; max-width: 100vw; }
