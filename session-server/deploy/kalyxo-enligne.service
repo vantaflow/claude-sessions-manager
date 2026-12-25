@@ -1,0 +1,21 @@
+# Mise en ligne du code approuvé (session-server/enligne.js). Même réseau que Kalyxo, pour lire l'état des sessions
+[Unit]
+Description=Kalyxo - mise en ligne du code approuve
+Requires=kalyxo-reseau.service
+After=kalyxo-reseau.service
+
+[Service]
+Type=oneshot
+NetworkNamespacePath=/run/netns/kalyxo
+TemporaryFileSystem=/run/systemd/resolve:ro
+BindReadOnlyPaths=/opt/kalyxo/resolv.conf:/run/systemd/resolve/stub-resolv.conf
+StateDirectory=kalyxo-enligne
+StateDirectoryMode=0700
+EnvironmentFile=/etc/kalyxo-brouillons/env
+Environment=HOME=/var/lib/kalyxo-enligne GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null
+ExecStart=/usr/bin/node /opt/kalyxo-brouillons/enligne.js
+TimeoutStartSec=10min
+UMask=0022
+ProtectHome=yes
+PrivateTmp=yes
+CPUWeight=30

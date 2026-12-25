@@ -1,0 +1,30 @@
+# Facteur des brouillons (session-server/brouillons.js) : seul à détenir la clé GitHub du serveur, hors d'atteinte des sessions
+[Unit]
+Description=Kalyxo - brouillons vers GitHub
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=kalyxo-brouillons
+Group=kalyxo-brouillons
+StateDirectory=kalyxo-brouillons
+StateDirectoryMode=0755
+LoadCredential=cle:/etc/kalyxo-brouillons/cle
+LoadCredential=hotes:/etc/kalyxo-brouillons/hotes
+EnvironmentFile=/etc/kalyxo-brouillons/env
+Environment=HOME=/var/lib/kalyxo-brouillons GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/etc/kalyxo-brouillons/gitconfig
+Environment="GIT_SSH_COMMAND=ssh -F none -i %d/cle -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=%d/hotes"
+ExecStart=/usr/bin/node /opt/kalyxo-brouillons/brouillons.js
+TimeoutStartSec=5min
+UMask=0022
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/srv/csm -/srv/kalyxo -/etc/csm-sync -/etc/csm-memoire -/etc/kalyxo-porte -/run/dbus
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+MemoryMax=512M
+CPUWeight=30

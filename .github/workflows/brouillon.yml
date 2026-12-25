@@ -1,0 +1,89 @@
+name: Brouillons et main
+
+# Branches « vps/… » envoyées par le serveur (session-server/brouillons.js) : tests, puis une proposition à approuver.
+# main : mêmes tests ; le serveur ne met en ligne qu'un commit vert (session-server/enligne.js). Une version nouvelle dans
+# package.json est alors étiquetée et publiée. Aucun secret ici.
+on:
+  push:
+    branches: [main, 'vps/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brouillon-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  synchro:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sync-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+
+  proposition:
+    needs: [tests, synchro]
+    if: startsWith(github.ref, 'refs/heads/vps/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCHE: ${{ github.ref_name }}
+      DEPOT: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # le résumé est fait ici, à partir du code : la session qui l'a écrit ne peut pas en cacher une partie
+      - name: Proposition à approuver
+        run: |
+          titre=$(git log -1 --format=%s | cut -c1-120)
+          avant=$(git show origin/main:package.json | jq -r .version); apres=$(jq -r .version package.json)
+          {
+            echo "Tests verts. Approuver = « Merge pull request » : le serveur se met alors à jour seul."
+            echo
+            if [ "$avant" != "$apres" ]; then echo "⚠️ **Publie la version $apres sur tes ordinateurs.**"; echo; fi
+            if ! git diff --quiet origin/main...HEAD -- package-lock.json; then echo "⚠️ Le fichier des paquets change."; echo; fi
+            if ! git diff --quiet origin/main...HEAD -- sync-worker/src; then echo "⚠️ Touche la page où tu tapes ton code de synchro, ou le serveur de synchro."; echo; fi
+            echo '### Ce qui a été fait'
+            git log --reverse --format='- %s' origin/main..HEAD
+            echo; echo '### Fichiers changés'; echo '```'
+            git diff --stat=100 origin/main...HEAD
+            echo '```'
+          } > "$RUNNER_TEMP/resume.md"
+          n=$(gh pr list -R "$DEPOT" --head "$BRANCHE" --base main --state open --json number -q '.[0].number')
+          if [ -n "$n" ]; then gh pr edit "$n" -R "$DEPOT" --title "$titre" --body-file "$RUNNER_TEMP/resume.md"
+          else gh pr create -R "$DEPOT" --base main --head "$BRANCHE" --title "$titre" --body-file "$RUNNER_TEMP/resume.md" --assignee "$GITHUB_REPOSITORY_OWNER" --reviewer "$GITHUB_REPOSITORY_OWNER"; fi
+
+  publier:
+    needs: [tests, synchro]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEPOT: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      # une étiquette posée par GitHub ne lance rien d'elle-même : la publication est demandée ensuite
+      - name: Nouvelle version
+        run: |
+          v="v$(jq -r .version package.json)"
+          if gh api "repos/$DEPOT/git/ref/tags/$v" >/dev/null 2>&1; then echo "$v existe déjà"; exit 0; fi
+          grep -qF "${v#v}" CHANGELOG.md || { echo "::error::$v absente du CHANGELOG"; exit 1; }
+          gh api "repos/$DEPOT/git/refs" -f ref="refs/tags/$v" -f sha="$GITHUB_SHA"
+          gh workflow run release.yml -R "$DEPOT" --ref "$v"

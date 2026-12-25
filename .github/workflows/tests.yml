@@ -1,0 +1,64 @@
+name: Tests
+
+# Tests complets sur Windows et Mac, appelés par la publication (release.yml) et par les brouillons (brouillon.yml)
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # Tests en jobs parallèles (serveur et app Electron, sur chaque OS) à côté de l'empaquetage : le chemin le plus long
+  # passe de « tests serveur + tests app + empaquetage » à « tests app » seuls, et un test instable se relance sans
+  # tout refaire (Re-run failed jobs). La publication attend que tous les tests et l'empaquetage soient verts.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+        suite: [server, app]
+    name: test (${{ matrix.suite }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Cache d'Electron
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci # NOSONAR scripts d'installation nécessaires (téléchargement d'Electron, node-pty)
+      # téléchargement d'Electron raté en silence (réseau du runner) : nouvel essai, sinon échec net ici
+      - name: Electron installé
+        if: matrix.suite == 'app'
+        shell: bash
+        run: |
+          for i in 1 2 3; do
+            node -e "require('fs').accessSync(require('electron'))" 2>/dev/null && exit 0
+            echo "Electron absent, essai $i"; rm -rf node_modules/electron/dist node_modules/electron/path.txt
+            node node_modules/electron/install.js || sleep 10
+          done
+          node -e "require('fs').accessSync(require('electron'))"
+      - name: Vérifications
+        if: matrix.suite == 'server'
+        run: |
+          node --check server.js
+          node --check electron/main.js
+          node --check public/app.js
+      - name: Tests de bout en bout du serveur (faux claude)
+        if: matrix.suite == 'server'
+        shell: bash
+        # une seconde passe seulement si la première échoue : les machines lentes de GitHub (macOS Intel, Windows)
+        # font tomber au hasard un test d'attente différent à chaque fois ; un vrai défaut échoue deux fois
+        run: |
+          npm test || { echo "::warning::tests du serveur - 2e passe apres un echec"; npm test; }
+      - name: Tests de l'application Electron (Playwright)
+        if: matrix.suite == 'app'
+        shell: bash
+        run: |
+          npm run test:app || { echo "::warning::tests de l'application - 2e passe apres un echec"; npm run test:app; }
