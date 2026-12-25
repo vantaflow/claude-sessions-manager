@@ -16,9 +16,11 @@
 //                           rien d'écrit ; rejouer un ancien appel signé ne remet jamais une vieille version) ; date à
 //                           plus d'1 h dans le futur : 400 ; oubli = pierre tombale { v, id, updated, forgotten } toujours
 //                           appliquée (updated = le plus grand des deux), la fiche n'est jamais recréée
+//   DELETE /items/<id>      { ok, removed } : retirée du disque sans pierre tombale (documents du Hub, qui peuvent revenir)
 //   GET  /items             [{ id, updated, forgotten }] : liste de comparaison (rattrapage de l'app), sans texte
 //   Espace absent : liste et recherche vides, 404 pour une fiche ; une lecture ne crée jamais rien.
-//   POST /search            { q, project, type, since, limit } → résultats (mêmes champs que la route locale) ;
+//   POST /search            { q, project, type, since, limit } → résultats (mêmes champs que la route locale) ; full : true
+//                           ajoute text (le passage) et doc (son document) ;
 //                           q de 1000 caractères au plus, project 400, type 20 (400 sinon)
 //   POST /recent            { offset, limit } → { total, items } : fiches de la plus récente à la plus ancienne, 50 au plus par page
 //   GET  /items/<ref>       { text } : résumé ou observation (« <id>:<n> »)
@@ -118,6 +120,11 @@ function createApp({ data, secret, modelDir = path.join(data, 'model'), fake = f
       });
       return [200, { ok: true, id, applied: !!saved, updated: (saved || cur).updated }];
     }],
+    ['DELETE', /^\/items\/(.*)$/, 'items', async (req, m, t) => {
+      const space = t.space = spaceOf(req, t), id = t.id = idOf(m[1], ITEM);
+      if (tsOf(req) < startedAt) throw new HttpError(503, 'service redémarré, réessaie');
+      return [200, { ok: true, removed: await spaces.remove(space, id, tsOf(req)) }];
+    }],
     ['GET', /^\/items$/, 'items', async (req, m, t) => {
       const space = t.space = spaceOf(req, t);
       return [200, ((await spaces.find(space))?.store.list() || []).map(e => ({ id: e.id, updated: e.updated, forgotten: !!e.forgotten }))];
@@ -133,7 +140,11 @@ function createApp({ data, secret, modelDir = path.join(data, 'model'), fake = f
       if (!found) return [200, []];
       const e = await spaces.fresh(found);
       const hits = await e.search(q, { project, type, since: Number(body.since) || 0, limit: Number(body.limit) || 10 });
-      return [200, hits.map(h => format.publicHit(h, e.store.get(h.id.split(':')[0])))];
+      const full = h => {
+        const it = body.full === true && e.store.item(h.id);
+        return it ? { doc: it.entry.summary.request || it.entry.summary.title, text: it.kind === 'resume' ? (it.entry.obs[0]?.body || '') : it.obs.body } : {};
+      };
+      return [200, hits.map(h => ({ ...format.publicHit(h, e.store.get(h.id.split(':')[0])), ...full(h) }))];
     }],
     // une fiche par session, la plus récente d'abord, par pages (page Mon compte)
     ['POST', /^\/recent$/, 'recent', async (req, m, t) => {

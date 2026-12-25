@@ -72,5 +72,7 @@ test('routes : santé, statistiques, inconnues', async () => {
   const st = (await s.call('GET', '/stats')).body;
   assert.deepEqual(Object.keys(st).sort(), ['modelStarts', 'modelState', 'rss', 'spaces']);
   assert.equal((await s.call('GET', '/nulle-part', { space: A })).status, 404);
-  assert.equal((await s.call('DELETE', '/items/seule-a-01', { space: A })).status, 404, 'pas de suppression en S-01');
+  // retrait sans pierre tombale (documents du Hub) : seulement dans l'espace signé ; un espace absent n'est pas créé
+  assert.deepEqual((await s.call('DELETE', '/items/seule-a-01', { space: 'c'.repeat(64) })).body, { ok: true, removed: false });
+  assert.equal((await s.call('DELETE', '/items/..%2fx', { space: A })).status, 400);
 });

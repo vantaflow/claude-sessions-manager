@@ -3,7 +3,7 @@
 // plus aucun envoi, jeton ni code n'est alors accepté ; 2. DELETE /space signé au service mémoire ; 3. ligne retirée
 // seulement s'il a confirmé, preuve signée à l'appui. Les étapes 1 marchent aussi quand la fonction est coupée sur le serveur
 // (MEMORY_URL retirée) : l'effacement attend alors son retour. Sinon la demande est reprise (tâches planifiées, nouvelle demande, réactivation).
-import { confirmed, memoryEnabled, serviceCall } from './memory-service.js';
+import { confirmed, hubSpace, memoryEnabled, serviceCall } from './memory-service.js';
 import { RATE_SPACE, dropSpaceStmts, sha256 } from './oauth-store.js';
 
 const PURGE_TIMEOUT_MS = 5000, BATCH = 20;
@@ -31,7 +31,9 @@ export async function memoryLeft(env, space) {
 // espaces des clés SYNC_KEYS : pas de ligne dans csm_spaces
 export const keySpaces = env => Promise.all(String(env.SYNC_KEYS || '').split(',').map(x => x.trim()).filter(Boolean).map(sha256));
 
-async function erase(env, space) {
+// mémoire du compte, et ses documents du Hub (effacés même si le compte n'y a plus droit)
+const erase = async (env, space) => await eraseOne(env, space) && eraseOne(env, await hubSpace(space));
+async function eraseOne(env, space) {
   const ts = Date.now(), r = await serviceCall(env, space, 'DELETE', '/space', undefined, { timeout: PURGE_TIMEOUT_MS, ts });
   await r?.body?.cancel();
   return r?.status === 200 && confirmed(env.MEMORY_SECRET, { space, ts }, r.headers.get('x-memory-confirm'));

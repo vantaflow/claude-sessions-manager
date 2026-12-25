@@ -8,7 +8,7 @@
 import { audit, alert, devOf, blockedStop } from './security.js';
 import { readBody } from './read-body.js';
 import { memoryMcp } from './memory-mcp.js';
-import { LOCAL, canonical, memoryEnabled, serviceCall, signMemory } from './memory-service.js';
+import { LOCAL, canonical, hubAllowed, hubSpace, memoryEnabled, serviceCall, signMemory } from './memory-service.js';
 import { askPurgeStmt, keySpaces, memoryLeft, pendingPurge, runPurge } from './memory-purge.js';
 import { dropGrant, dropSpaceStmts, grantRow, grantsOf } from './oauth-store.js';
 
@@ -57,7 +57,7 @@ const SEARCH_MAX = 16 * 1024, Q_MAX = 1000;      // recherche
 // débit par espace (revue sécurité S-02, SEC-1) : service à un fil partagé entre les comptes
 // jetons (revue sécurité de S-05, SEC-1 et SEC-2) : token par jeton, tokens pour tous ceux d'un compte (créer et révoquer ne
 // remet rien à zéro), creations par heure ; usage : place demandée au service pour Mon compte
-export const MEMORY_RATE = { read: 60, write: 120, token: 60, tokens: 120, usage: 10, creations: 10, windowMs: 60e3 };
+export const MEMORY_RATE = { read: 60, write: 120, docs: 600, token: 60, tokens: 120, usage: 10, creations: 10, windowMs: 60e3 };
 const HOUR_MS = 3600e3;
 const NO_STORE = { 'content-type': 'application/json', 'cache-control': 'no-store' };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: NO_STORE });
@@ -87,22 +87,22 @@ async function relay(env, space, method, path, body, o) {
 
 // recherche demandée (route ou outil MCP) → { body } à relayer, paramètres connus seulement (mêmes que les routes
 // locales), ou { error }
-function searchOf(b) {
+function searchOf(b, more = {}) {
   if (!b || typeof b !== 'object' || Array.isArray(b)) return { error: 'recherche invalide' };
   // types exacts : String() d'un objet piégé ({ toString: 1 }) lèverait une erreur (revue sécurité de S-05, SEC-4)
   if ([b.q, b.project, b.type].some(v => v != null && typeof v !== 'string') || [b.since, b.limit].some(v => v != null && !Number.isFinite(v))) return { error: 'recherche invalide' };
   const q = b.q ?? '', project = b.project ?? '', type = b.type ?? '';
   if (q.length > Q_MAX || project.length > 400 || type.length > 20) return { error: 'recherche trop longue' };
-  return { body: JSON.stringify({ q, project, type, since: b.since || 0, limit: b.limit || 10 }) };
+  return { body: JSON.stringify({ q, project, type, since: b.since || 0, limit: b.limit || 10, ...more }) };
 }
 // lectures communes à la clé de synchro et aux jetons (accès, option et débit vérifiés avant)
 // again : accès revérifié une fois le corps arrivé (réponse de refus, ou null)
-async function searchRoute(req, env, space, again = async () => null) {
+async function searchRoute(req, env, space, again = async () => null, more = {}) {
   const raw = await readBody(req, SEARCH_MAX);
   if (!raw) return json({ error: 'recherche trop longue' }, 413);
   let b;
   try { b = JSON.parse(new TextDecoder().decode(raw)); } catch { return json({ error: 'JSON invalide' }, 400); }
-  const s = searchOf(b);
+  const s = searchOf(b, more);
   if (s.error) return json({ error: s.error }, 400);
   return await again() || relay(env, space, 'POST', '/search', s.body);
 }
@@ -110,6 +110,31 @@ const refOf = raw => { try { return decodeURIComponent(raw); } catch { return ''
 function readRoute(env, space, what, raw) {
   const ref = refOf(raw);
   return REF.test(ref) ? relay(env, space, 'GET', `/${what}/${ref}`) : json({ error: 'identifiant invalide' }, 400);
+}
+
+// documents du Hub (HUB_SPACES), avec l'option de la mémoire : GET /memory/docs (liste), PUT | GET | DELETE /memory/docs/<id>,
+// POST /memory/docs/search (résultats avec leur passage)
+const DOC = /^doc-[0-9a-f]{16}(?:-\d{1,2})?$/, DOC_REF = /^doc-[0-9a-f]{16}(?:-\d{1,2})?(?::\d{1,6})?$/;
+async function docsRoutes(req, env, space, sub) {
+  if (!hubAllowed(env, space)) return json({ error: 'not found' }, 404);
+  const id = refOf(sub.slice(1)), what = sub === '' ? 'list' : sub === '/search' ? 'search' : 'doc';
+  if (what === 'doc' && !DOC_REF.test(id)) return json({ error: 'identifiant invalide' }, 400);
+  if (!{ list: ['GET'], search: ['POST'], doc: ['GET', 'PUT', 'DELETE'] }[what].includes(req.method)) return json({ error: 'method not allowed' }, 405);
+  if (!(await optionOf(env, space)).on) return json({ error: OFF }, 409);
+  const writes = req.method === 'PUT' || req.method === 'DELETE', wait = await overRate(env, space, writes ? 'docs' : 'read');
+  if (wait) return tooMany(wait);
+  const docs = await hubSpace(space);
+  if (what === 'list') return relay(env, docs, 'GET', '/items');
+  if (what === 'search') return searchRoute(req, env, docs, undefined, { full: true });
+  if (req.method === 'GET') return relay(env, docs, 'GET', '/items/' + id);
+  if (!DOC.test(id)) return json({ error: 'identifiant invalide' }, 400);
+  if (req.method === 'DELETE') return relay(env, docs, 'DELETE', '/items/' + id);
+  const raw = await readBody(req, BODY_MAX);
+  if (!raw) return json({ error: 'document trop gros' }, 413);
+  // comme une fiche : option relue une fois le corps arrivé, après l'instant signé
+  const ts = Date.now();
+  if (!(await optionOf(env, space)).on) return json({ error: OFF }, 409);
+  return relay(env, docs, 'PUT', '/items/' + id, raw, { ts });
 }
 
 export async function memoryRoutes(req, env, url, space) {
@@ -120,8 +145,9 @@ export async function memoryRoutes(req, env, url, space) {
     const h = await relay(env, space, 'GET', '/health');
     if (!h.ok) return h;
     const { format } = await h.json();
-    return json({ on, since, format });
+    return json({ on, since, format, ...(hubAllowed(env, space) ? { hub: true } : {}) });
   }
+  if (p === '/memory/docs' || p.startsWith('/memory/docs/')) return docsRoutes(req, env, space, p.slice('/memory/docs'.length));
   const it = p.match(/^\/memory\/items\/([^/]*)$/), tl = p.match(/^\/memory\/timeline\/([^/]*)$/);
   const known = p === '/memory/items' || p === '/memory/search' || it || tl;
   if (!known) return json({ error: 'not found' }, 404);
@@ -216,8 +242,11 @@ function tokenRead(m, p) {
 // lecture d'un outil MCP → { status, body } (memory-mcp.js) ; 503 si le service ne répond pas ou pas en JSON
 async function mcpRead(env, space, what, arg) {
   let r;
-  if (what === 'search') {
-    const s = searchOf(arg);
+  const docs = what === 'docs' || (what !== 'search' && DOC_REF.test(arg));
+  if (docs && !hubAllowed(env, space)) return { status: 404, body: { error: 'introuvable' } };
+  if (docs) space = await hubSpace(space);
+  if (what === 'search' || what === 'docs') {
+    const s = searchOf(arg, docs ? { full: true } : {});
     if (s.error) return { status: 400, body: { error: s.error } };
     r = await serviceCall(env, space, 'POST', '/search', s.body);
   } else r = await serviceCall(env, space, 'GET', `/${what === 'item' ? 'items' : 'timeline'}/${arg}`);
@@ -243,7 +272,7 @@ export async function memoryTokenRoutes(req, env, url) {
   // accès relu juste avant chaque appel au service : un corps gardé ouvert ne survit ni à la révocation, ni au blocage, ni à
   // l'option coupée entre-temps
   const still = async () => !!await tokenRow(env, url, memoryToken(req)) && !await blockedStop(env, space) && (await optionOf(env, space)).on;
-  if (read.mcp) return memoryMcp(req, async (what, arg) => (await still() ? mcpRead(env, space, what, arg) : { status: 401, body: { error: 'jeton inconnu ou révoqué' } }));
+  if (read.mcp) return memoryMcp(req, async (what, arg) => (await still() ? mcpRead(env, space, what, arg) : { status: 401, body: { error: 'jeton inconnu ou révoqué' } }), { hub: hubAllowed(env, space) });
   return read.search ? searchRoute(req, env, space, async () => (await still() ? null : unauthorized(req, env, url))) : readRoute(env, space, read.what, read.ref);
 }
 

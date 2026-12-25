@@ -20,6 +20,15 @@ export function memoryEnabled(env) {
   return (u.protocol === 'http:' || u.protocol === 'https:') && LOCAL.has(u.hostname) && !u.username && !u.password;
 }
 
+// Hub de savoir en ligne (documents choisis par le titulaire) : espace à part du même service, dérivé de celui du compte, donc
+// jamais mêlé à sa mémoire ni à un autre compte. HUB_SPACES : comptes qui y ont droit (empreintes séparées par des virgules, ou
+// « * ») ; absente, la fonction n'existe pas
+export const hubSpace = async space => hex(await crypto.subtle.digest('SHA-256', enc.encode('kalyxo-savoir\n' + space)));
+export function hubAllowed(env, space) {
+  const list = String(env?.HUB_SPACES || '').split(',').map(x => x.trim()).filter(Boolean);
+  return memoryEnabled(env) && (list.includes('*') || list.includes(space));
+}
+
 export const canonical = ({ method, path, space, ts, bodyHash }) => [VERSION, method, path, space, ts, bodyHash].join('\n');
 
 export async function signMemory(secret, { method, path, space, ts, body }) {

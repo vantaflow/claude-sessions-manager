@@ -117,6 +117,8 @@ scene('confirmation d’effacement signée par le service : absente, fausse, d�
     proof = f; assert.equal(await runPurge(env, A), false, why); assert.equal(n('csm_memory_purge', A), 1, why);
   }
   proof = h => sign.confirm(SECRET, { space: A, ts: h['x-memory-ts'] });
+  assert.equal(await runPurge(env, A), false, 'documents du Hub pas confirmés'); assert.equal(n('csm_memory_purge', A), 1);
+  proof = h => sign.confirm(SECRET, { space: h['x-memory-space'], ts: h['x-memory-ts'] });
   assert.equal(await runPurge(env, A), true);
 });
 
@@ -278,7 +280,7 @@ scene('reprise : 20 comptes au plus par passage, un compte en échec ne bloque p
   const left = () => db.prepare('SELECT COUNT(*) AS n FROM csm_memory_purge').get().n;
   await retryPurges({ DB: env.DB }); assert.equal(left(), 25);
   await retryPurges(env); assert.equal(left(), 5);
-  assert.equal(svc.calls.length, 20);
+  assert.equal(svc.calls.length, 40, 'mémoire et documents de chaque compte');
   const rm = svc.app.spaces.purge;
   svc.app.spaces.purge = (s, ts) => (s === hex(99) ? Promise.reject(new Error('disque')) : rm(s, ts));
   db.prepare('INSERT INTO csm_memory_purge (space, at) VALUES (?, 1)').run(hex(99));

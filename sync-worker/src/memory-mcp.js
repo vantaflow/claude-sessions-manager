@@ -1,7 +1,7 @@
 // MCP distant de la mémoire IA (S-05, POST /memory/mcp) : Streamable HTTP sans état (aucune session, aucun flux SSE),
 // réponses JSON, trois outils de lecture partagés avec le serveur MCP local (lib/memai/tools.js). L'accès (jeton,
 // Origin, débit, option) est vérifié avant, par src/memory-routes.js, qui donne aussi les lectures :
-//   read('search', { q, project, type, since, limit }) | read('item' | 'timeline', ref) → { status, body }
+//   read('search' | 'docs', { q, project, type, since, limit }) | read('item' | 'timeline', ref) → { status, body }
 // Rien n'est journalisé ici (ni termes, ni textes, ni identifiants).
 import tools from '../../lib/memai/tools.js';
 import { readBody } from './read-body.js';
@@ -25,7 +25,20 @@ function toText(r, render) {
   const out = render(r.body);
   return typeof out === 'string' ? text(out) : text(DOWN, true);
 }
+// outil « savoir » (compte qui a un Hub en ligne) : documents d'abord, avec leur passage, puis la mémoire
+const SAVOIR = { ...tools.SAVOIR_TOOL };
+const HUB_INSTRUCTIONS = INSTRUCTIONS + ' Pour une question sur ses documents ou ses projets, appelle d’abord `savoir`.';
+async function savoir(a, read) {
+  const q = (a.q ?? '').trim();
+  if (!q) return text('mots à chercher manquants (q)', true);
+  const limit = Math.max(1, Math.min(20, Number(a.nombre) || 8));
+  const [docs, notes] = await Promise.all([read('docs', { q, limit }), a.documents === true ? { status: 200, body: [] } : read('search', { q, limit: 5 })]);
+  if (docs.status !== 200) return toText(docs, () => null);
+  const ok = r => (r.status === 200 && Array.isArray(r.body) ? r.body.filter(isHit) : []);
+  return text(tools.savoirText(ok(docs), ok(notes)));
+}
 async function callTool(name, a, read) {
+  if (name === 'savoir') return savoir(a, read);
   if (name === 'chercher') {
     if (!(a.q ?? '').trim()) return text('mots à chercher manquants (q)', true);
     return toText(await read('search', tools.searchBody(a)), b => (Array.isArray(b) && b.every(isHit) ? tools.hitsText(b) : null));
@@ -36,16 +49,16 @@ async function callTool(name, a, read) {
 }
 
 const NAMES = new Set(tools.MEMORY_TOOLS.map(t => t.name));
-async function answer({ id, method, params }, read) {
+async function answer({ id, method, params }, read, hub) {
   if (method === 'initialize') {
     const asked = params?.protocolVersion;
-    return result(id, { protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0], capabilities: { tools: {} }, serverInfo: { name: 'csm-memoire', version: '1' }, instructions: INSTRUCTIONS });
+    return result(id, { protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0], capabilities: { tools: {} }, serverInfo: { name: 'csm-memoire', version: '1' }, instructions: hub ? HUB_INSTRUCTIONS : INSTRUCTIONS });
   }
   if (method === 'ping') return result(id, {});
-  if (method === 'tools/list') return result(id, { tools: tools.MEMORY_TOOLS });
+  if (method === 'tools/list') return result(id, { tools: hub ? [SAVOIR, ...tools.MEMORY_TOOLS] : tools.MEMORY_TOOLS });
   if (method !== 'tools/call') return failure(id, -32601, 'méthode inconnue');
   const args = params?.arguments ?? {};
-  if (!NAMES.has(params?.name)) return failure(id, -32602, 'outil inconnu');
+  if (!NAMES.has(params?.name) && !(hub && params?.name === 'savoir')) return failure(id, -32602, 'outil inconnu');
   if (typeof args !== 'object' || Array.isArray(args)) return failure(id, -32602, 'arguments invalides');
   const bad = tools.badArgs(params.name, args);
   if (bad) return failure(id, -32602, bad);
@@ -62,7 +75,7 @@ function refused(req) {
   return version && !PROTOCOLS.includes(version) ? failure(null, -32000, 'version du protocole inconnue', 400) : null;
 }
 
-export async function memoryMcp(req, read) {
+export async function memoryMcp(req, read, { hub = false } = {}) {
   const no = refused(req);
   if (no) return no;
   const raw = await readBody(req, BODY_MAX);
@@ -77,5 +90,5 @@ export async function memoryMcp(req, read) {
   if (msg.id === undefined) return new Response(null, { status: 202 });
   if (typeof msg.id !== 'string' && !Number.isFinite(msg.id)) return invalid();
   // erreur inattendue : réponse JSON-RPC maîtrisée, sans détail
-  try { return await answer(msg, read); } catch { return failure(msg.id, -32603, 'erreur interne'); }
+  try { return await answer(msg, read, hub); } catch { return failure(msg.id, -32603, 'erreur interne'); }
 }

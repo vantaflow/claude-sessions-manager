@@ -251,6 +251,20 @@ function spaces({ data, model, maxSpaces = 20, maxMb = 2000, budgetMb = 1600, sm
     }
     throw Object.assign(new HttpError(503, 'service occupé, réessaie dans quelques secondes'), { retryAfter: 5 });
   }
+  // document retiré pour de bon (Hub de savoir) : sans pierre tombale, il pourra revenir. Un envoi plus ancien encore en route
+  // peut le remettre ; l'app le retire alors au tour suivant. → true s'il existait
+  async function remove(space, id, ts) {
+    admitTs(space, ts);
+    const e = await find(space);
+    admitTs(space, ts);
+    if (!e || !e.store.get(id) || open.get(space) !== e) return false;
+    e.store.remove(id);
+    const old = e.size.by.get(id);
+    if (old) { e.size.total -= old.weight; e.size.live -= old.live ? 1 : 0; e.size.by.delete(id); }
+    take(space, e.size.total);
+    e.sem.schedule(2000);
+    return true;
+  }
   function release(space) {
     const e = open.get(space);
     if (!e) return;
@@ -349,7 +363,7 @@ function spaces({ data, model, maxSpaces = 20, maxMb = 2000, budgetMb = 1600, sm
   timer.unref?.();
   // calcul par le sens d'un espace terminé (essais)
   const idle = async space => { await open.get(space)?.sem.idle(); };
-  return { counted, find, write, idle, weight: async space => (await find(space))?.size.total || 0, purge, usage, fresh, release, sweep, size: () => open.size, has: s => open.has(s), close: () => { clearInterval(timer); for (const k of open.keys()) release(k); } };
+  return { counted, find, write, remove, idle, weight: async space => (await find(space))?.size.total || 0, purge, usage, fresh, release, sweep, size: () => open.size, has: s => open.has(s), close: () => { clearInterval(timer); for (const k of open.keys()) release(k); } };
 }
 
 module.exports = { spaces };

@@ -4452,6 +4452,10 @@ test('savoir : dossier ajouté, recherche, question avec sources, fichier chang�
       assert.deepEqual(await find('quinzomadaires'), [], 'casse différente : toujours caché');
     }
     assert.equal((await folder('check', docs)).status, 423, 'aperçu refusé aussi');
+    const sug = await api('GET', '/api/hub/suggest'); assert.deepEqual(sug.titles, [], 'titres d’un dossier verrouillé jamais proposés'); assert.ok(!sug.folders.some(f => f.path === c.path));
+    // en ligne : refusé sans serveur qui le propose ; mots interdits gardés sans doublon
+    assert.equal((await req('POST', '/api/hub/folders/online', { path: c.path, on: true })).status, 409); assert.equal((await req('POST', '/api/hub/folders/online', { path: '/etc', on: true })).status, 404);
+    assert.deepEqual((await api('POST', '/api/hub/folders/never', { words: [' Client X ', 'Client X', 'a'] })).online.never, ['Client X']); assert.equal((await req('POST', '/api/hub/folders/never', { words: 'x' })).status, 400);
     const vec = path.join(DATA, 'hub', 'semantic'); fs.mkdirSync(vec, { recursive: true }); fs.writeFileSync(path.join(vec, 'index.bin'), 'x');
     assert.equal((await folder('remove', docs + 'x')).status, 404);
     assert.equal((await folder('remove', c.path)).status, 200); assert.equal((await api('GET', '/api/hub')).folders.length, 0);

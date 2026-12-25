@@ -26,12 +26,13 @@
   // ---------------------------------------------------------------- dossiers
   const WHY = { secret: 'avec un mot de passe ou une clé dans leur nom', big: 'trop gros', type: 'd’un type non lu (images, PDF…)', link: 'qui sont des liens', cloud: 'restés dans iCloud', git: 'projet que git n’a pas pu lire', over: 'au-delà de la limite' };
   const skippedText = s => Object.entries(WHY).filter(([k]) => s?.[k]).map(([k, l]) => `${s[k]} ${t(l)}`).join(' · ');
-  async function pick() {
+  async function pick(after) {
     const from = state?.folders[0]?.path || '';
     const dir = window.csmNative ? await window.csmNative.pickFolder(from) : (await api('POST', '/api/pick-folder', { initial: from }).catch(() => ({}))).path;
-    if (dir) await preview(dir);
+    if (dir) await preview(dir, after);
   }
-  async function preview(dir) {
+  // after : écran suivant (assistant, public/hubstart.js) au lieu de l'accueil
+  async function preview(dir, after = render) {
     let r; try { r = await api('POST', '/api/hub/folders/check', { path: dir }); } catch (e) { failed(e); return; }
     const box = el('section', { class: 'chCard', id: 'hubPreview' }, [
       el('h3', { text: `${t('Ajouter')} « ${r.name} » ?` }),
@@ -43,10 +44,10 @@
         r.files && !r.already ? button(t('Ajouter ce dossier'), async e => {
           e.currentTarget.disabled = true;
           try { state = await api('POST', '/api/hub/folders/add', { path: r.path }); toast(t('Dossier ajouté : lecture en cours')); } catch (error_) { failed(error_); }
-          render();
+          after();
         }, { class: 'primary', id: 'hubAdd' }) : null,
         r.already ? el('span', { class: 'hint', text: t('Déjà dans ton Savoir.') }) : null,
-        button(t('Annuler'), () => render())]),
+        button(t('Annuler'), () => after())]),
     ]);
     body.replaceChildren(box);
   }
@@ -54,8 +55,33 @@
     if (f.error) return t(f.error);
     return f.files === undefined ? t('lecture en cours…') : `${f.files} ${t('documents')}`;
   }
+  // ---------------------------------------------------------------- en ligne
+  const ONLINE = { sending: 'envoi en cours', ok: 'à jour', full: 'place pleine sur le serveur', waiting: 'le serveur est occupé, nouvel essai automatique', off: 'serveur injoignable ou mémoire en ligne coupée', error: 'erreur d’envoi, nouvel essai automatique', idle: 'en attente' };
+  const anyOnline = () => state.folders.some(f => f.online);
+  function onlineText() {
+    const o = state.online, left = o.left ? ` (${o.left} ${t('restants')})` : '';
+    return `${t('Sur ton serveur')} : ${o.docs} ${t('documents')}, ${t(ONLINE[o.state] || ONLINE.idle)}${left}.` + (o.kept ? ` ${o.kept} ${t('gardés ici : projet Azure DevOps ou mot interdit.')}` : '');
+  }
+  const WARN = () => `${t('Ton serveur pourra lire ces documents')} (${state.online.host}). ${t('Tu pourras les chercher depuis tes autres ordinateurs et depuis tes autres IA. Les mots de passe reconnus sont masqués, et les projets Azure DevOps ne partent jamais.')}`;
+  async function setOnline(p, on) { state = await api('POST', '/api/hub/folders/online', { path: p, on }); }
+  function onlineBox(f) {
+    if (!state.online?.offered && !f.online) return null;
+    const c = el('input', { type: 'checkbox', checked: f.online });
+    c.onchange = async () => {
+      if (c.checked && !confirm(`${t('Mettre aussi sur ton serveur')} « ${f.name} » ?\n\n${WARN()}`)) { c.checked = false; return; }
+      try { await setOnline(f.path, c.checked); } catch (e) { failed(e); }
+      showFolders();
+    };
+    return el('label', { class: 'hubNet' }, [c, el('span', { text: t('Aussi sur mon serveur') })]);
+  }
+  // mots interdits : un document qui en contient un reste sur l'ordinateur
+  function neverBox() {
+    const i = el('input', { type: 'text', id: 'hubNever', value: state.online.never.join(', '), placeholder: t('ex. nom d’un client, confidentiel'), autocomplete: 'off', spellcheck: 'false' });
+    i.onchange = async () => { try { state = await api('POST', '/api/hub/folders/never', { words: i.value.split(',') }); toast(t('Mots enregistrés')); } catch (e) { failed(e); } };
+    return el('label', { class: 'hubNever' }, [el('span', { text: t('Ne jamais envoyer un document qui contient (mots séparés par des virgules)') }), i]);
+  }
   function folderRow(f) {
-    return el('li', {}, [el('div', {}, [el('b', { text: f.name }), el('small', { class: 'hint', text: folderState(f) }), el('small', { class: 'hint hubPath', text: f.path })]),
+    return el('li', {}, [el('div', {}, [el('b', { text: f.name }), el('small', { class: 'hint', text: folderState(f) }), el('small', { class: 'hint hubPath', text: f.path }), onlineBox(f)]),
       button(t('Retirer'), async () => {
         if (!confirm(`${t('Retirer de ton Savoir')} « ${f.name} » ? ${t('Tes fichiers ne sont pas touchés.')}`)) return;
         try { state = await api('POST', '/api/hub/folders/remove', { path: f.path }); } catch (e) { failed(e); }
@@ -63,7 +89,8 @@
       })]);
   }
   const folders = open => el('details', { class: 'hubFolders', open }, [el('summary', { text: `${t('Mes dossiers')} (${state.folders.length})` }), el('ul', { id: 'hubFolderList' }, state.folders.map(folderRow)),
-    el('div', { class: 'row' }, [button(t('Ajouter un dossier…'), () => { pick().catch(failed); }), state.folders.length ? button(t('Relire maintenant'), async () => { try { state = await api('POST', '/api/hub/refresh'); render(); } catch (e) { failed(e); } }) : null])]);
+    state.online?.offered || anyOnline() ? el('div', { class: 'hubNetBox' }, [el('p', { class: 'hint', id: 'hubNetState', text: onlineText(), hidden: !anyOnline() }), neverBox()]) : null,
+    el('div', { class: 'row' }, [button(t('Ajouter un dossier…'), () => { pick().catch(failed); }), button(t('Assistant'), () => { F.hubStart(tools).catch(failed); }), state.folders.length ? button(t('Relire maintenant'), async () => { try { state = await api('POST', '/api/hub/refresh'); render(); } catch (e) { failed(e); } }) : null])]);
 
   // ---------------------------------------------------------------- recherche et question
   async function openItem(h, li) {
@@ -75,7 +102,7 @@
   function hit(h) {
     const li = el('li', { class: 'hubHit', 'data-id': h.id });
     li.append(el('button', { type: 'button', class: 'hubOpen', onclick: () => { openItem(h, li).catch(failed); } }, [
-      el('b', { text: (h.n ? `[${h.n}] ` : '') + h.title }), el('small', { class: 'hint', text: [h.source === 'file' ? t('document') : t('mémoire'), h.project, day(h.date)].filter(Boolean).join(' · ') }), el('span', { text: h.excerpt })]));
+      el('b', { text: (h.n ? `[${h.n}] ` : '') + h.title }), el('small', { class: 'hint', text: [h.source === 'file' ? t('document') : t('mémoire'), h.project, h.online ? h.machine || t('serveur') : '', day(h.date)].filter(Boolean).join(' · ') }), el('span', { text: h.excerpt })]));
     return li;
   }
   const results = () => $('#hubResults');
@@ -123,18 +150,24 @@
     if (none) src = '';
     body.replaceChildren(...[
       none ? el('section', { class: 'chCard', id: 'hubWelcome' }, [el('h3', { text: t('Retrouve tout ce que tu sais') }), el('p', { text: t('Ajoute tes dossiers de notes, de documentation ou de projets. Tu pourras y chercher, et poser tes questions à Claude, qui répond en citant tes documents.') }),
-        el('div', { class: 'row' }, [button(t('Choisir un dossier…'), () => { pick().catch(failed); }, { class: 'primary', id: 'hubPick' })])]) : null,
+        el('div', { class: 'row' }, [button(t('Créer mon Savoir, étape par étape'), () => { F.hubStart(tools).catch(failed); }, { class: 'primary', id: 'hubStart' }), button(t('Choisir un dossier…'), () => { pick().catch(failed); }, { id: 'hubPick' })])]) : null,
       none && !state.memory ? null : searchBox(), none && !state.memory ? null : el('div', { id: 'hubResults', 'aria-live': 'polite' }), none ? null : folders(false),
     ].filter(Boolean));
     $('#hubQ')?.focus();
+  }
+  function showFolders() {
+    $('#hubFolderList')?.replaceChildren(...state.folders.map(folderRow));
+    const net = $('#hubNetState'); if (net) { net.textContent = onlineText(); net.hidden = !anyOnline(); }
   }
   async function load() { state = await api('GET', '/api/hub'); }
   // nombre de documents tenu à jour, sans toucher à la recherche en cours
   async function tick() {
     if (!shown() || document.hidden || !$('#hubFolderList')) return;
     await load();
-    $('#hubFolderList')?.replaceChildren(...state.folders.map(folderRow));
+    showFolders();
   }
+  // outils donnés à l'assistant de création (public/hubstart.js)
+  const tools = { body, el, button, failed, pick, preview, answerNodes, neverBox, setOnline, warn: WARN, home: () => render(), load, state: () => state };
   function show() {
     F.partyHide?.(); F.boardHide?.(); F.chantierHide?.();
     view.hidden = false; document.body.classList.add('hubOn');
