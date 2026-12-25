@@ -4457,7 +4457,7 @@ test('savoir : dossier ajouté, recherche, question avec sources, fichier chang�
     assert.equal((await folder('remove', c.path)).status, 200); assert.equal((await api('GET', '/api/hub')).folders.length, 0);
     await waitFor(() => !fs.existsSync(vec), 10000, 'dernier dossier retiré : vecteurs effacés du disque');
     assert.ok(fs.existsSync(path.join(docs, 'contrat.md')), 'fichiers de l’utilisateur intacts');
-  } finally { if (S) { await req('POST', `/api/sessions/${S.id}/unlock-remove`, { password: 'motdepasse' }); await req('DELETE', `/api/sessions/${S.id}`); } await folder('remove', fs.realpathSync.native(docs)); fs.rmSync(docs, { recursive: true, force: true }); }
+  } finally { if (S) { await req('POST', `/api/sessions/${S.id}/unlock-remove`, { password: 'motdepasse' }); await req('DELETE', `/api/sessions/${S.id}`); } await folder('remove', fs.realpathSync.native(docs)); fs.rmSync(docs, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 }); } // Windows : dossier tenu par la session qui se ferme
 });
 
 test('chantiers : ceux du projet des sessions, message à la session ; ni lien suivi, ni session verrouillée, ni entrée invalide', async () => {
@@ -6411,7 +6411,7 @@ test('veille : session au repos arrêtée et gardée, jamais si affichée, « ja
     await waitFor(() => (c.out[C.id] || '').includes('echo: avant-veille'), 15000, 'conversation commencée');
     await idle(D.id); await idle(C.id);
     c.ws.send(JSON.stringify({ t: 'shown', ids: [A.id] }));
-    const C1 = await waitFor(async () => { const s = await session(C.id); return s.sleeping && !s.alive ? s : null; }, 15000, 'mise en veille');
+    const C1 = await waitFor(async () => { const s = await session(C.id); return s.sleeping && !s.alive ? s : null; }, 45000, 'mise en veille'); // Windows chargé : la liste des processus (PowerShell) prend plusieurs secondes
     assert.equal(C1.message, 'en veille');
     assert.equal(C1.status, 'exited');
     assert.ok((await session(D.id)).alive, 'commande en arrière-plan : pas de veille');

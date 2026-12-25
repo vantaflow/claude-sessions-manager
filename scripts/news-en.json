@@ -1,5 +1,5 @@
 {
-  "3.138.1": [
+  "3.138.2": [
     "Knowledge: choose your document folders, then search them and the memory of your sessions. Ask Claude a question, it answers by citing its sources.",
     "Sessions: Claude can search your Knowledge (`savoir` tool).",
     "Knowledge: Word, Excel, PowerPoint and LibreOffice documents are read.",
