@@ -66,15 +66,10 @@
     "playwright-core": "^1.63.0"
   },
   "overrides": {
-    "electron-updater": {
-      "semver": "^7.8.6"
-    },
-    "electron-builder": {
-      "tar": "^8.2.1",
-      "minimatch@9": "^11.0.23",
-      "minimatch@10": "^11.0.23",
-      "semver@7": "^7.8.6"
-    }
+    "tar": "^8.2.1",
+    "minimatch@9": "^11.0.23",
+    "minimatch@10": "^11.0.23",
+    "semver@7.7.4": "^7.8.6"
   },
   "productName": "Kalyxo Sessions",
   "build": {
