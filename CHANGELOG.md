@@ -3,24 +3,25 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
-### Corrigé
-- Mon compte et administration du serveur : les fenêtres (renommer, confirmer…) ne sont plus transparentes.
 
-### Auto-hébergement
-- Serveur de synchro : mettre à jour le Worker (`installer.sh worker`) pour ce correctif.
-
-### Retiré
-- Dépôt : documents de travail internes et fichiers du Microsoft Store, qui ne servaient plus.
-
-## [3.138.0] — 2026-12-25
+## [3.138.1] — 2026-12-25
 ### Ajouté
 - Savoir : choisis tes dossiers de documents, puis cherche dedans et dans la mémoire de tes sessions. Pose une question à Claude, il répond en citant ses sources. Tout reste sur ton ordinateur, sauf les extraits envoyés à Claude.
 - Sessions : Claude peut chercher dans ton Savoir (outil `savoir`).
 - Savoir : les documents Word, Excel, PowerPoint et LibreOffice sont lus.
 - Boutique : deux nouvelles extensions gratuites, « Répondre à un e-mail » et « Découvrir un projet ».
 
+### Corrigé
+- Mon compte et administration du serveur : les fenêtres (renommer, confirmer…) ne sont plus transparentes.
+
 ### Sécurité
 - Boutique : chaque extension est signée par Kalyxo, et l'application vérifie la signature avant de l'installer ou de la mettre à jour.
+
+### Retiré
+- Dépôt : documents de travail internes et fichiers du Microsoft Store, qui ne servaient plus.
+
+### Auto-hébergement
+- Serveur de synchro : mettre à jour le Worker (`installer.sh worker`) pour ce correctif.
 
 ## [3.136.0] — 2026-12-24
 ### Ajouté

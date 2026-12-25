@@ -9,7 +9,7 @@ const { maskAll, htmlText } = require('../lib/hub/mask');
 const { scan, readText, passages, entryOf, refusal } = require('../lib/hub/scan');
 const { askPrompt, excerpt } = require('../lib/hub');
 
-const dir = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'csm-hub-')));
+const dir = () => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'csm-hub-')));
 const put = (d, f, t = 'texte') => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); };
 
 test('dossier : documents lus ; ni secrets, ni cachés, ni liens, ni binaires, ni dépendances', async () => {
