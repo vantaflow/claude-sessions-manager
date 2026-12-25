@@ -73,7 +73,7 @@ test('entrée : billet à usage unique, cookie protégé, Kalyxo relayé sans ri
 test('la synchro, l’effacement et l’arrêt restent impossibles', async () => {
   const { cookie } = await enter();
   assert.equal((await ask(APP, 'POST', '/api/sync/code', { headers: { cookie, origin: APP } })).status, 403);
-  for (const [m, p] of [['POST', '/api/shutdown'], ['GET', '/api/wipe/plan'], ['POST', '//api//sync/code'], ['POST', '/API/sync/rotate'], ['POST', '/api/%73ync/code'], ['POST', '/api/remote/web'], ['POST', '/%']]) assert.ok(forbidden(m, p), p);
+  for (const [m, p] of [['POST', '/api/shutdown'], ['GET', '/api/wipe/plan'], ['POST', '//api//sync/code'], ['POST', '/API/sync/rotate'], ['POST', '/api/%73ync/code'], ['POST', '/api/remote/web'], ['POST', '/api/transfer/import'], ['POST', '/%']]) assert.ok(forbidden(m, p), p);
   for (const [m, p] of [['GET', '/api/sync'], ['POST', '/api/sessions'], ['POST', '/api/synchrone']]) assert.ok(!forbidden(m, p), p);
 });
 test('service worker refusé, réponse illisible de Kalyxo sans arrêter la porte', async () => {

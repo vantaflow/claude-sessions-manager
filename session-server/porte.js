@@ -22,7 +22,7 @@ const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-au
 // y descendraient), le piloter par le relais.
 function forbidden(method, rawPath) {
   let p; try { p = decodeURIComponent(rawPath).toLowerCase().replace(/\/{2,}/g, '/'); } catch { return true; }
-  if (p.startsWith('/api/shutdown') || p.startsWith('/api/wipe')) return true;
+  if (/^\/api\/(shutdown|wipe|transfer)/.test(p)) return true; // transfer : un export complet amènerait toutes les sessions, travail compris
   return !['GET', 'HEAD'].includes(method) && /^\/api\/(sync|claude-sync|remote|share)(\/|$)/.test(p);
 }
 
