@@ -44,7 +44,7 @@ ProtectControlGroups=yes
 ProtectClock=yes
 ProtectHostname=yes
 ProtectProc=invisible
-RestrictSUIDSGID=yes
+# pas de RestrictSUIDSGID : il bloque openat2, dont tar a besoin (NoNewPrivileges suffit)
 RestrictRealtime=yes
 LockPersonality=yes
 RemoveIPC=yes
