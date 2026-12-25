@@ -3,12 +3,18 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+
+## [3.146.0] — 2026-12-25
 ### Ajouté
-- Kalyxo sur un serveur : « Mes fichiers ». Une session y dépose ce qui est fini et te donne un lien de téléchargement, utilisable sur téléphone. Ils s'affichent aussi dans Mon compte, avec le même menu.
+- Kalyxo sur un serveur : « Mes fichiers ». Une session y dépose ce qui est fini, à télécharger depuis ton téléphone. Un lien direct marche 24 heures, sans code.
+- Mon compte : « Mes sessions » et « Mes fichiers » s'ouvrent depuis le même menu. Un seul code suffit pour tout.
 - Kalyxo sur un serveur : « Parcourir… » liste tes projets avec leur chemin complet et la session qui s'en sert. Un appui choisit le dossier.
 
 ### Corrigé
 - File d'attente : un message pouvait attendre jusqu'à 10 minutes alors que personne n'écrivait. Kalyxo prenait les réponses automatiques du terminal pour du texte tapé.
+
+### Modifié
+- Nouvelles adresses : le site est sur kalyxo.cc/sessions, ton compte sur compte.kalyxo.cc, et tes sessions du serveur sur app.kalyxo.cc. La boutique d'extensions suit : cette version est nécessaire pour continuer à l'utiliser.
 
 ## [3.145.0] — 2026-12-25
 ### Ajouté

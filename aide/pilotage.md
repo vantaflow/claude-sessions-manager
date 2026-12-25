@@ -54,6 +54,8 @@ Si ton serveur le propose, fais un clic droit sur une session, puis **Continuer 
 
 Sur l'ordinateur, la session est en pause. **Voir sur le serveur** l'ouvre dans un navigateur, même sur téléphone. Elle utilise le compte Claude connecté là-bas.
 
+Un fichier fini t'attend dans **Mes fichiers**. Pour le télécharger, ouvre [Mon compte](https://compte.kalyxo.cc), sur n'importe quel appareil. Le même menu a **Mes sessions**.
+
 **Reprendre ici** ramène tout. Le code arrive dans une branche à part. Un fichier changé là-bas arrive à côté du tien, avec « (serveur) » dans son nom. La conversation continue au même endroit. Un message pour Claude est prêt : relis-le, puis appuie sur Entrée.
 
 ## Rester en sécurité

@@ -54,6 +54,8 @@ If your server offers it, right-click a session, then **Continue on the server�
 
 On the computer, the session is paused. **View on the server** opens it in a browser, even on a phone. It uses the Claude account signed in there.
 
+A finished file waits for you in **Mes fichiers** (My files). To download it, open [My account](https://compte.kalyxo.cc), on any device. The same menu has **Mes sessions** (My sessions). This page is in French.
+
 **Bring back here** returns everything. The code arrives in a separate branch. A file changed there arrives next to yours, with “(serveur)” in its name. The conversation continues where it was. A message for Claude is ready: read it, then press Enter.
 
 ## Stay safe

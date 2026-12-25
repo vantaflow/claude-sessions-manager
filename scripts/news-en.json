@@ -1,4 +1,10 @@
 {
+  "3.146.0": [
+    "Kalyxo on a server: “My files”. A session puts finished work there, to download from your phone.",
+    "My account: “My sessions” and “My files” open from the same menu.",
+    "Kalyxo on a server: “Browse…” lists your projects with their full path and the session using them.",
+    "Queue: a message could wait up to 10 minutes although nobody was typing."
+  ],
   "3.145.0": [
     "Continue on the server: ordinary folders are sent too, not only git projects. Kalyxo suggests the ones the session talks about, and “Add a folder…” takes another one.",
     "Bring back here: files made on the server come back. Nothing is replaced on your side: a file changed there arrives next to yours, with “(serveur)” in its name.",
