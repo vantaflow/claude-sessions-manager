@@ -11,6 +11,7 @@
   window.addEventListener('csm:online', refresh);
   setInterval(refresh, 10 * 60e3);
 
+  const pickDir = async () => (window.csmNative ? window.csmNative.pickFolder('') : (await api('POST', '/api/pick-folder', { initial: '' }).catch(() => ({}))).path);
   const noteOf = r => {
     if (r.company) return `· ${t('dépôt d’entreprise')}`;
     return r.plain ? `· ${t('dossier')} · ${r.dir}` : r.dir;
@@ -38,7 +39,7 @@
     if (!boxes.length) rows.append(el('p', { className: 'hint', textContent: t('Aucun dossier trouvé dans cette session : seule la discussion part. Ajoute ceux dont Claude a besoin.') }));
     const more = el('button', { type: 'button', textContent: t('Ajouter un dossier…') });
     more.onclick = async () => {
-      const dir = window.csmNative ? await window.csmNative.pickFolder('') : (await api('POST', '/api/pick-folder', { initial: '' }).catch(() => ({}))).path;
+      const dir = await pickDir();
       const old = boxes.find(b => b.r.dir === dir);
       if (old) old.box.checked = true; else if (dir) addRepo({ dir, name: dir.split(/[\\/]/).filter(Boolean).pop(), company: false }, true);
       if (dir) again();
@@ -71,9 +72,10 @@
     dlg.addEventListener('close', () => dlg.remove());
     document.body.append(dlg); dlg.showModal();
   }
+  const broughtBack = r => toast([r.branches.length ? `${t('Session revenue. Code du serveur dans une branche à part :')} ${r.branches.map(b => b.branch).join(', ')}` : t('Session revenue.'), ...(r.files || []).filter(f => f.added.length).map(f => `${f.added.length} ${t('fichier(s) dans')} ${f.dir}.`), t('Appuie sur Entrée pour donner la suite à Claude.'), ...r.failed.map(f => `${t('non intégré :')} ${f.name}`), r.rest.length ? `${t('resté sur le serveur :')} ${r.rest.join(', ')}` : ''].filter(Boolean).join(' '));
   async function bring(id) {
     toast(t('Retour en cours…'));
-    try { const r = await post(`/api/serverlink/${id}/bring`, {}); toast([r.branches.length ? `${t('Session revenue. Code du serveur dans une branche à part :')} ${r.branches.map(b => b.branch).join(', ')}` : t('Session revenue.'), ...(r.files || []).filter(f => f.added.length).map(f => `${f.added.length} ${t('fichier(s) dans')} ${f.dir}.`), t('Appuie sur Entrée pour donner la suite à Claude.'), ...r.failed.map(f => `${t('non intégré :')} ${f.name}`), r.rest.length ? `${t('resté sur le serveur :')} ${r.rest.join(', ')}` : ''].filter(Boolean).join(' ')); } catch (e) { fail(e); }
+    try { const r = await post(`/api/serverlink/${id}/bring`, {}); broughtBack(r); } catch (e) { fail(e); }
   }
   // Historique : partie « Sur le serveur », chargée à l'ouverture ; un appui ouvre la conversation en lecture seule
   const box = document.querySelector('#histServer'), find = document.querySelector('#histSearch');
@@ -81,8 +83,19 @@
   async function readTalk(h) {
     let r; try { r = await api('GET', `/api/serverlink/talks/${h.id}`); } catch (e) { fail(e); return; }
     const text = el('pre', { textContent: r.text || t('Conversation vide.'), tabIndex: 0 }), close = el('button', { type: 'button', textContent: t('Fermer') });
-    const dlg = el('dialog', { className: 'talkDlg' }, el('h2', { textContent: r.title || h.title }), el('p', { className: 'hint', textContent: t('Conversation du serveur, en lecture seule.') }), text, el('menu', {}, close));
+    const take = el('button', { type: 'button', className: 'primary', textContent: t('Reprendre ici…'), title: t('Choisis le dossier d’ici où elle continue. Rien n’y est remplacé, et le dossier du serveur ne change pas.') }), msg = el('p', { className: 'hint warn', role: 'alert' });
+    const dlg = el('dialog', { className: 'talkDlg' }, el('h2', { textContent: r.title || h.title }), el('p', { className: 'hint', textContent: t('Conversation du serveur, en lecture seule.') }), text, msg, el('menu', {}, close, take));
     close.onclick = () => dlg.close();
+    take.onclick = async () => {
+      take.disabled = true; msg.textContent = '';
+      try {
+        const dir = await pickDir();
+        if (!dir) return;
+        msg.textContent = t('Retour en cours…');
+        const r = await post(`/api/serverlink/talks/${h.id}/take`, { dir });
+        dlg.close(); document.querySelector('#dlgHistory').close(); broughtBack(r); select(r.id);
+      } catch (e) { msg.textContent = t(e.message); } finally { take.disabled = false; }
+    };
     dlg.addEventListener('close', () => dlg.remove());
     document.body.append(dlg); dlg.showModal(); text.scrollTop = text.scrollHeight;
   }

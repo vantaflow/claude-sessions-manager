@@ -189,6 +189,51 @@ test('historique : une conversation née sur le serveur se lit ici, sans copie ;
   assert.equal((await mac.api('GET', `/api/serverlink/talks/${ids[2]}`)).status, 404); assert.equal((await srv.api('GET', '/api/server/talks/44444444-4444-4444-8444-444444444444')).status, 404);
   assert.equal((await mac.list()).length, before, 'aucune session créée ici');
 });
+test('reprendre ici une session née sur le serveur : son dossier n’y bouge pas, un seul ordinateur, coupure sans perte', async () => {
+  const far = path.join(srv.home, 'projets', 'ne-la-bas'), dir = path.join(mac.home, 'Projets', 'clone'); fs.mkdirSync(far, { recursive: true });
+  git(far, 'init', '-q', '-b', 'main'); fs.writeFileSync(path.join(far, 'a.txt'), 'un\n'); fs.writeFileSync(path.join(far, '.gitignore'), 'secret\n'); git(far, 'add', '-A'); git(far, 'commit', '-qm', 'depart');
+  git(mac.home, 'clone', '-q', far, dir);
+  git(far, 'checkout', '-qb', 'piste'); fs.writeFileSync(path.join(far, 'p.txt'), 'p\n'); git(far, 'add', '-A'); git(far, 'commit', '-qm', 'piste'); git(far, 'checkout', '-q', 'main');
+  fs.writeFileSync(path.join(far, 'a.txt'), 'deux\n'); fs.writeFileSync(path.join(far, 'neuf.txt'), 'n\n'); fs.writeFileSync(path.join(far, 'secret'), 's'); fs.writeFileSync(path.join(far, 'indexe.txt'), 'i\n'); git(far, 'add', 'indexe.txt');
+  const state = () => [git(far, 'status', '--porcelain'), git(far, 'for-each-ref'), git(far, 'count-objects'), git(far, 'stash', 'list')].join('|'), was = state();
+  const born = (await srv.api('POST', '/api/sessions', { cwd: far, name: 'Née là-bas' })).body, one = async () => (await srv.list()).find(s => s.id === born.id);
+  const cid = (await until(async () => { const s = await one(); return s?.status === 'idle' && s.claudeSessionId && s; }, 'prête là-bas')).claudeSessionId;
+  const conv = path.join(srv.home, '.claude', 'projects', 'ne-la-bas'); fs.mkdirSync(conv, { recursive: true });
+  const talk = JSON.stringify({ type: 'user', message: { role: 'user', content: 'Travail du serveur' }, cwd: far, pad: 'x'.repeat(300) }) + '\n'; fs.writeFileSync(path.join(conv, `${cid}.jsonl`), talk);
+  const take = () => mac.api('POST', `/api/serverlink/talks/${cid}/take`, { dir }), here = async () => (await mac.list()).filter(s => s.claudeSessionId === cid);
+  assert.equal((await mac.api('POST', `/api/serverlink/talks/${cid}/take`, { dir: mac.home })).status, 400, 'dossier personnel refusé');
+  // un autre ordinateur est en train de la reprendre : refusé, rien n'est créé ici
+  const other = await srv.api('POST', `/api/server/talks/${cid}/take`, { by: 'autre-ordinateur' }); assert.equal(other.status, 200, JSON.stringify(other.body));
+  const no = await take(); assert.match(no.body.error, /autre ordinateur/); assert.deepEqual(await here(), []);
+  assert.equal((await srv.api('POST', `/api/server/work/${other.body.id}/release`, {})).status, 200); assert.ok(await one(), 'toujours là-bas');
+  // coupure pendant le retour : la session d'ici reste marquée « sur le serveur », arrêtée ; là-bas rien n'est perdu
+  let cut = true; const stop = q => { if (cut && q.url.endsWith('/return')) q.socket.destroy(); }; porte.prependListener('request', stop);
+  assert.notEqual((await take()).status, 200);
+  const [half] = await here(); assert.ok(half.onServer.born && half.paused && !half.alive); assert.ok(await one());
+  assert.equal((await mac.api('POST', `/api/sessions/${half.id}/restart`)).status, 409, 'jamais deux Claude');
+  cut = false; porte.removeListener('request', stop);
+  // relancée : la même session ; tant que le retour n'est pas fini, elle n'est jamais lancée ici
+  let over = false; const bad = [], watch = (async () => { while (!over) { for (const s of await here()) if (s.alive && s.onServer) bad.push(s); await sleep(15); } })();
+  const r = await take(); over = true; await watch;
+  assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.id, half.id); assert.deepEqual(bad, []);
+  assert.equal(r.body.branches.length, 2); const b = r.body.branches[0].branch;
+  assert.equal(git(dir, 'show', `${b}:a.txt`), 'deux'); assert.equal(git(dir, 'show', `${b}:neuf.txt`), 'n'); assert.equal(git(dir, 'show', `${b}:indexe.txt`), 'i'); assert.equal(git(dir, 'show', `${r.body.branches[1].branch}:p.txt`), 'p');
+  assert.throws(() => execFileSync('git', ['show', `${b}:secret`], { cwd: dir, stdio: 'ignore' }), 'ignoré par git : resté là-bas'); assert.equal(fs.readFileSync(path.join(dir, 'a.txt'), 'utf8'), 'un\n', 'travail d’ici intact');
+  assert.equal(state(), was, 'dépôt du serveur inchangé'); assert.ok(fs.existsSync(path.join(far, 'neuf.txt')));
+  await until(async () => { const [s] = await here(); return s.alive && !s.onServer && !s.paused; }, 'reprise ici'); assert.equal((await here()).length, 1);
+  const got = fs.readdirSync(path.join(mac.home, '.claude', 'projects'), { recursive: true }).map(f => path.join(mac.home, '.claude', 'projects', String(f))).find(f => f.endsWith(`${cid}.jsonl`)); assert.ok(fs.readFileSync(got, 'utf8').startsWith(talk), 'même historique');
+  await until(async () => !await one(), 'partie de là-bas'); assert.ok(!(await srv.api('GET', '/api/server/talks')).body.talks.some(x => x.id === cid), 'plus proposée aux autres ordinateurs');
+});
+test('reprendre ici : dossier ordinaire, session déjà fermée là-bas ; abandon : tout reste sur le serveur', async () => {
+  const far = path.join(srv.home, 'projets', 'simple'), dir = path.join(mac.home, 'Documents', 'reprise'), cid = '55555555-5555-4555-8555-555555555555'; fs.mkdirSync(far, { recursive: true }); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(far, 'note.txt'), 'du serveur\n'); fs.writeFileSync(path.join(dir, 'note.txt'), 'd’ici\n');
+  const conv = path.join(srv.home, '.claude', 'projects', 'simple'), file = path.join(conv, `${cid}.jsonl`); fs.mkdirSync(conv, { recursive: true }); fs.writeFileSync(file, JSON.stringify({ type: 'user', message: { role: 'user', content: 'Bonjour' }, cwd: far, pad: 'x'.repeat(300) }) + '\n');
+  const take = () => mac.api('POST', `/api/serverlink/talks/${cid}/take`, { dir }), here = async () => (await mac.list()).filter(s => s.claudeSessionId === cid), offered = async () => (await mac.api('GET', '/api/serverlink/talks')).body.talks.some(x => x.id === cid);
+  const stop = q => { if (q.url.endsWith('/return')) q.socket.destroy(); }; porte.prependListener('request', stop); assert.notEqual((await take()).status, 200); porte.removeListener('request', stop);
+  assert.equal((await mac.api('POST', `/api/serverlink/${(await here())[0].id}/forget`)).status, 200); assert.deepEqual(await here(), []); assert.ok(await offered(), 'encore proposée');
+  const r = await take(); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.deepEqual(r.body.files[0].added, ['note (serveur).txt']);
+  assert.equal(fs.readFileSync(path.join(dir, 'note.txt'), 'utf8'), 'd’ici\n'); assert.equal(fs.readFileSync(path.join(far, 'note.txt'), 'utf8'), 'du serveur\n'); assert.ok(fs.existsSync(file)); assert.ok(!await offered());
+});
 test('les autres ordinateurs savent d’où la session a été envoyée', () => {
   const { cleanMeta } = require('../lib/sync');
   assert.equal(cleanMeta({ name: 'x', awayOn: 'Mac' }).awayOn, 'Mac'); assert.equal(cleanMeta({ name: 'x', awayOn: 3 }).awayOn, undefined);
