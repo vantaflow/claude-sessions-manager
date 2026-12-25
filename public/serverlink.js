@@ -76,6 +76,6 @@
     if (!s || (!link.app && !s.onServer)) return [];
     if (!s.onServer) return ['-', [t('Continuer sur le serveur…'), () => open(id), { disabled: !!s.locked || s.status === 'working' || s.status === 'attention' }]];
     return ['-', [t('Reprendre ici (depuis le serveur)'), () => bring(id)], [t('Voir sur le serveur'), () => window.open(link.login || '', '_blank', 'noopener'), { disabled: !link.login }],
-      [t('Oublier la copie du serveur'), () => { if (confirm(t('Ne plus lier cette session à sa copie du serveur ? Le travail fait là-bas y reste.'))) api('POST', `/api/serverlink/${id}/forget`).catch(fail); }]];
+      [t('Abandonner la copie du serveur…'), () => { if (confirm(t('Abandonner le travail fait sur le serveur ? La session y est retirée de la liste, et tu continues ici sans lui. Pour le ramener, choisis plutôt « Reprendre ici ».'))) api('POST', `/api/serverlink/${id}/forget`).catch(fail); }]];
   };
 })();

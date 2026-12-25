@@ -1026,7 +1026,7 @@ function serverText(o) {
 }
 function stateText(s, sep) {
   if (!s.alive && s.liveOn) return `${t('ouverte sur')} ${s.liveOn}`; // copie d'une session qui tourne sur une autre machine
-  if (!s.alive && s.onServer) return serverText(s.onServer);
+  if (!s.alive && (s.onServer || s.awayOn)) return serverText(s.onServer || {});
   if (!s.alive && s.sleeping) return t('en veille');
   if (!s.alive && s.paused) return /^en pause sur /.test(s.message || '') ? t('en pause sur') + ' ' + s.message.slice(13) : t('en pause');
   const sh = s.alive && s.bgShells > 0 && s.status !== 'working' ? `${sep}${s.bgShells} ${t(s.bgShells > 1 ? 'shells en cours' : 'shell en cours')}` : '';
@@ -1357,8 +1357,22 @@ window.addEventListener('drop', e => {
 });
 
 const HOSTED = 'serveur' in document.documentElement.dataset; // Kalyxo sur un serveur (session-server/)
+// sur un serveur : l'essentiel seulement (le reste se fait sur l'ordinateur ou n'a pas de sens là-bas)
+const hostedItems = (id, s) => [
+  ['Renommer', () => renameSession(id)],
+  [s.alive ? 'Relancer' : 'Reprendre', () => api('POST', `/api/sessions/${id}/restart`)],
+  ['Arrêter', () => api('POST', `/api/sessions/${id}/kill`), { disabled: !s.alive }],
+  '-',
+  [t('File d’attente…'), () => window.csmFeatures.openQueue(id)],
+  [t('Modifications'), () => window.csmFeatures.showPanel('changes')],
+  [t('Consommation'), () => window.csmFeatures.showPanel('usage')],
+  [isRemote(s) ? t('Désactiver l’accès depuis l’app Claude') : t('Accès depuis l’app Claude (téléphone)'), () => setRemote(id, !isRemote(s))],
+  '-',
+  ['Fermer', () => closeSession(id)],
+];
 function sessionItems(id) {
   const s = sessions.get(id); if (!s) return [];
+  if (HOSTED) return hostedItems(id, s);
   return [
     ['Renommer', () => renameSession(id), { kbd: id === active ? `${CTRL_ALT}R` : '' }],
     [s.alive ? 'Relancer' : 'Reprendre', () => api('POST', `/api/sessions/${id}/restart`)],
@@ -1367,8 +1381,8 @@ function sessionItems(id) {
     ['Copier le chemin', () => clip.copy(s.cwd)],
     '-',
     ...(window.csmFeatures?.serverItems?.(id) || []), // continuer sur le serveur (public/serverlink.js)
-    ...(HOSTED ? [] : window.csmFeatures?.collabItems?.(id) || []), // collaboration (public/salons.js)
-    ...(HOSTED ? [] : window.csmFeatures?.partyItems?.(id) || []), // party mode, dossier de la session prérempli (public/party.js)
+    ...(window.csmFeatures?.collabItems?.(id) || []), // collaboration (public/salons.js)
+    ...(window.csmFeatures?.partyItems?.(id) || []), // party mode, dossier de la session prérempli (public/party.js)
     '-',
     ...moreItems(id),
     ...(s.claudeSessionId ? [['Copier l’identifiant de session', () => clip.copy(s.claudeSessionId)]] : []),
@@ -1506,7 +1520,7 @@ function moreItems(id) {
     '-',
     [t('Mettre en pause'), () => pauseSession(id), { disabled: !s.alive }],
     [t('Mettre en veille'), () => api('POST', `/api/sessions/${id}/sleep`).catch(e => toast(t(e.message), true)), { disabled: !s.alive || s.status === 'working' || s.status === 'attention' }],
-    ...(HOSTED ? [] : [[t('Synchroniser maintenant'), async () => { try { const r = await api('POST', `/api/sessions/${id}/sync`); toast(r.switched ? t('Conversation de l’autre machine reprise') : t('Session synchronisée')); } catch (e) { toast(e.message, true); } }]]),
+    [t('Synchroniser maintenant'), async () => { try { const r = await api('POST', `/api/sessions/${id}/sync`); toast(r.switched ? t('Conversation de l’autre machine reprise') : t('Session synchronisée')); } catch (e) { toast(e.message, true); } }],
     [s.noSleep ? t('Autoriser la mise en veille') : t('Ne jamais mettre en veille'), () => api('POST', `/api/sessions/${id}/meta`, { noSleep: !s.noSleep })],
     [sonarOn(s) ? t('Désactiver l’analyse Sonar pour cette session') : t('Activer l’analyse Sonar pour cette session'), () => api('POST', `/api/sessions/${id}/meta`, { sonar: !sonarOn(s) })],
     [window.csmFeatures.quotaStopLabel?.(s) || t('Plafond de quota…'), () => window.csmFeatures.openQuotaStop(id)],

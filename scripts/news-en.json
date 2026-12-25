@@ -1,4 +1,8 @@
 {
+  "3.144.0": [
+    "Session on the server: only one everywhere, never a duplicate. “Bring back here” removes it from the server, and a new send replaces the previous one. Your other computers show it as “on the server” and do not restart it.",
+    "Kalyxo on a server: a session's menu reduced to the essentials."
+  ],
   "3.143.0": [
     "A session can continue on your server with your computer off. Right-click the session, “Continue on the server…”. You choose the projects and the discussion to send. Your server must offer it.",
     "Session on the server: the same history on both sides. With the full conversation, what is written on the server also reaches your computer by itself. “Bring back here” continues the same conversation.",

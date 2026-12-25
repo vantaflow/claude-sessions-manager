@@ -99,7 +99,7 @@ test('envoi : projet sans historique ni secrets, session d’ici en pause ; reto
   assert.match(git(repo, 'log', '--format=%s', b), /fait sur le serveur[^]*histoire ancienne/);
   assert.equal(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8'), 'trois\n', 'travail d’ici intact'); assert.equal(git(repo, 'symbolic-ref', '--short', 'HEAD'), 'main');
   await until(async () => { const x = await here(); return x.alive && !x.onServer && !x.paused; }, 'session reprise ici');
-  await until(async () => { const x = (await srv.list())[0]; return !x.alive && x.paused; }, 'arrêtée là-bas');
+await until(async () => (await srv.list()).length === 0, 'plus aucune copie là-bas'); assert.equal(fs.readdirSync(path.join(srv.home, 'projets', '.anciens')).length, 1, 'fichiers gardés');
   await until(async () => !(await here()).returned, 'consigne écrite'); await sleep(500);
   assert.equal((await here()).status, 'idle', 'jamais envoyée sans l’utilisateur');
 });
@@ -132,7 +132,10 @@ test('historique d’ici modifié entre-temps : rien n’est écrasé, c’est s
   fs.appendFileSync(file, JSON.stringify({ type: 'user', message: { role: 'user', content: 'ajout d’ici' } }) + '\n');
   await until(async () => (await here()).onServer?.split, 'divergence signalée');
   assert.match(fs.readFileSync(file, 'utf8'), /ajout d’ici"}}\n$/);
+  // liaison perdue ici, puis nouvel envoi : la même session remplace sa copie, jamais une deuxième
+  assert.equal((await srv.list()).length, 1);
   assert.equal((await mac.api('POST', `/api/serverlink/${id}/forget`)).status, 200); assert.equal((await here()).onServer, undefined);
+  await until(async () => (await srv.list()).length === 0, 'copie retirée');
 });
 test('retour piégé : types, noms et tailles inattendus refusés', async () => {
   const { writeArchive } = require('../lib/transfer'), { readReturn } = require('../lib/serverlink');
@@ -140,4 +143,9 @@ test('retour piégé : types, noms et tailles inattendus refusés', async () => 
   const end = { h: { k: 'end' } }, d = Buffer.from('x');
   assert.equal((await read([{ h: { k: 'suite', rest: ['b\x1b[31m'] }, data: d }, { h: { k: 'code', name: 'a' }, data: d }, end])).rest[0], 'b31m');
   for (const bad of [[{ h: { k: 'code', name: '../b' }, data: d }], [{ h: { k: 'code', name: 'a' }, data: d }, { h: { k: 'code', name: 'a' }, data: d }], [{ h: { k: 'extension' }, data: d }], [{ h: { k: 'suite' }, data: Buffer.alloc(5e6) }]]) await assert.rejects(read([...bad, end]), /inattendu|abîmé/);
+});
+
+test('les autres ordinateurs savent d’où la session a été envoyée', () => {
+  const { cleanMeta } = require('../lib/sync');
+  assert.equal(cleanMeta({ name: 'x', awayOn: 'Mac' }).awayOn, 'Mac'); assert.equal(cleanMeta({ name: 'x', awayOn: 3 }).awayOn, undefined);
 });
