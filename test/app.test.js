@@ -800,6 +800,7 @@ test('synchro : créer un code l’affiche en clair, prêt à copier', async () 
     assert.equal(await win.isHidden('#syncOn'), true);
     await win.click('#syncNew');
     await win.waitForSelector('#syncOn:not([hidden])');
+    await win.waitForFunction(() => document.querySelector('#syncCodeShow').textContent); // rempli juste après l'affichage
     assert.match(await win.textContent('#syncCodeShow'), /^([0-9A-HJKMNP-TV-Z]{4}-){4}[0-9A-HJKMNP-TV-Z]{4}$/);
     assert.equal(await win.isHidden('#syncSetup'), true);
     // carte d'en-tête : code masqué par défaut, bouton Afficher ; options en interrupteurs ; carte « Ajouter une machine »
@@ -1300,7 +1301,8 @@ test('extensions : mise à jour à approuver relue puis appliquée, retour à la
   }
 });
 
-test('export / import : fichier relu, aperçu des sessions, import sans doublon', async () => {
+test('export / import : fichier relu, aperçu des sessions, import sans doublon', async t => {
+  t.after(() => win.evaluate(() => document.querySelector('#dlgSettings').close())); // un échec ici n'en entraîne pas d'autres
   const file = path.join(TMP, 'app-export');
   const ex = await win.evaluate(p => api('POST', '/api/transfer/export', { path: p, password: 'pw-e2e' }), file);
   assert.ok(ex.sessions >= 1 && ex.encrypted);
@@ -1317,9 +1319,8 @@ test('export / import : fichier relu, aperçu des sessions, import sans doublon'
   assert.ok(await win.evaluate(() => document.querySelector('#trInPw').offsetHeight >= 30));
   const before = await win.evaluate(() => sessions.size);
   await win.click('#trGo');
-  await win.waitForFunction(() => /^Importé/.test(document.querySelector('#trImportMsg').textContent));
+  await win.waitForFunction(() => /^Importé/.test(document.querySelector('#trImportMsg').textContent), null, { timeout: 120000 }); // Mac Intel de GitHub : plus de 30 s
   assert.equal(await win.evaluate(() => sessions.size), before, 'aucune session en double');
-  await win.evaluate(() => document.querySelector('#dlgSettings').close());
 });
 
 test('nouvelle session : plafond de quota choisi à la création, repris par un modèle', async () => {
@@ -1369,10 +1370,11 @@ test('plafond de quota : réglé depuis le menu ⋯, relu, retiré', async () =>
 });
 
 test('barre latérale : état de la synchro sur sa propre ligne, jamais coupé', async () => {
-  await win.evaluate(() => { window.csmFeatures.syncMachine = 'MacBook-Air'; window.dispatchEvent(new CustomEvent('csm:sync', { detail: { enabled: true, lastOk: Date.now() } })); });
   const r = await win.waitForFunction(() => {
+    // état posé à chaque essai : la vraie synchro peut écrire le sien entre-temps
+    window.csmFeatures.syncMachine = 'MacBook-Air'; window.dispatchEvent(new CustomEvent('csm:sync', { detail: { enabled: true, lastOk: Date.now() } }));
     const l = document.querySelector('#sideStatus .syncLine span');
-    return l && { text: l.textContent, cut: l.scrollWidth > l.clientWidth + 1, hist: getComputedStyle(document.querySelector('#btnHistory .lbl')).display };
+    return l?.textContent.includes('MacBook-Air') && { text: l.textContent, cut: l.scrollWidth > l.clientWidth + 1, hist: getComputedStyle(document.querySelector('#btnHistory .lbl')).display };
   }).then(h => h.jsonValue());
   assert.equal(r.text, 'Synchronisé · MacBook-Air');
   assert.equal(r.cut, false, 'texte entier');
@@ -2243,7 +2245,8 @@ async function waitPanel(fn, arg, what, dir, sid) {
     throw new Error(`${e.message}\nattendu : ${what}\npanneau : ${JSON.stringify(txt)}\ndisque : ${JSON.stringify(disk)}`);
   } finally { clearInterval(tick); }
 }
-const press = sel => win.evaluate(s => document.querySelector(s).click(), sel); // bouton déclenché sans attendre la stabilité de l'animation
+// bouton déclenché sans attendre la stabilité de l'animation ; attendu s'il est en train d'être redessiné, cliqué une seule fois
+const press = sel => win.waitForFunction(s => { const b = document.querySelector(s); b?.click(); return !!b; }, sel);
 
 test('Modifications : onglets Historique (graphe) et Branches, détail d’un commit, bascule de branche', async () => {
   const { execFileSync } = require('child_process');
