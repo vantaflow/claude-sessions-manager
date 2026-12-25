@@ -9,6 +9,9 @@ main.wrap{padding-top:36px;padding-bottom:64px}h1{font-size:32px;line-height:1.2
 <h1>Le Savoir</h1>
 <p class="lead">Chercher dans tes documents et ta mémoire, ou poser une question à Claude qui cite ses sources.</p>
 <p>Le <b>Savoir</b> réunit tes dossiers de documents et la <a href="memoire.html">mémoire de tes sessions</a>. Tu cherches à un seul endroit. Tu peux aussi poser une question : Claude répond en citant tes documents. Il faut la version 3.138 ou plus.</p>
+<h2 id="creer-ton-savoir">Créer ton Savoir</h2>
+<ol><li>Ouvre la palette : Ctrl+K sur Windows, ⌘+K sur Mac.</li><li>Tape « savoir », puis appuie sur Entrée.</li><li>Clique sur <b>Créer mon Savoir, étape par étape</b>.</li><li>Dis à quoi il servira, choisis tes dossiers, puis où le garder.</li><li>Essaie une des questions proposées.</li></ol>
+<p>L'assistant demande la version 3.140 ou plus. Tu peux le relancer dans <b>Mes dossiers</b>, avec le bouton <b>Assistant</b>.</p>
 <h2 id="ajouter-un-dossier">Ajouter un dossier</h2>
 <ol><li>Ouvre la palette : Ctrl+K sur Windows, ⌘+K sur Mac.</li><li>Tape « savoir », puis appuie sur Entrée.</li><li>Clique sur <b>Choisir un dossier…</b>.</li><li>Regarde ce qui sera lu, puis clique sur <b>Ajouter ce dossier</b>.</li></ol>
 <p>Le dossier doit être dans ton dossier personnel. Les fichiers modifiés sont relus toutes les dix minutes.</p>
@@ -16,11 +19,15 @@ main.wrap{padding-top:36px;padding-bottom:64px}h1{font-size:32px;line-height:1.2
 <ul><li><b>Chercher</b> : tape quelques mots. Clique sur un résultat pour le lire en entier.</li><li><b>Demander</b> : écris une question, puis clique sur <b>Demander à Claude</b>. Les sources s'affichent sous la réponse. Chaque question compte dans ton quota Claude.</li></ul>
 <p>Dans une session, écris par exemple : « cherche dans mon Savoir le préavis du contrat ».</p>
 <h2 id="ce-qui-est-lu-ce-qui-ne-l-est-pas">Ce qui est lu, ce qui ne l'est pas</h2>
-<div class="tb"><table><thead><tr><th>Lu</th><th>Pas lu</th></tr></thead><tbody><tr><td>Word, Excel, PowerPoint, LibreOffice (jusqu'à 15 Mo)</td><td>PDF, images, anciens fichiers .doc et .xls</td></tr><tr><td>Notes, texte, Markdown, pages web, tableaux CSV, code (jusqu'à 512 Ko)</td><td>Les fichiers plus gros, ou protégés par un mot de passe</td></tr><tr><td>Les dossiers que tu as choisis</td><td>Les fichiers cachés, et ceux qui portent un mot de passe ou une clé dans leur nom</td></tr></tbody></table></div>
+<div class="tb"><table><thead><tr><th>Lu</th><th>Pas lu</th></tr></thead><tbody><tr><td>PDF, Word, Excel, PowerPoint, LibreOffice (jusqu'à 15 Mo)</td><td>Images, PDF numérisés sans texte, anciens fichiers .doc et .xls</td></tr><tr><td>Notes, texte, Markdown, pages web, tableaux CSV, code (jusqu'à 512 Ko)</td><td>Les fichiers plus gros, ou protégés par un mot de passe</td></tr><tr><td>Les dossiers que tu as choisis</td><td>Les fichiers cachés, et ceux qui portent un mot de passe ou une clé dans leur nom</td></tr></tbody></table></div>
 <p>Les clés et jetons reconnus dans un texte sont masqués. Un dossier où une session est verrouillée ne donne aucun résultat.</p>
 <h2 id="ou-vont-mes-documents">Où vont mes documents ?</h2>
-<p>Tes documents restent sur ton ordinateur. Ils ne sont pas synchronisés : choisis tes dossiers sur chaque ordinateur. Des extraits partent chez Claude dans deux cas : tu lui poses une question, ou une session cherche dans ton Savoir.</p>
+<p>Par défaut, tes documents restent sur ton ordinateur. Choisis tes dossiers sur chaque ordinateur. Des extraits partent chez Claude dans deux cas : tu lui poses une question, ou une session cherche dans ton Savoir.</p>
 <p>Pour arrêter, ouvre <b>Mes dossiers</b>, puis clique sur <b>Retirer</b>. Tes fichiers ne sont pas touchés.</p>
+<h2 id="le-retrouver-partout">Le retrouver partout</h2>
+<p>Cette option apparaît si ton serveur la propose à ton compte, et si ta <a href="memoire.html">mémoire en ligne</a> est activée.</p>
+<p>Dans <b>Mes dossiers</b>, coche <b>Aussi sur mon serveur</b> pour un dossier. Tu le retrouves alors depuis tes autres ordinateurs, et depuis Claude, ChatGPT ou Mistral.</p>
+<ul><li><b>Ton serveur peut lire ces documents.</b> Ne coche pas un dossier confidentiel.</li><li>Les projets Azure DevOps ne partent jamais.</li><li>Tu peux écrire des mots interdits : un document qui en contient un reste sur ton ordinateur.</li><li>Tu décoches le dossier : ses documents sont retirés du serveur.</li></ul>
 <h2 id="si-ca-ne-marche-pas">Si ça ne marche pas</h2>
 <ul><li><b>« Ce dossier ne peut pas être ajouté »</b> : choisis un dossier précis, pas ton dossier personnel entier.</li><li><b>Un document manque</b> : regarde son type et sa taille dans le tableau, puis clique sur <b>Relire maintenant</b>.</li><li><b>La réponse est fausse</b> : ouvre la source pour vérifier. Claude peut se tromper.</li></ul>
 <nav class="nav" aria-label="Autres pages"><a href="chantier-et-party.html">← Méthode Chantier et party mode</a><a href="synchro.html">Retrouver ses sessions sur un autre ordinateur →</a></nav>

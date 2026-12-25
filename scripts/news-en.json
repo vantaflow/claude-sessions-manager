@@ -1,4 +1,10 @@
 {
+  "3.140.0": [
+    "Knowledge: an assistant creates it with you in four steps. What it is for, which folders, where to keep it, then a try.",
+    "Knowledge: a folder can also be put on your server, if your server offers it. You find it from your other computers, and from Claude, ChatGPT or Mistral.",
+    "Knowledge: PDF files are read, page by page. A scanned PDF, without text, is not.",
+    "Knowledge: Azure DevOps projects are never sent to the server. You can also write forbidden words: a document that contains one stays on your computer."
+  ],
   "3.139.1": [
     "Mac: the app is now called “Kalyxo Sessions” in Spotlight, Finder and the Applications folder. The name changes by itself at the next update, and opening at startup is kept."
   ],

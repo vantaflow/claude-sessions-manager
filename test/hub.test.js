@@ -85,6 +85,21 @@ test('document piégé : bombe de décompression, zip tronqué, faux zip, XML é
   assert.equal(await readText(d, 'casse.docx'), null); assert.equal(await readText(d, 'bon.docx'), 'abc\n');
 });
 
+// PDF minimal : une page, un texte ; corps modifiable
+function pdf(text, extra = '') {
+  const s = `BT /F1 12 Tf 50 700 Td (${text}) Tj ET`, objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${s.length} >>\nstream\n${s}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let out = '%PDF-1.4\n' + extra; const at = objs.map((o, i) => { const p = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return p; }), x = out.length;
+  return out + `xref\n0 6\n0000000000 65535 f \n${at.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+}
+test('PDF : texte par page, rangé et masqué ; faux PDF, tronqué ou trop long : refusé sans rien casser', async () => {
+  const { pdfText } = require('../lib/hub/pdf'), d = dir();
+  put(d, 'contrat.pdf', pdf('Preavis de trois mois. password: hunter-22')); assert.deepEqual((await scan(d)).files.map(f => f.rel), ['contrat.pdf']);
+  const text = await readText(d, 'contrat.pdf'), [p] = passages(text, 'contrat.pdf'); assert.equal(p.title, 'Page 1'); assert.match(p.text, /Preavis de trois mois/); assert.ok(!p.text.includes('hunter'));
+  assert.equal(await pdfText(Buffer.from('pas un pdf')), null); assert.equal(await pdfText(Buffer.from('%PDF-1.4\n' + 'x'.repeat(2000))), null);
+  assert.equal(await pdfText(Buffer.from(pdf('abc')), { timeout: 1 }), null, 'délai dépassé');
+  const all = await Promise.all([1, 2, 3].map(n => pdfText(Buffer.from(pdf('page ' + n))))); assert.deepEqual(all.map(x => x.match(/page \d/)[0]), ['page 1', 'page 2', 'page 3']);
+});
+
 test('page piégée ou texte énorme : jamais plus d’une seconde', () => {
   const t0 = Date.now(), N = 512 * 1024;
   for (const u of ['<script', '<script>', '<', '<a', 'password', 'password:', 'secret-', '-----BEGIN PRIVATE KEY-----', 'eyJ-']) for (const f of ['x.html', 'x.txt', 'x.md']) {

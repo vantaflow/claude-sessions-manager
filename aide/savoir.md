@@ -6,6 +6,16 @@ ordre: 9
 ---
 Le **Savoir** réunit tes dossiers de documents et la [mémoire de tes sessions](memoire.md). Tu cherches à un seul endroit. Tu peux aussi poser une question : Claude répond en citant tes documents. Il faut la version 3.138 ou plus.
 
+## Créer ton Savoir
+
+1. Ouvre la palette : Ctrl+K sur Windows, ⌘+K sur Mac.
+2. Tape « savoir », puis appuie sur Entrée.
+3. Clique sur **Créer mon Savoir, étape par étape**.
+4. Dis à quoi il servira, choisis tes dossiers, puis où le garder.
+5. Essaie une des questions proposées.
+
+L'assistant demande la version 3.140 ou plus. Tu peux le relancer dans **Mes dossiers**, avec le bouton **Assistant**.
+
 ## Ajouter un dossier
 
 1. Ouvre la palette : Ctrl+K sur Windows, ⌘+K sur Mac.
@@ -26,7 +36,7 @@ Dans une session, écris par exemple : « cherche dans mon Savoir le préavis du
 
 | Lu | Pas lu |
 |---|---|
-| Word, Excel, PowerPoint, LibreOffice (jusqu'à 15 Mo) | PDF, images, anciens fichiers .doc et .xls |
+| PDF, Word, Excel, PowerPoint, LibreOffice (jusqu'à 15 Mo) | Images, PDF numérisés sans texte, anciens fichiers .doc et .xls |
 | Notes, texte, Markdown, pages web, tableaux CSV, code (jusqu'à 512 Ko) | Les fichiers plus gros, ou protégés par un mot de passe |
 | Les dossiers que tu as choisis | Les fichiers cachés, et ceux qui portent un mot de passe ou une clé dans leur nom |
 
@@ -34,9 +44,20 @@ Les clés et jetons reconnus dans un texte sont masqués. Un dossier où une ses
 
 ## Où vont mes documents ?
 
-Tes documents restent sur ton ordinateur. Ils ne sont pas synchronisés : choisis tes dossiers sur chaque ordinateur. Des extraits partent chez Claude dans deux cas : tu lui poses une question, ou une session cherche dans ton Savoir.
+Par défaut, tes documents restent sur ton ordinateur. Choisis tes dossiers sur chaque ordinateur. Des extraits partent chez Claude dans deux cas : tu lui poses une question, ou une session cherche dans ton Savoir.
 
 Pour arrêter, ouvre **Mes dossiers**, puis clique sur **Retirer**. Tes fichiers ne sont pas touchés.
+
+## Le retrouver partout
+
+Cette option apparaît si ton serveur la propose à ton compte, et si ta [mémoire en ligne](memoire.md) est activée.
+
+Dans **Mes dossiers**, coche **Aussi sur mon serveur** pour un dossier. Tu le retrouves alors depuis tes autres ordinateurs, et depuis Claude, ChatGPT ou Mistral.
+
+- **Ton serveur peut lire ces documents.** Ne coche pas un dossier confidentiel.
+- Les projets Azure DevOps ne partent jamais.
+- Tu peux écrire des mots interdits : un document qui en contient un reste sur ton ordinateur.
+- Tu décoches le dossier : ses documents sont retirés du serveur.
 
 ## Si ça ne marche pas
 

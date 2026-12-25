@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.140.0] — 2026-12-25
+### Ajouté
+- Savoir : un assistant le crée avec toi en quatre étapes. À quoi il servira, quels dossiers, où le garder, puis un essai.
+- Savoir : un dossier peut aussi être mis sur ton serveur, si ton serveur le propose. Tu le retrouves depuis tes autres ordinateurs, et depuis Claude, ChatGPT ou Mistral.
+- Savoir : les PDF sont lus, page par page. Un PDF numérisé, sans texte, ne l'est pas.
+- Savoir : les projets Azure DevOps ne partent jamais sur le serveur. Tu peux aussi écrire des mots interdits : un document qui en contient un reste sur ton ordinateur.
+
 ## [3.139.1] — 2026-12-25
 ### Corrigé
 - Mac : l'application s'appelle enfin « Kalyxo Sessions » dans Spotlight, le Finder et le dossier Applications. Le nom change tout seul à la prochaine mise à jour, et l'ouverture au démarrage est gardée.

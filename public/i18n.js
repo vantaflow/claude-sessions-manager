@@ -927,7 +927,7 @@ const EN = {
   "Ouvrir le Savoir : chercher dans tes documents et ta mémoire": "Open Knowledge: search your documents and your memory",
   "avec un mot de passe ou une clé dans leur nom": "named like a password or a key",
   "trop gros": "too large",
-  "d’un type non lu (images, PDF…)": "of a type that is not read (images, PDF…)",
+  "d’un type non lu (images, vidéos…)": "of a type that is not read (images, videos…)",
   "qui sont des liens": "that are links",
   "projet que git n’a pas pu lire": "project that git could not read",
   "une session verrouillée travaille dans ce dossier": "a locked session works in this folder",
