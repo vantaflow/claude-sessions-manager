@@ -8,12 +8,20 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const APP = ['bin', 'lib', 'public', 'scripts', 'plugin', 'server.js', 'hook.js', 'statusline.js', 'package.json', 'package-lock.json', 'session-server'];
-const PAGE = 'sync-worker/src/account-page.js', KEEP = 5;
+const PAGE = 'sync-worker/src/account-page.js', KEEP = 5, LATER = 'plus tard';
 const sleep = ms => new Promise(r => { setTimeout(r, ms); });
 
 // lignes « auteur committer » : vantaflow, ou GitHub qui fusionne une proposition approuvée
 const strangers = (authors, email) => authors.split('\n').filter(l => l && ![`${email} ${email}`, `${email} noreply@github.com`].includes(l));
 const touches = (files, wanted) => files.some(f => wanted.some(w => f === w || f.startsWith(w + '/')));
+
+async function alive(url, ok) {
+  for (let i = 0; i < 20; i++) { // une réponse à la fois, 40 s au plus
+    await sleep(2000);
+    try { const r = await fetch(url, { signal: AbortSignal.timeout(4000) }); if (r.ok && await ok(r)) return true; } catch { /* démarre encore */ }
+  }
+  return false;
+}
 
 function deployer(o) {
   const sh = (cmd, args, opt = {}) => execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 256e6, timeout: 180e3, ...opt });
@@ -32,13 +40,6 @@ function deployer(o) {
     if (!r.ok) throw new Error(`sessions illisibles (${r.status})`);
     return (await r.json()).some(s => ['working', 'starting'].includes(s.status));
   }
-  async function alive(url, ok) {
-    for (let i = 0; i < 20; i++) { // une réponse à la fois, 40 s au plus
-      await sleep(2000);
-      try { const r = await fetch(url, { signal: AbortSignal.timeout(4000) }); if (r.ok && await ok(r)) return true; } catch { /* démarre encore */ }
-    }
-    return false;
-  }
   async function green(sha) {
     const r = await fetch(`${o.api}/actions/workflows/brouillon.yml/runs?head_sha=${sha}&branch=main&event=push`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'kalyxo-serveur' }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) return '';
@@ -56,7 +57,7 @@ function deployer(o) {
       sh('chown', ['-R', 'root:root', tmp]); sh('chmod', ['-R', 'go-w,a+rX', tmp]);
       fs.renameSync(tmp, dir);
     }
-    if (await busy()) return 'plus tard';
+    if (await busy()) return LATER;
     point(`versions/${name}`);
     if (await alive(o.app + '/', async r => (await r.text()).includes('<html'))) return '';
     point(old);
@@ -78,40 +79,52 @@ function deployer(o) {
     console.error('mise en ligne', e.message); save({ ...read(), echecs: n });
     if (n === 20) say('Kalyxo : mise en ligne impossible', String(e.message).slice(0, 300));
   };
+  // commit de main à installer, ou '' : rien de neuf, ou historique et auteurs refusés
+  function candidate(s) {
+    const sha = sh('git', ['ls-remote', o.source, 'refs/heads/main']).split('\t')[0];
+    if (!/^[0-9a-f]{40}$/.test(sha) || sha === s.sha || s.refuse === sha) return '';
+    if (!fs.existsSync(depot)) sh('git', ['init', '-q', '--bare', depot]);
+    git('fetch', '-q', '--no-tags', o.source, '+refs/heads/main:refs/heads/main');
+    if (git('rev-parse', 'main') !== sha) return '';
+    try { git('merge-base', '--is-ancestor', s.sha, sha); } catch { blocked(s, sha, 'l’historique de main a été réécrit'); return ''; }
+    if (!strangers(git('log', '--format=%ae %ce', `${s.sha}..${sha}`), o.email).length) return sha;
+    blocked(s, sha, 'un commit ne vient pas de vantaflow');
+    return '';
+  }
+  const packagesChanged = (s, sha) => git('diff', '-U0', s.sha, sha, '--', 'package-lock.json').split('\n').some(l => /^[+-]\s+"(resolved|integrity)"/.test(l));
+  // seulement les versions posées ici ; les plus récentes et celle en service restent
+  function tidy() {
+    const all = path.join(o.opt, 'versions'), used = fs.realpathSync(path.join(o.opt, 'courant'));
+    const dirs = fs.readdirSync(all).filter(n => /^main-[0-9a-f]{12}$/.test(n)).map(n => path.join(all, n)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+    for (const d of dirs.slice(KEEP)) if (d !== used) fs.rmSync(d, { recursive: true, force: true });
+  }
+  // rend les parties installées, ou null : à reprendre plus tard, ou refusé (ancienne version revenue)
+  async function install(s, sha, files) {
+    const done = [], steps = [
+      [touches(files, APP.filter(f => f !== 'session-server')), 'application', () => installApp(sha)],
+      [files.includes(PAGE), 'page Mon compte', () => installPage(s.sha, sha)],
+    ];
+    for (const [wanted, name, go] of steps) {
+      const no = wanted ? await go() : '';
+      if (no === LATER) return null;
+      if (no) { save({ ...s, refuse: sha }); say(`Kalyxo : ${name} non mise à jour`, no); return null; }
+      if (wanted) done.push(name);
+    }
+    return done;
+  }
   const pass = async () => {
     const s = read();
     if (!s.sha) throw new Error('premier commit à écrire dans etat.json');
-    const sha = sh('git', ['ls-remote', o.source, 'refs/heads/main']).split('\t')[0];
-    if (!/^[0-9a-f]{40}$/.test(sha) || sha === s.sha || s.refuse === sha) return;
-    if (!fs.existsSync(depot)) sh('git', ['init', '-q', '--bare', depot]);
-    git('fetch', '-q', '--no-tags', o.source, '+refs/heads/main:refs/heads/main');
-    if (git('rev-parse', 'main') !== sha) return;
-    try { git('merge-base', '--is-ancestor', s.sha, sha); } catch { blocked(s, sha, 'l’historique de main a été réécrit'); return; }
-    const foreign = strangers(git('log', '--format=%ae %ce', `${s.sha}..${sha}`), o.email);
-    if (foreign.length) { blocked(s, sha, 'un commit ne vient pas de vantaflow'); return; }
-    const verdict = await green(sha);
-    if (!verdict) return; // tests en cours
+    const sha = candidate(s), verdict = sha && await green(sha);
+    if (!verdict) return; // rien de neuf, ou tests en cours
     if (verdict !== 'success') { blocked(s, sha, 'les tests GitHub ont échoué'); return; }
-    const files = git('diff', '--name-only', s.sha, sha).split('\n');
-    if (files.includes('package-lock.json') && git('diff', '-U0', s.sha, sha, '--', 'package-lock.json').split('\n').some(l => /^[+-]\s+"(resolved|integrity)"/.test(l))) { blocked(s, sha, 'des paquets ont changé : installation depuis l’ordinateur'); return; }
-    const done = [];
-    if (touches(files, APP.filter(f => f !== 'session-server'))) {
-      const no = await installApp(sha);
-      if (no === 'plus tard') return;
-      if (no) { save({ ...s, refuse: sha }); say('Kalyxo : retour à l’ancienne version', no); return; }
-      done.push('application');
-    }
-    if (files.includes(PAGE)) {
-      const no = await installPage(s.sha, sha);
-      if (no) { save({ ...s, refuse: sha }); say('Kalyxo : page Mon compte', no); return; }
-      done.push('page Mon compte');
-    }
+    if (packagesChanged(s, sha)) { blocked(s, sha, 'des paquets ont changé : installation depuis l’ordinateur'); return; }
+    const files = git('diff', '--name-only', s.sha, sha).split('\n'), done = await install(s, sha, files);
+    if (!done) return;
     save({ sha, at: new Date().toISOString() });
     if (touches(files, ['session-server'])) say('Kalyxo : porte non changée', 'Le dossier session-server a changé : à installer depuis l’ordinateur.');
     if (done.length) say('Kalyxo : en ligne', `${done.join(' et ')} : version ${sha.slice(0, 7)} installée.`);
-    const dirs = fs.readdirSync(path.join(o.opt, 'versions')).filter(n => /^main-[0-9a-f]{12}$/.test(n)).map(n => path.join(o.opt, 'versions', n)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
-    const used = fs.realpathSync(path.join(o.opt, 'courant'));
-    for (const d of dirs.slice(KEEP)) if (d !== used) fs.rmSync(d, { recursive: true, force: true }); // seulement celles posées ici
+    tidy();
   };
   return () => pass().then(() => { const s = read(); if (s.echecs) save({ ...s, echecs: 0 }); }, failed);
 }
@@ -120,5 +133,5 @@ module.exports = { deployer, strangers, touches };
 if (require.main === module) {
   const e = process.env;
   for (const k of ['STATE_DIRECTORY', 'SOURCE', 'API', 'EMAIL', 'APP', 'SYNC', 'PAGE_FILE']) if (!e[k]) { console.error(`variable manquante : ${k}`); process.exit(1); }
-  deployer({ state: e.STATE_DIRECTORY, source: e.SOURCE, api: e.API, email: e.EMAIL, app: e.APP, sync: e.SYNC, page: e.PAGE_FILE, opt: '/opt/kalyxo' })();
+  void deployer({ state: e.STATE_DIRECTORY, source: e.SOURCE, api: e.API, email: e.EMAIL, app: e.APP, sync: e.SYNC, page: e.PAGE_FILE, opt: '/opt/kalyxo' })();
 }

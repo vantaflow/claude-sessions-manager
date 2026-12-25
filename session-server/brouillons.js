@@ -88,5 +88,5 @@ if (require.main === module) {
   for (const k of ['STATE_DIRECTORY', 'CREDENTIALS_DIRECTORY', 'INBOX', 'SOURCE', 'REPO', 'APP_ID', 'EMAIL']) if (!e[k]) { console.error(`variable manquante : ${k}`); process.exit(1); }
   const key = () => fs.readFileSync(path.join(e.CREDENTIALS_DIRECTORY, 'cle'), 'utf8');
   run({ state: e.STATE_DIRECTORY, inbox: e.INBOX, source: e.SOURCE, target: e.SOURCE, email: e.EMAIL, access: () => access({ api: 'https://api.github.com', repo: e.REPO, appId: e.APP_ID, key: key() }) })
-    .catch(x => { console.error('brouillons', x.message); process.exitCode = 1; });
+    .catch(error_ => { console.error('brouillons', error_.message); process.exitCode = 1; });
 }
