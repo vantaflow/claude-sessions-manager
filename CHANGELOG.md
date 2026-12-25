@@ -3,6 +3,11 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Corrigé
+- Mon compte et administration du serveur : les fenêtres (renommer, confirmer…) ne sont plus transparentes.
+
+### Auto-hébergement
+- Serveur de synchro : mettre à jour le Worker (`installer.sh worker`) pour ce correctif.
 
 ## [3.138.0] — 2026-12-25
 ### Ajouté

@@ -292,3 +292,11 @@ test('administration : offres reconnues au nombre de machines, prolongation à l
   assert.equal(on(new Date(y, 0, 31, 12).getTime(), 1), `${y}-2-${new Date(y, 2, 0).getDate()}`, 'fin de mois'); assert.equal(on(new Date(y, 11, 15).getTime(), 12), `${y + 1}-12-15`);
   const past = ctx.m(Date.now() - 40 * 864e5, 1); assert.ok(past > Date.now() + 27 * 864e5, 'accès terminé : à partir d’aujourd’hui'); assert.ok(ctx.m(null, 1) > Date.now());
 });
+
+test('fenêtres (renommer, confirmer…) opaques : leur texte ne se mêle jamais à la page derrière, compte et admin', async () => {
+  const { ADMIN_PAGE } = await import('../src/admin-page.js');
+  for (const [name, page] of [['compte', ACCOUNT_PAGE], ['admin', ADMIN_PAGE(true, true)]]) {
+    const glass = page.lastIndexOf('dialog{background:var(--glass)'), solid = page.lastIndexOf('dialog{background:var(--panel)!important}');
+    assert.ok(solid > glass, `${name} : la dernière règle de fond d'une fenêtre doit être opaque`);
+  }
+});
