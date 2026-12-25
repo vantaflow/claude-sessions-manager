@@ -183,6 +183,7 @@ var cells = Array.prototype.slice.call(otpBox.querySelectorAll('input'));
 function code() { return cells.map(function (c) { return c.value; }).join(''); }
 // code présaisi par Kalyxo Sessions (raccourci « Back-office ↗ », 3.99.8) : passé après le # (jamais envoyé au
 // serveur), effacé de l'adresse aussitôt, valable le temps du code TOTP (30 s)
+if (/^admin\./.test(location.hostname)) document.querySelectorAll('a.back').forEach(function (a) { a.href = 'https://' + location.hostname.slice(6) + '/'; a.textContent = '← Site'; }); // adresse réservée à l'administration
 var preset = (/^#code=(\d{6})$/.exec(location.hash) || [])[1] || '';
 var first = /^#(accueil|comptes|machines|invitations|salons|journal|entretien)$/.test(location.hash) ? location.hash.slice(1) : 'accueil';
 if (preset) history.replaceState(null, '', location.pathname + location.search);
