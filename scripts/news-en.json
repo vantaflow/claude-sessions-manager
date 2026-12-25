@@ -1,4 +1,7 @@
 {
+  "3.139.0": [
+    "Store: five new free extensions. Security check, prepare a release, from need to tickets, read a document and compare solutions."
+  ],
   "3.138.2": [
     "Knowledge: choose your document folders, then search them and the memory of your sessions. Ask Claude a question, it answers by citing its sources.",
     "Sessions: Claude can search your Knowledge (`savoir` tool).",

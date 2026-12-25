@@ -1092,7 +1092,7 @@ test('boutique : panne annoncée, puis une extension installée en un clic, mod�
   try {
     await win.click('#shopList button');
     await win.waitForSelector('#shopList li[data-id=compte-rendu] button:not([disabled])');
-    assert.equal(await win.$$eval('#shopList li', l => l.length), 5);
+    assert.equal(await win.$$eval('#shopList li', l => l.length), 10);
     await win.click('#shopList li[data-id=compte-rendu] button');
     await win.waitForFunction(() => /Installée/.test(document.querySelector('#shopList li[data-id=compte-rendu] button').textContent) && /Compte rendu/.test(document.querySelector('#extsList').textContent));
     const tpl = await win.evaluate(() => api('GET', '/api/extensions/templates'));

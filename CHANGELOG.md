@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.139.0] — 2026-12-25
+### Ajouté
+- Boutique : cinq nouvelles extensions gratuites. Contrôle de sécurité, préparer une version, du besoin aux tickets, lire un document et comparer des solutions. La boutique en compte dix, toutes gratuites et signées.
+
 ## [3.138.2] — 2026-12-25
 ### Ajouté
 - Savoir : choisis tes dossiers de documents, puis cherche dedans et dans la mémoire de tes sessions. Pose une question à Claude, il répond en citant ses sources. Tout reste sur ton ordinateur, sauf les extraits envoyés à Claude.
