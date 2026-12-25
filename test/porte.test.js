@@ -96,6 +96,14 @@ m(x);const f=(M)=>R.find(z=>z[0]===M&&z[1].endsWith('settings$/'))[2];(async()=>
   assert.deepEqual(read.slice(0, 2), [200, ''], on.stderr); assert.equal(refused[0], 403); assert.deepEqual(changed, [200, '', 'dark']);
   assert.equal(JSON.parse(off.stdout.split('\n')[0])[1], 'SECRET', off.stderr);
 });
+test('dossiers du serveur : liste et création dans les projets, jamais en dehors', () => {
+  const home = fs.mkdtempSync(path.join(dir, 'h-'));
+  fs.mkdirSync(path.join(home, 'secret')); fs.mkdirSync(path.join(home, 'projets')); fs.symlinkSync(home, path.join(home, 'projets', 'lien'), 'junction');
+  const run = `const os=require('os');os.homedir=()=>process.argv[1];const R={};require('./lib/serverfolders')({route:(m,b,f)=>R[m]=f,json:(r,c,v)=>console.log(JSON.stringify([c,v.dir?require('path').basename(v.dir):v.error,v.folders])),readBody:async q=>q});
+(async()=>{const g=d=>R.GET({url:new URL('http://x/?dir='+encodeURIComponent(d))});await R.POST({req:{name:'Mon site'}});await R.POST({req:{name:'../dehors'}});await g('..');await g('lien/secret');await g('/etc');await g('Mon site');await g('')})()`;
+  const r = spawnSync(process.execPath, ['-e', run, home], { cwd: path.join(__dirname, '..'), env: { ...process.env, CSM_SERVER: '1' }, encoding: 'utf8' });
+  assert.deepEqual(r.stdout.trim().split('\n').map(l => JSON.parse(l).slice(0, 2)), [[200, 'Mon site'], [400, 'nom de dossier invalide'], [200, 'projets'], [200, 'projets'], [200, 'projets'], [200, 'Mon site'], [200, 'projets']], r.stderr);
+});
 const socket = (cookie, origin = APP) => new Promise(resolve => {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=x`, { headers: { host: new URL(APP).host, cookie }, origin });
   ws.on('open', () => resolve(ws)); ws.on('error', () => resolve(null));

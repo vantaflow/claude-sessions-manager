@@ -66,6 +66,7 @@ async function saveSettings(patch) {
 }
 
 async function api(method, url, body) {
+  if (url === '/api/pick-folder' && window.csmServerFolder) return { path: await window.csmServerFolder(body?.initial) }; // hébergé (public/serverfolders.js)
   const r = await fetch(url, {
     method, headers: { 'Content-Type': 'application/json', 'X-CSM-Token': TOKEN, 'X-CSM-Unlock': window.csmUnlockHeader?.() || '', 'X-CSM-Master': window.csmMaster?.ticket || '' },
     body: body ? JSON.stringify(body) : undefined,

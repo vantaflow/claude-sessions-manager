@@ -8,7 +8,9 @@ After=kalyxo-reseau.service
 User=kalyxo
 Group=kalyxo
 NetworkNamespacePath=/run/netns/kalyxo
-BindReadOnlyPaths=/opt/kalyxo/resolv.conf:/etc/resolv.conf
+# serveurs de noms : ceux du serveur (127.0.0.53) sont hors d'atteinte. /etc/resolv.conf mène à ce fichier
+TemporaryFileSystem=/run/systemd/resolve:ro
+BindReadOnlyPaths=/opt/kalyxo/resolv.conf:/run/systemd/resolve/stub-resolv.conf
 WorkingDirectory=/srv/kalyxo
 Environment=CSM_SERVER=1 HOME=/srv/kalyxo CSM_DATA=/srv/kalyxo/donnees LANG=C.UTF-8 TERM=xterm-256color SHELL=/bin/bash
 Environment=PATH=/srv/kalyxo/.local/bin:/usr/local/bin:/usr/bin:/bin
@@ -32,7 +34,7 @@ ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
 # autres applications du serveur : à fermer aussi dans kalyxo.service.d/serveur.conf
-InaccessiblePaths=-/etc/csm-sync -/etc/csm-memoire -/etc/caddy -/etc/kalyxo-porte -/var/lib/kalyxo-porte -/run/dbus -/run/systemd/resolve -/run/systemd/private -/run/caddy
+InaccessiblePaths=-/etc/csm-sync -/etc/csm-memoire -/etc/caddy -/etc/kalyxo-porte -/var/lib/kalyxo-porte -/run/dbus -/run/systemd/private -/run/caddy
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectKernelTunables=yes

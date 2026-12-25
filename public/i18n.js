@@ -510,6 +510,7 @@ const EN = {
   'Fermer la fenêtre ne coupe rien : les sessions continuent et reviennent après un redémarrage.': 'Closing the window stops nothing: sessions keep running and come back after a reboot.',
   'Glisser une session sur un panneau (⊞ en haut) pour en suivre plusieurs à la fois.': 'Drag a session onto a pane (⊞ at the top) to follow several at once.',
   'Coche « worktree git » pour faire travailler plusieurs Claude sur le même dépôt sans conflit.': 'Tick “git worktree” to let several Claudes work on the same repository without conflicts.',
+  'Dossier sur le serveur': 'Folder on the server', 'Nouveau dossier': 'New folder', 'Choisir ce dossier': 'Choose this folder', 'Dossier précédent': 'Parent folder', 'Aucun dossier ici. Crée-en un, ou choisis celui-ci.': 'No folder here. Create one, or choose this one.', 'nom de dossier invalide': 'invalid folder name',
   'Premier dossier de travail': 'First working folder', 'Plus tard': 'Later', 'Créer ma première session': 'Create my first session',
   // palette
   'Historique des conversations': 'Conversation history', 'Rechercher dans toutes les sessions': 'Search all sessions', 'Envoyer à plusieurs sessions': 'Send to several sessions',

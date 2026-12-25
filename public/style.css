@@ -1442,3 +1442,4 @@ details.syncDanger .setRowBtn { display: flex; gap: 8px; padding: 0 14px 14px; m
 .mcmNew { display: grid; gap: 8px; } .mcmPanel summary { cursor: pointer; font-size: 12px; color: var(--dim); }
 /* Kalyxo hébergé sur un serveur (CSM_SERVER) : le code de synchro ne s'y saisit jamais */
 [data-serveur] [data-st="sync"], [data-serveur] #syncSetup { display: none !important; }
+.sfDlg { width: min(520px, 94vw); } .sfList { display: grid; gap: 4px; max-height: 45vh; overflow: auto; margin: 10px 0; } .sfList button { text-align: left; }
