@@ -4416,6 +4416,15 @@ test('synchro : document d’usage publié (chiffré, agrégats) et reçu des au
   }
 });
 
+test('savoir : pages par sujet, écrites d’après la mémoire, cherchables ; adresses inconnues et mise en ligne sans serveur refusées', async () => {
+  const none = 'w' + '0'.repeat(12), L = await api('GET', '/api/hub/pages');
+  assert.equal(L.auto, false); assert.ok(Array.isArray(L.topics));
+  assert.equal((await req('GET', '/api/hub/pages/' + none)).status, 404); assert.equal((await req('GET', '/api/hub/pages/../../x')).status, 404); assert.equal((await req('GET', '/api/hub/item/w-' + none)).status, 404);
+  assert.match((await req('POST', `/api/hub/pages/${none}/build`)).text, /sujet inconnu/); assert.equal((await req('POST', '/api/hub/folders/page', { slug: none, on: true })).status, 404);
+  assert.equal((await api('POST', '/api/hub/pages/auto', { on: true })).auto, true); assert.equal((await api('POST', '/api/hub/pages/auto', { on: 'oui' })).auto, false);
+  assert.equal((await req('POST', `/api/hub/pages/${none}/note`, { text: 3 })).status, 400);
+});
+
 test('savoir : conversations trouvées, lues, secrets masqués ; jamais celle d’une session verrouillée, ni la sienne pour une session', async () => {
   const c = await wsClient(), S = await api('POST', '/api/sessions', { cwd: WORK, name: 'savoir-conv' });
   const find = async () => (await api('GET', '/api/hub/search?src=conv&full=1&q=' + encodeURIComponent('clafoutis griottes')));

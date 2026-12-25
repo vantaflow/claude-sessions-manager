@@ -1,4 +1,9 @@
 {
+  "3.141.0": [
+    "Knowledge: pages by topic, written by Claude from the memory of your sessions. Where you are, what is decided, what is left to do, with the sources.",
+    "Knowledge: your pages can be kept up to date every night. Add a note to correct Claude, it never erases it.",
+    "Knowledge: search and questions to Claude also find the text of your conversations. They stay on your computer."
+  ],
   "3.140.0": [
     "Knowledge: an assistant creates it with you in four steps. What it is for, which folders, where to keep it, then a try.",
     "Knowledge: a folder can also be put on your server, if your server offers it. You find it from your other computers, and from Claude, ChatGPT or Mistral.",

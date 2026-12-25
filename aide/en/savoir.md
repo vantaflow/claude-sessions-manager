@@ -34,6 +34,18 @@ The menu next to the search limits it to documents, memory or **Conversations** 
 
 In a session, write for example: “search my Knowledge for the notice period of the contract”.
 
+## Read a page by topic
+
+Claude can write a page for each topic of your sessions: where you are, what is decided, what is left to do. You need version 3.141 or later, and [memory](memoire.md) turned on.
+
+1. In Knowledge, click **Pages**.
+2. Choose a topic, then click **Create the page**. Allow about one minute.
+3. A mistake? Write it in **Your note**, then click **Rewrite the page**. Claude never erases your note.
+
+Tick **Keep my pages up to date every night** to stop thinking about it. Only pages already created that changed are rewritten, ten at most. Each page counts towards your Claude quota.
+
+A topic appears when at least three sessions talk about it. A forgotten or locked session disappears from the page.
+
 ## What is read, and what is not
 
 | Read | Not read |

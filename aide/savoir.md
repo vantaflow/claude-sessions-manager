@@ -34,6 +34,18 @@ Le menu à côté de la recherche limite aux documents, à la mémoire ou aux **
 
 Dans une session, écris par exemple : « cherche dans mon Savoir le préavis du contrat ».
 
+## Lire une page par sujet
+
+Claude peut écrire une page pour chaque sujet de tes sessions : où tu en es, ce qui est décidé, ce qui reste à faire. Il faut la version 3.141 ou plus, et la [mémoire](memoire.md) activée.
+
+1. Dans le Savoir, clique sur **Pages**.
+2. Choisis un sujet, puis clique sur **Créer la page**. Compte une minute environ.
+3. Une erreur ? Écris-la dans **Ta note**, puis clique sur **Refaire la page**. Claude n'efface jamais ta note.
+
+Coche **Tenir mes pages à jour chaque nuit** pour ne plus y penser. Seules les pages déjà créées et qui ont changé sont refaites, dix au plus. Chaque page compte dans ton quota Claude.
+
+Un sujet apparaît quand trois sessions au moins en parlent. Une session oubliée ou verrouillée disparaît de la page.
+
 ## Ce qui est lu, ce qui ne l'est pas
 
 | Lu | Pas lu |

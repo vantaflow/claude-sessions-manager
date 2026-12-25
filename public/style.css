@@ -1391,6 +1391,8 @@ body.chantierOn #bar, body.chantierOn #work, body.chantierOn #splitBar, body.cha
 .hubNet, .hubChoice { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; } .hubNet { margin-top: 4px; font-size: 12.5px; } .hubNever { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; margin: 8px 0; }
 .hubChoice { padding: 9px 0; } .hubChoice > span { display: flex; flex-direction: column; gap: 2px; } .hubStart h3:focus { outline: none; } .hubPicked { list-style: none; margin: 0 0 10px; padding: 0; } .hubIdeas { flex-wrap: wrap; margin-bottom: 8px; }
 .hubAsks { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin-bottom: 12px; } .hubAsks button { text-align: left; white-space: normal; } .hubStart .row { margin-top: 12px; }
+.hubTabs { gap: 6px; margin-bottom: 10px; } .hubTabs .on { border-color: var(--accent); color: var(--accent); } .hubPageList { list-style: none; margin: 8px 0; padding: 0; } .hubPageList li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line2); } .hubPageList li div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.hubPage { margin-top: 10px; } .hubPage h4 { margin: 16px 0 4px; } .hubPage p { margin: 6px 0; overflow-wrap: anywhere; } .hubPage ul, .hubPage ol { margin: 4px 0; padding-left: 20px; } .hubPage li { margin: 5px 0; overflow-wrap: anywhere; } .hubPage textarea { width: 100%; box-sizing: border-box; }
 
 /* work items Azure Boards (barre de l'hébergeur, lecture seule, 3.114) */
 .wiList { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; }

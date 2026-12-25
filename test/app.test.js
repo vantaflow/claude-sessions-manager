@@ -1028,7 +1028,7 @@ test('savoir : accueil, aperçu d’un dossier, recherche, détail, question ave
   try {
     await win.evaluate(() => window.csmFeatures.openHub());
     await win.waitForSelector('#hubWelcome #hubPick');
-    assert.deepEqual(await win.$$eval('.hubSearch option', l => l.map(o => o.value)), ['', 'file', 'memory', 'conv'], 'conversations cherchables même sans dossier');
+    assert.deepEqual(await win.$$eval('.hubSearch option', l => l.map(o => o.value)), ['', 'file', 'memory', 'conv', 'page'], 'conversations cherchables même sans dossier');
     await win.evaluate(d => window.csmFeatures.hubPreview(d), docs);
     assert.match(await win.textContent('#hubPreview'), /1 documents seront lus.*recette\.md.*Pas lus : 1 d’un type non lu/s);
     await win.click('#hubAdd');
@@ -1069,6 +1069,35 @@ test('savoir : assistant de création, quatre étapes ; dossier aussi sur le ser
     await win.click('.hubFolders summary'); assert.equal(await win.isChecked('.hubNet input'), true); assert.match(await win.textContent('#hubNetState'), /1 documents, à jour/); await shot(5);
     await win.click('.hubNet input'); await win.waitForFunction(() => !document.querySelector('.hubNet input').checked); assert.equal(sent.at(-1).on, false);
   } finally { for (const u of ['', '/folders/add', '/folders/online', '/ask']) await win.unroute('**/api/hub' + u); await win.evaluate(async d => { await api('POST', '/api/hub/folders/remove', { path: d }).catch(() => { }); window.csmFeatures.hubHide(); }, real); fs.rmSync(docs, { recursive: true, force: true, maxRetries: 5 }); }
+});
+
+test('savoir : pages par sujet, création, sources, note gardée, mise en ligne confirmée, texte jamais en HTML', async () => {
+  const slug = 'w' + '1'.repeat(12), calls = []; let made = false, auto = false, note = '', online = false;
+  const page = () => ({ slug, title: 'Vélo', at: 1, stale: false, whole: true, note, resume: 'Réparer <b>le</b> vélo.', etat: 'La chaîne est graissée.', decisions: [{ text: 'Garder les pneus', src: [1, 0] }], a_faire: [], a_savoir: [], sources: [{ n: 1, id: 'fiche-1', title: 'Atelier', date: 1 }], online, offered: true, host: 'srv.test' });
+  await win.route('**/api/hub/pages**', async r => {
+    const u = r.request().url(), post = r.request().method() === 'POST' ? r.request().postDataJSON() || {} : null, reply = b => r.fulfill({ contentType: 'application/json', body: JSON.stringify(b) });
+    if (post) calls.push([u.split('/api/hub/pages')[1], post]);
+    if (u.endsWith('/build')) { made = true; return reply(page()); }
+    if (u.endsWith('/note')) { note = post.text; return reply(page()); }
+    if (u.endsWith('/remove')) made = false;
+    if (u.endsWith('/auto')) auto = post.on;
+    if (u.endsWith(slug)) return reply(page());
+    return reply({ auto, running: '', error: '', memory: true, topics: [{ slug, title: 'Vélo', count: 4, updated: 1, page: made ? { at: 1, stale: false } : null }] });
+  });
+  await win.route('**/api/hub/folders/page', async r => { online = r.request().postDataJSON().on; await r.fulfill({ contentType: 'application/json', body: '{}' }); });
+  const ok = d => d.accept(); win.on('dialog', ok);
+  try {
+    await win.evaluate(() => { const q = document.querySelector('#hubQ'); if (q) q.value = ''; window.csmFeatures.openHub(); });
+    await win.click('#hubTabPages'); await win.waitForSelector(`[data-page="${slug}"]`); assert.match(await win.textContent('#hubPages'), /4 fiches de mémoire · pas encore de page/);
+    await win.click(`[data-page="${slug}"] button`); await win.waitForSelector('.hubPage');
+    assert.match(await win.textContent('.hubPage'), /Réparer <b>le<\/b> vélo\..*La chaîne est graissée.*Garder les pneus \[1\] \[ta note\]/s); assert.equal(await win.$('.hubPage b'), null);
+    await win.fill('#hubNote', 'Pneus neufs'); await win.press('#hubNote', 'Tab'); await win.check('.hubPage .hubNet input'); await win.waitForFunction(() => document.querySelector('.hubPage .hubNet input').checked);
+    if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT + '-page.png' });
+    await win.click('#hubPages .row button'); await win.waitForSelector('#hubMade'); await win.check('#hubAuto'); if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT + '-pages.png' });
+    await win.waitForFunction(() => document.querySelector('#hubAuto')?.checked); assert.equal(online, true);
+    assert.deepEqual(calls.map(c => c[0].split('/').at(-1)), ['build', 'note', 'auto']); assert.equal(note, 'Pneus neufs');
+    await win.click('#hubTabFind'); await win.waitForSelector('#hubQ');
+  } finally { win.off('dialog', ok); await win.unroute('**/api/hub/pages**'); await win.unroute('**/api/hub/folders/page'); await win.evaluate(() => window.csmFeatures.hubHide()); }
 });
 
 test('chantiers : démarrage par une idée et un document, puis suivi des étapes et changement d’un choix', async () => {

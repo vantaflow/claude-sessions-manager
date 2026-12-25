@@ -178,6 +178,13 @@ test('coffre changé pendant l’envoi : les anciens textes ne partent plus ; ve
   let lock = ''; once = () => { lock = 'f-2.md'; }; await n.push(src(mk('autre'), { hidden: () => id => id === lock })); assert.deepEqual(texts(s).filter(x => x.startsWith('autre')), ['autre1', 'autre3']);
 });
 
+test('page du Savoir : dossiers d’origine vérifiés ; inconnu ici ou dépôt d’entreprise : ne part pas', async () => {
+  const s = server(), n = box(s), P = tmp(), C = tmp(); fs.mkdirSync(path.join(C, '.git')); fs.writeFileSync(path.join(C, '.git', 'config'), 'url = https://dev.azure.com/o/p/_git/r');
+  const page = (slug, dirs) => ({ ...entry('wiki:' + slug, slug, slug), id: 'w:' + slug, dirs }), all = [page('perso', [P]), page('boite', [P, C]), page('inconnu', ['']), page('non-coche', [P])];
+  for (const x of ['perso', 'boite', 'inconnu']) n.set('wiki:' + x, true);
+  await n.push(src(all)); assert.deepEqual(texts(s), ['perso']); assert.equal(n.view().kept, 2);
+});
+
 test('fiches aux bornes du service : morceaux de 780, 200 par fiche, aucun texte perdu ; date jamais dans le futur', () => {
   const long = 'mot '.repeat(60e3), list = cardsOf(entry('/r', 'long.md', long, Date.now() + 1e9), { key: 'k', machine: 'm' });
   assert.ok(list.length > 1 && list.every(c => c.obs.length <= 200 && c.obs.every(o => o.body.length <= 780) && c.updated <= Date.now()));

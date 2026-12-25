@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.141.0] — 2026-12-25
+### Ajouté
+- Savoir : des pages par sujet, écrites par Claude d'après la mémoire de tes sessions. Où tu en es, ce qui est décidé, ce qui reste à faire, avec les sources.
+- Savoir : tes pages peuvent être tenues à jour chaque nuit. Ajoute une note pour corriger Claude, il ne l'efface jamais.
+- Savoir : la recherche et les questions à Claude trouvent aussi le texte de tes conversations. Elles restent sur ton ordinateur.
+
 ## [3.140.0] — 2026-12-25
 ### Ajouté
 - Savoir : un assistant le crée avec toi en quatre étapes. À quoi il servira, quels dossiers, où le garder, puis un essai.
