@@ -4,7 +4,7 @@ resume: Search your documents and your memory, or ask Claude a question and get 
 groupe: Working
 ordre: 9
 ---
-**Knowledge** brings together your document folders and the [memory of your sessions](memoire.md). You search in one place. You can also ask a question: Claude answers by citing your documents. You need version 3.137 or later, and 3.138 for Word, Excel and PowerPoint.
+**Knowledge** brings together your document folders and the [memory of your sessions](memoire.md). You search in one place. You can also ask a question: Claude answers by citing your documents. You need version 3.138 or later.
 
 ## Add a folder
 

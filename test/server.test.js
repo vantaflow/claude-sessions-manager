@@ -4457,7 +4457,7 @@ test('savoir : dossier ajouté, recherche, question avec sources, fichier chang�
     assert.equal((await folder('remove', c.path)).status, 200); assert.equal((await api('GET', '/api/hub')).folders.length, 0);
     await waitFor(() => !fs.existsSync(vec), 10000, 'dernier dossier retiré : vecteurs effacés du disque');
     assert.ok(fs.existsSync(path.join(docs, 'contrat.md')), 'fichiers de l’utilisateur intacts');
-  } finally { if (S) { await req('POST', `/api/sessions/${S.id}/unlock-remove`, { password: 'motdepasse' }); await req('DELETE', `/api/sessions/${S.id}`); } await folder('remove', fs.realpathSync(docs)); fs.rmSync(docs, { recursive: true, force: true }); }
+  } finally { if (S) { await req('POST', `/api/sessions/${S.id}/unlock-remove`, { password: 'motdepasse' }); await req('DELETE', `/api/sessions/${S.id}`); } await folder('remove', fs.realpathSync.native(docs)); fs.rmSync(docs, { recursive: true, force: true }); }
 });
 
 test('chantiers : ceux du projet des sessions, message à la session ; ni lien suivi, ni session verrouillée, ni entrée invalide', async () => {

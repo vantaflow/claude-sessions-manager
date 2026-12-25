@@ -4,7 +4,7 @@ resume: Chercher dans tes documents et ta mémoire, ou poser une question à Cla
 groupe: Travailler
 ordre: 9
 ---
-Le **Savoir** réunit tes dossiers de documents et la [mémoire de tes sessions](memoire.md). Tu cherches à un seul endroit. Tu peux aussi poser une question : Claude répond en citant tes documents. Il faut la version 3.137 ou plus, et la 3.138 pour Word, Excel et PowerPoint.
+Le **Savoir** réunit tes dossiers de documents et la [mémoire de tes sessions](memoire.md). Tu cherches à un seul endroit. Tu peux aussi poser une question : Claude répond en citant tes documents. Il faut la version 3.138 ou plus.
 
 ## Ajouter un dossier
 

@@ -1,7 +1,9 @@
 {
-  "3.137.0": [
-    "Knowledge: choose your document folders, then search them and the memory of your sessions.",
-    "Sessions: Claude can search your Knowledge (`savoir` tool)."
+  "3.138.0": [
+    "Knowledge: choose your document folders, then search them and the memory of your sessions. Ask Claude a question, it answers by citing its sources.",
+    "Sessions: Claude can search your Knowledge (`savoir` tool).",
+    "Knowledge: Word, Excel, PowerPoint and LibreOffice documents are read.",
+    "Store: two new free extensions, “Reply to an email” and “Discover a project”."
   ],
   "3.136.0": [
     "Chantiers screen: start a development from an idea or documents, follow its steps and change the choices made by Claude.",

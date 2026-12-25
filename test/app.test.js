@@ -1043,7 +1043,7 @@ test('savoir : accueil, aperçu d’un dossier, recherche, détail, question ave
     assert.equal(await win.inputValue('#hubQ'), 'semoule', 'recherche gardée');
     await win.click('#hubAsk'); await win.waitForSelector('#hubAnswer');
     assert.match(await win.textContent('#hubResults'), /Trois fois \[1\]\..*\[1\] recette\.md/s);
-  } finally { await win.unroute('**/api/hub/ask'); await win.evaluate(async d => { await api('POST', '/api/hub/folders/remove', { path: d }).catch(() => { }); window.csmFeatures.hubHide(); }, fs.realpathSync(docs)); }
+  } finally { await win.unroute('**/api/hub/ask'); await win.evaluate(async d => { await api('POST', '/api/hub/folders/remove', { path: d }).catch(() => { }); window.csmFeatures.hubHide(); }, fs.realpathSync.native(docs)); }
 });
 
 test('chantiers : démarrage par une idée et un document, puis suivi des étapes et changement d’un choix', async () => {

@@ -3,17 +3,16 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
-### Ajouté
-- Boutique : deux nouvelles extensions gratuites, « Répondre à un e-mail » et « Découvrir un projet ».
-- Savoir : les documents Word, Excel, PowerPoint et LibreOffice sont lus.
 
-### Sécurité
-- Boutique : chaque extension est signée par Kalyxo, et l'application vérifie la signature avant de l'installer ou de la mettre à jour.
-
-## [3.137.0] — 2026-12-25
+## [3.138.0] — 2026-12-25
 ### Ajouté
 - Savoir : choisis tes dossiers de documents, puis cherche dedans et dans la mémoire de tes sessions. Pose une question à Claude, il répond en citant ses sources. Tout reste sur ton ordinateur, sauf les extraits envoyés à Claude.
 - Sessions : Claude peut chercher dans ton Savoir (outil `savoir`).
+- Savoir : les documents Word, Excel, PowerPoint et LibreOffice sont lus.
+- Boutique : deux nouvelles extensions gratuites, « Répondre à un e-mail » et « Découvrir un projet ».
+
+### Sécurité
+- Boutique : chaque extension est signée par Kalyxo, et l'application vérifie la signature avant de l'installer ou de la mettre à jour.
 
 ## [3.136.0] — 2026-12-24
 ### Ajouté
