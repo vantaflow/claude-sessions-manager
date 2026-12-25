@@ -11,6 +11,11 @@
   window.addEventListener('csm:online', refresh);
   setInterval(refresh, 10 * 60e3);
 
+  // un avertissement en une ligne : projet, raison, fichiers (les premiers, puis le nombre total)
+  function warningText(w) {
+    const more = w.count > w.files.length ? `… ${w.count}` : '', passages = w.lines ? `, ${w.lines} ${t('passages')}` : '';
+    return (w.repo ? w.repo + ' : ' : '') + t(w.what) + (w.files.length ? ` (${w.files.join(', ')}${more}${passages})` : '');
+  }
   // réponse avec ses détails (fichiers en cause, confirmation possible)
   async function post(url, body) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSM-Token': TOKEN, 'X-CSM-Unlock': window.csmUnlockHeader?.() || '', 'X-CSM-Master': window.csmMaster?.ticket || '' }, body: JSON.stringify(body) });
@@ -54,7 +59,7 @@
         const r = await post(`/api/serverlink/${id}/send`, { repos: boxes.filter(b => b.box.checked).map(b => b.r.dir), full: full.i.checked, words: words.value.split(','), accept });
         dlg.close(); toast(t('Session envoyée : elle continue sur le serveur') + (r.removed ? ` (${r.removed} ${t('passage(s) retiré(s)')})` : '') + (r.skipped.length ? ` — ${t('non envoyés :')} ${r.skipped.slice(0, 5).join(', ')}${r.skipped.length > 5 ? '…' : ''}` : '') + (r.late ? ` — ${t('elle termine ici la demande en cours')}` : ''));
       } catch (e) {
-        const lines = (e.warnings || []).map(w => `${w.repo ? w.repo + ' : ' : ''}${t(w.what)}${w.files.length ? ` (${w.files.join(', ')}${w.count > w.files.length ? `… ${w.count}` : ''}${w.lines ? `, ${w.lines} ${t('passages')}` : ''})` : ''}`);
+        const lines = (e.warnings || []).map(warningText);
         msg.replaceChildren(t(e.message), ...lines.flatMap(l => [el('br'), '• ' + l]), ...(e.confirm ? [el('br'), t('Tu choisis : envoyer quand même, ou décocher ce projet.')] : []));
         if (e.confirm) { accept = e.confirm; ok.textContent = t('Envoyer quand même'); }
       } finally { ok.disabled = no.disabled = false; }
