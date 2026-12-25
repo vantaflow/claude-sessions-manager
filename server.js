@@ -2006,5 +2006,7 @@ async function shutdown() {
 }
 // Electron sous Windows : pas de SIGTERM (process.kill y termine le processus net), il passe par cette route.
 route('POST', /^\/api\/shutdown$/, async ({ res }) => { json(res, 200, {}); setImmediate(shutdown); });
+// hébergé (session-server/) : bouton « Redémarrer » ; systemd relance Kalyxo aussitôt (Restart=always), les sessions reviennent
+if (process.env.CSM_SERVER === '1') route('POST', /^\/api\/server\/restart$/, async ({ res }) => { json(res, 200, {}); setImmediate(shutdown); });
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

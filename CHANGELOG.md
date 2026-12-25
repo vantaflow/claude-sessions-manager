@@ -3,6 +3,9 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté
+- Kalyxo sur un serveur : un bouton pour le redémarrer, en bas de la liste des sessions.
+
 ### Modifié
 - La ligne de commande s'appelle `kalyxo`. L'ancien nom, `csm`, marche encore.
 

@@ -4,6 +4,23 @@
 (() => {
   if (!('serveur' in document.documentElement.dataset)) return;
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  // « Redémarrer » : confirmé, avec le nombre de sessions qui travaillent (leur tour en cours est coupé, la conversation reste)
+  const restart = document.querySelector('#btnHostRestart');
+  restart.hidden = false;
+  restart.onclick = async () => {
+    const busy = [...sessions.values()].filter(s => s.status === 'working').length;
+    const dlg = el('dialog', { className: 'sfDlg' }), no = el('button', { type: 'button', textContent: t('Annuler') }), ok = el('button', { type: 'button', className: 'primary', textContent: t('Redémarrer') });
+    const text = busy ? `${t('Sessions qui travaillent en ce moment :')} ${busy}. ${t('Leur travail en cours sera coupé ; il faudra leur demander de continuer.')}` : t('Tes sessions reviennent toutes seules, avec leur conversation. Quelques secondes suffisent.');
+    dlg.append(el('h2', { textContent: t('Redémarrer Kalyxo sur le serveur ?') }), el('p', { textContent: text }), el('menu', {}, no, ok));
+    no.onclick = () => dlg.close();
+    ok.onclick = async () => {
+      ok.disabled = true;
+      try { await api('POST', '/api/server/restart'); toast(t('Redémarrage…')); } catch (e) { toast(t(e.message), true); }
+      dlg.close();
+    };
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg); dlg.showModal();
+  };
   window.csmServerFolder = async initial => {
     const at = el('p', { className: 'hint mono' }), list = el('div', { className: 'sfList' }), msg = el('p', { className: 'hint warn', role: 'alert' });
     const name = el('input', { placeholder: t('Nouveau dossier'), ariaLabel: t('Nouveau dossier'), maxLength: 80, spellcheck: false });
