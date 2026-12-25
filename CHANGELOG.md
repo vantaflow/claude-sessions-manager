@@ -8,9 +8,6 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ### Ajouté
 - Session sur le serveur : le même historique des deux côtés. Avec la conversation complète, ce qui est écrit sur le serveur arrive aussi sur ton ordinateur, tout seul. « Reprendre ici » continue la même conversation.
 - Une session qui continue sur le serveur ne peut plus être relancée par erreur sur l'ordinateur.
-
-## [3.142.0] — 2026-12-25
-### Ajouté
 - Une session peut continuer sur ton serveur, ordinateur éteint. Clic droit sur la session, « Continuer sur le serveur… ». Tu choisis les projets et la discussion à envoyer. Il faut un serveur qui le propose.
 - Avant l'envoi, Kalyxo te montre ce qui mérite attention : fichiers secrets, mots que tu veux garder pour toi, dépôt d'entreprise. C'est toi qui décides.
 - « Reprendre ici » ramène le travail. Le code arrive dans une branche à part, tes fichiers ne sont pas touchés.

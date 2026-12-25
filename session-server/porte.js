@@ -124,7 +124,8 @@ function createPorte(o) {
   };
   const back = headers => Object.fromEntries(Object.entries(headers).filter(([k]) => !HOP.has(k) && !['set-cookie', 'service-worker-allowed', 'clear-site-data'].includes(k)));
   function proxy(req, res) {
-    const r = http.request({ ...up, method: req.method, path: req.url, headers: { ...forward(req), ...(req.headers['transfer-encoding'] ? { 'transfer-encoding': 'chunked' } : {}) } }, u => {
+    // adresse et port fixés par la configuration (up) : le visiteur ne choisit que le chemin, qui commence par « / » (vérifié plus haut)
+    const r = http.request({ ...up, method: req.method, path: req.url, headers: { ...forward(req), ...(req.headers['transfer-encoding'] ? { 'transfer-encoding': 'chunked' } : {}) } }, u => { // NOSONAR destination fixe, pas choisie par le visiteur
       u.on('error', () => res.destroy());
       try { res.writeHead(u.statusCode, back(u.headers)); } catch { u.destroy(); return reply(res, 502, { error: 'réponse illisible de Kalyxo' }); }
       return u.pipe(res);

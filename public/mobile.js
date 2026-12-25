@@ -78,7 +78,7 @@
 
   function apply() {
     const on = mq.matches;
-    document.body.classList.toggle('mobile', on);
+    document.body.classList.toggle('mobile', on); document.body.classList.toggle('phone', on && matchMedia('(pointer: coarse)').matches);
     if (!on) document.body.classList.remove('sideOpen');
     if (on && typeof setLayout === 'function' && typeof layout !== 'undefined' && layout !== '1') setLayout('1');
     requestAnimationFrame(() => typeof fitAll === 'function' && fitAll(true));
