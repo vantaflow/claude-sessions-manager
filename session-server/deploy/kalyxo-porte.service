@@ -1,0 +1,40 @@
+[Unit]
+Description=Kalyxo - porte des sessions (code de synchro)
+After=network.target kalyxo-reseau.service
+StartLimitIntervalSec=0
+
+[Service]
+User=kalyxo-porte
+Group=kalyxo-porte
+EnvironmentFile=/etc/kalyxo-porte/porte.env
+ExecStart=/usr/bin/node --max-old-space-size=128 /opt/kalyxo-porte/porte.js
+Restart=always
+RestartSec=3
+StateDirectory=kalyxo-porte
+StateDirectoryMode=0700
+UMask=0077
+MemoryMax=256M
+TasksMax=64
+LimitCORE=0
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/srv -/etc/caddy -/etc/csm-sync -/etc/csm-memoire
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

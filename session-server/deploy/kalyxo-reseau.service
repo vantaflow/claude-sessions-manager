@@ -1,0 +1,15 @@
+# Espace réseau de Kalyxo et de Claude : leur propre « 127.0.0.1 », sans accès aux services locaux du serveur
+# (synchro, mémoire, administration…). Sortie vers Internet par traduction d'adresse.
+[Unit]
+Description=Kalyxo - reseau isole des sessions
+After=network-online.target ufw.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/kalyxo/reseau.sh ouvrir
+ExecStop=/opt/kalyxo/reseau.sh fermer
+
+[Install]
+WantedBy=multi-user.target

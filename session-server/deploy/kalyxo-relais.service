@@ -1,0 +1,16 @@
+[Unit]
+Description=Kalyxo - relais de la porte
+Requires=kalyxo-reseau.service kalyxo-relais.socket
+After=kalyxo-reseau.service kalyxo-relais.socket
+
+[Service]
+DynamicUser=yes
+NetworkNamespacePath=/run/netns/kalyxo
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:7890
+MemoryMax=64M
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX

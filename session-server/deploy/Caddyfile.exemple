@@ -1,0 +1,13 @@
+# Dans le bloc de l'adresse de la synchro, avant le relais général :
+#	handle /serveur* {
+#		reverse_proxy 127.0.0.1:7891 {
+#			header_up X-Real-IP {remote_host}
+#		}
+#	}
+# Adresse des sessions :
+sessions.exemple.fr {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:7891 {
+		header_up X-Real-IP {remote_host}
+	}
+}

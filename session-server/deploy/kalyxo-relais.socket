@@ -1,0 +1,12 @@
+# Dans l'espace réseau des sessions : 10.77.0.2:7892 → Kalyxo, qui n'écoute que son propre 127.0.0.1.
+[Unit]
+Description=Kalyxo - relais de la porte
+Requires=kalyxo-reseau.service
+After=kalyxo-reseau.service
+
+[Socket]
+NetworkNamespacePath=/run/netns/kalyxo
+ListenStream=10.77.0.2:7892
+
+[Install]
+WantedBy=sockets.target

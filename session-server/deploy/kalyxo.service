@@ -1,0 +1,51 @@
+# Kalyxo sans écran : sessions Claude Code qui continuent quand les ordinateurs sont éteints.
+[Unit]
+Description=Kalyxo - sessions sur le serveur
+Requires=kalyxo-reseau.service
+After=kalyxo-reseau.service
+
+[Service]
+User=kalyxo
+Group=kalyxo
+NetworkNamespacePath=/run/netns/kalyxo
+BindReadOnlyPaths=/opt/kalyxo/resolv.conf:/etc/resolv.conf
+WorkingDirectory=/srv/kalyxo
+Environment=CSM_SERVER=1 HOME=/srv/kalyxo CSM_DATA=/srv/kalyxo/donnees LANG=C.UTF-8 TERM=xterm-256color SHELL=/bin/bash
+Environment=PATH=/srv/kalyxo/.local/bin:/usr/local/bin:/usr/bin:/bin
+# signal d'ouverture du débogueur de Node ignoré : il donnerait la main sur Kalyxo à un programme lancé par une session
+ExecStart=/usr/bin/node --disable-sigusr1 /opt/kalyxo/courant/server.js --port=7890
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+# une session trop gourmande est arrêtée seule, pas Kalyxo ni les sites voisins
+MemoryHigh=3584M
+MemoryMax=4G
+OOMPolicy=continue
+CPUQuota=250%
+CPUWeight=50
+TasksMax=1024
+LimitCORE=0
+ProtectSystem=strict
+ReadWritePaths=/srv/kalyxo
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+# autres applications du serveur : à fermer aussi dans kalyxo.service.d/serveur.conf
+InaccessiblePaths=-/etc/csm-sync -/etc/csm-memoire -/etc/caddy -/etc/kalyxo-porte -/var/lib/kalyxo-porte -/run/dbus -/run/systemd/resolve -/run/systemd/private -/run/caddy
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RemoveIPC=yes
+
+[Install]
+WantedBy=multi-user.target
