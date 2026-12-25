@@ -23,6 +23,11 @@ test('oubliée d’un côté : elle le reste partout', () => {
   assert.deepEqual(want([{ id: 'srv-aaa', updated: 99 }, { id: 'srv-bbb', updated: 7, forgotten: true }, { id: 'srv-ccc', updated: 7, forgotten: true }], mine), ['srv-bbb'], 'jamais connue ici : rien à oublier');
   assert.deepEqual(take({ v: 1, id: 'srv-bbb', updated: 7, forgotten: true }, mine['srv-bbb']), { v: 1, id: 'srv-bbb', updated: 10, forgotten: true });
 });
+test('deux ordinateurs reprennent la même fiche : contenu identique, une seule fiche publiée', () => {
+  const e = card('srv-aaa', 5, { machine: 'serveur', project: 'x' });
+  assert.equal(JSON.stringify(take(e, null)), JSON.stringify(take(JSON.parse(JSON.stringify(e)), null)));
+  assert.deepEqual(want([{ id: 'srv-aaa', updated: 5 }], { 'srv-aaa': take(e, null) }), [], 'déjà reçue par la synchro : pas redemandée');
+});
 test('fiche reçue : champs connus seulement, marquée comme venue du serveur', () => {
   const e = take({ ...card('srv-aaa-p1', 5), of: 'srv-aaa', project: '~/projets/x', intrus: 'x', fromServer: false }, null);
   assert.deepEqual(e, { v: 1, id: 'srv-aaa-p1', updated: 5, of: 'srv-aaa', summary: { title: 'T' }, project: '~/projets/x', obs: [], fromServer: true });

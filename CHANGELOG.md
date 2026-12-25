@@ -13,6 +13,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Mon compte : « Mes sessions » et « Mes fichiers » s'ouvrent depuis le même menu. Un seul code suffit pour tout.
 - Kalyxo sur un serveur : « Parcourir… » liste tes projets avec leur chemin complet et la session qui s'en sert. Un appui choisit le dossier.
 - Mémoire IA : les fiches écrites par les sessions de ton serveur arrivent aussi sur tes ordinateurs. Une fiche oubliée d'un côté ne revient pas de l'autre.
+- Historique : une partie « Sur le serveur » montre les conversations de ton serveur. Un appui en ouvre une, en lecture seule.
 
 ### Corrigé
 - File d'attente : un message pouvait attendre jusqu'à 10 minutes alors que personne n'écrivait. Kalyxo prenait les réponses automatiques du terminal pour du texte tapé.

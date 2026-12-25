@@ -173,6 +173,22 @@ test('mémoire : une fiche écrite sur le serveur arrive ici ; corrigée ou oubl
   assert.equal((await change({ forget: true })).status, 200);
   await until(async () => (await card()).status === 404, 'oubliée ici aussi');
 });
+test('historique : une conversation née sur le serveur se lit ici, sans copie ; verrouillée ou déjà ici : pas montrée', async () => {
+  const dirS = path.join(srv.home, '.claude', 'projects', 'ne-ici'), ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+  const lines = who => [{ type: 'user', message: { role: 'user', content: `Question ${who} \x1b]0;piege\x07` }, cwd: '/srv/x' }, { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'Réponse complète' }, { type: 'tool_use', name: 'Bash', input: { command: 'ls -la' } }] } }].map(x => JSON.stringify(x)).join('\n') + '\n' + ' '.repeat(200) + '\n';
+  fs.mkdirSync(dirS, { recursive: true }); ids.forEach((x, i) => fs.writeFileSync(path.join(dirS, `${x}.jsonl`), lines(i)));
+  const dirM = path.join(mac.home, '.claude', 'projects', 'deja'); fs.mkdirSync(dirM, { recursive: true }); fs.writeFileSync(path.join(dirM, `${ids[1]}.jsonl`), lines('ici'));
+  const locked = (await srv.api('POST', '/api/sessions', { cwd: srv.home, name: 'Secret', resume: ids[2] })).body;
+  assert.equal((await srv.api('POST', `/api/sessions/${locked.id}/lock`, { password: 'motdepasse' })).status, 200);
+  const before = (await mac.list()).length, r = await mac.api('GET', '/api/serverlink/talks');
+  assert.equal(r.status, 200, JSON.stringify(r.body)); const found = r.body.talks.map(x => x.id);
+  assert.ok(found.includes(ids[0])); assert.ok(!found.includes(ids[1]), 'déjà ici'); assert.ok(!found.includes(ids[2]), 'verrouillée');
+  const talk = (await mac.api('GET', `/api/serverlink/talks/${ids[0]}`)).body;
+  assert.match(talk.text, /❯ Question 0/); assert.match(talk.text, /● Réponse complète/); assert.match(talk.text, /Bash : ls -la/, 'outils montrés aussi');
+  assert.doesNotMatch(talk.text, /[\x00-\x08\x0b-\x1f\x7f-\x9f]/, 'aucune commande de terminal');
+  assert.equal((await mac.api('GET', `/api/serverlink/talks/${ids[2]}`)).status, 404); assert.equal((await srv.api('GET', '/api/server/talks/44444444-4444-4444-8444-444444444444')).status, 404);
+  assert.equal((await mac.list()).length, before, 'aucune session créée ici');
+});
 test('les autres ordinateurs savent d’où la session a été envoyée', () => {
   const { cleanMeta } = require('../lib/sync');
   assert.equal(cleanMeta({ name: 'x', awayOn: 'Mac' }).awayOn, 'Mac'); assert.equal(cleanMeta({ name: 'x', awayOn: 3 }).awayOn, undefined);
