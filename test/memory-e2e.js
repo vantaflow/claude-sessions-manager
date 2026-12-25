@@ -99,7 +99,7 @@ before(async () => {
   const STATE = path.join(TMP, 'worker');
   const wenv = cleanEnv({ WRANGLER_SEND_METRICS: 'false' });
   execFileSync(process.execPath, [W, 'd1', 'execute', 'csm-sync', '--local', '--persist-to', STATE, '--file', 'schema.sql'], { cwd: SW, stdio: 'ignore', env: wenv });
-  const vars = ['STORE:do', 'GDRIVE_CLIENT_ID:', `MEMORY_URL:${MEM}`, `MEMORY_SECRET:${MEM_SECRET}`];
+  const vars = ['STORE:do', 'GDRIVE_CLIENT_ID:', `MEMORY_URL:${MEM}`, `MEMORY_SECRET:${MEM_SECRET}`, 'HUB_SPACES:*'];
   track(spawn(process.execPath, [W, 'dev', '--local', '--port', String(WPORT), '--ip', '127.0.0.1', '--persist-to', STATE, ...vars.flatMap(v => ['--var', v]), '--show-interactive-dev-session=false'], { cwd: SW, stdio: ['ignore', 'pipe', 'pipe'], env: wenv, detached: true }), devLog);
   await waitFor(async () => (await fetch(U + '/health')).ok, 90000, 'wrangler dev');
   // espace du compte, puis mémoire commune activée depuis l'app du PC
@@ -210,4 +210,24 @@ test('mémoire centrale de bout en bout : fiche écrite sur le PC trouvée sur l
   assert.ok(!files.some(f => /^model|tokenizer|vocab/.test(f)), 'aucun modèle');
   assert.doesNotMatch(memLog.join(''), new RegExp(word), 'termes absents du journal du service');
   assert.doesNotMatch(devLog.join(''), new RegExp(word), 'termes absents du journal du Worker');
+});
+
+test('Savoir en ligne : dossier coché sur le Mac, trouvé et lu depuis le PC, puis retiré du serveur ; mot interdit gardé', { timeout: 120000 }, async () => {
+  const docs = path.join(TMP, 'mac', 'home', 'Documents', 'Notes'), word = 'vidangeur' + crypto.randomBytes(3).toString('hex');
+  fs.mkdirSync(docs, { recursive: true }); fs.writeFileSync(path.join(docs, 'garage.md'), `# Scooter\nLe ${word} passe en mars.\n`); fs.writeFileSync(path.join(docs, 'prive.md'), `${word} et Société Ébène\n`);
+  const find = async m => (await m.api('GET', '/api/hub/search?src=file&full=1&q=' + word)).filter(h => h.source === 'file');
+  const hub = await waitFor(async () => { const h = await MAC.api('GET', '/api/hub'); return h.online.offered && h; }, 30000, 'Savoir en ligne proposé');
+  assert.equal(hub.online.host, `127.0.0.1:${WPORT}`);
+  const p = (await MAC.api('POST', '/api/hub/folders/check', { path: docs })).path;
+  await MAC.api('POST', '/api/hub/folders/add', { path: p }); await waitFor(async () => (await find(MAC)).length === 2, 15000, 'lu sur le Mac');
+  await sleep(1500); assert.deepEqual(await find(PC), [], 'pas coché : rien ne part');
+  await MAC.api('POST', '/api/hub/folders/never', { words: ['societe ebene'] });
+  await MAC.api('POST', '/api/hub/folders/online', { path: p, on: true });
+  const [h] = await waitFor(async () => { const l = await find(PC); return l.length && l; }, 30000, 'trouvé depuis le PC');
+  assert.equal((await find(PC)).length, 1, 'document au mot interdit resté sur le Mac'); assert.deepEqual([h.online, h.machine, h.project], [true, 'Mac', 'Notes']); assert.match(h.text, /passe en mars/);
+  assert.match((await PC.api('GET', '/api/hub/item/' + h.id)).text, /Scooter[^]*passe en mars/);
+  assert.equal((await find(MAC)).filter(x => x.online).length, 0, 'pas en double sur le Mac');
+  const v = (await MAC.api('GET', '/api/hub')).online; assert.deepEqual([v.docs, v.kept], [1, 1]);
+  await MAC.api('POST', '/api/hub/folders/online', { path: p, on: false });
+  await waitFor(async () => !(await find(PC)).length, 30000, 'retiré du serveur'); assert.equal((await find(MAC)).length, 2, 'toujours là sur le Mac');
 });
