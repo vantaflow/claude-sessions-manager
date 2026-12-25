@@ -185,7 +185,7 @@ test('historique : une conversation née sur le serveur se lit ici, sans copie ;
   assert.ok(found.includes(ids[0])); assert.ok(!found.includes(ids[1]), 'déjà ici'); assert.ok(!found.includes(ids[2]), 'verrouillée');
   const talk = (await mac.api('GET', `/api/serverlink/talks/${ids[0]}`)).body;
   assert.match(talk.text, /❯ Question 0/); assert.match(talk.text, /● Réponse complète/); assert.match(talk.text, /Bash : ls -la/, 'outils montrés aussi');
-  assert.doesNotMatch(talk.text, /[\x00-\x08\x0b-\x1f\x7f-\x9f]/, 'aucune commande de terminal');
+  assert.equal(talk.text.replace(/[^\P{Cc}\n\t]/gu, ''), talk.text, 'aucune commande de terminal');
   assert.equal((await mac.api('GET', `/api/serverlink/talks/${ids[2]}`)).status, 404); assert.equal((await srv.api('GET', '/api/server/talks/44444444-4444-4444-8444-444444444444')).status, 404);
   assert.equal((await mac.list()).length, before, 'aucune session créée ici');
 });
@@ -233,6 +233,55 @@ test('reprendre ici : dossier ordinaire, session déjà fermée là-bas ; abando
   assert.equal((await mac.api('POST', `/api/serverlink/${(await here())[0].id}/forget`)).status, 200); assert.deepEqual(await here(), []); assert.ok(await offered(), 'encore proposée');
   const r = await take(); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.deepEqual(r.body.files[0].added, ['note (serveur).txt']);
   assert.equal(fs.readFileSync(path.join(dir, 'note.txt'), 'utf8'), 'd’ici\n'); assert.equal(fs.readFileSync(path.join(far, 'note.txt'), 'utf8'), 'du serveur\n'); assert.ok(fs.existsSync(file)); assert.ok(!await offered());
+});
+// conversation écrite sur le serveur, sans session ouverte ; cut(fin) : coupe les demandes qui finissent ainsi, et rend de quoi arrêter
+function bornTalk(n, extra = '') {
+  const cid = `${String(n).repeat(8)}-6666-4666-8666-666666666666`, far = path.join(srv.home, 'projets', `t${n}`), dir = path.join(mac.home, 'Documents', `t${n}`), conv = path.join(srv.home, '.claude', 'projects', `t${n}`);
+  for (const d of [far, dir, conv]) fs.mkdirSync(d, { recursive: true });
+  const file = path.join(conv, `${cid}.jsonl`), line = text => JSON.stringify({ type: 'user', message: { role: 'user', content: text }, cwd: far, pad: 'x'.repeat(300) }) + '\n';
+  fs.writeFileSync(file, line('Début') + extra + line('Fin'));
+  return { cid, file, far, line, take: () => mac.api('POST', `/api/serverlink/talks/${cid}/take`, { dir }), here: async () => (await mac.list()).find(s => s.claudeSessionId === cid), offered: async () => (await mac.api('GET', '/api/serverlink/talks')).body.talks.some(x => x.id === cid),
+    copy: () => { const root = path.join(mac.home, '.claude', 'projects'); return fs.readdirSync(root, { recursive: true }).map(f => path.join(root, String(f))).find(f => f.endsWith(`${cid}.jsonl`)); } };
+}
+const cutting = end => { const f = q => { if (q.url.endsWith(end)) { q.url = '/coupe'; q.socket.destroy(); } }; // n'arrive jamais au serveur
+  porte.prependListener('request', f); return () => porte.removeListener('request', f); };
+
+test('reprendre ici : très long message, codes de terminal écrits en toutes lettres et ligne abîmée arrivent à l’octet près', async () => {
+  const t = bornTalk(6, JSON.stringify({ type: 'user', message: { role: 'user', content: 'y'.repeat(9 * 1024 * 1024) } }) + '\n' + JSON.stringify({ type: 'user', message: { role: 'user', content: 'le code \\u001b[0m et \u001b[31m' } }) + '\n{"type":"user","mess\n'), all = fs.readFileSync(t.file);
+  const r = await t.take(); assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(fs.readFileSync(t.copy()).subarray(0, all.length).equals(all), 'rien ne manque');
+});
+test('reprendre ici : copie incomplète renommée entre-temps, puis relancée : la conversation entière, jamais un bout', async () => {
+  const t = bornTalk(7), all = fs.readFileSync(t.file, 'utf8'); let stop = cutting('/return');
+  assert.notEqual((await t.take()).status, 200); stop();
+  const half = await t.here(); fs.appendFileSync(t.copy(), '{"type":"custom-title","customTitle":"Autre nom"}\n');
+  const r = await t.take(); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.id, half.id);
+  assert.ok(fs.readFileSync(t.copy(), 'utf8').startsWith(all));
+});
+test('reprendre ici : fin coupée, Claude ne démarre pas ici ; suite écrite là-bas entre-temps : ramenée, jamais perdue', async () => {
+  const t = bornTalk(8), stop = cutting('/done');
+  assert.notEqual((await t.take()).status, 200); stop();
+  const half = await t.here(); assert.ok(half.onServer && !half.alive, 'pas lancée ici'); assert.ok(fs.existsSync(t.file));
+  fs.appendFileSync(t.file, t.line('Suite écrite là-bas'));
+  assert.match((await t.take()).body.error, /avancé/); assert.ok(!(await t.here()).alive);
+  const r = await t.take(); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.match(fs.readFileSync(t.copy(), 'utf8'), /Suite écrite là-bas/);
+});
+test('reprendre ici : fin faite là-bas mais réponse perdue : relancer suffit', async () => {
+  const t = bornTalk(9), stop = cutting('/done');
+  assert.notEqual((await t.take()).status, 200); stop();
+  const half = await t.here(); assert.equal((await srv.api('POST', `/api/server/work/${half.onServer.id}/done`, {})).status, 200);
+  assert.equal((await t.take()).status, 200); await until(async () => { const s = await t.here(); return s.alive && !s.onServer; }, 'reprise ici');
+});
+test('reprendre ici : verrouillée là-bas après coup, même fermée : rien ne part ; fermée ici : l’original reste proposé', async () => {
+  const t = bornTalk(4), stop = cutting('/return');
+  assert.notEqual((await t.take()).status, 200); stop();
+  const half = await t.here(), work = `/api/server/work/${half.onServer.id}`;
+  const far = (await srv.api('POST', '/api/sessions', { cwd: t.far, name: 'Verrou', resume: t.cid })).body;
+  assert.equal((await srv.api('POST', `/api/sessions/${far.id}/lock`, { password: 'motdepasse' })).status, 200);
+  const refused = async () => { for (const [m, u] of [['GET', `${work}/conversation?id=x&from=0`], ['POST', `${work}/return`], ['POST', `${work}/done`]]) assert.equal((await srv.api(m, u, m === 'POST' ? {} : undefined)).status, 423, u); };
+  await refused(); const unlock = await srv.api('POST', `/api/sessions/${far.id}/unlock-remove`, { password: 'motdepasse' }); assert.equal(unlock.status, 200, JSON.stringify(unlock.body));
+  assert.equal((await mac.api('DELETE', `/api/sessions/${half.id}`)).status, 200);
+  await until(async () => await t.offered() && !t.copy(), 'proposée de nouveau, sans copie incomplète ici');
 });
 test('les autres ordinateurs savent d’où la session a été envoyée', () => {
   const { cleanMeta } = require('../lib/sync');
