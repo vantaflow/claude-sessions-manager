@@ -59,7 +59,7 @@ Détail de chaque version : [CHANGELOG.md](CHANGELOG.md). Une version de 3.59.1 
 18. [Raccourcis clavier](#18-raccourcis-clavier)
 19. [Données, sécurité, confidentialité](#19-données-sécurité-confidentialité)
 20. [Dépannage](#20-dépannage)
-21. [Ligne de commande `csm` (sans l'application)](#21-ligne-de-commande-csm-sans-lapplication)
+21. [Ligne de commande `kalyxo` (sans l'application)](#21-ligne-de-commande-kalyxo-sans-lapplication)
 22. [Développement](#22-développement)
 23. [Travailler avec un ami, pas à pas](#23-travailler-avec-un-ami-pas-à-pas)
 
@@ -939,19 +939,19 @@ Sur Mac, <kbd>Ctrl</kbd>+<kbd>Alt</kbd> = <kbd>Ctrl</kbd>+<kbd>Option</kbd>. Dan
 | Autre souci | Réglages › Maintenance › Diagnostic › **Copier le rapport**, puis [ouvrir une issue](https://github.com/vantaflow/kalyxo-sessions/issues). |
 
 <a id="installation-en-ligne-de-commande-sans-application"></a><a id="commandes"></a><a id="options"></a>
-## 21. Ligne de commande `csm` (sans l'application)
+## 21. Ligne de commande `kalyxo` (sans l'application)
 
 Pour utiliser Kalyxo Sessions dans un navigateur, sans l'application de bureau (prérequis : [Node.js](https://nodejs.org) 18+) :
 
 ```sh
 git clone https://github.com/vantaflow/kalyxo-sessions.git ~/kalyxo-sessions
 cd ~/kalyxo-sessions
-npm ci && npm install -g .   # commande « csm »
-csm install                  # démarrage automatique + raccourci (tâche planifiée / LaunchAgent)
+npm ci && npm install -g .   # commande « kalyxo » (l'ancien nom, « csm », marche encore)
+kalyxo install                  # démarrage automatique + raccourci (tâche planifiée / LaunchAgent)
 csm                          # ouvre la fenêtre
 ```
 
-Autres commandes : `csm stop` (les sessions reviendront au prochain démarrage), `csm restart`, `csm status`, `csm log`, `csm where`, `csm uninstall`. Mise à jour : `git pull && npm ci && csm restart`. Variables : `CSM_PORT` (défaut 7890 ; un autre port = instance séparée avec ses propres données), `CSM_DATA`, `CSM_CLAUDE`.
+Autres commandes : `kalyxo stop` (les sessions reviendront au prochain démarrage), `kalyxo restart`, `kalyxo status`, `kalyxo log`, `kalyxo where`, `kalyxo uninstall`. Mise à jour : `git pull && npm ci && kalyxo restart`. Variables : `CSM_PORT` (défaut 7890 ; un autre port = instance séparée avec ses propres données), `CSM_DATA`, `CSM_CLAUDE`.
 
 > `npm install -g github:…` n'est pas fiable sous Windows (bug npm avec node-pty) : passer par le clone.
 

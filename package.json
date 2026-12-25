@@ -3,6 +3,7 @@
   "version": "3.144.0",
   "description": "Une fenêtre pour piloter plusieurs sessions Claude Code (Windows et macOS) : sessions persistantes, état en direct, historique, reprise automatique.",
   "bin": {
+    "kalyxo": "bin/csm.js",
     "csm": "bin/csm.js"
   },
   "main": "electron/main.js",

@@ -3,6 +3,11 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié
+- La ligne de commande s'appelle `kalyxo`. L'ancien nom, `csm`, marche encore.
+
+### Corrigé
+- Kalyxo sur un serveur : après une mise à jour, la page se recharge toute seule. Elle ne demande plus de redémarrer le serveur.
 
 ## [3.144.0] — 2026-12-25
 ### Ajouté

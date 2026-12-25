@@ -1975,11 +1975,21 @@ async function checkServerVersion() {
   const stale = !server || (expected && server !== expected);
   $('#stale').hidden = !stale;
   if (!stale) return;
+  if (HOSTED && server) { hostedStale(server); return; }
   $('#staleMsg').textContent = `${t('Le serveur tourne')} ${server ? t('la version') + ' ' + server : t('une ancienne version')}${expected ? ` (${t('application')} : ${expected})` : ''} : ${t('certaines fonctions ne marchent pas. Redémarrer le relance avec le bon code ; les sessions ouvertes reviennent toutes seules.')}`;
   $('#btnStale').hidden = !window.csmNative?.restartServer;
-  if (!window.csmNative) $('#staleMsg').textContent += ` ${t('Commande')} : csm restart`;
+  if (!window.csmNative) $('#staleMsg').textContent += ` ${t('Commande')} : kalyxo restart`;
+}
+// sur un serveur : il est à jour, c'est la page qui date d'avant ; rechargée toute seule (une fois), sauf texte en cours d'écriture
+function hostedStale(version) {
+  const writing = !!document.querySelector('dialog[open]') || !!$('#mobileInput textarea')?.value;
+  let done = ''; try { done = sessionStorage.getItem('kalyxo.recharge') || ''; sessionStorage.setItem('kalyxo.recharge', version); } catch { done = version; }
+  if (!writing && done !== version) { location.reload(); return; }
+  $('#staleMsg').textContent = t('Kalyxo a été mis à jour. Recharge la page pour en profiter : tes sessions continuent.');
+  $('#btnStale').textContent = t('Recharger la page'); $('#btnStale').hidden = false;
 }
 $('#btnStale').onclick = async () => {
+  if (HOSTED) { location.reload(); return; }
   $('#btnStale').disabled = true; $('#btnStale').textContent = t('Redémarrage…');
   const ok = await window.csmNative.restartServer();
   if (!ok) { $('#btnStale').disabled = false; $('#btnStale').textContent = t('Redémarrer le serveur'); toast(t('Le serveur ne redémarre pas — voir le journal'), true); }

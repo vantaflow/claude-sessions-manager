@@ -801,7 +801,7 @@
   const updText = st => t(st.status === 'ready' && st.later === st.version ? 'Version {v} prête, reportée : installe-la quand tu veux avec « Redémarrer pour mettre à jour ».' : UPD_LABEL[st.status] || '').replace('{v}', st.version || '').replace('{p}', st.progress ? st.progress + ' %' : '').replace('{e}', st.error || '');
   function renderAbout() {
     $('#aboutVersion').textContent = window.csmNative?.appVersion?.() || document.querySelector('meta[name="csm-version"]').content;
-    $('#updateStatus').textContent = upd ? updText(upd) : (window.csmNative ? '' : t('Dans le navigateur : mettre à jour avec git pull puis csm restart.'));
+    $('#updateStatus').textContent = upd ? updText(upd) : (window.csmNative ? '' : t('Dans le navigateur : mettre à jour avec git pull puis kalyxo restart.'));
     $('#updateCheck').hidden = !window.csmNative?.update;
     // version téléchargée : redémarrer tout de suite (sessions relancées avec leur conversation)
     const rs = $('#updateRestart');

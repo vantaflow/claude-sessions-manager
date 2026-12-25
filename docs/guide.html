@@ -88,7 +88,7 @@ footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(
     <a href="#g18-raccourcis-clavier"><span>18</span>Raccourcis clavier</a>
     <a href="#g19-donnees-securite-confidentialite"><span>19</span>Données, sécurité, confidentialité</a>
     <a href="#g20-depannage"><span>20</span>Dépannage</a>
-    <a href="#g21-ligne-de-commande-csm-sans-lapplication"><span>21</span>Ligne de commande csm (sans l'application)</a>
+    <a href="#g21-ligne-de-commande-kalyxo-sans-lapplication"><span>21</span>Ligne de commande kalyxo (sans l'application)</a>
     <a href="#g22-developpement"><span>22</span>Développement</a>
     <a href="#g23-travailler-avec-un-ami-pas-a-pas"><span>23</span>Travailler avec un ami, pas à pas</a>
   </aside>
@@ -119,7 +119,7 @@ footer { border-top: 1px solid var(--line); padding: 26px 20px 40px; color: var(
       <a href="#g18-raccourcis-clavier">18. Raccourcis clavier</a>
       <a href="#g19-donnees-securite-confidentialite">19. Données, sécurité, confidentialité</a>
       <a href="#g20-depannage">20. Dépannage</a>
-      <a href="#g21-ligne-de-commande-csm-sans-lapplication">21. Ligne de commande csm (sans l'application)</a>
+      <a href="#g21-ligne-de-commande-kalyxo-sans-lapplication">21. Ligne de commande kalyxo (sans l'application)</a>
       <a href="#g22-developpement">22. Développement</a>
       <a href="#g23-travailler-avec-un-ami-pas-a-pas">23. Travailler avec un ami, pas à pas</a>
     </details>
@@ -493,16 +493,16 @@ bash $I activer &amp;&amp; bash $I verifier</pre>
 <span id="installation-en-ligne-de-commande-sans-application"></span><span id="commandes"></span><span id="options"></span>
 </div></details>
 </section>
-<section id="g21-ligne-de-commande-csm-sans-lapplication"><h2><span class="num">21</span>Ligne de commande <code>csm</code> (sans l'application)</h2>
+<section id="g21-ligne-de-commande-kalyxo-sans-lapplication"><h2><span class="num">21</span>Ligne de commande <code>kalyxo</code> (sans l'application)</h2>
 <div class="brief"><ul><li>Réservé aux personnes à l'aise avec un terminal. L'application n'en a pas besoin.</li></ul></div>
 <details class="more"><summary>Tous les détails</summary><div>
 <p>Pour utiliser Kalyxo Sessions dans un navigateur, sans l'application de bureau (prérequis : <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a> 18+) :</p>
 <pre class="cli">git clone https://github.com/vantaflow/kalyxo-sessions.git ~/kalyxo-sessions
 cd ~/kalyxo-sessions
-npm ci &amp;&amp; npm install -g .   # commande « csm »
-csm install                  # démarrage automatique + raccourci (tâche planifiée / LaunchAgent)
+npm ci &amp;&amp; npm install -g .   # commande « kalyxo » (l'ancien nom, « csm », marche encore)
+kalyxo install                  # démarrage automatique + raccourci (tâche planifiée / LaunchAgent)
 csm                          # ouvre la fenêtre</pre>
-<p>Autres commandes : <code>csm stop</code> (les sessions reviendront au prochain démarrage), <code>csm restart</code>, <code>csm status</code>, <code>csm log</code>, <code>csm where</code>, <code>csm uninstall</code>. Mise à jour : <code>git pull &amp;&amp; npm ci &amp;&amp; csm restart</code>. Variables : <code>CSM_PORT</code> (défaut 7890 ; un autre port = instance séparée avec ses propres données), <code>CSM_DATA</code>, <code>CSM_CLAUDE</code>.</p>
+<p>Autres commandes : <code>kalyxo stop</code> (les sessions reviendront au prochain démarrage), <code>kalyxo restart</code>, <code>kalyxo status</code>, <code>kalyxo log</code>, <code>kalyxo where</code>, <code>kalyxo uninstall</code>. Mise à jour : <code>git pull &amp;&amp; npm ci &amp;&amp; kalyxo restart</code>. Variables : <code>CSM_PORT</code> (défaut 7890 ; un autre port = instance séparée avec ses propres données), <code>CSM_DATA</code>, <code>CSM_CLAUDE</code>.</p>
 <p class="note"><code>npm install -g github:…</code> n'est pas fiable sous Windows (bug npm avec node-pty) : passer par le clone.</p>
 <span id="développement"></span>
 </div></details>

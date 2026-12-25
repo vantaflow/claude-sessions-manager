@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// csm — Kalyxo Sessions (Windows & macOS)
+// kalyxo (ancien nom : csm) — Kalyxo Sessions (Windows & macOS)
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -14,14 +14,16 @@ const SERVER = path.join(ROOT, 'server.js');
 const NODE = process.execPath;
 const PKG = require('../package.json');
 
-const HELP = `csm ${PKG.version} — Kalyxo Sessions
+const HELP = `kalyxo ${PKG.version} — Kalyxo Sessions
 
-  csm              ouvre la fenêtre (démarre le serveur si besoin)
-  csm install      démarrage automatique à l'ouverture de session + raccourci
-                   (Windows : tâche planifiée + menu Démarrer ; macOS : LaunchAgent + ~/Applications)
-  csm uninstall    retire le démarrage automatique et le raccourci (les données sont gardées)
-  csm stop         arrête le serveur (les sessions ouvertes reviendront au prochain démarrage)
-  csm restart | status | log | where
+  kalyxo              ouvre la fenêtre (démarre le serveur si besoin)
+  kalyxo install      démarrage automatique à l'ouverture de session + raccourci
+                      (Windows : tâche planifiée + menu Démarrer ; macOS : LaunchAgent + ~/Applications)
+  kalyxo uninstall    retire le démarrage automatique et le raccourci (les données sont gardées)
+  kalyxo stop         arrête le serveur (les sessions ouvertes reviendront au prochain démarrage)
+  kalyxo restart | status | log | where
+
+  (l'ancien nom, « csm », marche encore)
 
   Données : ${DATA}
   Variables : CSM_PORT (défaut 7890), CSM_DATA, CSM_CLAUDE (chemin de claude)`;
@@ -178,7 +180,7 @@ async function start() {
     const portArg = PORT === 7890 ? [] : [`--port=${PORT}`];
     spawn(NODE, [SERVER, ...portArg], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true }).unref();
   }
-  if (!(await waitUp())) throw new Error(`le serveur n'a pas démarré — voir : csm log`);
+  if (!(await waitUp())) throw new Error(`le serveur n'a pas démarré — voir : kalyxo log`);
 }
 
 // ./data (v1) = uniquement l'instance 7890 : une instance de test ne doit jamais tuer le vrai serveur.
@@ -234,7 +236,7 @@ const COMMANDS = {
   where() { console.log(`code    : ${ROOT}\ndonnées : ${DATA}\nnode    : ${NODE}`); },
   async install() {
     if (IS_WIN) winInstall(); else if (IS_MAC) macInstall();
-    else throw new Error('démarrage automatique : Windows et macOS seulement (utiliser « csm start »)');
+    else throw new Error('démarrage automatique : Windows et macOS seulement (utiliser « kalyxo start »)');
     await start();
     console.log(`\nserveur prêt : ${URL_}\nOuvrir : « ${APP_NAME} » ${IS_WIN ? 'dans le menu Démarrer' : 'dans Spotlight / ~/Applications'}, ou « csm ».`);
   },
