@@ -113,9 +113,9 @@ test('un dossier introuvable ne bloque pas les retraits des autres ; verrou et m
 });
 
 test('mot interdit : coupé par une ligne, une espace insécable, deux passages, une autre apostrophe', async () => {
-  const s = server(), n = box(s), A = tmp(); n.set(A, true); n.never(['Banque Populaire', "l'Oréal"]);
+  const s = server(), n = box(s), A = tmp(); n.set(A, true); n.never(['Banque Populaire', "l'Oréal", 'Sacré-Coeur', 'Saint-Gobain']);
   const two = entry(A, 'coupe.md'); two.obs = [{ title: '', body: 'contrat Banque Popu' }, { title: '', body: 'laire' }];
-  await n.push(src([entry(A, 'a.md', 'banque\npopulaire'), entry(A, 'b.md', 'Banque\u00a0Populaire'), entry(A, 'c.md', 'chez L’Oreal'), two, entry(A, 'ok.md', 'banque de sang')]));
+  await n.push(src([entry(A, 'a.md', 'banque\npopulaire'), entry(A, 'b.md', 'Banque\u00a0Populaire'), entry(A, 'c.md', 'chez L’Oreal'), two, entry(A, 'e.md', 'Sacré-Cœur'), entry(A, 'f.md', 'groupe Saint\u2011Gobain'), entry(A, 'ok.md', 'banque de sang')]));
   assert.deepEqual(texts(s), ['banque de sang']);
 });
 
@@ -150,6 +150,32 @@ test('choix changé ou session verrouillée pendant l’envoi : la suite ne part
   const real = s.central.request; let lock = ''; const after = fn => { s.central.request = async (...a) => { const r = await real(...a); if (a[0] === 'PUT') fn(); return r; }; };
   after(() => { lock = 'f-b.md'; }); await n.push(src(all, { hidden: () => id => id === lock })); assert.deepEqual(texts(s), ['a', 'zinzolin']);
   s.docs.clear(); after(() => n.never(['zinzolin'])); await n.push(src(all)); assert.equal(s.docs.size, 1); s.central.request = real; await n.push(src(all)); assert.deepEqual(texts(s), ['a', 'b']);
+});
+
+test('dossier partagé décoché sur un seul ordinateur : retiré une fois, puis laissé à l’autre ; mot interdit ici : retiré à chaque fois', async t => {
+  const s = server(), S1 = tmp(), S2 = tmp(), a = box(s, 'mac', { share: () => S1 }), b = box(s, 'pc', { share: () => S2 }), A = src([entry(S1, 'x.md', 'x')]), B = src([entry(S2, 'x.md', 'x')]);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  a.set(S1, true); b.set(S2, true); await a.push(A); await b.push(B); a.set(S1, false); s.calls.length = 0;
+  for (let i = 0; i < 4; i++) { await a.push(A); await b.push(B); t.mock.timers.tick(10 * 60e3); }
+  assert.equal(s.calls.filter(c => c.startsWith('DELETE')).length, 1); assert.equal(s.docs.size, 1); assert.equal(a.pending(), false);
+  const Z = src([entry(S1, 'x.md', 'zinzolin', 5000)]); a.set(S1, true); await a.push(Z); assert.deepEqual(texts(s), ['zinzolin']); a.never(['zinzolin']);
+  for (let i = 0; i < 2; i++) { await a.push(Z); assert.equal(s.docs.size, 0); await b.push(src([entry(S2, 'x.md', 'zinzolin', 5000)])); assert.equal(s.docs.size, 1); t.mock.timers.tick(10 * 60e3); }
+});
+
+test('coffre illisible ou relecture en cours : décoché, accord retiré et verrou sont quand même retirés, rien d’autre ne bouge', async () => {
+  const s = server(), n = box(s), A = tmp(), B = tmp(), all = [entry(A, 'a.md', 'a'), entry(B, 'b.md', 'b')], not = { ready: () => false };
+  n.set(A, true); n.set(B, true); await n.push(src(all)); s.calls.length = 0;
+  await n.push(src([], not)); assert.deepEqual(s.calls, []);
+  n.set(A, false); await n.push(src([], not)); assert.deepEqual(texts(s), ['b']);
+  await n.push(src([], { ...not, locked: r => r === B })); assert.deepEqual(texts(s), []);
+  await n.push(src(all)); assert.deepEqual(texts(s), ['b']); s.hub = false; s.withdrawn = true; await n.push(src([], not)); assert.equal(s.docs.size, 0);
+});
+
+test('coffre changé pendant l’envoi : les anciens textes ne partent plus ; verrou juste avant un remplacement : les autres continuent', async () => {
+  const s = server(), n = box(s), A = tmp(), mk = (x, u) => ['1', '2', '3'].map(i => entry(A, i + '.md', x + i, u)); n.set(A, true);
+  const real = s.central.request; let once = () => n.changed(); s.central.request = async (...a) => { const r = await real(...a); if (a[0] === 'PUT') { once(); once = () => { }; } return r; };
+  await n.push(src(mk('secret'))); assert.deepEqual(texts(s), ['secret1']); await n.push(src(mk('masqué'))); assert.deepEqual(texts(s), ['masqué1', 'masqué2', 'masqué3']);
+  let lock = ''; once = () => { lock = 'f-2.md'; }; await n.push(src(mk('autre'), { hidden: () => id => id === lock })); assert.deepEqual(texts(s).filter(x => x.startsWith('autre')), ['autre1', 'autre3']);
 });
 
 test('fiches aux bornes du service : morceaux de 780, 200 par fiche, aucun texte perdu ; date jamais dans le futur', () => {

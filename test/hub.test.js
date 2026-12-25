@@ -29,6 +29,11 @@ test('dossier : documents lus ; ni secrets, ni cachés, ni liens, ni binaires, n
   assert.equal(refusal('budget.md', 1), '');
 });
 
+test('dossier devenu illisible : signalé, jamais pris pour un dossier vide', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async () => {
+  const d = dir(); put(d, 'a.md'); assert.equal((await scan(d)).unread, undefined);
+  fs.chmodSync(d, 0o000); try { assert.equal((await scan(d)).unread, true); } finally { fs.chmodSync(d, 0o700); }
+});
+
 test('git : règles de chaque dépôt rencontré, au-dessus compris ; dossiers de secrets jamais ouverts', async () => {
   const { execFileSync } = require('node:child_process'), d = dir(), git = p => execFileSync('git', ['init', '-q'], { cwd: path.join(d, p) });
   put(d, 'notes.md'); put(d, 'appli/a.md'); put(d, 'appli/local.yml'); put(d, 'appli/.gitignore', 'local.yml\n'); git('appli');

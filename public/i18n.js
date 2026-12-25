@@ -948,6 +948,7 @@ const EN = {
   "Retirer de ton Savoir": "Remove from your Knowledge",
   "Tes fichiers ne sont pas touchés.": "Your files are not touched.",
   "Mes dossiers": "My folders",
+  "dossier illisible": "folder cannot be read",
   "envoi en cours": "sending",
   "place pleine sur le serveur": "no space left on the server",
   "le serveur est occupé, nouvel essai automatique": "the server is busy, trying again automatically",
