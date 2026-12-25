@@ -86,4 +86,7 @@ jobs:
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: dist/*
+          # version créée depuis le téléphone (pré-version sans fichier) : devient la dernière une fois les installateurs signés
+          prerelease: false
+          make_latest: true
           generate_release_notes: true

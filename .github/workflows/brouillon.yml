@@ -2,7 +2,7 @@ name: Brouillons et main
 
 # Branches « vps/… » envoyées par le serveur (session-server/brouillons.js) : tests, puis une proposition à approuver.
 # main : mêmes tests ; le serveur ne met en ligne qu'un commit vert (session-server/enligne.js). Une version nouvelle dans
-# package.json est alors étiquetée et publiée. Aucun secret ici.
+# package.json donne un lien de publication au propriétaire. Aucun secret ici.
 on:
   push:
     branches: [main, 'vps/**']
@@ -67,23 +67,24 @@ jobs:
           if [ -n "$n" ]; then gh pr edit "$n" -R "$DEPOT" --title "$titre" --body-file "$RUNNER_TEMP/resume.md"
           else gh pr create -R "$DEPOT" --base main --head "$BRANCHE" --title "$titre" --body-file "$RUNNER_TEMP/resume.md" --assignee "$GITHUB_REPOSITORY_OWNER" --reviewer "$GITHUB_REPOSITORY_OWNER"; fi
 
-  publier:
+  # nouvelle version approuvée : les étiquettes sont réservées au propriétaire, qui publie lui-même par ce lien déjà rempli
+  publication:
     needs: [tests, synchro]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      actions: write
+      contents: read
+      pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
       DEPOT: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
-      # une étiquette posée par GitHub ne lance rien d'elle-même : la publication est demandée ensuite
-      - name: Nouvelle version
+      - name: Lien de publication
         run: |
           v="v$(jq -r .version package.json)"
           if gh api "repos/$DEPOT/git/ref/tags/$v" >/dev/null 2>&1; then echo "$v existe déjà"; exit 0; fi
-          grep -qF "${v#v}" CHANGELOG.md || { echo "::error::$v absente du CHANGELOG"; exit 1; }
-          gh api "repos/$DEPOT/git/refs" -f ref="refs/tags/$v" -f sha="$GITHUB_SHA"
-          gh workflow run release.yml -R "$DEPOT" --ref "$v"
+          lien="https://github.com/$DEPOT/releases/new?tag=$v&target=$GITHUB_SHA&title=$v&prerelease=1"
+          echo "Publier $v : $lien" | tee -a "$GITHUB_STEP_SUMMARY"
+          n=$(gh api "repos/$DEPOT/commits/$GITHUB_SHA/pulls" -q '.[0].number // empty')
+          if [ -n "$n" ]; then gh pr comment "$n" -R "$DEPOT" --body "Tests verts. Pour publier **$v** sur tes ordinateurs : [ouvrir la page de publication]($lien), puis « Publish release ». Les installateurs sont ajoutés environ 30 minutes plus tard."; fi
