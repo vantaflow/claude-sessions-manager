@@ -3,7 +3,11 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+
+## [3.145.0] — 2026-12-25
 ### Ajouté
+- Continuer sur le serveur : les dossiers ordinaires partent aussi, pas seulement les projets git. Kalyxo propose ceux dont parle la session, et « Ajouter un dossier… » en prend un autre.
+- Reprendre ici : les fichiers faits sur le serveur reviennent. Rien n'est remplacé chez toi : un fichier changé là-bas arrive à côté, avec « (serveur) » dans son nom.
 - Kalyxo sur un serveur : un bouton pour le redémarrer, en bas de la liste des sessions.
 
 ### Modifié

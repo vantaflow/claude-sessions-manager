@@ -93,7 +93,7 @@ test('envoi : projet sans historique ni secrets, session d’ici en pause ; reto
   await until(async () => (await srv.list())[0].status === 'idle', 'serveur au repos');
   const back = await mac.api('POST', `/api/serverlink/${id}/bring`, {});
   assert.equal(back.status, 200, JSON.stringify(back.body));
-  assert.deepEqual(back.body.branches.map(x => /^serveur\/\d{8}-\d{6}-mon-site(-1)?$/.test(x.branch)), [true, true]); assert.deepEqual(back.body.rest, ['notes.txt']);
+  assert.deepEqual(back.body.branches.map(x => /^serveur\/\d{8}-\d{6}-mon-site(-1)?$/.test(x.branch)), [true, true]); assert.deepEqual(back.body.rest, []); assert.deepEqual(back.body.files.map(f => [f.added, /Mon site \(serveur /.test(f.dir)]), [[['notes.txt'], true]], 'fichier fait à côté');
   const b = back.body.branches[0].branch; assert.equal(git(repo, 'show', `${back.body.branches[1].branch}:d.txt`), 'd');
   assert.equal(git(repo, 'show', `${b}:a.txt`), 'quatre'); assert.equal(git(repo, 'show', `${b}:b.txt`), 'b');
   assert.match(git(repo, 'log', '--format=%s', b), /fait sur le serveur[^]*histoire ancienne/);
@@ -136,6 +136,23 @@ test('historique d’ici modifié entre-temps : rien n’est écrasé, c’est s
   assert.equal((await srv.list()).length, 1);
   assert.equal((await mac.api('POST', `/api/serverlink/${id}/forget`)).status, 200); assert.equal((await here()).onServer, undefined);
   await until(async () => (await srv.list()).length === 0, 'copie retirée');
+});
+test('dossier ordinaire : proposé, envoyé à l’octet près, revenu sans rien remplacer', async () => {
+  const dir = path.join(mac.home, 'Documents', 'raccourcis é'), bin = Buffer.from([0, 13, 10, 255, 10, 13]); fs.mkdirSync(path.join(dir, 'sous'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'a.shortcut'), bin); fs.writeFileSync(path.join(dir, 'sous', 'b.txt'), 'un\r\n'); fs.writeFileSync(path.join(dir, '.gitattributes'), '* text=auto\n'); fs.writeFileSync(path.join(dir, '.env'), 'x');
+  const { foldersOf } = require('../lib/serverfiles'), isRepo = d => fs.existsSync(path.join(d, '.git'));
+  assert.deepEqual(foldersOf([path.join(dir, 'a.shortcut'), path.join(mac.home, 'Documents'), repo, path.join(repo, 'a.txt')], mac.home, mac.home, isRepo), [dir]);
+  const post = (p, b = {}) => mac.api('POST', `/api/serverlink/${id}/${p}`, b);
+  assert.equal((await post('send', { repos: [mac.home] })).status, 400, 'dossier personnel entier refusé');
+  const r = await post('send', { repos: [dir], words: [] }); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.skipped.length, 1);
+  const far = await until(async () => (await srv.list()).find(x => x.status === 'idle'), 'prête là-bas'), depots = path.join(far.cwd, 'depots'), there = path.join(depots, fs.readdirSync(depots)[0]);
+  assert.ok(fs.readFileSync(path.join(there, 'a.shortcut')).equals(bin)); assert.equal(fs.readFileSync(path.join(there, 'sous', 'b.txt'), 'utf8'), 'un\r\n'); assert.ok(!fs.existsSync(path.join(there, '.env')));
+  fs.writeFileSync(path.join(there, 'a.shortcut'), 'nouvelle version'); fs.writeFileSync(path.join(there, 'c.shortcut'), bin); fs.mkdirSync(path.join(there, '.claude')); fs.writeFileSync(path.join(there, '.claude', 'settings.json'), '{}');
+  await sleep(2500); await until(async () => (await srv.list()).find(x => x.id === far.id).status === 'idle', 'au repos là-bas');
+  const back = await post('bring'); assert.equal(back.status, 200, JSON.stringify(back.body));
+  assert.deepEqual(back.body.files[0].added.sort(), ['a (serveur).shortcut', 'c.shortcut']); assert.deepEqual(back.body.files[0].refused, ['.claude/settings.json']);
+  assert.ok(fs.readFileSync(path.join(dir, 'a.shortcut')).equals(bin), 'original intact'); assert.ok(fs.readFileSync(path.join(dir, 'c.shortcut')).equals(bin)); assert.ok(!fs.existsSync(path.join(dir, '.claude')));
+  await until(async () => !(await mac.list()).find(s => s.id === id).onServer, 'reprise ici');
 });
 test('retour piégé : types, noms et tailles inattendus refusés', async () => {
   const { writeArchive } = require('../lib/transfer'), { readReturn } = require('../lib/serverlink');

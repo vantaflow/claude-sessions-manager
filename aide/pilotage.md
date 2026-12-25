@@ -48,13 +48,13 @@ Cet accès est actif au départ pour toutes les sessions. Il passe par les serve
 
 Si ton serveur le propose, fais un clic droit sur une session, puis **Continuer sur le serveur…**.
 
-1. Coche les projets à envoyer. Ton travail en cours part aussi, pas l'historique.
+1. Coche les projets et les dossiers à envoyer. Il en manque un ? Clique sur **Ajouter un dossier…**.
 2. Choisis la discussion. La conversation complète (conseillé) garde le même historique des deux côtés. La copie nettoyée retire les mots et les secrets, mais l'historique n'est pas commun.
 3. Écris les mots à garder pour toi. Si Kalyxo en trouve, ou un fichier secret, il te le montre avant d'envoyer.
 
 Sur l'ordinateur, la session est en pause. **Voir sur le serveur** l'ouvre dans un navigateur, même sur téléphone. Elle utilise le compte Claude connecté là-bas.
 
-**Reprendre ici** ramène le code dans une branche à part. La conversation continue au même endroit. Un message pour Claude est prêt : relis-le, puis appuie sur Entrée.
+**Reprendre ici** ramène tout. Le code arrive dans une branche à part. Un fichier changé là-bas arrive à côté du tien, avec « (serveur) » dans son nom. La conversation continue au même endroit. Un message pour Claude est prêt : relis-le, puis appuie sur Entrée.
 
 ## Rester en sécurité
 

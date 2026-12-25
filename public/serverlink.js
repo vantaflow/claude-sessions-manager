@@ -11,6 +11,10 @@
   window.addEventListener('csm:online', refresh);
   setInterval(refresh, 10 * 60e3);
 
+  const noteOf = r => {
+    if (r.company) return `· ${t('dépôt d’entreprise')}`;
+    return r.plain ? `· ${t('dossier')} · ${r.dir}` : r.dir;
+  };
   // un avertissement en une ligne : projet, raison, fichiers (les premiers, puis le nombre total)
   function warningText(w) {
     const more = w.count > w.files.length ? `… ${w.count}` : '', passages = w.lines ? `, ${w.lines} ${t('passages')}` : '';
@@ -28,11 +32,11 @@
     const boxes = [], rows = el('div', { className: 'slRepos' });
     const addRepo = (r, checked) => {
       const box = el('input', { type: 'checkbox', checked });
-      boxes.push({ r, box }); rows.append(el('label', { className: 'check', title: r.dir }, box, el('span', {}, r.name, ' ', el('small', { textContent: r.company ? `· ${t('dépôt d’entreprise')}` : r.dir }))));
+      boxes.push({ r, box }); rows.append(el('label', { className: 'check', title: r.dir }, box, el('span', {}, r.name, ' ', el('small', { textContent: noteOf(r) }))));
     };
     for (const r of plan.repos) addRepo(r, r.first && !r.company);
-    if (!boxes.length) rows.append(el('p', { className: 'hint', textContent: t('Aucun projet git trouvé dans cette session : seule la discussion part.') }));
-    const more = el('button', { type: 'button', textContent: t('Ajouter un projet…') });
+    if (!boxes.length) rows.append(el('p', { className: 'hint', textContent: t('Aucun dossier trouvé dans cette session : seule la discussion part. Ajoute ceux dont Claude a besoin.') }));
+    const more = el('button', { type: 'button', textContent: t('Ajouter un dossier…') });
     more.onclick = async () => {
       const dir = window.csmNative ? await window.csmNative.pickFolder('') : (await api('POST', '/api/pick-folder', { initial: '' }).catch(() => ({}))).path;
       const old = boxes.find(b => b.r.dir === dir);
@@ -46,7 +50,7 @@
     const no = el('button', { type: 'button', textContent: t('Annuler') }), ok = el('button', { type: 'button', className: 'primary', textContent: t('Envoyer') });
     const dlg = el('dialog', { className: 'slDlg' }, el('h2', { textContent: `${t('Continuer sur le serveur')} : ${plan.name}` }),
       el('p', { className: 'hint', textContent: t('Elle continue même ordinateur éteint, avec le compte Claude connecté sur le serveur. Ici, elle est mise en pause, intacte.') }),
-      el('fieldset', {}, el('legend', { textContent: t('Projets à envoyer') }), rows, more),
+      el('fieldset', {}, el('legend', { textContent: t('Projets et dossiers à envoyer') }), rows, more),
       el('fieldset', {}, el('legend', { textContent: t('Discussion') }), full.row, clean.row),
       el('label', {}, t('Mots à garder sur l’ordinateur (séparés par des virgules)'), words), msg, el('menu', {}, no, ok));
     let accept = '';
@@ -60,7 +64,7 @@
         dlg.close(); toast(t('Session envoyée : elle continue sur le serveur') + (r.removed ? ` (${r.removed} ${t('passage(s) retiré(s)')})` : '') + (r.skipped.length ? ` — ${t('non envoyés :')} ${r.skipped.slice(0, 5).join(', ')}${r.skipped.length > 5 ? '…' : ''}` : '') + (r.late ? ` — ${t('elle termine ici la demande en cours')}` : ''));
       } catch (e) {
         const lines = (e.warnings || []).map(warningText);
-        msg.replaceChildren(t(e.message), ...lines.flatMap(l => [el('br'), '• ' + l]), ...(e.confirm ? [el('br'), t('Tu choisis : envoyer quand même, ou décocher ce projet.')] : []));
+        msg.replaceChildren(t(e.message), ...lines.flatMap(l => [el('br'), '• ' + l]), ...(e.confirm ? [el('br'), t('Tu choisis : envoyer quand même, ou décocher ce dossier.')] : []));
         if (e.confirm) { accept = e.confirm; ok.textContent = t('Envoyer quand même'); }
       } finally { ok.disabled = no.disabled = false; }
     };
@@ -69,7 +73,7 @@
   }
   async function bring(id) {
     toast(t('Retour en cours…'));
-    try { const r = await post(`/api/serverlink/${id}/bring`, {}); toast([r.branches.length ? `${t('Session revenue. Code du serveur dans une branche à part :')} ${r.branches.map(b => b.branch).join(', ')}` : t('Session revenue. Aucun code n’a changé.'), t('Appuie sur Entrée pour donner la suite à Claude.'), ...r.failed.map(f => `${t('non intégré :')} ${f.name}`), r.rest.length ? `${t('resté sur le serveur :')} ${r.rest.join(', ')}` : ''].filter(Boolean).join(' ')); } catch (e) { fail(e); }
+    try { const r = await post(`/api/serverlink/${id}/bring`, {}); toast([r.branches.length ? `${t('Session revenue. Code du serveur dans une branche à part :')} ${r.branches.map(b => b.branch).join(', ')}` : t('Session revenue.'), ...(r.files || []).filter(f => f.added.length).map(f => `${f.added.length} ${t('fichier(s) dans')} ${f.dir}.`), t('Appuie sur Entrée pour donner la suite à Claude.'), ...r.failed.map(f => `${t('non intégré :')} ${f.name}`), r.rest.length ? `${t('resté sur le serveur :')} ${r.rest.join(', ')}` : ''].filter(Boolean).join(' ')); } catch (e) { fail(e); }
   }
   F.serverBring = bring;
   F.serverItems = id => {

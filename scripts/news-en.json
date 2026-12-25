@@ -1,4 +1,10 @@
 {
+  "3.145.0": [
+    "Continue on the server: ordinary folders are sent too, not only git projects. Kalyxo suggests the ones the session talks about, and “Add a folder…” takes another one.",
+    "Bring back here: files made on the server come back. Nothing is replaced on your side: a file changed there arrives next to yours, with “(serveur)” in its name.",
+    "Kalyxo on a server: a button to restart it, at the bottom of the session list.",
+    "Session gone to the server: the “Resume” button in the bar brings it back, without the menu."
+  ],
   "3.144.0": [
     "Session on the server: only one everywhere, never a duplicate. “Bring back here” removes it from the server, and a new send replaces the previous one. Your other computers show it as “on the server” and do not restart it.",
     "Kalyxo on a server: a session's menu reduced to the essentials."
