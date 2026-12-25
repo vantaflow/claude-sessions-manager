@@ -1443,6 +1443,7 @@ details.syncDanger .setRowBtn { display: flex; gap: 8px; padding: 0 14px 14px; m
 /* Kalyxo hébergé sur un serveur (CSM_SERVER) : le code de synchro ne s'y saisit jamais */
 [data-serveur] :is([data-st="sync"], [data-st="party"], [data-st="friends"], #syncSetup, #memServerState, #memServerPanel, section[data-st="transfer"]) { display: none !important; }
 [data-serveur] label:has(> #memServerChk, > [data-set="peerMachines"], > [data-set="peerUserInput"], > [data-set="remoteControl"]) { display: none !important; }
-.sfDlg { width: min(520px, 94vw); } .sfList { display: grid; gap: 4px; max-height: 45vh; overflow: auto; margin: 10px 0; } .sfList button { text-align: left; }
+.sfDlg { width: min(520px, 94vw); } .sfList { display: grid; gap: 4px; max-height: 45vh; overflow: auto; margin: 10px 0; } .sfList button { text-align: left; } .sfDlg input[type=search] { width: 100%; }
+.sfProject { display: grid; gap: 2px; padding: 10px 12px; } .sfProject .mono, .sfProject small { font-size: 12px; opacity: .75; overflow-wrap: anywhere; } .sfAll { margin: 8px 0; } .sfAll summary { cursor: pointer; padding: 8px 0; }
 .slDlg { width: min(600px, 94vw); } .slDlg fieldset { display: grid; gap: 8px; border: 0; padding: 0; margin: 14px 0; } .slDlg legend { font-weight: 600; padding: 0 0 6px; } .slDlg label.check { flex-direction: row; align-items: baseline; gap: 8px; margin: 0; } .slDlg small { color: var(--dim); }
 [data-serveur] :is(#btnDebate, #btnOpen) { display: none !important; }
