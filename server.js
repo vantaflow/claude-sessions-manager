@@ -18,6 +18,7 @@ const { ROOT, PORT, IS_WIN, IS_MAC, DATA, LEGACY_DATA, which, resolveClaude, sta
 
 const HOST = '127.0.0.1';
 const { createSessionTokens } = require('./lib/sessiontokens');
+const { draftAfter } = require('./lib/draft');
 const VERSION = require('./package.json').version;
 const PROJECTS = path.join(os.homedir(), '.claude', 'projects');
 // Fichiers déposés / images collées : le navigateur ne donne pas le chemin d'origine, on enregistre une copie
@@ -967,22 +968,6 @@ function splitInput(d) {
     i = j;
   }
   return out;
-}
-// Longueur approchée du texte en cours de saisie dans l'invite de Claude : Entrée, Ctrl+C ou Ctrl+U la remettent à
-// zéro, Retour arrière la réduit, une séquence d'échappement (flèches…) ne compte pas, un collage compte.
-const ESC_CHAR = String.fromCharCode(27);
-const PASTE_MARKS = new RegExp(`${ESC_CHAR}\\[20[01]~`, 'g'); // début / fin de collage
-const ESC_SEQ = new RegExp(`${ESC_CHAR}(?:\\[[0-9;?]*[ -/]*[@-~]|O.|.)?`, 'g'); // séquence d'échappement (flèches…)
-function draftAfter(len, d) {
-  const sub = d.replace(PASTE_MARKS, '');
-  const cut = Math.max(sub.lastIndexOf('\r'), sub.lastIndexOf('\x03'), sub.lastIndexOf('\x15'));
-  if (cut >= 0) { len = 0; d = sub.slice(cut + 1); } else d = sub;
-  d = d.replace(ESC_SEQ, '');
-  for (const ch of d) {
-    if (ch === '\x7f' || ch === '\b') len = Math.max(0, len - 1);
-    else if (ch >= ' ' || ch === '\n') len++;
-  }
-  return len;
 }
 function ptyInput(s, d) {
   s.inputAt = Date.now(); // saisie récente : pas de relance pour réglages qui couperait le message (on('idle') plus bas)

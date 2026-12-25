@@ -6,6 +6,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ### Ajouté
 - Kalyxo sur un serveur : « Mes fichiers ». Une session y dépose ce qui est fini et te donne un lien de téléchargement, utilisable sur téléphone. L'espace est aussi dans Mon compte.
 
+### Corrigé
+- File d'attente : un message pouvait attendre jusqu'à 10 minutes alors que personne n'écrivait. Kalyxo prenait les réponses automatiques du terminal pour du texte tapé.
+
 ## [3.145.0] — 2026-12-25
 ### Ajouté
 - Continuer sur le serveur : les dossiers ordinaires partent aussi, pas seulement les projets git. Kalyxo propose ceux dont parle la session, et « Ajouter un dossier… » en prend un autre.

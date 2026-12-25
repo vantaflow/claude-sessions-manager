@@ -118,6 +118,11 @@ test('Mes fichiers : liste, téléchargement, retrait, jamais hors du dossier ; 
   const go = async next => { const u = new URL(JSON.parse((await post('entrer', KEY, '192.0.2.1', { next })).body).url); return (await ask(APP, 'GET', u.pathname + u.search)).headers.location; };
   assert.equal(await go(l[0].url), l[0].url); for (const bad of ['//pirate.test', 'https://pirate.test', '/fichiers/../api', '/fichiers/d//pirate']) assert.equal(await go(bad), '/', bad);
 });
+test('texte en cours de saisie : les réponses automatiques du terminal n’en sont pas (la file partait avec 10 min de retard)', () => {
+  const { draftAfter } = require('../lib/draft'), E = '\x1b';
+  for (const d of [`${E}[?1;2c`, `${E}[>0;276;0c`, `${E}]11;rgb:fafa/fafa/f9f9${E}\\`, `${E}]10;rgb:1b1b/1b1b/1d1d\x07`, `${E}[I`, `${E}[?2026;2$y`, `${E}P>|xterm.js(6.0.0)${E}\\`, `${E}[<35;10;20M`, `${E}[A`, `${E}OA`]) assert.equal(draftAfter(0, d), 0, JSON.stringify(d));
+  assert.equal(draftAfter(0, 'bonjour'), 7); assert.equal(draftAfter(7, '\x7f'), 6); assert.equal(draftAfter(6, '\r'), 0); assert.equal(draftAfter(0, `${E}[200~salut${E}[201~`), 5); assert.equal(draftAfter(2, `${E}]11;rgb:0/0/0\x07abc`), 5);
+});
 const socket = (cookie, origin = APP) => new Promise(resolve => {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=x`, { headers: { host: new URL(APP).host, cookie }, origin });
   ws.on('open', () => resolve(ws)); ws.on('error', () => resolve(null));
