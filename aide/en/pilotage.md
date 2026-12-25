@@ -49,12 +49,12 @@ This access is on at first for all sessions. It goes through Anthropic's servers
 If your server offers it, right-click a session, then **Continue on the server…**.
 
 1. Tick the projects to send. Your current work is sent too, not the history.
-2. Choose the discussion: a cleaned copy (recommended) or the full conversation.
+2. Choose the discussion. The full conversation (recommended) keeps the same history on both sides. The cleaned copy removes the words and secrets, but the history is not shared.
 3. Write the words to keep to yourself. If Kalyxo finds one, or a secret file, it shows you before sending.
 
 On the computer, the session is paused. **View on the server** opens it in a browser, even on a phone. It uses the Claude account signed in there.
 
-**Bring back here** returns the code in a separate branch. A message for Claude is ready: read it, then press Enter.
+**Bring back here** returns the code in a separate branch. The conversation continues where it was. A message for Claude is ready: read it, then press Enter.
 
 ## Stay safe
 

@@ -35,13 +35,14 @@
       if (dir) again();
     };
     const radio = (value, text, checked) => { const i = el('input', { type: 'radio', name: 'slTalk', value, checked }); return { i, row: el('label', { className: 'check' }, i, el('span', { textContent: text })) }; };
-    const clean = radio('clean', t('Copie nettoyée (conseillé) : tes demandes et les réponses, sans les mots ci-dessous ni les secrets'), true), full = radio('full', t('Conversation complète : tout, y compris ce que Claude a lu (mémoire, fichiers, résultats de commandes)'), false);
+    const full = radio('full', t('Conversation complète (conseillé) : le même historique des deux côtés, tenu à jour ici. Tout part, y compris ce que Claude a lu (mémoire, fichiers, résultats de commandes)'), true);
+    const clean = radio('clean', t('Copie nettoyée : tes demandes et les réponses, sans les mots ci-dessous ni les secrets. L’historique n’est pas commun'), false);
     const words = el('input', { value: plan.words.join(', '), spellcheck: false, autocomplete: 'off' }), msg = el('p', { className: 'hint warn', role: 'alert' });
     const no = el('button', { type: 'button', textContent: t('Annuler') }), ok = el('button', { type: 'button', className: 'primary', textContent: t('Envoyer') });
     const dlg = el('dialog', { className: 'slDlg' }, el('h2', { textContent: `${t('Continuer sur le serveur')} : ${plan.name}` }),
       el('p', { className: 'hint', textContent: t('Elle continue même ordinateur éteint, avec le compte Claude connecté sur le serveur. Ici, elle est mise en pause, intacte.') }),
       el('fieldset', {}, el('legend', { textContent: t('Projets à envoyer') }), rows, more),
-      el('fieldset', {}, el('legend', { textContent: t('Discussion') }), clean.row, full.row),
+      el('fieldset', {}, el('legend', { textContent: t('Discussion') }), full.row, clean.row),
       el('label', {}, t('Mots à garder sur l’ordinateur (séparés par des virgules)'), words), msg, el('menu', {}, no, ok));
     let accept = '';
     const again = () => { accept = ''; ok.textContent = t('Envoyer'); msg.textContent = ''; };
@@ -53,7 +54,7 @@
         const r = await post(`/api/serverlink/${id}/send`, { repos: boxes.filter(b => b.box.checked).map(b => b.r.dir), full: full.i.checked, words: words.value.split(','), accept });
         dlg.close(); toast(t('Session envoyée : elle continue sur le serveur') + (r.removed ? ` (${r.removed} ${t('passage(s) retiré(s)')})` : '') + (r.skipped.length ? ` — ${t('non envoyés :')} ${r.skipped.slice(0, 5).join(', ')}${r.skipped.length > 5 ? '…' : ''}` : '') + (r.late ? ` — ${t('elle termine ici la demande en cours')}` : ''));
       } catch (e) {
-        const lines = (e.warnings || []).map(w => `${w.repo ? w.repo + ' : ' : ''}${t(w.what)}${w.files.length ? ` (${w.files.join(', ')}${w.count > w.files.length ? `… ${w.count}` : ''})` : ''}`);
+        const lines = (e.warnings || []).map(w => `${w.repo ? w.repo + ' : ' : ''}${t(w.what)}${w.files.length ? ` (${w.files.join(', ')}${w.count > w.files.length ? `… ${w.count}` : ''}${w.lines ? `, ${w.lines} ${t('passages')}` : ''})` : ''}`);
         msg.replaceChildren(t(e.message), ...lines.flatMap(l => [el('br'), '• ' + l]), ...(e.confirm ? [el('br'), t('Tu choisis : envoyer quand même, ou décocher ce projet.')] : []));
         if (e.confirm) { accept = e.confirm; ok.textContent = t('Envoyer quand même'); }
       } finally { ok.disabled = no.disabled = false; }

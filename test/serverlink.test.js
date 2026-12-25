@@ -35,7 +35,7 @@ let mac, srv, repo;
 before(async () => {
   fs.writeFileSync(path.join(TMP, 'cles'), crypto.createHash('sha256').update(KEY).digest('hex'));
   sync = http.createServer((q, r) => { r.writeHead(q.headers.authorization === `Bearer ${KEY}` ? 200 : 401); r.end('{}'); }); await new Promise(r => sync.listen(P + 3, '127.0.0.1', r));
-  srv = start('serveur', P + 1, { CSM_SERVER: '1' }); mac = start('mac', P);
+  srv = start('serveur', P + 1, { CSM_SERVER: '1' }); mac = start('mac', P, { CSM_SERVER_PULL_MS: '400' });
   porte = createPorte({ loginUrl: `http://127.0.0.1:${GATE}`, appUrl: `http://localhost:${GATE}`, checkUrl: `http://127.0.0.1:${P + 3}/`, keysFile: path.join(TMP, 'cles'), stateFile: path.join(TMP, 'acces.json'), upstreamHost: '127.0.0.1', upstreamPort: P + 1, kalyxoHost: `127.0.0.1:${P + 1}` });
   await new Promise(r => porte.listen(GATE, '127.0.0.1', r));
   await until(async () => (await mac.list()) && (await srv.list()), 'démarrage');
@@ -103,16 +103,37 @@ test('envoi : projet sans historique ni secrets, session d’ici en pause ; reto
   await until(async () => !(await here()).returned, 'consigne écrite'); await sleep(500);
   assert.equal((await here()).status, 'idle', 'jamais envoyée sans l’utilisateur');
 });
-test('conversation complète : reprise telle quelle sur le serveur', async () => {
-  const here = async () => (await mac.list()).find(s => s.id === id);
-  const conv = (await here()).claudeSessionId, dirC = path.join(mac.home, '.claude', 'projects', 'x'); fs.mkdirSync(dirC, { recursive: true });
-  fs.writeFileSync(path.join(dirC, `${conv}.jsonl`), JSON.stringify({ type: 'user', message: { role: 'user', content: 'Bonjour' }, cwd: repo, sessionId: conv }) + '\n');
-  const r = await mac.api('POST', `/api/serverlink/${id}/send`, { repos: [], full: true });
+test('conversation complète : même historique des deux côtés, puis reprise ici', async () => {
+  const here = async () => (await mac.list()).find(s => s.id === id), post = (p, b = {}) => mac.api('POST', `/api/serverlink/${id}/${p}`, b);
+  const conv = (await here()).claudeSessionId, dirC = path.join(mac.home, '.claude', 'projects', repo.replace(/[^a-zA-Z0-9]/g, '-')); fs.mkdirSync(dirC, { recursive: true });
+  const file = path.join(dirC, `${conv}.jsonl`), first = JSON.stringify({ type: 'user', message: { role: 'user', content: 'Bonjour Société X' }, cwd: repo, sessionId: conv }) + '\n'; fs.writeFileSync(file, first);
+  const warned = await post('send', { repos: [], full: true });
+  assert.equal(warned.status, 409); assert.equal(warned.body.warnings[0].lines, 1, 'passages comptés');
+  const r = await post('send', { repos: [], full: true, accept: warned.body.confirm });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  await until(async () => (await srv.list()).some(s => s.claudeSessionId === conv && s.alive), 'même conversation');
+  const far = await until(async () => (await srv.list()).find(s => s.claudeSessionId === conv && s.alive), 'même conversation');
+  const there = fs.readdirSync(path.join(srv.home, '.claude', 'projects'), { recursive: true }).map(f => path.join(srv.home, '.claude', 'projects', String(f))).find(f => f.endsWith(`${conv}.jsonl`));
+  await until(async () => fs.readFileSync(there, 'utf8').includes('echo:'), 'réponse là-bas');
+  await until(async () => fs.readFileSync(file, 'utf8') === fs.readFileSync(there, 'utf8'), 'historique suivi ici');
+  assert.ok(fs.readFileSync(file, 'utf8').startsWith(first));
+  assert.equal((await mac.api('POST', `/api/sessions/${id}/restart`)).status, 409, 'jamais deux Claude');
+  await until(async () => (await srv.list()).find(s => s.id === far.id).status === 'idle', 'au repos');
+  // écrit juste avant le retour : ramené aussi
+  fs.appendFileSync(there, JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'dernier mot' }] } }) + '\n');
+  const back = await post('bring'); assert.equal(back.status, 200, JSON.stringify(back.body));
+  assert.match(fs.readFileSync(file, 'utf8'), /dernier mot/);
+  await until(async () => { const s = await here(); return s.alive && s.claudeSessionId === conv && !s.onServer; }, 'reprise ici');
+});
+test('historique d’ici modifié entre-temps : rien n’est écrasé, c’est signalé', async () => {
+  const here = async () => (await mac.list()).find(s => s.id === id), conv = (await here()).claudeSessionId;
+  await until(async () => (await here()).status === 'idle' && !(await here()).returned, 'au repos'); await sleep(400);
+  const a = await mac.api('POST', `/api/serverlink/${id}/send`, { repos: [], full: true, words: [] }); assert.equal(a.status, 200, JSON.stringify(a.body));
+  const file = fs.readdirSync(path.join(mac.home, '.claude', 'projects'), { recursive: true }).map(f => path.join(mac.home, '.claude', 'projects', String(f))).find(f => f.endsWith(`${conv}.jsonl`));
+  fs.appendFileSync(file, JSON.stringify({ type: 'user', message: { role: 'user', content: 'ajout d’ici' } }) + '\n');
+  await until(async () => (await here()).onServer?.split, 'divergence signalée');
+  assert.match(fs.readFileSync(file, 'utf8'), /ajout d’ici"}}\n$/);
   assert.equal((await mac.api('POST', `/api/serverlink/${id}/forget`)).status, 200); assert.equal((await here()).onServer, undefined);
 });
-
 test('retour piégé : types, noms et tailles inattendus refusés', async () => {
   const { writeArchive } = require('../lib/transfer'), { readReturn } = require('../lib/serverlink');
   const read = async recs => { const f = path.join(TMP, 'piege'); await writeArchive(f, '', (async function* () { yield* recs; })()); return readReturn(f, fs.mkdtempSync(path.join(TMP, 'r-')), ['a']); };

@@ -1689,6 +1689,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ...publicView(s), ...saved });
     }
     if (s && m[2] === 'restart' && req.method === 'POST') {
+      if (s.onServer) return json(res, 409, { error: 'cette session continue sur le serveur : « Reprendre ici » la ramène' }); // jamais deux Claude sur la même
       await restartSession(s);
       return json(res, 200, publicView(s));
     }
@@ -1946,7 +1947,7 @@ on('idle', s => {
 const ctx = {
   convs: convSearch, // Savoir (lib/hub)
   sessionsLost,
-  ptyInput, route, on, emit, json, readBody, sessions, publicView, persist, persistHooks, broadcast, broadcastLocal, createSession, killSession, spawnSession,
+  ptyInput, sessionOut: appendOut, route, on, emit, json, readBody, sessions, publicView, persist, persistHooks, broadcast, broadcastLocal, createSession, killSession, spawnSession,
   renameSession, history, transcriptPath, setStatus, pauseAndSave, restartSession, liveRename, lockedResume, splitArgs, DATA, ROOT, PORT, VERSION, IS_WIN, IS_MAC, TOKEN_FILE, CLAUDE_INSTALL, TOKEN, REMOTE_KEY,
 };
 // réglages de lancement changés sans passer par l'interface (RTK installé) : chaque session ouverte est relancée

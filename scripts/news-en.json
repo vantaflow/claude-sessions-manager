@@ -1,4 +1,8 @@
 {
+  "3.143.0": [
+    "Session on the server: the same history on both sides. With the full conversation, what is written on the server also reaches your computer by itself. “Bring back here” continues the same conversation.",
+    "A session that continues on the server can no longer be restarted by mistake on the computer."
+  ],
   "3.142.0": [
     "A session can continue on your server with your computer off. Right-click the session, “Continue on the server…”. You choose the projects and the discussion to send. Your server must offer it.",
     "Before sending, Kalyxo shows what deserves attention: secret files, words you want to keep to yourself, company repository. You decide.",

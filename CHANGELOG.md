@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 
+## [3.143.0] — 2026-12-25
+### Ajouté
+- Session sur le serveur : le même historique des deux côtés. Avec la conversation complète, ce qui est écrit sur le serveur arrive aussi sur ton ordinateur, tout seul. « Reprendre ici » continue la même conversation.
+- Une session qui continue sur le serveur ne peut plus être relancée par erreur sur l'ordinateur.
+
 ## [3.142.0] — 2026-12-25
 ### Ajouté
 - Une session peut continuer sur ton serveur, ordinateur éteint. Clic droit sur la session, « Continuer sur le serveur… ». Tu choisis les projets et la discussion à envoyer. Il faut un serveur qui le propose.

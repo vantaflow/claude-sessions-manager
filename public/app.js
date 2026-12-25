@@ -1022,7 +1022,7 @@ setInterval(render, 15000);
 // état affiché : « en pause » (sur cette machine ou une autre) plutôt que « arrêtée — en pause »
 function stateText(s, sep) {
   if (!s.alive && s.liveOn) return `${t('ouverte sur')} ${s.liveOn}`; // copie d'une session qui tourne sur une autre machine
-  if (!s.alive && s.onServer) return t('sur le serveur');
+  if (!s.alive && s.onServer) return t('sur le serveur') + (s.onServer.split ? ` · ${t('historique non suivi')}` : s.onServer.status === 'working' ? ` · ${t('travaille')}` : '');
   if (!s.alive && s.sleeping) return t('en veille');
   if (!s.alive && s.paused) return /^en pause sur /.test(s.message || '') ? t('en pause sur') + ' ' + s.message.slice(13) : t('en pause');
   const sh = s.alive && s.bgShells > 0 && s.status !== 'working' ? `${sep}${s.bgShells} ${t(s.bgShells > 1 ? 'shells en cours' : 'shell en cours')}` : '';
