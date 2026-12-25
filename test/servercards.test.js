@@ -1,0 +1,30 @@
+'use strict';
+// Fiches de la mémoire IA écrites sur le serveur et reprises par l'ordinateur (lib/servercards.js) : ce qui est accepté, ou non.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { wanted, take } = require('../lib/servercards');
+
+const NOW = 1e12, none = () => false;
+const card = (id, updated, more = {}) => ({ v: 1, id, updated, summary: { title: 'T' }, obs: [], ...more });
+const want = (list, cards, sent = none) => wanted(list, id => cards[id], sent, NOW);
+
+test('demandées : les nouvelles et les plus récentes ; rien d’ancien, ni du futur, ni d’identifiant abîmé', () => {
+  const mine = { 'srv-aaa': card('srv-aaa', 5, { fromServer: true }), 'srv-bbb': card('srv-bbb', 9, { fromServer: true }) };
+  assert.deepEqual(want([{ id: 'srv-aaa', updated: 6 }, { id: 'srv-bbb', updated: 9 }, { id: 'srv-new', updated: 1 }, { id: '../../x', updated: 7 }, { id: 'srv-fut', updated: NOW + 2 * 86400e3 }, null, { id: 'srv-nan', updated: 'x' }], mine), ['srv-aaa', 'srv-new']);
+  assert.deepEqual(want('pas une liste', mine), []);
+});
+test('une fiche d’ici n’est jamais remplacée par le serveur, sauf celle d’une conversation envoyée là-bas', () => {
+  const mine = { 'mac-aaa': card('mac-aaa', 5) };
+  assert.deepEqual(want([{ id: 'mac-aaa', updated: 8 }], mine), []);
+  assert.deepEqual(want([{ id: 'mac-aaa', updated: 8 }, { id: 'mac-aaa-p1', updated: 8 }], mine, id => id === 'mac-aaa'), ['mac-aaa', 'mac-aaa-p1']);
+});
+test('oubliée d’un côté : elle le reste partout', () => {
+  const mine = { 'srv-aaa': { v: 1, id: 'srv-aaa', updated: 5, forgotten: true }, 'srv-bbb': card('srv-bbb', 9, { fromServer: true }) };
+  assert.deepEqual(want([{ id: 'srv-aaa', updated: 99 }, { id: 'srv-bbb', updated: 7, forgotten: true }, { id: 'srv-ccc', updated: 7, forgotten: true }], mine), ['srv-bbb'], 'jamais connue ici : rien à oublier');
+  assert.deepEqual(take({ v: 1, id: 'srv-bbb', updated: 7, forgotten: true }, mine['srv-bbb']), { v: 1, id: 'srv-bbb', updated: 10, forgotten: true });
+});
+test('fiche reçue : champs connus seulement, marquée comme venue du serveur', () => {
+  const e = take({ ...card('srv-aaa-p1', 5), of: 'srv-aaa', project: '~/projets/x', intrus: 'x', fromServer: false }, null);
+  assert.deepEqual(e, { v: 1, id: 'srv-aaa-p1', updated: 5, of: 'srv-aaa', summary: { title: 'T' }, project: '~/projets/x', obs: [], fromServer: true });
+  assert.equal(take({ ...card('srv-aaa', 5), of: 'mac-autre' }, null).of, undefined, 'rattachée à sa propre conversation seulement');
+});
