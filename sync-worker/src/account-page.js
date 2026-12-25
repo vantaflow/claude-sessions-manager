@@ -115,7 +115,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <button class="btn sm" id="logout">Fermer</button>
   </header>
   <div class="shell">
-  <nav class="side" aria-label="Rubriques"><button type="button" class="nv" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i id="nb-accueil" hidden></i></button><button type="button" class="nv" data-v="machines"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Mes machines</span><i id="nb-machines" hidden></i></button><button type="button" class="nv" data-v="offre" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Mon offre</span></button><button type="button" class="nv" data-v="memoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Mémoire</span><i id="nb-memoire" hidden></i></button><button type="button" class="nv" id="navFiles" data-v="fichiers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Mes fichiers</span></button><button type="button" class="nv" data-v="stockage"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span>Stockage</span><i id="nb-stockage" hidden></i></button><button type="button" class="nv" data-v="salons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Salons</span><i id="nb-salons" hidden></i></button><button type="button" class="nv" data-v="securite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.300-7-4.500-7-9V6z"/></svg><span>Sécurité</span><i id="nb-securite" hidden></i></button></nav>
+  <nav class="side" aria-label="Rubriques"><button type="button" class="nv" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i id="nb-accueil" hidden></i></button><button type="button" class="nv" data-v="machines"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Mes machines</span><i id="nb-machines" hidden></i></button><button type="button" class="nv" data-v="offre" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Mon offre</span></button><button type="button" class="nv" data-v="memoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Mémoire</span><i id="nb-memoire" hidden></i></button><button type="button" class="nv" id="navSessions" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span>Mes sessions</span></button><button type="button" class="nv" id="navFiles" data-v="fichiers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Mes fichiers</span></button><button type="button" class="nv" data-v="stockage"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span>Stockage</span><i id="nb-stockage" hidden></i></button><button type="button" class="nv" data-v="salons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Salons</span><i id="nb-salons" hidden></i></button><button type="button" class="nv" data-v="securite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.300-7-4.500-7-9V6z"/></svg><span>Sécurité</span><i id="nb-securite" hidden></i></button></nav>
   <main>
     <div id="banner"></div>
     <div class="view" data-view="accueil">
@@ -458,12 +458,12 @@ function mirrorHtml(m, err) {
 // Accès pas encore ouvert dans ce navigateur : demandé à la porte avec la clé de la page. Cadre impossible : bouton vers la page seule.
 var files = { app: '', frame: null, ready: false };
 function filesLink(d) {
-  var a = $('#navFiles');
-  if (!(d.memory && d.memory.docs)) { a.hidden = true; if (view === 'fichiers') show('accueil'); return; }
-  if (files.app) { a.hidden = false; if (view === 'fichiers') filesOpen(); return; }
+  var a = $('#navFiles'), s = $('#navSessions');
+  if (!(d.memory && d.memory.docs)) { a.hidden = s.hidden = true; toApp = ''; if (view === 'fichiers') show('accueil'); return; }
+  if (files.app) { a.hidden = s.hidden = false; if (view === 'fichiers') filesOpen(); return; }
   fetch('/serveur/info').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
     if (!/^https:\/\/[\w.-]+$/.test(j.app || '')) throw new Error('pas de Kalyxo hébergé');
-    files.app = j.app; a.hidden = false; if (view === 'fichiers') filesOpen();
+    files.app = j.app; a.hidden = s.hidden = false; if (toApp) sessionsOpen(toApp); else if (view === 'fichiers') filesOpen();
   }).catch(function () { if (view === 'fichiers') show('accueil'); });
 }
 function filesReset() { files.frame = null; files.ready = false; $('#files').replaceChildren(); }
@@ -480,15 +480,28 @@ function filesFrame(src, next) {
   setTimeout(check, 15000);
   files.ready = false; files.frame = f; f.src = src; $('#files').replaceChildren(f);
 }
-async function filesEnter() {
+// entrée demandée à la porte avec la clé de la page : adresse à usage unique, ou '' (refus, porte injoignable)
+async function serverEnter(next, remember) {
   try {
-    var r = await fetch('/serveur/entrer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: key, remember: false, next: '/fichiers' }) });
+    var r = await fetch('/serveur/entrer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: key, remember: remember, next: next }) });
     var url = String((await r.json()).url || '');
-    if (!key) return;
-    if (r.ok && url.indexOf(files.app + '/__porte?') === 0) { filesFrame(url, filesAlone); return; }
-  } catch (e) { /* porte injoignable */ }
-  filesAlone();
+    return r.ok && url.indexOf(files.app + '/__porte?') === 0 ? url : '';
+  } catch (e) { return ''; }
 }
+async function filesEnter() {
+  var url = await serverEnter('/fichiers', false);
+  if (!key) return;
+  if (url) filesFrame(url, filesAlone); else filesAlone();
+}
+// « Mes sessions » : même onglet. Venu de l'adresse des sessions sans accès (?vers=…) : ouvertes dès que l'espace l'est
+var toApp = new URLSearchParams(location.search).get('vers') || '';
+async function sessionsOpen(next) {
+  toApp = '';
+  var url = await serverEnter(next, until > Date.now());
+  if (!key) return;
+  if (url) location.assign(url); else toast('Tes sessions ne s’ouvrent pas pour l’instant. Réessaie dans un instant.', 'bad');
+}
+$('#navSessions').onclick = function () { sessionsOpen('/'); };
 function filesOpen() { if (key && files.app && !files.frame) filesFrame(files.app + '/fichiers', filesEnter); }
 window.addEventListener('message', function (e) {
   if (!files.frame || e.origin !== files.app || e.source !== files.frame.contentWindow || !e.data || e.data.t !== 'kalyxo-fichiers') return;
@@ -927,6 +940,7 @@ document.addEventListener('click', async function (e) {
 // l'utilisateur tape ou colle un code : ne pas le remplacer. Un champ rempli par le gestionnaire de mots de passe ne compte pas
 var typing = false;
 ['keydown', 'paste'].forEach(function (n) { $('#code').addEventListener(n, function () { typing = true; }); });
+if (/^compte\./.test(location.hostname)) document.querySelectorAll('a.back').forEach(function (a) { a.href = 'https://' + location.hostname.slice(7) + '/'; a.textContent = '← Site'; }); // adresse réservée au compte : pas d'accueil ici
 var toDrive = /[?&]drive=1(&|$)/.test(location.search);
 var fromApp = (/^#code=([^&]+)$/.exec(location.hash) || [])[1];
 var first = location.hash.slice(1);

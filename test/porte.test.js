@@ -42,7 +42,7 @@ test('la page tire du code la même clé que l’application, et ne laisse passe
 });
 test('sans entrée : rien de Kalyxo n’est visible', async () => {
   const r = await ask(APP, 'GET', '/');
-  assert.equal(r.status, 302); assert.equal(r.headers.location, LOGIN + '/serveur');
+  assert.equal(r.status, 302); assert.equal(r.headers.location, LOGIN + '/compte?vers=%2F');
   for (const p of ['/app.js', '/api/sessions']) assert.equal((await ask(APP, 'GET', p)).status, 401);
   assert.equal((await ask('https://autre.test', 'GET', '/')).status, 421);
 });
@@ -62,7 +62,7 @@ test('dix essais ratés : bloqué 15 minutes, même lancés ensemble', async () 
 test('entrée : billet à usage unique, cookie protégé, Kalyxo relayé sans rien apprendre', async () => {
   const { u, e, cookie } = await enter();
   assert.match(e.headers['set-cookie'][0], /Secure; HttpOnly; SameSite=Lax$/);
-  assert.equal((await ask(APP, 'GET', u.pathname + u.search)).headers.location, LOGIN + '/serveur', 'billet déjà utilisé');
+  assert.equal((await ask(APP, 'GET', u.pathname + u.search)).headers.location, LOGIN + '/compte?vers=%2F', 'billet déjà utilisé');
   const r = await ask(APP, 'POST', '/api/sessions', { headers: { cookie, origin: APP, 'x-csm-token': 't', 'x-csm-remote': 'moi' }, body: '{"a":1}' });
   assert.equal(r.status, 200); assert.equal(r.body, 'bonjour'); assert.equal(r.headers['set-cookie'], undefined);
   assert.equal(seen.body, '{"a":1}'); assert.equal(seen.headers.host, '127.0.0.1:7890'); assert.equal(seen.headers['x-csm-token'], 't');
@@ -118,7 +118,7 @@ test('Mes fichiers : liste, téléchargement, retrait, jamais hors du dossier ; 
   assert.equal((await get('/fichiers/retirer', { method: 'POST', body: JSON.stringify({ path: '../secret.txt' }) })).status, 404);
   assert.equal((await get('/fichiers/retirer', { method: 'POST', body: JSON.stringify({ path: l[0].path }) })).status, 200); assert.deepEqual(await (await get('/fichiers/liste')).json(), []); assert.equal((await get(direct.url)).status, 404, 'fichier retiré');
   assert.equal((await get('/autre')).status, 418); assert.ok(D.PAGE.includes(D.SCRIPT)); srv.closeAllConnections(); srv.close();
-  const back = await ask(APP, 'GET', l[0].url); assert.equal(back.headers.location, `${LOGIN}/serveur?vers=${encodeURIComponent(l[0].url)}`);
+  const back = await ask(APP, 'GET', l[0].url); assert.equal(back.headers.location, `${LOGIN}/compte?vers=${encodeURIComponent(l[0].url)}`);
   const go = async next => { const u = new URL(JSON.parse((await post('entrer', KEY, '192.0.2.1', { next })).body).url); return (await ask(APP, 'GET', u.pathname + u.search)).headers.location; };
   assert.equal(await go(l[0].url), l[0].url); for (const bad of ['//pirate.test', 'https://pirate.test', '/fichiers/../api', '/fichiers/d//pirate']) assert.equal(await go(bad), '/', bad);
 });
@@ -150,4 +150,18 @@ test('durée : 12 heures, ou 30 jours si demandé, gardée après un redémarrag
   const again = createPorte(opts), keep = port; port = await listen(again);
   assert.equal(await state(long.cookie), 200); clock += 31 * 86400e3; assert.equal(await state(long.cookie), 401);
   again.closeAllConnections(); again.close(); port = keep;
+});
+test('adresses : entrée aussi par la synchro pour les applications, ancienne adresse des sessions renvoyée', async () => {
+  const SYNC = 'https://synchro.exemple.test', OLD = 'https://ancien.exemple.test', first = port;
+  const p2 = createPorte({ ...opts, loginAlso: SYNC, appOld: OLD, stateFile: path.join(dir, 'acces2.json') });
+  port = await listen(p2);
+  try {
+    const go = (host, origin) => ask(host, 'POST', '/serveur/entrer', { headers: { origin, 'x-real-ip': '192.0.2.77' }, body: JSON.stringify({ key: KEY }) });
+    assert.equal(JSON.parse((await ask(SYNC, 'GET', '/serveur/info')).body).app, APP);
+    assert.ok(JSON.parse((await go(SYNC, SYNC)).body).url.startsWith(APP + '/__porte?')); assert.equal((await go(LOGIN, LOGIN)).status, 200);
+    assert.equal((await go(LOGIN, SYNC)).status, 403); assert.equal((await go(SYNC, OLD)).status, 403);
+    const r = await ask(OLD, 'GET', '/partage/' + 'a'.repeat(48)); assert.equal(r.status, 301); assert.equal(r.headers.location, APP + '/partage/' + 'a'.repeat(48));
+    for (const bad of ['//pirate.test/', 'http://pirate.test/']) assert.ok(!String((await ask(OLD, 'GET', bad)).headers.location || '').includes('//pirate'));
+    assert.equal((await ask(OLD, 'POST', '/api/sessions')).status, 421);
+  } finally { p2.closeAllConnections(); p2.close(); port = first; }
 });

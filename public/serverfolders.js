@@ -6,7 +6,9 @@
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   // « Redémarrer » : confirmé, avec le nombre de sessions qui travaillent (leur tour en cours est coupé, la conversation reste)
   const restart = document.querySelector('#btnHostRestart');
-  restart.hidden = false; document.querySelector('#btnHostFiles').hidden = false;
+  restart.hidden = false; const filesLink = document.querySelector('#btnHostFiles'), account = document.documentElement.dataset.compte;
+  filesLink.hidden = false;
+  if (account) filesLink.href = `${account}#fichiers`; // dans Mon compte, avec le même menu
   restart.onclick = async () => {
     const busy = [...sessions.values()].filter(s => s.status === 'working').length;
     const dlg = el('dialog', { className: 'sfDlg' }), no = el('button', { type: 'button', textContent: t('Annuler') }), ok = el('button', { type: 'button', className: 'primary', textContent: t('Redémarrer') });

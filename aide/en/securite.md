@@ -46,7 +46,7 @@ After a theft, use this code. Do not create a new one first.
 
 **You have no computer left:**
 
-1. In a browser, open `https://sync.kalyxo.cc/compte`. This page is in French.
+1. In a browser, open `https://compte.kalyxo.cc`. This page is in French.
 2. Type your sync code.
 3. In **Mes machines** (My machines), click **Gérer › Effacer cette machine…** (Manage › Erase this machine…).
 4. Type your recovery code, then confirm.

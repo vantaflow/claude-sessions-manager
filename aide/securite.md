@@ -46,7 +46,7 @@ Après un vol, sers-toi de ce code. N'en crée pas un nouveau avant.
 
 **Tu n'as plus aucun ordinateur :**
 
-1. Dans un navigateur, ouvre `https://sync.kalyxo.cc/compte`.
+1. Dans un navigateur, ouvre `https://compte.kalyxo.cc`.
 2. Tape ton code de synchro.
 3. Dans **Mes machines**, clique sur **Gérer › Effacer cette machine…**.
 4. Tape ton code de secours, puis confirme.

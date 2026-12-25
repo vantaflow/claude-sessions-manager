@@ -43,7 +43,7 @@ Is your plan full? Free the place of the old computer:
 
 ## Change plan
 
-1. Open [My account › Mon offre](https://sync.kalyxo.cc/compte#offre), then **Changer d'offre** (Change plan).
+1. Open [My account › Mon offre](https://compte.kalyxo.cc/#offre), then **Changer d'offre** (Change plan).
 2. Click **Gérer mon abonnement** (Manage my subscription) and sign in with the email address used to pay.
 3. Choose **Change plan**, then your new plan.
 

@@ -43,7 +43,7 @@ Ton offre est pleine ? Libère la place de l'ancien :
 
 ## Changer d'offre
 
-1. Ouvre [Mon compte › Mon offre](https://sync.kalyxo.cc/compte#offre), puis **Changer d'offre**.
+1. Ouvre [Mon compte › Mon offre](https://compte.kalyxo.cc/#offre), puis **Changer d'offre**.
 2. Clique sur **Gérer mon abonnement** et connecte-toi avec l'adresse du paiement.
 3. Choisis **Change plan**, puis ta nouvelle offre.
 

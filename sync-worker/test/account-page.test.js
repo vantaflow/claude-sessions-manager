@@ -308,12 +308,13 @@ test('documents du Savoir : comptés, bouton pour les effacer ; rien sans la fon
 });
 
 // « Mes fichiers » dans la page : partie de la page entre ses repères, avec un faux navigateur
-function filesPage({ entrer = { url: 'https://sessions.exemple.test/__porte?t=1&vers=%2Ffichiers' }, info = { app: 'https://sessions.exemple.test' } } = {}) {
+function filesPage({ entrer = { url: 'https://sessions.exemple.test/__porte?t=1&vers=%2Ffichiers' }, info = { app: 'https://sessions.exemple.test' }, search = '', until = 0 } = {}) {
   const a = ACCOUNT_PAGE.indexOf('/* ---- Mes fichiers ---- */'), b = ACCOUNT_PAGE.indexOf('/* ---- fin Mes fichiers ---- */');
   assert.ok(a > 0 && b > a, 'repères de Mes fichiers présents');
-  const nodes = {}, asked = [], frames = [], timers = [], on = {}, shown = [];
+  const nodes = {}, asked = [], frames = [], timers = [], on = {}, shown = [], went = [], said = [];
   const node = () => ({ hidden: true, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, replaceChildren(...k) { this.kids = k; }, innerHTML: '' });
   const ctx = {
+    URLSearchParams, until, toast: t => said.push(t), location: { search, assign: u => went.push(u) },
     key: 'k'.repeat(64), view: 'fichiers', show: v => { shown.push(v); ctx.view = v; }, esc: s => s, $: s => (nodes[s] ||= node()),
     document: { createElement: () => { const f = { ...node(), contentWindow: {} }; frames.push(f); return f; }, addEventListener: (n, f) => { on[n] = f; } },
     window: { addEventListener: (n, f) => { on[n] = f; } }, setTimeout: f => timers.push(f),
@@ -321,7 +322,7 @@ function filesPage({ entrer = { url: 'https://sessions.exemple.test/__porte?t=1&
   };
   vm.runInNewContext(ACCOUNT_PAGE.slice(a, b) + '\nthis.filesLink = filesLink; this.filesOpen = filesOpen; this.filesReset = filesReset;', ctx);
   const settle = () => new Promise(r => { setImmediate(r); });
-  return { ctx, nodes, asked, frames, on, shown, settle, late: async () => { timers.splice(0).forEach(f => f()); await settle(); }, ready: (f, h = 500, origin = 'https://sessions.exemple.test') => on.message({ origin, source: f.contentWindow, data: { t: 'kalyxo-fichiers', h } }) };
+  return { ctx, nodes, asked, frames, on, shown, went, said, settle, late: async () => { timers.splice(0).forEach(f => f()); await settle(); }, ready: (f, h = 500, origin = 'https://sessions.exemple.test') => on.message({ origin, source: f.contentWindow, data: { t: 'kalyxo-fichiers', h } }) };
 }
 const DOCS = { memory: { docs: {} } };
 
@@ -358,6 +359,17 @@ test('Mes fichiers : message ou adresse d’ailleurs ignorés ; espace fermé : 
   const q = filesPage(); q.ctx.filesLink(DOCS); await q.settle(); q.ctx.key = ''; q.ctx.filesReset(); await q.late();
   assert.equal(q.asked.length, 1); assert.deepEqual(q.nodes['#files'].kids, []);
   const n = filesPage(); n.ctx.filesLink({}); assert.equal(n.nodes['#navFiles'].hidden, true); assert.deepEqual(n.shown, ['accueil']);
+});
+test('Mes sessions : ouvertes avec la clé de la page ; venu de leur adresse, sans rien toucher ; refus dit clairement', async () => {
+  const app = 'https://sessions.exemple.test', ok = { url: app + '/__porte?t=1' };
+  const p = filesPage({ entrer: ok, until: Date.now() + 1e6 }); p.ctx.view = 'accueil'; p.ctx.filesLink(DOCS); await p.settle();
+  assert.equal(p.nodes['#navSessions'].hidden, false); assert.deepEqual(p.went, []);
+  p.nodes['#navSessions'].onclick(); await p.settle();
+  assert.deepEqual(p.asked[1], ['/serveur/entrer', { key: 'k'.repeat(64), remember: true, next: '/' }]); assert.deepEqual(p.went, [ok.url]);
+  const q = filesPage({ entrer: ok, search: '?vers=%2F' }); q.ctx.view = 'accueil'; q.ctx.filesLink(DOCS); await q.settle(); await q.settle();
+  assert.deepEqual(q.went, [ok.url]); q.ctx.filesLink(DOCS); await q.settle(); assert.equal(q.went.length, 1, 'une seule fois');
+  const bad = filesPage({ entrer: { url: 'https://pirate.test/__porte?t=1' }, search: '?vers=%2F' }); bad.ctx.view = 'accueil'; bad.ctx.filesLink(DOCS); await bad.settle(); await bad.settle();
+  assert.deepEqual(bad.went, []); assert.equal(bad.said.length, 1);
 });
 test('cadres permis par la page Mon compte : adresses voisines en https seulement', async () => {
   const { framesOf } = await import('../src/account-page.js');

@@ -156,10 +156,10 @@ export function codeMail(code, machines, contact) {
   const help = contact ? `\nUne question ? / Need help? ${contact}\n` : '';
   const inner = `${para(thanks)}${badge(code)}
 ${steps(['Installez ' + link('https://kalyxo.cc/sessions/#telecharger', 'Kalyxo Sessions') + '.', 'Ouvrez <b>Réglages › Synchronisation</b> et collez le code d’accès ci-dessus.', 'Cliquez sur <b>Créer un code</b> : votre code de synchro s’affiche. Il servira pour vos autres ordinateurs.'])}
-${para('Vous avez déjà un compte ? Collez plutôt ce code dans ' + link('https://sync.kalyxo.cc/compte#offre', 'Mon offre') + '.')}${para('Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.')}${para('Pour gérer ou arrêter l’abonnement, utilisez le lien reçu de Creem.')}${rule}
+${para('Vous avez déjà un compte ? Collez plutôt ce code dans ' + link('https://compte.kalyxo.cc/#offre', 'Mon offre') + '.')}${para('Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.')}${para('Pour gérer ou arrêter l’abonnement, utilisez le lien reçu de Creem.')}${rule}
 <h2 style="margin:0 0 14px;font:700 17px/1.3 Arial,Helvetica,sans-serif;color:#1f1b18">In English</h2>${para(thanksEn)}
 ${steps(['Install ' + link('https://kalyxo.cc/sessions/en.html#download', 'Kalyxo Sessions') + '.', 'Open <b>Settings › Sync</b> and paste the access code above.', 'Click <b>Create a code</b>: your sync code appears. You will need it on your other computers.'])}
-${para('Already have an account? Paste this code under ' + link('https://sync.kalyxo.cc/compte#offre', 'Mon offre') + ' instead.')}${para('It works once. Your sync code cannot be recovered, so keep it somewhere safe. To manage or cancel your subscription, use the link you received from Creem.')}`;
+${para('Already have an account? Paste this code under ' + link('https://compte.kalyxo.cc/#offre', 'Mon offre') + ' instead.')}${para('It works once. Your sync code cannot be recovered, so keep it somewhere safe. To manage or cancel your subscription, use the link you received from Creem.')}`;
   const foot = contact ? `Une question ? / Need help? ${esc(contact)}` : '';
   return { subject: 'Votre code d’accès Kalyxo Sync / Your Kalyxo Sync access code', text: `Merci pour votre abonnement ${offer} (${machines} ordinateurs).
 
@@ -171,7 +171,7 @@ ${code}
 2. Ouvrez Réglages › Synchronisation et collez le code d’accès ci-dessus.
 3. Cliquez sur « Créer un code » : votre code de synchro s’affiche. Il servira pour vos autres ordinateurs.
 
-Vous avez déjà un compte ? Collez plutôt ce code dans « Mon offre » : https://sync.kalyxo.cc/compte#offre
+Vous avez déjà un compte ? Collez plutôt ce code dans « Mon offre » : https://compte.kalyxo.cc/#offre
 
 Ce code sert une seule fois. Votre code de synchro, lui, ne peut pas être récupéré : notez-le en lieu sûr.
 
@@ -185,7 +185,7 @@ Thank you for your ${team} subscription (${machines} computers). Your access cod
 2. Open Settings › Sync and paste the access code above.
 3. Click “Create a code”: your sync code appears. You will need it on your other computers.
 
-Already have an account? Paste this code under “Mon offre” instead: https://sync.kalyxo.cc/compte#offre
+Already have an account? Paste this code under “Mon offre” instead: https://compte.kalyxo.cc/#offre
 
 It works once. Your sync code cannot be recovered, so keep it somewhere safe.
 To manage or cancel your subscription, use the link you received from Creem.

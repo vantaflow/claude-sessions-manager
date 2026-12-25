@@ -1,7 +1,9 @@
 'use strict';
 // Porte des sessions du serveur : seule entrée depuis Internet vers un Kalyxo qui tourne sur un serveur Linux et n'écoute
 // que lui-même. Deux adresses, derrière un serveur web qui porte le HTTPS (deploy/Caddyfile.exemple) :
-// - LOGIN_URL (adresse de la synchro), /serveur : page du code. La clé d'accès tirée du code est comparée aux empreintes
+// - LOGIN_URL (page Mon compte) : seul endroit où se tape le code ; LOGIN_ALSO (adresse de la synchro) : même entrée pour les
+//   applications installées. Sans accès, APP_URL y renvoie puis revient. APP_OLD : ancienne adresse des sessions, redirigée.
+// - /serveur : page du code à part. La clé d'accès tirée du code est comparée aux empreintes
 //   admises (KEYS_FILE) puis vérifiée auprès du serveur de synchro (code changé ou retiré : refusé) ; elle n'est jamais gardée.
 // - APP_URL : les sessions. Ouvertes par un billet à usage unique, puis un cookie HttpOnly dont seule l'empreinte est écrite.
 // Kalyxo ne voit ni la clé, ni le cookie. Autre compte Linux que Kalyxo : ce que Claude exécute là-bas ne peut pas la modifier.
@@ -29,7 +31,7 @@ function forbidden(method, rawPath) {
 }
 
 function createPorte(o) {
-  const login = new URL(o.loginUrl), app = new URL(o.appUrl), up = { host: o.upstreamHost, port: Number(o.upstreamPort) }, kalyxoHost = o.kalyxoHost || '127.0.0.1:7890';
+  const login = new URL(o.loginUrl), app = new URL(o.appUrl), logins = new Map([o.loginUrl, o.loginAlso].filter(Boolean).map(u => [new URL(u).host, new URL(u).origin])), oldApp = o.appOld ? new URL(o.appOld).host : '', up = { host: o.upstreamHost, port: Number(o.upstreamPort) }, kalyxoHost = o.kalyxoHost || '127.0.0.1:7890';
   const now = o.now || Date.now, tickets = new Map(), tries = new Map(), live = new Map();
   let open = {};
   try { open = JSON.parse(fs.readFileSync(o.stateFile, 'utf8')); } catch { /* premier démarrage */ }
@@ -48,6 +50,8 @@ function createPorte(o) {
     for (const [k, v] of tickets) if (v.until <= t) tickets.delete(k);
     for (const [k, v] of tries) if (v.until <= t) tries.delete(k);
   };
+  // page Mon compte : clé gardée dans ce navigateur, rien à taper ; sinon le code, puis retour ici
+  const ask = to => `${login.origin}/compte?vers=${encodeURIComponent(to)}`;
   const allowed = () => fs.readFileSync(o.keysFile, 'utf8').split(/\s+/).filter(k => HEX64.test(k));
   // IPv6 : tout le /64 compte pour une adresse (écriture développée d'abord : « :: » peut être n'importe où)
   const ipOf = req => {
@@ -78,7 +82,7 @@ function createPorte(o) {
     if (req.method === 'GET' && (p === '/serveur' || p === '/serveur/')) { res.writeHead(200, HEADERS); return res.end(PAGE); }
     if (req.method === 'GET' && p === '/serveur/info') return reply(res, 200, { app: app.origin }); // l'application y trouve l'adresse des sessions
     if (req.method !== 'POST' || !['/serveur/entrer', '/serveur/fermer'].includes(p)) return reply(res, 404, { error: 'introuvable' });
-    if (req.headers.origin !== login.origin) return reply(res, 403, { error: 'origine' });
+    if (req.headers.origin !== logins.get(String(req.headers.host).toLowerCase())) return reply(res, 403, { error: 'origine' });
     const ip = ipOf(req), t = tries.get(ip) || { n: 0, until: now() + TRY_MS };
     if (t.n >= TRY_MAX) return reply(res, 429, { error: 'essais' });
     if (tries.size >= TRIES_KEPT) tries.delete(tries.keys().next().value); // la plus ancienne : jamais tout le monde bloqué
@@ -109,7 +113,7 @@ function createPorte(o) {
   function enter(res, url) {
     const k = sha(String(url.searchParams.get('t') || '')), t = tickets.get(k);
     tickets.delete(k);
-    if (!t || t.until <= now()) { res.writeHead(302, { Location: `${login.origin}/serveur`, 'Cache-Control': 'no-store' }); return res.end(); }
+    if (!t || t.until <= now()) { res.writeHead(302, { Location: ask('/'), 'Cache-Control': 'no-store' }); return res.end(); }
     const v = crypto.randomBytes(32).toString('hex'), ms = t.days ? t.days * DAY : DAY / 2;
     const old = Object.entries(open).sort((a, b) => a[1].at - b[1].at);
     while (old.length >= SESSIONS_MAX) { const [id] = old.shift(); delete open[id]; cut(id); }
@@ -144,7 +148,8 @@ function createPorte(o) {
     let url; try { url = new URL(req.url, app.origin); } catch { return reply(res, 400, { error: 'adresse' }); }
     if (!req.url.startsWith('/')) return reply(res, 400, { error: 'adresse' });
     const host = String(req.headers.host || '').toLowerCase();
-    if (host === login.host) return void loginRoute(req, res, url.pathname).catch(e => { console.error('porte', e.message); if (!res.headersSent) reply(res, 500, { error: 'interne' }); });
+    if (logins.has(host)) return void loginRoute(req, res, url.pathname).catch(e => { console.error('porte', e.message); if (!res.headersSent) reply(res, 500, { error: 'interne' }); });
+    if (host === oldApp && req.method === 'GET' && !req.url.startsWith('//')) { res.writeHead(301, { Location: app.origin + req.url, 'Cache-Control': 'no-store' }); return res.end(); }
     if (host !== app.host) return reply(res, 421, { error: 'adresse' });
     // script de service worker : installé par une page piégée, il lirait les billets d'entrée suivants (Kalyxo n'en a aucun)
     if (req.headers['service-worker'] || req.headers['sec-fetch-dest'] === 'serviceworker') return reply(res, 403, { error: 'service worker' });
@@ -153,7 +158,7 @@ function createPorte(o) {
     if (req.method === 'GET' && /^\/partage\/[0-9a-f]{48}$/.test(req.url)) return proxy(req, res);
     if (req.method === 'GET' && req.url === '/icon.png') return proxy(req, res); // icône de l'écran d'accueil : demandée sans cookie par les téléphones
     if (!sessionOf(req)) {
-      if (req.method === 'GET' && (url.pathname === '/' || NEXT.test(url.pathname))) { res.writeHead(302, { Location: `${login.origin}/serveur${url.pathname === '/' ? '' : '?vers=' + encodeURIComponent(url.pathname)}`, 'Cache-Control': 'no-store' }); return res.end(); }
+      if (req.method === 'GET' && (url.pathname === '/' || NEXT.test(url.pathname))) { res.writeHead(302, { Location: ask(url.pathname), 'Cache-Control': 'no-store' }); return res.end(); }
       return reply(res, 401, { error: 'porte' });
     }
     if (!['GET', 'HEAD'].includes(req.method) && foreign(req)) return reply(res, 403, { error: 'origine' });
@@ -192,6 +197,6 @@ module.exports = { createPorte, forbidden, COOKIE };
 if (require.main === module) {
   const e = process.env;
   for (const k of ['LOGIN_URL', 'APP_URL', 'CHECK_URL', 'KEYS_FILE', 'UPSTREAM_HOST', 'UPSTREAM_PORT']) if (!e[k]) { console.error(`variable manquante : ${k}`); process.exit(1); }
-  createPorte({ loginUrl: e.LOGIN_URL, appUrl: e.APP_URL, checkUrl: e.CHECK_URL, keysFile: e.KEYS_FILE, upstreamHost: e.UPSTREAM_HOST, upstreamPort: e.UPSTREAM_PORT, stateFile: path.join(e.STATE_DIRECTORY || '.', 'acces.json') })
+  createPorte({ loginUrl: e.LOGIN_URL, loginAlso: e.LOGIN_ALSO, appUrl: e.APP_URL, appOld: e.APP_OLD, checkUrl: e.CHECK_URL, keysFile: e.KEYS_FILE, upstreamHost: e.UPSTREAM_HOST, upstreamPort: e.UPSTREAM_PORT, stateFile: path.join(e.STATE_DIRECTORY || '.', 'acces.json') })
     .listen(Number(e.PORT) || 7891, '127.0.0.1', () => console.log('porte prête'));
 }
