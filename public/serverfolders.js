@@ -20,7 +20,7 @@
     const go = dir => run(api('GET', `/api/server/folders?dir=${encodeURIComponent(dir)}`));
     const create = async () => { if (name.value.trim() && await run(api('POST', '/api/server/folders', { dir: cur, name: name.value }))) name.value = ''; };
     add.onclick = create;
-    name.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); create(); } };
+    name.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); void create(); } };
     document.body.append(dlg);
     const picked = new Promise(done => {
       let path = '';
