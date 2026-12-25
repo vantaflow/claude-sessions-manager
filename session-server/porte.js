@@ -13,6 +13,8 @@ const crypto = require('node:crypto');
 const { PAGE, HEADERS } = require('./page');
 
 const HEX64 = /^[0-9a-f]{64}$/;
+// page où revenir après le code : « Mes fichiers » et ses téléchargements seulement, jamais une autre adresse
+const NEXT = /^\/fichiers(\/d(\/[\w%.~!'()*-]{1,600}){1,12})?$/;
 const COOKIE = '__Host-kalyxo-porte';
 const DAY = 86400e3, TICKET_MS = 60e3, TRY_MS = 15 * 60e3, TRY_MAX = 10, SESSIONS_MAX = 50, TRIES_KEPT = 20000;
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -95,7 +97,7 @@ function createPorte(o) {
     }
     const ticket = crypto.randomBytes(32).toString('hex');
     tickets.set(sha(ticket), { until: now() + TICKET_MS, days: b.remember === true ? 30 : 0 });
-    return reply(res, 200, { url: `${app.origin}/__porte?t=${ticket}` });
+    return reply(res, 200, { url: `${app.origin}/__porte?t=${ticket}${NEXT.test(String(b.next || '')) ? '&vers=' + encodeURIComponent(b.next) : ''}` });
   }
   const sessionOf = req => {
     const m = String(req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='));
@@ -113,7 +115,8 @@ function createPorte(o) {
     while (old.length >= SESSIONS_MAX) { const [id] = old.shift(); delete open[id]; cut(id); }
     open[sha(v)] = { at: now(), until: now() + ms }; save();
     const age = t.days ? `; Max-Age=${ms / 1000}` : '';
-    res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Set-Cookie': `${COOKIE}=${v}; Path=/; Secure; HttpOnly; SameSite=Lax${age}` });
+    const next = String(url.searchParams.get('vers') || '');
+    res.writeHead(302, { Location: NEXT.test(next) ? next : '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Set-Cookie': `${COOKIE}=${v}; Path=/; Secure; HttpOnly; SameSite=Lax${age}` });
     return res.end();
   }
   // en-têtes transmis à Kalyxo : ni le cookie de la porte, ni l'adresse publique, ni les marques réservées à son relais
@@ -148,7 +151,7 @@ function createPorte(o) {
     if (req.method === 'GET' && url.pathname === '/__porte') return enter(res, url);
     if (req.method === 'GET' && req.url === '/icon.png') return proxy(req, res); // icône de l'écran d'accueil : demandée sans cookie par les téléphones
     if (!sessionOf(req)) {
-      if (req.method === 'GET' && url.pathname === '/') { res.writeHead(302, { Location: `${login.origin}/serveur`, 'Cache-Control': 'no-store' }); return res.end(); }
+      if (req.method === 'GET' && (url.pathname === '/' || NEXT.test(url.pathname))) { res.writeHead(302, { Location: `${login.origin}/serveur${url.pathname === '/' ? '' : '?vers=' + encodeURIComponent(url.pathname)}`, 'Cache-Control': 'no-store' }); return res.end(); }
       return reply(res, 401, { error: 'porte' });
     }
     if (!['GET', 'HEAD'].includes(req.method) && foreign(req)) return reply(res, 403, { error: 'origine' });

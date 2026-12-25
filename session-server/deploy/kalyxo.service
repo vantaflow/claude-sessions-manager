@@ -12,7 +12,7 @@ NetworkNamespacePath=/run/netns/kalyxo
 TemporaryFileSystem=/run/systemd/resolve:ro
 BindReadOnlyPaths=/opt/kalyxo/resolv.conf:/run/systemd/resolve/stub-resolv.conf
 WorkingDirectory=/srv/kalyxo
-Environment=CSM_SERVER=1 HOME=/srv/kalyxo CSM_DATA=/srv/kalyxo/donnees LANG=C.UTF-8 TERM=xterm-256color SHELL=/bin/bash
+Environment=CSM_SERVER=1 KALYXO_URL=https://sessions.exemple.fr HOME=/srv/kalyxo CSM_DATA=/srv/kalyxo/donnees LANG=C.UTF-8 TERM=xterm-256color SHELL=/bin/bash
 Environment=PATH=/srv/kalyxo/.local/bin:/usr/local/bin:/usr/bin:/bin
 # signal d'ouverture du débogueur de Node ignoré : il donnerait la main sur Kalyxo à un programme lancé par une session
 ExecStart=/usr/bin/node --disable-sigusr1 /opt/kalyxo/courant/server.js --port=7890

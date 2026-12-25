@@ -104,6 +104,20 @@ test('dossiers du serveur : liste et création dans les projets, jamais en dehor
   const r = spawnSync(process.execPath, ['-e', run, home], { cwd: path.join(__dirname, '..'), env: { ...process.env, CSM_SERVER: '1' }, encoding: 'utf8' });
   assert.deepEqual(r.stdout.trim().split('\n').map(l => JSON.parse(l).slice(0, 2)), [[200, 'Mon site'], [400, 'nom de dossier invalide'], [200, 'projets'], [200, 'projets'], [200, 'projets'], [200, 'Mon site'], [200, 'projets']], r.stderr);
 });
+test('Mes fichiers : liste, téléchargement, retrait, jamais hors du dossier ; retour au bon lien après le code', async () => {
+  const D = require('../lib/serverdrive'), root = path.join(dir, 'fichiers'), out = path.join(dir, 'secret.txt'); fs.mkdirSync(path.join(root, 'Été 1'), { recursive: true });
+  fs.writeFileSync(out, 'secret'); fs.writeFileSync(path.join(root, 'Été 1', 'a b.shortcut'), 'x'); fs.symlinkSync(dir, path.join(root, 'lien'), 'junction');
+  const srv = http.createServer((q, r) => { D.handle(q, r, new URL(q.url, 'http://x').pathname, async x => { let b = ''; for await (const c of x) b += c; return JSON.parse(b); }, root).then(ok => { if (!ok) r.writeHead(418).end(); }); }), p = await listen(srv), get = (u, o) => fetch(`http://127.0.0.1:${p}${u}`, o);
+  const l = await (await get('/fichiers/liste')).json(); assert.deepEqual(l.map(f => f.path), ['Été 1/a b.shortcut']);
+  const r = await get(l[0].url); assert.equal(await r.text(), 'x'); assert.match(r.headers.get('content-disposition'), /^attachment; filename="Ete 1|^attachment; filename="a b\.shortcut"/); assert.equal(r.headers.get('content-type'), 'application/octet-stream');
+  for (const u of ['..%2Fsecret.txt', '%2e%2e%2fsecret.txt', 'lien/secret.txt', '.corbeille/x', 'absent', '%']) assert.equal((await get('/fichiers/d/' + u)).status, 404, u);
+  assert.equal((await get('/fichiers/retirer', { method: 'POST', body: JSON.stringify({ path: '../secret.txt' }) })).status, 404);
+  assert.equal((await get('/fichiers/retirer', { method: 'POST', body: JSON.stringify({ path: l[0].path }) })).status, 200); assert.deepEqual(await (await get('/fichiers/liste')).json(), []);
+  assert.equal((await get('/autre')).status, 418); assert.ok(D.PAGE.includes(D.SCRIPT)); srv.closeAllConnections(); srv.close();
+  const back = await ask(APP, 'GET', l[0].url); assert.equal(back.headers.location, `${LOGIN}/serveur?vers=${encodeURIComponent(l[0].url)}`);
+  const go = async next => { const u = new URL(JSON.parse((await post('entrer', KEY, '192.0.2.1', { next })).body).url); return (await ask(APP, 'GET', u.pathname + u.search)).headers.location; };
+  assert.equal(await go(l[0].url), l[0].url); for (const bad of ['//pirate.test', 'https://pirate.test', '/fichiers/../api', '/fichiers/d//pirate']) assert.equal(await go(bad), '/', bad);
+});
 const socket = (cookie, origin = APP) => new Promise(resolve => {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=x`, { headers: { host: new URL(APP).host, cookie }, origin });
   ws.on('open', () => resolve(ws)); ws.on('error', () => resolve(null));

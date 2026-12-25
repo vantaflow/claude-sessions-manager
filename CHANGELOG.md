@@ -3,6 +3,8 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté
+- Kalyxo sur un serveur : « Mes fichiers ». Une session y dépose ce qui est fini et te donne un lien de téléchargement, utilisable sur téléphone. L'espace est aussi dans Mon compte.
 
 ## [3.145.0] — 2026-12-25
 ### Ajouté

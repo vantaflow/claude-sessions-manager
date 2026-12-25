@@ -23,7 +23,7 @@ async function send(action) {
   if (!code) { say('Tape ton code de synchro.'); return; }
   $('go').disabled = $('close').disabled = true;
   try {
-    var r = await fetch('/serveur/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: await accessKey(code), remember: $('remember').checked }) });
+    var r = await fetch('/serveur/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: await accessKey(code), remember: $('remember').checked, next: new URLSearchParams(location.search).get('vers') || '' }) });
     var j = await r.json().catch(function () { return {}; });
     if (!r.ok) { say(ERR[j.error] || 'Connexion impossible (' + r.status + ').'); return; }
     $('code').value = '';

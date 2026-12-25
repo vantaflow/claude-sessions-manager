@@ -1493,6 +1493,7 @@ const server = http.createServer(async (req, res) => {
     return fs.createReadStream(file).on('error', () => res.destroy()).pipe(res); // lecture impossible : réponse coupée
   }
 
+  if (process.env.CSM_SERVER === '1' && await require('./lib/serverdrive').handle(req, res, p, readBody)) return; // « Mes fichiers » du serveur
   if (!p.startsWith('/api/')) { res.writeHead(404); return res.end(); }
   const tk = String(req.headers['x-csm-token'] || '');
   // jeton de l'app (fenêtre, relais) : X-CSM-From pris tel quel. Sinon, jeton d'une session (S-06) : seulement ses
