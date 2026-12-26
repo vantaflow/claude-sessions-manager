@@ -9,6 +9,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Mémoire IA : les fiches écrites par les sessions de ton serveur arrivent aussi sur tes ordinateurs. Une fiche oubliée d'un côté ne revient pas de l'autre.
 - Historique : une partie « Sur le serveur » montre les conversations de ton serveur. Un appui en ouvre une, en lecture seule.
 - « Reprendre ici » marche aussi pour une session créée sur le serveur. Elle arrive avec sa conversation et ses fichiers dans le dossier que tu choisis. Rien n'y est remplacé, et le dossier du serveur ne change pas.
+- Kalyxo sur un serveur : « Savoir » cherche dans les documents et la mémoire que tes ordinateurs ont mis en ligne. « Demander à Claude » les cite.
 
 ### Modifié
 - Téléphone : réglages, usage, nouvelle session, coffre, palette et historique tiennent dans l'écran. Les boutons sont plus grands au doigt.

@@ -158,12 +158,12 @@
     await (slug ? F.hubPageOpen(tools, slug) : F.hubPages(tools));
   }
   function render() {
-    const none = !state.folders.length;
-    if (none && src === 'file') src = '';
+    const none = !state.folders.length, cloud = state.cloud?.on; // cloud : Kalyxo hébergé, documents déjà en ligne
+    if (none && !cloud && src === 'file') src = '';
     body.replaceChildren(...[
-      tabs('hubTabFind'), none ? el('section', { class: 'chCard', id: 'hubWelcome' }, [el('h3', { text: t('Retrouve tout ce que tu sais') }), el('p', { text: t('Ajoute tes dossiers de notes, de documentation ou de projets. Tu pourras y chercher, et poser tes questions à Claude, qui répond en citant tes documents.') }),
+      tabs('hubTabFind'), cloud ? el('p', { class: state.cloud.error ? 'err' : 'hint', id: 'hubCloud', text: state.cloud.error ? t(state.cloud.error) : t('Cherche dans les documents et la mémoire que tes ordinateurs ont mis en ligne.') }) : null, none && !cloud ? el('section', { class: 'chCard', id: 'hubWelcome' }, [el('h3', { text: t('Retrouve tout ce que tu sais') }), el('p', { text: t('Ajoute tes dossiers de notes, de documentation ou de projets. Tu pourras y chercher, et poser tes questions à Claude, qui répond en citant tes documents.') }),
         el('div', { class: 'row' }, [button(t('Créer mon Savoir, étape par étape'), () => { F.hubStart(tools).catch(failed); }, { class: 'primary', id: 'hubStart' }), button(t('Choisir un dossier…'), () => { pick().catch(failed); }, { id: 'hubPick' })])]) : null,
-      searchBox(), el('div', { id: 'hubResults', 'aria-live': 'polite' }), none ? null : folders(false),
+      searchBox(), el('div', { id: 'hubResults', 'aria-live': 'polite' }), none && !cloud ? null : folders(false),
     ].filter(Boolean));
     $('#hubQ')?.focus();
   }
