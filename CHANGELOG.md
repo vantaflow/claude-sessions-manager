@@ -7,6 +7,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Rien en cours dans la liste ? Un bouton montre tes sessions en veille.
 - Kalyxo sur un serveur : « Ne jamais mettre en veille » dans le menu d'une session.
 
+### Modifié
+- Téléphone : réglages, usage, nouvelle session, coffre, palette et historique tiennent dans l'écran. Les boutons sont plus grands au doigt.
+
 ## [3.146.0] — 2026-12-25
 ### Ajouté
 - Kalyxo sur un serveur : « Mes fichiers ». Une session y dépose ce qui est fini, à télécharger depuis ton téléphone. Un lien direct marche 24 heures, sans code.

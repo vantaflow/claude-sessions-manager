@@ -1770,6 +1770,37 @@ test('version mobile : tiroir des sessions, saisie et touches, une session à la
   } finally { await win.setViewportSize({ width: 1280, height: 800 }); }
   await win.waitForFunction(() => !document.body.classList.contains('mobile'));
 });
+test('téléphone : rien ne dépasse de l’écran, dans chaque fenêtre et chaque page de Réglages', async () => {
+  await win.setViewportSize({ width: 390, height: 800 });
+  const bad = [];
+  // éléments visibles hors de l'écran ; ceux d'une zone qui défile de côté (onglets, tableau de bord) y ont droit
+  const look = async name => {
+    const out = await win.evaluate(() => [...document.querySelectorAll('dialog[open]')].flatMap(d => {
+      const slides = e => { for (let x = e.parentElement; x && x !== d; x = x.parentElement) if (['auto', 'scroll'].includes(getComputedStyle(x).overflowX)) return true; return false; };
+      return [d, ...d.querySelectorAll('button, input, select, textarea, label, h2, h3, p, table, code, section')].filter(e => {
+        const r = e.getBoundingClientRect();
+        return e.checkVisibility() && r.width > 2 && (r.right > innerWidth + 1 || r.left < -1) && (e === d || !slides(e));
+      }).slice(0, 3).map(e => { const r = e.getBoundingClientRect(); return `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${e.className} ${Math.round(r.left)}-${Math.round(r.right)} ${(e.textContent || '').trim().slice(0, 30)}`; });
+    }));
+    bad.push(...out.map(x => `${name} : ${x}`));
+    await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close('cancel'); });
+  };
+  try {
+    await win.waitForFunction(() => document.body.classList.contains('mobile'));
+    await win.evaluate(() => document.body.classList.add('phone')); // écran tactile : cibles plus grandes
+    const F = 'window.csmFeatures';
+    for (const [name, open] of [['nouvelle session', 'openNew()'], ['usage', `${F}.openUsage()`], ['coffre', `${F}.openVault()`], ['palette', `${F}.openPalette()`], ['historique', 'openHistory()']]) {
+      await win.evaluate(`void ${open}`); await win.waitForSelector('dialog[open]'); await sleep(400); await look(name);
+    }
+    for (const id of ['dlgAttention', 'dlgQuotaStop', 'dlgSkills', 'dlgPrompts', 'dlgSearch', 'dlgBroadcast', 'dlgQueue', 'dlgImport', 'dlgRename']) { await win.evaluate(x => document.querySelector('#' + x).showModal(), id); await look(id); }
+    for (const st of await win.evaluate(() => [...document.querySelectorAll('#dlgSettings .setNav [data-st]')].map(b => b.dataset.st))) {
+      await win.evaluate(x => { void window.csmFeatures.openSettings(x); }, st); await win.waitForSelector('#dlgSettings[open]'); await sleep(250); await look('réglages ' + st);
+    }
+  } finally { await win.evaluate(() => document.body.classList.remove('phone')); await win.setViewportSize({ width: 1280, height: 800 }); }
+  if (bad.length && process.env.GITHUB_ACTIONS) console.log(`::warning title=téléphone::${bad.slice(0, 25).join(' | ').replace(/[\r\n%]/g, ' ')}`); // lisible sans ouvrir le journal
+  assert.deepEqual(bad, []);
+  await win.waitForFunction(() => !document.body.classList.contains('mobile'));
+});
 test('panneau Mémoire de la session ; copie du terminal remise en forme', async () => {
   await win.evaluate(() => select([...sessions.values()].find(s => s.name === 'e2e').id));
   await win.evaluate(() => window.csmFeatures.showPanel('memory'));

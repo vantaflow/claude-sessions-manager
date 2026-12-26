@@ -54,3 +54,37 @@ body.mobile dialog { overflow-x: hidden; } body.mobile dialog input:not([type=ch
 body.mobile #formNew .row { flex-direction: column; align-items: stretch; } body.mobile #formNew .row > * { width: 100%; }
 body.mobile dialog menu { flex-wrap: wrap; } body.mobile dialog menu button { height: auto; min-height: 44px; flex: 1 1 auto; }
 body.mobile #terms .xterm { touch-action: none; } body.mobile #dlgNew { width: 100vw; max-width: 100vw; }
+
+/* Fenêtres à la taille du téléphone. « :is(body, #x) » ne change pas ce qui est visé, il donne la force d'un identifiant : plusieurs fenêtres
+   fixent leur largeur par le leur (style.css) */
+body.mobile:is(body, #x) dialog[open] { width: 100vw; max-width: 100vw; max-height: 100dvh; }
+body.mobile:is(body, #x) dialog:is(#dlgHistory, #dlgSkills, #dlgSettings)[open] { height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+body.mobile dialog :is(form, fieldset, label, input, select, textarea, .row, .pick, .fieldCol) { min-width: 0; max-width: 100%; }
+body.mobile dialog :is(p, li, small, h2, h3, code, .hint) { overflow-wrap: anywhere; }
+/* plusieurs colonnes : une seule */
+body.mobile :is(.trPw, #trPwRow, .coRow, .coAddBox, .mcmCols, .svCols, .typeView .tvBody, .typeView .tvHero, .typeView .tvLot) { grid-template-columns: minmax(0, 1fr); }
+body.mobile .boardCols { grid-template-columns: repeat(5, 80vw); scroll-snap-type: x proximity; } body.mobile .boardCols > * { scroll-snap-align: start; }
+body.mobile :is(.vaultForm .row input, .vEdit input, .coMe input, #remoteWeb .row input, .mcmAddr code, .vaultLoad small, .ptDebate > footer textarea) { min-width: 0; flex-basis: 100%; }
+/* réglages : le choix sous son nom, sur toute la largeur */
+body.mobile #dlgSettings .setCard > label:not(.check, .sw):has(> select, > input) { flex-direction: column; align-items: stretch; gap: 6px; }
+body.mobile #dlgSettings .setCard > label > :is(select, input:not([type=checkbox], [type=radio])) { width: 100%; max-width: 100%; flex: none; }
+/* usage */
+body.mobile .dbKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } body.mobile .dbKpi { padding: 12px; } body.mobile .dbKpi .kv { font-size: 22px; }
+body.mobile :is(.dbCard, .dbCard.dbWide) { flex: 1 1 100%; padding: 14px; } body.mobile .dbCardHead { flex-wrap: wrap; }
+body.mobile .dbTable { min-width: 0; font-size: 12px; } body.mobile .dbTable :is(th, td) { padding: 8px 4px; overflow-wrap: anywhere; }
+body.mobile .atTop { flex-wrap: wrap; row-gap: 8px; } body.mobile .atTop .spacer { display: none; }
+/* nouvelle session : « Lancer » toujours à portée */
+body.mobile #dlgNew .seg { flex-wrap: wrap; } body.mobile #dlgNew .seg button { flex: 1 1 40%; }
+body.mobile #dlgNew .tplCards { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.mobile .tplCard { min-width: 0; }
+body.mobile #formNew > menu { position: sticky; bottom: -16px; margin: 14px -16px -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+/* coffre et plafond de quota */
+body.mobile .vaultList li { flex-wrap: wrap; } body.mobile .vaultList li > div:not(.acts) { flex: 1 1 70%; } body.mobile .vaultList .acts { flex: 1 1 100%; justify-content: flex-start; }
+body.mobile #dlgQuotaStop .qsRow { flex-wrap: wrap; } body.mobile #dlgQuotaStop .qsRow .check { min-width: 0; }
+/* palette : la liste prend la place des raccourcis clavier */
+body.mobile dialog.palette[open] { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+body.mobile #palList { flex: 1; max-height: none; overflow-y: auto; } body.mobile .palFoot { display: none; }
+/* historique : la date sous le titre */
+body.mobile #histList li { grid-template-columns: minmax(0, 1fr); } body.mobile #histList .d { text-align: left; } body.mobile #histList .p { grid-column: 1; } body.mobile #histList .d:empty { display: none; }
+/* au doigt : cibles assez grandes */
+body.phone dialog button:not(.link, .ren), body.phone dialog select { min-height: 40px; } body.phone :is(#palList li:not(.palSec), #histList li) { min-height: 48px; }
+body.phone .ctx { max-width: 94vw; max-height: 80dvh; overflow-y: auto; } body.phone .ctx button { min-height: 44px; align-items: center; font-size: 15px; }
