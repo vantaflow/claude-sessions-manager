@@ -22,6 +22,8 @@
 //   POST /search            { q, project, type, since, limit } → résultats (mêmes champs que la route locale) ; full : true
 //                           ajoute text (le passage) et doc (son document) ;
 //                           q de 1000 caractères au plus, project 400, type 20 (400 sinon)
+//   POST /title             { id, title } → { ok, id, updated } : titre corrigé, gardé aux envois suivants de la session
+//   POST /export            { offset } → { total, items } : fiches entières, 50 par page
 //   POST /recent            { offset, limit } → { total, items } : fiches de la plus récente à la plus ancienne, 50 au plus par page
 //   GET  /items/<ref>       { text } : résumé ou observation (« <id>:<n> »)
 //   GET  /timeline/<ref>    { text } : fiche, observations, session précédente du dossier
@@ -110,11 +112,13 @@ function createApp({ data, secret, modelDir = path.join(data, 'model'), fake = f
       if (tsOf(req) < startedAt) throw new HttpError(503, 'service redémarré, réessaie');
       // fiche réduite à ses champs connus, relue de son JSON (un champ raccourci garderait sinon tout le texte reçu) ; l'envoi
       // est oublié avant la moindre attente
-      const gone = !!body.forgotten, sent = body.updated, card = gone ? null : JSON.parse(JSON.stringify(storeLib.clean(known(body))));
+      const gone = !!body.forgotten, sent = body.updated, retitle = body.titleFixed === false, card = gone ? null : JSON.parse(JSON.stringify(storeLib.clean(known(body))));
       body = null;
+      // titre corrigé sur la page Mon compte : gardé quand la session continue, sauf si l'envoi dit que le sujet a changé (titleFixed : false)
+      const titled = cur => (cur?.titleFixed && !card.titleFixed && !retitle ? { ...card, summary: { ...card.summary, title: cur.summary.title }, titleFixed: true } : card);
       // 413 au-delà du quota de l'espace ; comparaison et écriture d'un seul tenant (spaces.js)
       const { cur, saved } = await spaces.write(space, id, tsOf(req), cur => {
-        if (!gone) return !cur || (!cur.forgotten && sent > cur.updated) ? card : null;
+        if (!gone) return !cur || (!cur.forgotten && sent > cur.updated) ? titled(cur) : null;
         const updated = Math.max(sent, cur ? cur.updated : -Infinity);
         return !cur || !cur.forgotten || updated > cur.updated ? { v: 1, id, updated, forgotten: true } : null;
       });
@@ -145,6 +149,20 @@ function createApp({ data, secret, modelDir = path.join(data, 'model'), fake = f
         return it ? { doc: it.entry.summary.request || it.entry.summary.title, text: it.kind === 'resume' ? (it.entry.obs[0]?.body || '') : it.obs.body } : {};
       };
       return [200, hits.map(h => ({ ...format.publicHit(h, e.store.get(h.id.split(':')[0])), ...full(h) }))];
+    }],
+    // titre corrigé à la main (page Mon compte) ; 404 : fiche absente ou oubliée
+    ['POST', /^\/title$/, 'title', async (req, m, t) => {
+      const space = t.space = spaceOf(req, t), body = parseJson(t.body), id = t.id = idOf(String(body?.id || ''), ITEM), title = String(body?.title || '').replace(/\s+/g, ' ').trim();
+      if (title.length < 3 || title.length > 120) throw new HttpError(400, 'titre : 3 à 120 caractères');
+      const { saved } = await spaces.write(space, id, tsOf(req), cur => (cur && !cur.forgotten ? { ...cur, summary: { ...cur.summary, title }, titleFixed: true, updated: Math.max(Date.now(), cur.updated + 1) } : null));
+      if (!saved) throw new HttpError(404, 'introuvable');
+      return [200, { ok: true, id, updated: saved.updated }];
+    }],
+    // fiches entières, par pages : tout récupérer (page Mon compte)
+    ['POST', /^\/export$/, 'export', async (req, m, t) => {
+      const space = t.space = spaceOf(req, t), body = parseJson(t.body), offset = Number.isInteger(body?.offset) && body.offset >= 0 ? body.offset : 0;
+      const all = ((await spaces.find(space))?.store.live() || []).sort((a, b) => a.created - b.created || (a.id < b.id ? -1 : 1));
+      return [200, { total: all.length, items: all.slice(offset, offset + 50) }];
     }],
     // une fiche par session, la plus récente d'abord, par pages (page Mon compte)
     ['POST', /^\/recent$/, 'recent', async (req, m, t) => {

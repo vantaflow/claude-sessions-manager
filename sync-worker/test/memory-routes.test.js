@@ -506,3 +506,23 @@ test('Mon compte, « Mes fiches » : recherche et lecture relayées, option acti
   assert.equal((await acct(env, A, 'GET', '/account/memory/search')).status, 405);
   let last; for (let i = 0; i < 70; i++) last = await acct(env, A, 'POST', '/account/memory/search', { q: '' }); assert.equal(last.status, 429);
 });
+
+test('accès « Claude Code » : lit et envoie des fiches, rien d’autre ; un jeton de lecture n’écrit jamais', async () => {
+  const { env } = envOn(A, B), mk = async (space, body) => (await acct(env, space, 'POST', '/account/memory/tokens', body)).body;
+  const w = await mk(A, { label: 'Mon portable', write: true }), r = await mk(A, { label: 'ChatGPT' }); assert.equal(w.write, true); assert.equal(r.write, undefined);
+  const go = async (token, m, p, body) => { const url = new URL('https://sync.test' + p), x = await memoryTokenRoutes(new Request(url, { method: m, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body === undefined ? undefined : JSON.stringify(body) }), env, url); return x.status; };
+  const card = { v: 1, id: 'fiche-0009', updated: 1 }, from = seen.length;
+  assert.equal(await go(w.token, 'PUT', '/memory/items/fiche-0009', card), 200); assert.equal(await go(w.token, 'POST', '/memory/recent', { limit: 5 }), 200); assert.equal(await go(w.token, 'POST', '/memory/search', { q: 'x' }), 200); assert.equal(await go(w.token, 'GET', '/memory/items/fiche-0001'), 200);
+  assert.deepEqual([...new Set(seen.slice(from).map(x => x.space))], [A], 'toujours l’espace du titulaire');
+  for (const [m, p] of [['DELETE', '/memory/items/fiche-0009'], ['GET', '/memory/items'], ['PUT', '/memory/docs/x'], ['POST', '/memory/title'], ['POST', '/memory/export']]) assert.equal(await go(w.token, m, p, m === 'GET' ? undefined : {}), 403, m + ' ' + p);
+  assert.equal(await go(r.token, 'PUT', '/memory/items/fiche-0009', card), 403); assert.equal(await go(r.token, 'POST', '/memory/recent', {}), 403);
+  assert.equal(await go(w.token, 'PUT', '/memory/items/..%2Fx', card), 400);
+  assert.deepEqual((await memoryAccount(env, new URL('https://sync.test/'), A)).tokens.map(x => !!x.write).sort(), [false, true]);
+  await acct(env, A, 'POST', '/account/memory/revoke', { id: w.id }); assert.equal(await go(w.token, 'PUT', '/memory/items/fiche-0009', card), 401);
+});
+test('tableau de bord : oublier, corriger, récupérer ; option coupée : refusé', async () => {
+  const { env } = envOn(A), from = seen.length;
+  assert.equal((await acct(env, A, 'POST', '/account/memory/forget', { id: 'fiche-0001' })).status, 200); const put = seen.slice(from).find(x => x.m === 'PUT'); assert.equal(JSON.parse(put.body).forgotten, true); assert.equal(put.space, A);
+  assert.equal((await acct(env, A, 'POST', '/account/memory/title', { id: 'fiche-0001', title: 'Bon titre' })).status, 200); assert.equal((await acct(env, A, 'POST', '/account/memory/export', { offset: 50 })).status, 200); assert.equal(JSON.parse(seen.at(-1).body).offset, 50);
+  assert.equal((await acct(env, A, 'POST', '/account/memory/forget', { id: '../x' })).status, 400); for (const p of ['/forget', '/title', '/export']) assert.equal((await acct(env, B, 'POST', '/account/memory' + p, { id: 'fiche-0001', title: 'Bon titre' })).status, 409, p);
+});

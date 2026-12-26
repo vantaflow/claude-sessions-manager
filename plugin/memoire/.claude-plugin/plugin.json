@@ -1,0 +1,12 @@
+{
+  "name": "memoire",
+  "description": "Garde la mémoire de tes sessions Claude Code et la retrouve d'une session à l'autre, d'un ordinateur à l'autre et depuis d'autres IA.",
+  "version": "0.1.0",
+  "author": { "name": "Kalyxo" },
+  "homepage": "https://kalyxo.cc/sessions/",
+  "license": "FSL-1.1-MIT",
+  "userConfig": {
+    "acces": { "type": "string", "title": "Accès à ta mémoire", "description": "À copier depuis compte.kalyxo.cc › Mémoire IA › Connecter Claude Code", "sensitive": true, "required": true },
+    "serveur": { "type": "string", "title": "Adresse du serveur", "description": "À changer seulement si tu as ton propre serveur", "default": "https://sync.kalyxo.cc" }
+  }
+}
