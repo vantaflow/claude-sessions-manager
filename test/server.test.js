@@ -5436,8 +5436,13 @@ test('git : hébergeur GitHub et Azure DevOps (page, pull requests, CI, créatio
   const gh = http.createServer((q, r) => {
     seen.push('gh ' + q.method + ' ' + q.url);
     if (q.url === '/repos/o/r') return reply(r, { html_url: 'https://github.com/o/r', default_branch: 'main' });
+    if (q.url.startsWith('/repos/o/r/pulls?state=open')) return reply(r, [{ number: 7, title: 'Ajoute x', html_url: 'https://github.com/o/r/pull/7', state: 'open', head: { ref: 'feat/x', sha: 'a'.repeat(40), repo: { full_name: 'o/r' } }, base: { ref: 'main' } },
+      { number: 8, title: 'Venue d’ailleurs', html_url: 'https://github.com/o/r/pull/8', state: 'open', head: { ref: 'main', sha: 'b'.repeat(40), repo: { full_name: 'autre/r' } }, base: { ref: 'main' } }]);
+    if (q.url.startsWith('/repos/o/r/commits/' + 'a'.repeat(40))) return reply(r, { check_runs: [{ id: 3, name: 'tests', status: 'completed', conclusion: 'cancelled' }, { id: 4, name: 'lint', status: 'completed', conclusion: 'success' }] });
+    if (q.url.startsWith('/repos/o/r/check-runs/1/annotations')) return reply(r, [{ annotation_level: 'warning', title: '', message: 'vieux Node' }, { annotation_level: 'failure', title: '', message: 'Process completed with exit code 1.' },
+      { annotation_level: 'failure', title: 'ouvre la page', message: 'sleep is not defined\nligne 2' }, { annotation_level: 'failure', title: 'ouvre la page', message: 'sleep is not defined\nligne 2' }]);
     if (q.url.startsWith('/repos/o/r/pulls?')) return reply(r, /head=o%3Afeat%2Fx/.test(q.url) ? [{ number: 7, title: 'Ajoute x', html_url: 'https://github.com/o/r/pull/7', state: 'open', draft: false, user: { login: 'moi' }, base: { ref: 'main' } }] : []);
-    if (/^\/repos\/o\/r\/commits\/[0-9a-f]{40}\/check-runs/.test(q.url)) return reply(r, { check_runs: [{ name: 'tests', status: 'completed', conclusion: 'failure', html_url: 'https://github.com/o/r/runs/1' }, { name: 'lint', status: 'completed', conclusion: 'success' }] });
+    if (/^\/repos\/o\/r\/commits\/[0-9a-f]{40}\/check-runs/.test(q.url)) return reply(r, { check_runs: [{ id: 1, name: 'tests', status: 'completed', conclusion: 'failure', html_url: 'https://github.com/o/r/runs/1' }, { name: 'lint', status: 'completed', conclusion: 'success' }] });
     if (q.method === 'POST') return reply(r, { message: 'non' }, 401);
     reply(r, { message: 'Not Found' }, 404);
   });
@@ -5478,6 +5483,8 @@ test('git : hébergeur GitHub et Azure DevOps (page, pull requests, CI, créatio
     assert.equal(h.kind, 'github'); assert.equal(h.defaultBranch, 'main'); assert.equal(h.pushed, true); assert.equal(h.canWrite, false, 'sans jeton : lecture seule');
     assert.deepEqual(h.prs.map(p => [p.id, p.state]), [[7, 'open']]);
     assert.equal(h.ci.state, 'failure'); assert.equal(h.ci.detail, 'tests');
+    assert.deepEqual(h.ci.reasons, [{ title: 'ouvre la page', text: 'sleep is not defined' }], 'la raison, une fois, sans le bruit de GitHub');
+    assert.deepEqual(h.open.map(p => [p.id, p.branch, p.ci]), [[7, 'feat/x', 'cancelled']], 'propositions du dépôt même ; une série annulée n’est pas un échec');
     assert.equal((await req('POST', `/api/sessions/${A.id}/git/pr`, { title: 'X', target: 'main' })).status, 403, 'création refusée sans jeton GitHub');
     assert.equal((await api('GET', `/api/sessions/${N.id}/git/host`)).kind, null, 'hébergeur inconnu : rien');
     // Azure DevOps : sans PAT, refus clair ; avec le PAT du coffre, lecture et création
