@@ -5,7 +5,7 @@
 // → list(env) : { pulls: [{ n, title, sha, at, done, warn, files, state }], drafts: [{ name, state }] } ; merge(env, n, sha) : { ok } ou { error }
 const API = 'https://api.github.com', BRANCH = /^vps\/[a-z0-9][a-z0-9-]{0,48}$/, SHA = /^[0-9a-f]{40}$/, MAX = 10;
 export const approveReady = env => /^[\w.-]+\/[\w.-]+$/.test(env.APPROVE_REPO || '') && /^\d+$/.test(env.APPROVE_APP_ID || '') && !!env.APPROVE_KEY;
-const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64u = b => btoa(String.fromCodePoint(...new Uint8Array(b))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 
 async function gh(token, method, path, body) {
   const r = await fetch(API + path, { method, redirect: 'manual', signal: AbortSignal.timeout(12000), body: body && JSON.stringify(body),
@@ -18,7 +18,7 @@ let kept = { id: '', token: '', until: 0 }; // accès d'une heure, limité à ce
 async function access(env) {
   if (kept.id === env.APPROVE_APP_ID && kept.until > Date.now()) return kept.token;
   const enc = new TextEncoder(), now = Math.floor(Date.now() / 1000), part = o => b64u(enc.encode(JSON.stringify(o)));
-  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(env.APPROVE_KEY), c => c.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(env.APPROVE_KEY), c => c.codePointAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const text = `${part({ alg: 'RS256', typ: 'JWT' })}.${part({ iat: now - 60, exp: now + 540, iss: env.APPROVE_APP_ID })}`;
   const jwt = `${text}.${b64u(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(text)))}`;
   const { id } = await gh(jwt, 'GET', `/repos/${env.APPROVE_REPO}/installation`);
@@ -36,8 +36,8 @@ async function tests(token, repo, sha) {
 const mine = (p, repo) => p?.state === 'open' && !p.draft && p.base?.ref === 'main' && p.head?.repo?.full_name === repo && p.base?.repo?.full_name === repo && BRANCH.test(p.head?.ref || '') && SHA.test(p.head?.sha || '');
 // résumé écrit par .github/workflows/brouillon.yml à partir du code
 function summary(body) {
-  const text = String(body || ''), part = (/### Ce qui a été fait\s*\n([\s\S]*?)(?:\n### |$)/.exec(text) || [])[1] || '';
-  return { done: part.split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2, 202)).slice(0, 12), warn: text.split('\n').filter(l => l.startsWith('⚠️')).map(l => l.replace(/\*|\u26A0|\uFE0F/g, '').trim().slice(0, 200)).slice(0, 5) };
+  const text = String(body || ''), part = (text.split('### Ce qui a été fait')[1] || '').split('\n### ')[0];
+  return { done: part.split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2, 202)).slice(0, 12), warn: text.split('\n').filter(l => l.startsWith('⚠️')).map(l => l.replace(/[*\u26A0]/g, '').replaceAll('\uFE0F', '').trim().slice(0, 200)).slice(0, 5) };
 }
 export async function list(env) {
   const repo = env.APPROVE_REPO, token = await access(env);
