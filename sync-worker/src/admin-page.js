@@ -59,7 +59,7 @@ main{max-width:1180px;margin:0 auto;padding:20px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--mut);flex:none}.dot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
 .gauge{height:6px;border-radius:9px;background:var(--panel2);margin-top:6px;overflow:hidden}.gauge i{display:block;height:100%;background:var(--acc)}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 20px;margin:0;padding:16px}.facts div{min-width:0}.facts dt{font-size:12.5px;color:var(--mut)}.facts dd{margin:2px 0 0;font-weight:600}.facts .wide{grid-column:1/-1}.finger{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.finger .code{overflow-wrap:anywhere;font-size:13px;color:var(--fg)}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end;padding:16px}.form details{grid-column:1/-1}.form summary{cursor:pointer;color:var(--mut);font-weight:600}.form details>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:12px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end;padding:16px}.form .inp{height:44px}.form details{grid-column:1/-1}.form summary{cursor:pointer;color:var(--mut);font-weight:600}.form details>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:12px}
 .steps{margin:0;padding-left:20px;display:grid;gap:8px}
 .empty{padding:22px 16px;color:var(--mut)}
 .skel{height:92px;border-radius:var(--r);background:linear-gradient(90deg,var(--panel) 25%,var(--panel2) 50%,var(--panel) 75%);background-size:200% 100%;animation:sk 1.2s infinite}
@@ -320,7 +320,7 @@ function detailHtml(s) {
   var items = [act('label', i, 'Renommer'), act('quota', i, 'Changer la place maximale')];
   if (priv && !a.owner && !a.replaced) items.push(act('machines', i, 'Nombre de machines'), act('allow', i, 'Admettre une machine d’avance')), a.kind === 'existant' || items.push(act('renew', i, 'Prolonger'), act('until', i, 'Changer la fin d’accès'));
   if (a.replaced) items.push(act('undo', i, 'Annuler le remplacement'));
-  items.push('<hr>', s.blocked !== null ? act('unblock', i, 'Débloquer le compte') : act('block', i, 'Bloquer le compte', 1)); if (s.devices.length) items.push(act('wipeall', i, 'Effacer toutes ses machines', 1));
+  items.push('<hr>', s.blocked !== null ? act('unblock', i, 'Débloquer le compte') : act('block', i, 'Bloquer le compte', 1)); if (!a.owner) items.push(act('accdel', i, 'Supprimer le compte…', 1)); if (s.devices.length) items.push(act('wipeall', i, 'Effacer toutes ses machines', 1));
   return '<div style="display:grid;gap:16px"><div><button type="button" class="btn ghost sm" data-back>← Tous les comptes</button></div>'
     + '<section class="box"><h2><span>' + esc(titleOf(s)) + '</span>' + tagsOf(s) + '<span class="grow"></span>' + menu(items) + '</h2><dl class="facts">'
     + (s.blocked ? fact('Raison du blocage', esc(s.blocked), 1) : '') + (s.user && s.label && s.user !== s.label ? fact('Nom choisi dans Kalyxo', esc(s.user)) : '')
@@ -425,6 +425,7 @@ document.querySelector('main').addEventListener('click', async function (e) {
       var r2 = await ask({ title: 'Bloquer « ' + name + ' » ?', text: 'Toutes ses machines perdent aussitôt l’accès au serveur (synchro, salons). Ses données ne sont pas effacées ; tu peux débloquer à tout moment.', input: { label: 'Raison (facultatif)', placeholder: 'ex. ordinateur volé' }, ok: 'Bloquer', danger: true });
       if (!r2) return; await api('block', { space: s.space, blocked: true, reason: r2.value }); toast('Compte bloqué');
     }
+    if (a === 'accdel') { if (await dropAccount(s.space, name)) opened = ''; else return; }
     if (a === 'unblock') {
       var r3 = await ask({ title: 'Débloquer « ' + name + ' » ?', text: 'Ses machines retrouvent l’accès au serveur.', ok: 'Débloquer' });
       if (!r3) return; await api('block', { space: s.space, blocked: false }); toast('Compte débloqué');
@@ -499,13 +500,34 @@ async function loadInvites() {
     $('#goneBox').hidden = !(j.gone || []).length;
     $('#gone').innerHTML = (j.gone || []).map(function (v) { return '<div class="r"><time>' + esc(day(v.gone)) + '</time><div class="grow"><b>' + esc(v.person || v.space.slice(0, 12) + '…') + '</b><div class="muted small">' + esc(KIND[v.kind] || v.kind) + (v.until ? ' · accès jusqu’au ' + day(v.until) : '') + '</div></div><button class="btn sm" data-restore="' + esc(v.space) + '">Rendre le compte</button></div>'; }).join('');
     $('#invites').innerHTML = j.items.length ? j.items.map(function (v) {
-      var st = INV[v.state] || ['', v.state];
-      return '<div class="r"><time>' + esc(day(v.created)) + '</time><div class="grow"><b>' + esc(v.person) + '</b> <span class="tag ' + st[0] + '">' + esc(st[1]) + (v.used ? ' le ' + day(v.used) : '') + '</span><div class="muted small">' + esc(offerName(v.kind, v.machines) || v.kind) + ' · ' + (v.months ? v.months + ' mois' : 'illimitée') + ' · ' + plural(v.machines, 'machine', 'machines')
-        + (v.machine ? ' · réservée à ' + esc(v.machine.slice(0, 6)) : '') + (v.state === 'waiting' ? ' · à utiliser avant le ' + day(v.exp) : '') + (v.space ? ' · compte ' + esc(spaceLabel(v.space)) : '') + (v.note ? ' · ' + esc(v.note) : '') + '</div></div>'
-        + (v.state === 'waiting' ? '<button class="btn bad sm" data-revoke="' + esc(v.id) + '">Révoquer</button>' : '') + '</div>';
+      var lost = v.used && !data.some(function (x) { return x.space === v.space; }), st = lost ? ['', 'Compte supprimé'] : INV[v.state] || ['', v.state];
+      return '<div class="r"><time>' + esc(day(v.created)) + '</time><div class="grow"><b>' + esc(v.person) + '</b> <span class="tag ' + st[0] + '">' + esc(st[1]) + (v.used && !lost ? ' le ' + day(v.used) : '') + '</span><div class="muted small">' + esc(offerName(v.kind, v.machines) || v.kind) + ' · ' + (v.months ? v.months + ' mois' : 'illimitée') + ' · ' + plural(v.machines, 'machine', 'machines')
+        + (v.machine ? ' · réservée à ' + esc(v.machine.slice(0, 6)) : '') + (v.state === 'waiting' ? ' · à utiliser avant le ' + day(v.exp) : '') + (v.space && !lost ? ' · compte ' + esc(spaceLabel(v.space)) : '') + (v.note ? ' · ' + esc(v.note) : '') + '</div></div>'
+        + (v.state === 'waiting' ? '<button class="btn bad sm" data-revoke="' + esc(v.id) + '">Révoquer</button>' : inviteActs(v)) + '</div>';
     }).join('') : '<div class="empty">Aucune invitation.</div>';
   } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
 }
+// invitation déjà utilisée : le compte qu'elle a ouvert. Révoquer se défait ; supprimer, non, et seulement après avoir révoqué
+function inviteActs(v) {
+  var s = v.space && data.find(function (x) { return x.space === v.space; }); if (!s) return '<button class="btn sm" data-invdrop="' + esc(v.id) + '">Retirer de la liste</button>'; if (s.account && s.account.owner) return '';
+  var b = function (k, t, bad) { return '<button class="btn sm' + (bad ? ' bad' : '') + '" data-inv="' + k + '" data-space="' + esc(v.space) + '" data-who="' + esc(v.person) + '">' + t + '</button>'; };
+  return (s.blocked === null ? b('off', 'Révoquer l’accès…', 1) : '<span class="tag bad">Accès révoqué</span>' + b('on', 'Rétablir')) + b('del', 'Supprimer…', 1);
+}
+// coupé d'abord, puis effacé : le serveur n'efface qu'un compte bloqué
+async function dropAccount(space, who) {
+  if (!(await ask({ title: 'Supprimer le compte de « ' + who + ' » ?', text: 'Son accès est coupé aussitôt, puis son compte et tout ce qu’il a en ligne sont effacés. <b>Irréversible.</b> Pour revenir, il faudra une nouvelle invitation.', input: { label: 'Tape SUPPRIMER pour confirmer', placeholder: 'SUPPRIMER', must: 'SUPPRIMER' }, ok: 'Supprimer', danger: true }))) return false;
+  await api('block', { space: space, blocked: true, reason: 'accès révoqué' }); await api('account-delete', { space: space, confirm: 'SUPPRIMER' }); toast('Compte supprimé'); return true;
+}
+$('#invites').addEventListener('click', async function (e) {
+  var x0 = e.target.closest('[data-invdrop]'); if (x0) { try { await api('invite-drop', { id: x0.dataset.invdrop }); loadInvites(); } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); } return; }
+  var b = e.target.closest('[data-inv]'); if (!b) return; var k = b.dataset.inv, who = esc(b.dataset.who), o = { space: b.dataset.space };
+  try {
+    if (k === 'off') { if (!(await ask({ title: 'Révoquer l’accès de « ' + b.dataset.who + ' » ?', text: 'Effet immédiat : ' + who + ' ne peut plus rien lire ni enregistrer, depuis sa page, son plugin ou ses ordinateurs. Rien n’est effacé, tu peux rétablir.', ok: 'Révoquer', danger: true }))) return; await api('block', Object.assign(o, { blocked: true, reason: 'accès révoqué' })); toast('Accès révoqué'); }
+    if (k === 'on') { await api('block', Object.assign(o, { blocked: false })); toast('Accès rétabli'); }
+    if (k === 'del' && !(await dropAccount(o.space, b.dataset.who))) return;
+    await load(); loadInvites();
+  } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
+});
 // offre choisie : machines remplies, et un mois par défaut pour une offre payante (modifiables)
 $('#invKind').innerHTML = '<option value="ami">Ami (gratuit)</option>' + OFFERS.map(function (o) { return '<option value="' + o.id + '">' + o.name + ' · ' + o.machines + ' machines</option>'; }).join('') + '<option value="payant">Payant, sur mesure</option>';
 $('#invKind').onchange = function () { var v = this.value, o = OFFERS.find(function (x) { return x.id === v; }); $('#invMachines').value = o ? o.machines : 1; $('#invMonths').value = v === 'ami' ? '' : '1'; };

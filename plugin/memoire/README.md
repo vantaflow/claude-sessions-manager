@@ -21,6 +21,10 @@ Claude se souvient de tes anciennes sessions : ce qui a été fait, décidé, et
 - La page Mon compte déchiffre tes fiches dans ton navigateur : elle suppose, comme tout site, que le serveur te donne la vraie page. Le code est public.
 - Pour ne rien enregistrer d'un projet : `/memoire:memoire exclure`, dans son dossier.
 
+## Ce que voit la personne qui t'a invité
+
+Elle n'a accès ni à ton compte Claude, ni à tes conversations, ni à tes fichiers, ni à ton ordinateur, ni à tes résumés (chiffrés). Elle voit le nom de l'invitation, celui donné à tes ordinateurs, le nombre, la taille et les dates des résumés, les dates et adresses Internet de connexion. Elle peut bloquer ou supprimer le compte.
+
 ## Tableau de bord
 
 compte.kalyxo.cc › Mémoire IA : chercher, corriger un titre, supprimer une fiche, tout récupérer, couper un accès, tout effacer.
