@@ -50,6 +50,7 @@ import { store, storeKind, blobHandler } from './store.js';
 import { ipOf, jsonBody, count, room, NO_ROOM, spaceMax, totalMax, spaceLimit, EXTRA, TOTAL, ROW_COST, NEW_IP, rowsStmt } from './limits.js';
 import { readBody } from './read-body.js';
 import { salonRoutes } from './salon.js';
+import { approveReady, news } from './approve.js';
 import { gate, wipeRoutes, wipeDone, wipeAnswer, wipeReport, adminRoutes, accountRoutes, audit, alert, blockedStop, eachSalon, ownerAlone, OWNER_KEEPS } from './security.js';
 import { whoIs, devOf, deviceKeyRoute, browserSession, cutSockets } from './devices.js';
 import { ACCOUNT_PAGE, framesOf } from './account-page.js';
@@ -680,6 +681,17 @@ async function currentRev(env, space) {
 // comptes à durée arrivés à leur fin : administrateur prévenu, connexions fermées ; rien n'est jamais effacé
 async function endAccess(env) { try { for (const sp of await accessSweep(env)) await cutSockets(env, sp); } catch (e) { console.error('fin d’accès :', e.message); } }
 
+// téléphone du propriétaire : propositions prêtes et tests en échec (src/approve.js), une fois chacun ; mémoire : le journal
+const NEWS = 'annonce de proposition';
+async function announce(env, ctx) {
+  if (!approveReady(env)) return;
+  const known = async key => !!await env.DB.prepare('SELECT 1 AS x FROM csm_audit WHERE action = ? AND detail = ?').bind(NEWS, key).first();
+  for (const { key, text } of await news(env, known)) {
+    if (await known(key)) continue;
+    await audit(env, ctx, null, 'serveur', NEWS, { detail: key });
+    await alert(env, ctx, text);
+  }
+}
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -863,6 +875,7 @@ export default {
       await reconcile(env, ctx); // paiements dont l'événement s'est perdu (src/billing.js)
       await trimPlaces(env, ctx); // offre réduite : ordinateurs en trop, après trois jours
       await mailCodes(env, ctx); // codes d'accès pas encore partis par e-mail
+      try { await announce(env, ctx); } catch (e) { console.error('annonces', e.message); } // GitHub muet : au passage suivant
       try { await mirrorCatchUp(env, { spaces: 10, calls: 200, subs: 400 }); } catch { }
       return;
     }
