@@ -171,7 +171,8 @@ async function hook() {
     if (!st) { write(f, { off: 0, entry: null, parts: 0, at: Date.now() }); return; }
     if (Date.now() - (st.at || 0) < EVERY) return;
   }
-  spawn(process.execPath, [__filename, 'analyser', data, sid, file, cwd], { detached: true, stdio: 'ignore', windowsHide: true, cwd: data }).unref();
+  // jamais dans le dossier du plugin ni du projet : Windows refuse de supprimer le dossier courant d'un programme encore ouvert
+  spawn(process.execPath, [__filename, 'analyser', data, sid, file, cwd], { detached: true, stdio: 'ignore', windowsHide: true, cwd: os.homedir() }).unref();
 }
 // ---------------------------------------------------------------- recherche (MCP local, stdin / stdout)
 function search(c, a) {
