@@ -631,6 +631,8 @@ function render() {
   var d = data, blocks = {}, wipes = {};
   d.deviceBlocks.forEach(function (b) { blocks[b.dev] = b; });
   d.wipes.forEach(function (w) { if (!wipes[w.dev]) wipes[w.dev] = w; });
+  // venu d'admin.<domaine> ou de Cockpit sans accès (?vers=admin, ?vers=cockpit) : ouverts dès que l'espace l'est, une seule fois
+  var to = toApp; if (to === 'admin' || to === 'cockpit') { toApp = ''; history.replaceState(null, '', location.pathname + location.hash); if (d.owner && d.entry) setTimeout(function () { adminAct('adminopen', to); }, 0); }
   $('#links').innerHTML = linksHtml(location.hostname, d.owner === true, d.entry === true); $('#entryBox').hidden = !(d.owner && d.entry); $('#navLinks').hidden = !$('#links').innerHTML; if (view === 'raccourcis' && $('#navLinks').hidden) show('accueil');
   $('#who').textContent = d.user ? 'Espace de ' + d.user : 'Mon espace';
   $('#banner').innerHTML = d.blocked ? '<div class="banner"><div class="grow"><b>Espace bloqué</b> ' + (d.blocked.by === 'admin' ? 'par l’administrateur du serveur' : 'depuis cette page') + ' le ' + esc(when(d.blocked.at)) + '. Aucune de tes machines ne se synchronise.' + (d.blocked.by === 'admin' ? ' Contacte l’administrateur pour le lever.' : '') + '</div>'

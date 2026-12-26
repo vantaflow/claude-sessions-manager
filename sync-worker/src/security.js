@@ -28,7 +28,7 @@ import { ipOf, jsonBody, count, plain } from './limits.js';
 import { WIPE_FAILS } from './wipe-labels.js';
 import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs, full } from './devices.js';
 import { listBilling, billingCode, offerInfo, attachCode, billingOn, overUntil } from './billing.js';
-import { ownerEntry, takeTicket, entryReady, entryOnly, linkSession, sessionStands, forgetBrowsers, isOwnerSpace, trustedBrowser } from './owner-entry.js';
+import { ownerEntry, takeTicket, entryReady, entryOnly, entryUsable, linkSession, sessionStands, forgetBrowsers, isOwnerSpace, trustedBrowser } from './owner-entry.js';
 import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf, planOf, SLOT_USED, contactOf } from './signup.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -677,7 +677,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   const configured = !!env.ADMIN_TOTP, withPassword = !!env.ADMIN_PASSWORD_HASH;
   const sec = { 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
   if (url.pathname === '/admin' || url.pathname === '/admin/') {
-    return new Response(ADMIN_PAGE(configured, withPassword, await entryOnly(env)), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
+    return new Response(ADMIN_PAGE(configured, withPassword, await entryOnly(env), await entryUsable(env)), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
   }
   if (req.method !== 'GET' && !samePage(req, url, env)) return json({ error: 'demande refusée : venue d’une autre page, ou navigateur trop ancien derrière un relais (mets-le à jour, ou règle PUBLIC_URL sur le serveur)' }, 403, sec);
   if (!configured) return json({ error: 'backoffice non configuré (secret ADMIN_TOTP)' }, 503, sec);
@@ -699,7 +699,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     const go = req.headers.get('sec-fetch-mode') === 'navigate', site = req.headers.get('sec-fetch-site');
     if (!go && site !== null && site !== 'same-origin' && site !== 'none') return json({ error: 'demande refusée : venue d’une autre page' }, 403, sec);
     if (await adminOk(req, env)) return new Response(null, { status: 204, headers: sec });
-    return go && url.hostname.startsWith('admin.') ? new Response(null, { status: 302, headers: { ...sec, location: `https://compte.${url.host.slice(6)}/#raccourcis` } }) : json({ error: 'connexion requise' }, 401, sec);
+    return go && url.hostname.startsWith('admin.') ? new Response(null, { status: 302, headers: { ...sec, location: `https://compte.${url.host.slice(6)}/?vers=cockpit` } }) : json({ error: 'connexion requise' }, 401, sec);
   }
   // ADMIN_ENTRY=compte : mot de passe et application de codes retirés
   if (url.pathname === '/admin/api/login' && await entryOnly(env)) return json({ error: 'entre depuis Mon compte' }, 403, sec);

@@ -4,7 +4,7 @@
 // Invitations, Salons, Journal, Entretien (comptes inactifs). Actions rangées dans « Gérer », avec fenêtre de confirmation.
 // Thème clair ou sombre selon le système.
 import { WIPE_FAILS } from './wipe-labels.js';
-export const ADMIN_PAGE = (configured, withPassword = true, fromAccount = false) => String.raw`<!doctype html>
+export const ADMIN_PAGE = (configured, withPassword = true, fromAccount = false, viaAccount = false) => String.raw`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Administration · Kalyxo Sessions</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
@@ -84,7 +84,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <section id="login" hidden>
   <form class="card" id="loginForm" novalidate>
     <a class="back" href="/" style="margin-bottom:18px">← Accueil du serveur</a><div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Administration</h1><p>Serveur de synchro · Kalyxo Sessions</p></div></div>
-    <p id="viaAccount" hidden><a class="btn pri" id="viaLink" style="justify-content:center;text-decoration:none;display:flex">Entrer avec Mon compte</a><span class="muted small">Ton code de synchro suffit. Clique ensuite sur Raccourcis › Administration.</span></p>
+    <p id="viaAccount" hidden><a class="btn pri" id="viaLink" style="justify-content:center;text-decoration:none;display:flex">Entrer avec Mon compte</a><span class="muted small">Ton code de synchro suffit.</span></p>
     <div class="stack"${fromAccount ? ' hidden' : ''}>
       <div class="field" id="pwField"${withPassword ? '' : ' hidden'}><label for="pw">Mot de passe</label>
         <div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password"${withPassword ? ' required' : ''}><button type="button" class="eye" id="eye" aria-label="Afficher le mot de passe">Afficher</button></div></div>
@@ -156,7 +156,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <div id="toasts" aria-live="polite"></div>
 
 <script>
-var CONFIGURED = ${configured ? 'true' : 'false'}, WITH_PASSWORD = ${withPassword ? 'true' : 'false'};
+var VIA_ACCOUNT = ${viaAccount ? 'true' : 'false'}, CONFIGURED = ${configured ? 'true' : 'false'}, WITH_PASSWORD = ${withPassword ? 'true' : 'false'};
 var $ = function (s) { return document.querySelector(s); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var ONLINE = 15 * 60e3, DAY = 864e5; // une machine se signale au plus toutes les 10 minutes
@@ -186,9 +186,10 @@ function code() { return cells.map(function (c) { return c.value; }).join(''); }
 // serveur), effacé de l'adresse aussitôt, valable le temps du code TOTP (30 s)
 if (/^admin\./.test(location.hostname)) document.querySelectorAll('a.back').forEach(function (a) { a.href = 'https://' + location.hostname.slice(6) + '/'; a.textContent = '← Site'; }); // adresse réservée à l'administration
 var preset = (/^#code=(\d{6})$/.exec(location.hash) || [])[1] || '';
-if (/^admin\./.test(location.hostname)) { $('#viaAccount').hidden = false; $('#viaLink').href = 'https://compte.' + location.hostname.slice(6) + '/#raccourcis'; }
+if (VIA_ACCOUNT && /^admin\./.test(location.hostname)) { $('#viaAccount').hidden = false; $('#viaLink').href = 'https://compte.' + location.hostname.slice(6) + '/?vers=admin'; }
 var ticket = (/^#entree=([0-9a-f]{64})(?:&vers=cockpit)?$/.exec(location.hash) || [])[1] || '', toCockpit = !!ticket && /&vers=cockpit$/.test(location.hash); // venu de Mon compte (src/owner-entry.js) : effacé de l'adresse aussitôt
 var first = /^#(accueil|comptes|machines|invitations|salons|journal|entretien)$/.test(location.hash) ? location.hash.slice(1) : 'accueil';
+var wasPreset = !!preset;
 if (preset || ticket) history.replaceState(null, '', location.pathname + location.search);
 cells.forEach(function (c, i) {
   c.addEventListener('input', function () { c.value = c.value.replace(/\D/g, '').slice(-1); if (c.value && i < 5) cells[i + 1].focus(); if (code().length === 6) $('#loginForm').requestSubmit(); });
@@ -575,7 +576,9 @@ $('#purge').onclick = async function () {
 };
 
 /* ---- démarrage ---- */
+// ouverte directement, sans session : passage par Mon compte, qui ramène ici
+var direct = VIA_ACCOUNT && /^admin\./.test(location.hostname) && !ticket && !wasPreset;
 if (!CONFIGURED) { showLogin('Backoffice pas encore configuré : lance sync-worker/scripts/admin-setup.mjs.'); $('#go').disabled = true; }
-else (ticket ? api('enter', { ticket: ticket }).then(function (r) { try { localStorage.setItem('csm_admin_exp', String(r.exp)); } catch (e) { } if (toCockpit) { location.replace('/cockpit/'); return new Promise(function () { }); } }) : Promise.resolve()).then(function () { return api('spaces'); }).then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); show(first); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
+else (direct ? fetch('/admin/api/cockpit', { credentials: 'same-origin' }).then(function (r) { if (r.status !== 401) return; location.replace($('#viaLink').href); return new Promise(function () { }); }) : ticket ? api('enter', { ticket: ticket }).then(function (r) { try { localStorage.setItem('csm_admin_exp', String(r.exp)); } catch (e) { } if (toCockpit) { location.replace('/cockpit/'); return new Promise(function () { }); } }) : Promise.resolve()).then(function () { return api('spaces'); }).then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); show(first); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
 setInterval(function () { if (!$('#app').hidden && ['accueil', 'comptes', 'machines'].indexOf(view) >= 0) load(); }, 60e3);
 </script></body></html>`;

@@ -96,7 +96,7 @@ test('ADMIN_ENTRY=compte sans adresse liée : l’ancienne entrée reste ouverte
 });
 test('Cockpit : gardé par la session de l’administration, jamais lancé par une page voisine', async t => {
   const x = server(t), ask = async (h = {}) => { const r = await worker.fetch(new Request(ADMIN + '/admin/api/cockpit', { headers: h, redirect: 'manual' }), x.env, {}); return [r.status, r.headers.get('location')]; };
-  assert.deepEqual(await ask(), [401, null]); assert.deepEqual(await ask({ 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-site' }), [302, HOST + '/#raccourcis']);
+  assert.deepEqual(await ask(), [401, null]); assert.deepEqual(await ask({ 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-site' }), [302, HOST + '/?vers=cockpit']);
   const { cookie } = await x.enter(ticketOf((await x.acc('/open', { code: await x.code() })).body.url));
   assert.deepEqual(await ask({ cookie }), [204, null]); assert.deepEqual(await ask({ cookie, 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-site' }), [204, null]);
   for (const site of ['same-site', 'cross-site']) assert.equal((await ask({ cookie, 'sec-fetch-mode': 'websocket', 'sec-fetch-site': site }))[0], 403);

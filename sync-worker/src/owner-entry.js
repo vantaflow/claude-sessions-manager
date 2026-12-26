@@ -101,10 +101,11 @@ export async function sessionStands(env, h) {
   return r ? isOwnerSpace(env, r.space) : !(await entryOnly(env));
 }
 // ADMIN_ENTRY=compte : mot de passe et application de codes retirés, sauf si cette entrée-ci n'est pas utilisable (jamais les deux fermées)
-export async function entryOnly(env) {
-  if (env.ADMIN_ENTRY !== 'compte' || !entryReady(env) || !ownerSet(env)) return false;
+export async function entryUsable(env) {
+  if (!entryReady(env) || !ownerSet(env)) return false;
   try { return !!(await addressOf(env)); } catch { return false; }
 }
+export const entryOnly = async env => env.ADMIN_ENTRY === 'compte' && await entryUsable(env);
 // tous les navigateurs du propriétaire oubliés, administration fermée partout
 export const forgetBrowsers = env => env.DB.batch([env.DB.prepare(`DELETE FROM csm_admin_sessions WHERE h IN (SELECT h FROM csm_owner_passes WHERE kind = 'session')`), env.DB.prepare('DELETE FROM csm_owner_passes')]);
 
