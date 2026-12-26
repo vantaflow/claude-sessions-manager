@@ -411,6 +411,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
       const browsers = (await env.DB.prepare('SELECT COUNT(*) AS n FROM csm_browser_sessions WHERE space = ? AND exp > ?').bind(space, Date.now()).first()).n;
       const mirror = await mirrorStatus(env, space); // undefined si Drive n'est pas configuré
       return json({
+        ...(signupOwner(env, space, await env.DB.prepare('SELECT owner, replaced FROM csm_accounts WHERE space = ?').bind(space).first()) ? { owner: true } : {}), // raccourcis de l'administration montrés ; n'ouvre aucun droit
         user: i.user || '', bytes: i.bytes || 0, max: spaceLimit ? await spaceLimit(env, space) : null, sessions: i.sessions || 0,
         parts: usageParts ? await usageParts(env, space) : {},
         blocked: i.blockedBy ? { by: i.blockedBy, at: i.blockedAt } : null,

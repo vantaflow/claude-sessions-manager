@@ -376,3 +376,10 @@ test('cadres permis par la page Mon compte : adresses voisines en https seulemen
   assert.equal(framesOf('sync.exemple.test'), 'https://*.exemple.test');
   for (const h of ['exemple.test', 'localhost:8799', '127.0.0.1:8799', '[::1]:8799']) assert.equal(framesOf(h), "'none'", h);
 });
+test('raccourcis de Mon compte : administration au propriétaire seulement, aucun hors de l’adresse du compte', () => {
+  const a = ACCOUNT_PAGE.indexOf('function linksHtml('), b = ACCOUNT_PAGE.indexOf('var ACTOR = ', a), ctx = {};
+  vm.runInNewContext(ACCOUNT_PAGE.slice(a, b) + '\nthis.f = linksHtml;', ctx);
+  assert.match(ctx.f('compte.exemple.test', true), /https:\/\/admin\.exemple\.test\/"/); assert.doesNotMatch(ctx.f('compte.exemple.test', false), /admin\./);
+  assert.match(ctx.f('compte.exemple.test', false), /https:\/\/exemple\.test\/sessions\/aide\//);
+  for (const h of ['sync.exemple.test', 'localhost', 'compte."><img>']) assert.equal(ctx.f(h, true), '');
+});

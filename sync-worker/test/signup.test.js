@@ -366,6 +366,7 @@ test('SEC-3 : ancien code du propriétaire remplacé : plus aucun droit ; un seu
   const N = await succ(x, O, a.h()), n = x.machine(N, { fp: a.fp }); assert.equal((await n.start()).status, 200); assert.equal((await x.machine(N).start()).status, 200, 'propriétaire');
   const t = x.machine(O); await t.start(); assert.equal(t.state, 'pending'); assert.equal((await put(a)).status, 403); assert.equal((await succ(x, O, t.h())).status, 409);
   const owners = async () => (await x.adm('spaces')).body.spaces.filter(s => s.account.owner).map(s => s.space); assert.deepEqual(await owners(), [N.space]);
+  assert.equal((await n.on('GET', '/account')).body.owner, true); const other = x.older(); assert.equal((await x.machine(other).on('GET', '/account')).body.owner, undefined, 'dit au propriétaire seulement');
   assert.equal((await x.adm('replace-undo', { space: O.space })).status, 200); assert.deepEqual(await owners(), [O.space]); assert.equal((await put(a)).status, 200);
   x.env.OWNER_SPACE = hex(32); assert.deepEqual(await owners(), []);
   // demandé sans machine reconnue : le statut suit seulement si l'administrateur approuve la machine

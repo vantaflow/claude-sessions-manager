@@ -61,7 +61,7 @@ button.stat{text-align:left;cursor:pointer;color:inherit}button.stat:hover{borde
 .pad{padding:14px 16px}
 .banner{padding:14px 16px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--bad) 50%,var(--line));background:color-mix(in srgb,var(--bad) 10%,var(--panel));display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .banner .grow{flex:1;min-width:220px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.links a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}.links a:hover{border-color:var(--acc)}.links small{display:block;color:var(--mut)}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
 .stat b{display:block;font-size:22px;line-height:1.2}.stat span{color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .gauge{height:6px;border-radius:9px;background:var(--panel2);margin-top:8px;overflow:hidden}.gauge i{display:block;height:100%;background:var(--acc)}
@@ -121,6 +121,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div class="view" data-view="accueil">
       <section class="box"><h2><span class="grow" id="todoTitle">À traiter</span></h2><div id="todo"></div></section>
       <div class="stats" id="stats"></div>
+      <section class="box" id="linksBox" hidden><h2><span class="grow">Mes raccourcis</span></h2><div class="pad links" id="links"></div></section>
       <section class="box"><h2><span class="grow">Dernière activité</span><button class="btn ghost sm" data-go="securite">Tout voir</button></h2><ul class="log" id="logShort"></ul></section>
     </div>
     <div class="view" data-view="machines" hidden>
@@ -612,11 +613,20 @@ async function mirrorStop() {
   await load();
 }
 
+// raccourcis vers les autres pages du même domaine (page servie sur compte.<domaine> seulement) ; ceux du serveur : au propriétaire
+function linksHtml(host, owner) {
+  if (!/^compte\.[a-z0-9.-]+$/.test(host)) return '';
+  var base = host.slice(7), one = function (u, t, d) { return '<a href="https://' + u + '" target="_blank" rel="noopener"><b>' + t + '</b><small>' + d + '</small></a>'; };
+  return (owner ? one('admin.' + base + '/', 'Administration', 'Comptes, invitations et ventes') + one('admin.' + base + '/cockpit/', 'Cockpit', 'État et réglages du serveur') : '')
+    + one(base + '/sessions/aide/', 'Aide', 'Une page courte par besoin') + one(base + '/sessions/', 'Site', 'Présentation et téléchargement')
+    + one(base + '/sessions/roadmap', 'Feuille de route', 'Ce qui arrive bientôt') + one('status.' + base + '/', 'État du service', 'La synchro fonctionne-t-elle ?');
+}
 var ACTOR = { admin: 'Administrateur', compte: 'Page Mon compte', machine: 'Une machine', serveur: 'Serveur' };
 function render() {
   var d = data, blocks = {}, wipes = {};
   d.deviceBlocks.forEach(function (b) { blocks[b.dev] = b; });
   d.wipes.forEach(function (w) { if (!wipes[w.dev]) wipes[w.dev] = w; });
+  $('#links').innerHTML = linksHtml(location.hostname, d.owner === true); $('#linksBox').hidden = !$('#links').innerHTML;
   $('#who').textContent = d.user ? 'Espace de ' + d.user : 'Mon espace';
   $('#banner').innerHTML = d.blocked ? '<div class="banner"><div class="grow"><b>Espace bloqué</b> ' + (d.blocked.by === 'admin' ? 'par l’administrateur du serveur' : 'depuis cette page') + ' le ' + esc(when(d.blocked.at)) + '. Aucune de tes machines ne se synchronise.' + (d.blocked.by === 'admin' ? ' Contacte l’administrateur pour le lever.' : '') + '</div>'
     + (d.blocked.by === 'admin' ? '' : '<button class="btn pri sm" data-a="unblock">Débloquer</button>') + '</div>' : '';
