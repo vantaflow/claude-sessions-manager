@@ -13,8 +13,11 @@ var __commonJS = (cb, mod) => function __require() {
 var require_talktext = __commonJS({
   "lib/talktext.js"(exports2, module2) {
     "use strict";
-    var textOf = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.filter((p) => p && p.type === "text").map((p) => p.text).join("\n") : "";
-    var noise = (t) => !t || /^\s*<(command-|local-command|system-reminder|bash-|user-memory|task-notification)/.test(t) || /^\[Request interrupted/.test(t);
+    function textOf(c) {
+      if (typeof c === "string") return c;
+      return Array.isArray(c) ? c.filter((p) => p?.type === "text").map((p) => p.text).join("\n") : "";
+    }
+    var noise = (t) => !t || /^\s*<(command-|local-command|system-reminder|bash-|user-memory|task-notification)/.test(t) || t.startsWith("[Request interrupted");
     module2.exports = { textOf, noise };
   }
 });
@@ -322,7 +325,8 @@ function projectOf(cwd) {
     return { root: real(top), name: name || path.basename(top) };
   } catch {
   }
-  return { root: dir, name: dir === home ? "~" : dir.startsWith(home + path.sep) ? "~/" + path.relative(home, dir).split(path.sep).join("/") : path.basename(dir) };
+  if (dir === home) return { root: dir, name: "~" };
+  return { root: dir, name: dir.startsWith(home + path.sep) ? "~/" + path.relative(home, dir).split(path.sep).join("/") : path.basename(dir) };
 }
 var excludedFile = (data) => path.join(data, "exclus.json");
 var excluded = (data, root) => read(excludedFile(data), []).some((d) => root === d || root.startsWith(d + path.sep));
@@ -331,8 +335,9 @@ async function api(method, p, body, ms = 15e3) {
   if (base.protocol !== "https:" && !["127.0.0.1", "localhost"].includes(base.hostname)) throw new Error("adresse du serveur : https attendu");
   const r = await fetch(new URL(p, base), { method, redirect: "error", signal: AbortSignal.timeout(ms), headers: { authorization: "Bearer " + E.CLAUDE_PLUGIN_OPTION_ACCES, ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body) });
   const j = await r.json().catch(() => null);
-  if (!r.ok) throw Object.assign(new Error(r.status === 401 ? "accès refusé : refais-le dans compte.kalyxo.cc, puis /plugin › memoire" : j?.error || `réponse ${r.status}`), { status: r.status });
-  return j;
+  if (r.ok) return j;
+  const why = r.status === 401 ? "accès refusé : refais-le dans compte.kalyxo.cc, puis /plugin › memoire" : j?.error;
+  throw Object.assign(new Error(why || `réponse ${r.status}`), { status: r.status });
 }
 async function context(data, cwd) {
   const p = projectOf(cwd);
@@ -516,12 +521,10 @@ function commands(what2, data) {
     return `Projet remis dans la mémoire : ${name}.`;
   }
   const e = read(path.join(data, "etat.json"), null), bad = read(path.join(data, "erreur.json"), null), when = (d) => new Date(d).toLocaleString("fr-FR");
-  return [
-    excluded(data, root) ? `Ce projet (${name}) est exclu.` : `Ce projet (${name}) est enregistré.`,
-    e ? `Dernier résumé envoyé : ${when(e.at)}, « ${e.title} » (${e.project}).` : "Aucun résumé envoyé pour l’instant : il part à la fin d’une session d’au moins deux échanges.",
-    ...bad && bad.at > (e?.at || 0) ? [`Dernier problème : ${when(bad.at)}, ${bad.text}`] : [],
-    "Tableau de bord : https://compte.kalyxo.cc/#memoire"
-  ].join("\n");
+  const out = [excluded(data, root) ? `Ce projet (${name}) est exclu.` : `Ce projet (${name}) est enregistré.`];
+  out.push(e ? `Dernier résumé envoyé : ${when(e.at)}, « ${e.title} » (${e.project}).` : "Aucun résumé envoyé pour l’instant : il part à la fin d’une session d’au moins deux échanges.");
+  if (bad && bad.at > (e?.at || 0)) out.push(`Dernier problème : ${when(bad.at)}, ${bad.text}`);
+  return [...out, "Tableau de bord : https://compte.kalyxo.cc/#memoire"].join("\n");
 }
 var [, , what, ...a] = process.argv;
 if (what === "hook") hook().catch((e) => {
