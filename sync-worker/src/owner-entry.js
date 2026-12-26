@@ -36,10 +36,10 @@ function adminOf(url) {
 const addressOf = async env => (await env.DB.prepare('SELECT mail FROM csm_owner_mail WHERE one = 1').first())?.mail || '';
 const codeHash = (kind, code) => sha256(`csm-entree|${kind}|${code}`);
 
-async function send(env, to, title, inner, text) {
+async function send(env, to, subject, title, inner, text) {
   try {
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({ from: String(env.MAIL_FROM), to: [to], subject: title, html: layout(title, inner), text }) });
+      body: JSON.stringify({ from: String(env.MAIL_FROM), to: [to], subject, html: layout(title, inner), text }) });
     return r.status >= 200 && r.status < 300;
   } catch { return false; }
 }
@@ -51,7 +51,8 @@ async function mailCode(env, space, kind, to) {
   await env.DB.batch([env.DB.prepare('DELETE FROM csm_owner_codes WHERE kind = ?').bind(kind),
     env.DB.prepare('INSERT INTO csm_owner_codes (h, kind, mail, exp) VALUES (?, ?, ?, ?)').bind(h, kind, kind === 'neuf' ? to : '', Date.now() + 10 * MIN)]);
   const why = kind === 'neuf' ? 'Ce code confirme ta nouvelle adresse pour l’administration de Kalyxo.' : 'Ce code ouvre l’administration de Kalyxo sur un nouveau navigateur.';
-  const ok = await send(env, to, 'Ton code Kalyxo', para(esc(why)) + badge(code) + para('Il marche une fois, pendant 10 minutes. <b>Tu n’as rien demandé ?</b> Quelqu’un connaît ton code de synchro : change-le dans Kalyxo, Réglages › Synchronisation.'),
+  const ok = await send(env, to, `${code} : ton code Kalyxo`, // code dans le titre : jamais deux codes regroupés dans une même conversation
+    'Ton code Kalyxo', para(esc(why)) + badge(code) + para('Il marche une fois, pendant 10 minutes. <b>Tu n’as rien demandé ?</b> Quelqu’un connaît ton code de synchro : change-le dans Kalyxo, Réglages › Synchronisation.'),
     `${why}\n\n${code}\n\nIl marche une fois, pendant 10 minutes.\nTu n'as rien demandé ? Quelqu'un connaît ton code de synchro : change-le dans Kalyxo, Réglages > Synchronisation.`);
   if (ok) return json({ ok: true, mail: hidden(to) });
   await env.DB.prepare('DELETE FROM csm_owner_codes WHERE h = ?').bind(h).run();
@@ -111,7 +112,7 @@ export const forgetBrowsers = env => env.DB.batch([env.DB.prepare(`DELETE FROM c
 
 // gestes sensibles annoncés à l'adresse actuelle (échec d'envoi : le geste reste fait, et journalisé)
 const NOT_YOU = 'Ce n’est pas toi ? Change ton code de synchro dans Kalyxo, Réglages › Synchronisation : tout ce qui est ouvert se ferme.';
-const warn = (env, to, what) => send(env, to, 'Sécurité de ton compte Kalyxo', para(esc(what)) + para('<b>' + esc(NOT_YOU) + '</b>'), what + '\n\n' + NOT_YOU);
+const warn = (env, to, what) => send(env, to, 'Sécurité de ton compte Kalyxo', 'Sécurité de ton compte Kalyxo', para(esc(what)) + para('<b>' + esc(NOT_YOU) + '</b>'), what + '\n\n' + NOT_YOU);
 // ---- une fonction par geste ; c : { req, env, url, b, to (adresse actuelle), log, alert }
 const digits = v => String(v || '').replace(/\D/g, '');
 async function openWith({ req, env, url, b, space, to, log, alert }) {

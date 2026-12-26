@@ -27,7 +27,7 @@ test('nouveau navigateur : code par mail, puis plus rien à taper ; billet valab
   const x = server(t), a = await x.acc('');
   assert.deepEqual(a.body, { need: 'code', mail: 'm•••@exemple.test' });
   const o = await x.acc('/open', { code: await x.code() }); assert.equal(o.status, 200, JSON.stringify(o.body));
-  assert.equal(x.mails[0].to, 'moi@exemple.test'); assert.equal(o.body.rescue.length, 8); assert.match(o.set, /^__Host-csm_proprio=[0-9a-f]{64}; Path=\/; HttpOnly; Secure; SameSite=Strict/);
+  assert.equal(x.mails[0].to, 'moi@exemple.test'); assert.ok(x.mails[0].subject.startsWith(x.mails[0].code), 'titre différent à chaque mail'); assert.equal(o.body.rescue.length, 8); assert.match(o.set, /^__Host-csm_proprio=[0-9a-f]{64}; Path=\/; HttpOnly; Secure; SameSite=Strict/);
   const tk = ticketOf(o.body.url), s = await x.enter(tk); assert.equal(s.status, 200); assert.match(s.set, /^csm_admin=.*Path=\/; HttpOnly; Secure; SameSite=Strict/);
   assert.equal((await x.enter(tk)).status, 401, 'billet déjà utilisé');
   const r = await worker.fetch(new Request(ADMIN + '/admin/api/spaces', { headers: { cookie: s.cookie } }), x.env, {}); assert.equal(r.status, 200);

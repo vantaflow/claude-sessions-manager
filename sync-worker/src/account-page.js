@@ -910,11 +910,11 @@ async function showRescue(list) {
 }
 // navigateur confirmé, par mail ou par un code de secours → true
 async function adminConfirm(mail) {
-  var err = '', byRescue = false, sent = false;
+  var err = '', byRescue = false, sent = false, at = '';
   for (;;) {
-    if (!byRescue && !sent) { try { await api('/admin/mail', {}); err = ''; } catch (x) { err = x.message; } sent = true; }
+    if (!byRescue && !sent) { try { await api('/admin/mail', {}); err = ''; at = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); } catch (x) { err = x.message; } sent = true; }
     var a = await askEntry(byRescue ? { title: 'Code de secours', text: 'Un des codes gardés dans ton gestionnaire de mots de passe.', label: 'Code de secours', ok: 'Entrer', err: err, alt: [['mail', 'Recevoir un mail']] }
-      : { title: 'Nouveau navigateur', text: 'Tape le code envoyé à ' + mail + '. Regarde aussi dans les indésirables.', label: 'Code à 6 chiffres', ok: 'Entrer', mode: 'numeric', auto: 'one-time-code', err: err, alt: [['again', 'Renvoyer le mail'], ['rescue', 'Je n’ai plus cette boîte mail']] });
+      : { title: 'Nouveau navigateur', text: 'Tape le code envoyé à ' + mail + (at ? ' à ' + at : '') + ' : il est dans le titre du mail. Seul le dernier reçu marche. Regarde aussi dans les indésirables.', label: 'Code à 6 chiffres', ok: 'Entrer', mode: 'numeric', auto: 'one-time-code', err: err, alt: [['again', 'Renvoyer le mail'], ['rescue', 'Je n’ai plus cette boîte mail']] });
     if (!a) return false;
     err = '';
     if (a.alt) { byRescue = a.alt === 'rescue'; if (!byRescue) sent = false; continue; }
