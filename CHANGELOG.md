@@ -4,7 +4,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [Non publié]
 ### Ajouté
-- Mémoire pour Claude Code sans l'application : un plugin gratuit, sur invitation, garde le résumé de chaque session et le redonne à la suivante. Mon compte : corriger, supprimer et récupérer ses fiches, créer son compte avec une invitation.
+- Mémoire pour Claude Code sans l'application : un plugin gratuit, sur invitation, garde le résumé de chaque session et le redonne à la suivante. Résumés chiffrés sur l'ordinateur : le serveur ne peut pas les lire. Mon compte : corriger, supprimer et récupérer ses fiches, créer son compte avec une invitation.
 - Rien en cours dans la liste ? Un bouton montre tes sessions en veille.
 - Kalyxo sur un serveur : « Ne jamais mettre en veille » dans le menu d'une session.
 - Mémoire IA : les fiches écrites par les sessions de ton serveur arrivent aussi sur tes ordinateurs. Une fiche oubliée d'un côté ne revient pas de l'autre.

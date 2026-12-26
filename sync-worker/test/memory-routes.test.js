@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { memoryRoutes, memoryTokenRoutes, memoryToken, tokenInUrl, accountMemory, memoryAccount, MEMORY_RATE } from '../src/memory-routes.js';
+import { dropMemoryStmts } from '../src/memory-purge.js';
+import { notesRoutes, memoryRoutes, memoryTokenRoutes, memoryToken, tokenInUrl, accountMemory, memoryAccount, MEMORY_RATE } from '../src/memory-routes.js';
 
 const { confirm } = createRequire(import.meta.url)('../../memory-server/lib/sign.js'); // preuve d'effacement, comme le vrai service
 const DIR = path.dirname(fileURLToPath(new URL('.', import.meta.url)));
@@ -507,18 +508,19 @@ test('Mon compte, « Mes fiches » : recherche et lecture relayées, option acti
   let last; for (let i = 0; i < 70; i++) last = await acct(env, A, 'POST', '/account/memory/search', { q: '' }); assert.equal(last.status, 429);
 });
 
-test('accès « Claude Code » : lit et envoie des fiches, rien d’autre ; un jeton de lecture n’écrit jamais', async () => {
-  const { env } = envOn(A, B), mk = async (space, body) => (await acct(env, space, 'POST', '/account/memory/tokens', body)).body;
-  const w = await mk(A, { label: 'Mon portable', write: true }), r = await mk(A, { label: 'ChatGPT' }); assert.equal(w.write, true); assert.equal(r.write, undefined);
-  const go = async (token, m, p, body) => { const url = new URL('https://sync.test' + p), x = await memoryTokenRoutes(new Request(url, { method: m, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body === undefined ? undefined : JSON.stringify(body) }), env, url); return x.status; };
-  const card = { v: 1, id: 'fiche-0009', updated: 1 }, from = seen.length;
-  assert.equal(await go(w.token, 'PUT', '/memory/items/fiche-0009', card), 200); assert.equal(await go(w.token, 'POST', '/memory/recent', { limit: 5 }), 200); assert.equal(await go(w.token, 'POST', '/memory/search', { q: 'x' }), 200); assert.equal(await go(w.token, 'GET', '/memory/items/fiche-0001'), 200);
-  assert.deepEqual([...new Set(seen.slice(from).map(x => x.space))], [A], 'toujours l’espace du titulaire');
-  for (const [m, p] of [['DELETE', '/memory/items/fiche-0009'], ['GET', '/memory/items'], ['PUT', '/memory/docs/x'], ['POST', '/memory/title'], ['POST', '/memory/export']]) assert.equal(await go(w.token, m, p, m === 'GET' ? undefined : {}), 403, m + ' ' + p);
-  assert.equal(await go(r.token, 'PUT', '/memory/items/fiche-0009', card), 403); assert.equal(await go(r.token, 'POST', '/memory/recent', {}), 403);
-  assert.equal(await go(w.token, 'PUT', '/memory/items/..%2Fx', card), 400);
-  assert.deepEqual((await memoryAccount(env, new URL('https://sync.test/'), A)).tokens.map(x => !!x.write).sort(), [false, true]);
-  await acct(env, A, 'POST', '/account/memory/revoke', { id: w.id }); assert.equal(await go(w.token, 'PUT', '/memory/items/fiche-0009', card), 401);
+test('fiches privées : accès « Claude Code » seulement, chacun chez soi, sans l’option ; le jeton de lecture n’y entre pas', async () => {
+  const { env, db } = envOn(A), mk = async (space, body) => (await acct(env, space, 'POST', '/account/memory/tokens', body)).body, blob = n => Buffer.alloc(60, n).toString('base64');
+  const a = await mk(A, { label: 'Portable', write: true }), b = await mk(B, { label: 'Autre', write: true }), r = await mk(A, { label: 'ChatGPT' }); assert.equal(a.write, true); assert.ok(b.token, 'sans activer la mémoire lisible'); assert.equal(r.write, undefined);
+  const go = async (token, m, p, body) => { const url = new URL('https://sync.test' + p), x = await notesRoutes(new Request(url, { method: m, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body === undefined ? undefined : JSON.stringify(body) }), env, url); return [x.status, await x.json()]; };
+  const from = seen.length, now = Date.now(), put = (t, id, o) => go(t, 'PUT', '/memory/notes/' + id, o), list = async (t, since = 0) => (await go(t, 'GET', '/memory/notes?since=' + since))[1].items;
+  assert.deepEqual(await put(a.token, 'session-0001', { updated: now, blob: blob(1) }), [200, { ok: true, applied: true }]); assert.deepEqual((await put(a.token, 'session-0001', { updated: now - 5, blob: blob(2) }))[1], { ok: true, applied: false }, 'plus ancienne : ignorée'); await put(b.token, 'session-0001', { updated: now, blob: blob(3) });
+  assert.deepEqual((await list(a.token)).map(x => x.blob), [blob(1)]); assert.deepEqual((await list(b.token)).map(x => x.blob), [blob(3)]); const [{ seq }] = await list(a.token); assert.deepEqual(await list(a.token, seq), []);
+  assert.equal((await acct(env, A, 'POST', '/account/memory/notes', { since: 0 })).body.items.length, 1); assert.equal((await acct(env, A, 'POST', '/account/memory/notes-put', { id: 'session-0001', updated: now, gone: true })).body.applied, true);
+  assert.deepEqual((await put(a.token, 'session-0001', { updated: now + 1000, blob: blob(4) }))[1], { ok: true, applied: false }, 'supprimée : ne revient jamais'); assert.deepEqual((await list(a.token, seq)).map(x => [x.gone, x.blob]), [[true, '']]); assert.equal((await list(b.token)).length, 1);
+  for (const [id, o] of [['../x', { updated: now, blob: blob(1) }], ['session-0002', { updated: now, blob: 'en clair !' }], ['session-0002', { updated: now + 9e8, blob: blob(1) }], ['session-0002', { blob: blob(1) }]]) assert.ok([400, 404].includes((await put(a.token, id, o))[0]), JSON.stringify(o)); assert.equal((await put(a.token, 'session-0002', { updated: now, blob: 'A'.repeat(300 * 1024) }))[0], 413);
+  assert.equal((await go(r.token, 'GET', '/memory/notes'))[0], 401); assert.equal((await use(env, a.token, 'POST', '/memory/search', { q: 'x' })).status, 401, 'n’ouvre pas la mémoire commune'); assert.equal((await use(env, a.token, 'POST', '/memory/mcp', {})).status, 401); assert.equal((await use(env, r.token, 'PUT', '/memory/items/fiche-0009', {})).status, 403);
+  assert.equal(seen.length, from, 'le service mémoire n’est jamais joint'); await acct(env, A, 'POST', '/account/memory', { on: false }); assert.equal((await go(a.token, 'GET', '/memory/notes'))[0], 200, 'mémoire commune coupée : accès gardé'); await acct(env, A, 'POST', '/account/memory/revoke', { id: a.id }); assert.equal((await go(a.token, 'GET', '/memory/notes'))[0], 401);
+  await env.DB.batch(dropMemoryStmts(env, B, now)); assert.equal(db.prepare('SELECT COUNT(*) AS n FROM csm_notes WHERE space = ?').get(B).n, 0, 'compte supprimé : effacées');
 });
 test('tableau de bord : oublier, corriger, récupérer ; option coupée : refusé', async () => {
   const { env } = envOn(A), from = seen.length;

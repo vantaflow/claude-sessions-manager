@@ -1,6 +1,6 @@
 # Mémoire pour Claude Code
 
-Claude se souvient de tes anciennes sessions : ce qui a été fait, décidé, et ce qui reste. Sur tous tes ordinateurs, et depuis les autres IA qui acceptent un MCP. Gratuit, sur invitation.
+Claude se souvient de tes anciennes sessions : ce qui a été fait, décidé, et ce qui reste. Sur tous tes ordinateurs, et sans que le serveur puisse lire. Gratuit, sur invitation.
 
 **Il faut** : Claude Code et [Node.js](https://nodejs.org) 20 ou plus.
 
@@ -13,9 +13,13 @@ Claude se souvient de tes anciennes sessions : ce qui a été fait, décidé, et
 ## Ce qui est envoyé
 
 - À la fin d'une session, et au plus toutes les 15 minutes pendant une longue session, **ton Claude** (modèle Haiku, sur ton abonnement) écrit un résumé : sujet, état, prochaine étape, décisions, corrections.
-- **Seul ce résumé part** vers le serveur, jamais la conversation ni tes fichiers. Les mots de passe et clés reconnus sont remplacés par « [secret masqué] » avant l'envoi ; un secret d'une forme inconnue peut passer.
-- La personne qui gère le serveur **peut techniquement lire** ces résumés. Exclus les projets confidentiels : `/memoire:memoire exclure`, dans le dossier du projet.
-- Ce qu'une autre IA lit dans ta mémoire part chez son fournisseur.
+- **Seul ce résumé part**, jamais la conversation ni tes fichiers. Les mots de passe et clés reconnus sont remplacés par « [secret masqué] ».
+- **Il est chiffré sur ton ordinateur** (AES-256-GCM), avec une clé tirée de ton code personnel. Le serveur n'a jamais cette clé : la personne qui le gère ne peut pas lire tes résumés. Elle voit leur nombre, leur taille, leurs dates et l'identifiant technique des sessions.
+- **Code personnel perdu = mémoire illisible pour toujours.** Garde-le dans un gestionnaire de mots de passe.
+- L'accès collé dans Claude Code contient cette clé : ne le donne à personne.
+- Une copie lisible des fiches reste sur ton ordinateur (`~/.claude/plugins/data`), pour la recherche. Le résumé lui-même est écrit par Claude, donc chez Anthropic, comme le reste de ta session.
+- La page Mon compte déchiffre tes fiches dans ton navigateur : elle suppose, comme tout site, que le serveur te donne la vraie page. Le code est public.
+- Pour ne rien enregistrer d'un projet : `/memoire:memoire exclure`, dans son dossier.
 
 ## Tableau de bord
 

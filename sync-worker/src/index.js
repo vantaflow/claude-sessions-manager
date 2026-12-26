@@ -57,7 +57,7 @@ import { ACCOUNT_PAGE, framesOf } from './account-page.js';
 import { gdriveConnect, gdriveCallback, gdriveDisconnect, gdriveForget } from './gdrive-routes.js';
 import { mirrorPut, mirrorDrop, mirrorCatchUp } from './mirror.js';
 import { gdriveEnabled } from './gdrive-config.js';
-import { memoryEnabled, memoryRoutes, memoryTokenRoutes, memoryToken, tokenInUrl, accountMemory, memoryAccount } from './memory-routes.js';
+import { memoryEnabled, memoryRoutes, notesRoutes, memoryTokenRoutes, memoryToken, tokenInUrl, accountMemory, memoryAccount } from './memory-routes.js';
 import { oauthPath, oauthRoutes } from './oauth-routes.js';
 import { purgeOauth } from './oauth-store.js';
 import { dropSpaceRows, retryPurges, purgeRates, memoryLeft } from './memory-purge.js';
@@ -714,7 +714,7 @@ export default {
     // mémoire IA lisible par le serveur (src/memory-routes.js) : sans MEMORY_URL ni MEMORY_SECRET, 404 avant tout
     // contrôle d'accès (Cloudflare, serveurs sans la fonction)
     const mem = /^\/memory(\/.*)?$/.test(url.pathname);
-    const memAcc = /^\/account\/memory(\/(tokens|revoke|search|recent|item|export|forget|title|docs-clear))?$/.test(url.pathname);
+    const memAcc = /^\/account\/memory(\/(tokens|revoke|search|recent|item|export|forget|title|notes|notes-put|docs-clear))?$/.test(url.pathname);
     if ((mem || memAcc) && !memoryEnabled(env)) {
       // fonction coupée après usage : un compte qui y a encore quelque chose peut le désactiver (revue sécurité de S-06, SEC-3)
       const left = url.pathname === '/account/memory' && await spaceOf(req, env);
@@ -723,6 +723,7 @@ export default {
     // jeton « lecture mémoire » d'une autre IA (S-05) : aiguillé avant la clé de synchro, vers les seules lectures de la
     // mémoire ; partout ailleurs il est inconnu (401). Dans l'adresse : refusé
     if (mem && tokenInUrl(url)) return json({ error: 'jeton refusé dans l’adresse : en-tête Authorization seulement' }, 400);
+    if (url.pathname === '/memory/notes' || url.pathname.startsWith('/memory/notes/')) return notesRoutes(req, env, url); // fiches privées : sans l'option, ni le service mémoire
     if (mem && (memoryToken(req) || url.pathname === '/memory/mcp')) return memoryTokenRoutes(req, env, url, ctx);
     // connexion OAuth au MCP de la mémoire (S-07, src/oauth-routes.js) : ChatGPT, Claude.ai ; 404 sans la fonction
     if (oauthPath(url.pathname)) return oauthRoutes(req, env, url, ctx, { spaceOf });

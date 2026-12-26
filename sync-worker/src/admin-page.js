@@ -200,8 +200,8 @@ function code() { return cells.map(function (c) { return c.value; }).join(''); }
 if (/^admin\./.test(location.hostname)) document.querySelectorAll('a.back').forEach(function (a) { a.href = 'https://' + location.hostname.slice(6) + '/'; a.textContent = '← Site'; }); // adresse réservée à l'administration
 var preset = (/^#code=(\d{6})$/.exec(location.hash) || [])[1] || '';
 if (VIA_ACCOUNT && /^admin\./.test(location.hostname)) { $('#viaAccount').hidden = false; $('#viaLink').href = 'https://compte.' + location.hostname.slice(6) + '/?vers=admin'; }
-var ticket = (/^#entree=([0-9a-f]{64})(?:&vers=(?:cockpit|dns))?$/.exec(location.hash) || [])[1] || '', toPage = ticket && (/&vers=(cockpit|dns)$/.exec(location.hash) || [])[1]; // venu de Mon compte (src/owner-entry.js) : effacé de l'adresse aussitôt
-var first = /^#(accueil|comptes|machines|invitations|salons|journal|entretien)$/.test(location.hash) ? location.hash.slice(1) : 'accueil';
+var ticket = (/^#entree=([0-9a-f]{64})(?:&vers=(?:cockpit|dns|invitations))?$/.exec(location.hash) || [])[1] || '', toPage = ticket && (/&vers=(cockpit|dns|invitations)$/.exec(location.hash) || [])[1]; // venu de Mon compte (src/owner-entry.js) : effacé de l'adresse aussitôt
+var first = /^#(accueil|comptes|machines|invitations|salons|journal|entretien)$/.test(location.hash) ? location.hash.slice(1) : toPage === 'invitations' ? toPage : 'accueil';
 var wasPreset = !!preset;
 if (preset || ticket) history.replaceState(null, '', location.pathname + location.search);
 cells.forEach(function (c, i) {
@@ -514,7 +514,7 @@ $('#invForm').onsubmit = async function (e) {
   try {
     var j = await api('invite-create', { person: $('#invWho').value, kind: $('#invKind').value === 'ami' ? 'ami' : 'payant', months: Number($('#invMonths').value) || 0, machines: Number($('#invMachines').value), days: Number($('#invDays').value), machine: $('#invMachine').value.trim(), note: $('#invNote').value });
     loadInvites();
-    await ask({ title: 'Code d’invitation', text: 'Affiché une seule fois : copie-le maintenant et donne-le à la personne.' + ($('#invKind').value === 'ami' ? '' : ' Offre payante : attends d’avoir reçu le paiement.'), input: { label: 'Code', value: j.code }, ok: 'C’est noté' });
+    await ask({ title: 'Code d’invitation', text: 'Affiché une seule fois : copie-le maintenant et donne-le à la personne.' + ($('#invKind').value === 'ami' ? ' Sans Kalyxo, elle ouvre ce lien. Dans Kalyxo, elle saisit le code à la fin du lien : <b>' + esc(j.code) + '</b>.' : ' Offre payante : attends d’avoir reçu le paiement.'), input: $('#invKind').value === 'ami' && location.host.indexOf('admin.') === 0 ? { label: 'Lien à envoyer', value: 'https://' + location.host.replace(/^admin/, 'compte') + '/#invitation=' + j.code } : { label: 'Code', value: j.code }, ok: 'C’est noté' });
     $('#invForm').reset();
   } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
 };
@@ -592,6 +592,6 @@ $('#purge').onclick = async function () {
 // ouverte directement, sans session : passage par Mon compte, qui ramène ici
 var direct = VIA_ACCOUNT && /^admin\./.test(location.hostname) && !ticket && (!wasPreset || ${fromAccount ? 'true' : 'false'}); // ancien raccourci de l'application (#code=…) : sans effet une fois l'entrée par mot de passe retirée
 if (!CONFIGURED) { showLogin('Backoffice pas encore configuré : lance sync-worker/scripts/admin-setup.mjs.'); $('#go').disabled = true; }
-else (direct ? fetch('/admin/api/cockpit', { credentials: 'same-origin' }).then(function (r) { if (r.status !== 401) return; location.replace($('#viaLink').href); return new Promise(function () { }); }) : ticket ? api('enter', { ticket: ticket }).then(function (r) { try { localStorage.setItem('csm_admin_exp', String(r.exp)); } catch (e) { } if (toPage) { location.replace('/' + toPage + '/'); return new Promise(function () { }); } }) : Promise.resolve()).then(function () { return api('spaces'); }).then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); show(first); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
+else (direct ? fetch('/admin/api/cockpit', { credentials: 'same-origin' }).then(function (r) { if (r.status !== 401) return; location.replace($('#viaLink').href); return new Promise(function () { }); }) : ticket ? api('enter', { ticket: ticket }).then(function (r) { try { localStorage.setItem('csm_admin_exp', String(r.exp)); } catch (e) { } if (toPage && toPage !== 'invitations') { location.replace('/' + toPage + '/'); return new Promise(function () { }); } }) : Promise.resolve()).then(function () { return api('spaces'); }).then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); show(first); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
 setInterval(function () { if (!$('#app').hidden && ['accueil', 'comptes', 'machines'].indexOf(view) >= 0) load(); }, 60e3);
 </script></body></html>`;

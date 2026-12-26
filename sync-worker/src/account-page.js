@@ -122,9 +122,9 @@ dialog{width:calc(100vw - 24px)}
   <form class="card" id="invForm" novalidate autocomplete="off" hidden>
     <div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Créer mon compte</h1><p>Mémoire pour Claude Code · gratuit</p></div></div>
     <div class="stack" id="invAsk"><div class="field"><label for="invCode">Code d’invitation</label><input class="inp code-in" id="invCode" maxlength="40" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>
-      <p class="muted small" style="margin:0">Des résumés de tes sessions seront gardés ici. La personne qui gère ce serveur peut techniquement les lire : exclus tes projets confidentiels. Tu peux tout récupérer ou tout supprimer quand tu veux.</p>
+      <p class="muted small" style="margin:0">Les résumés de tes sessions sont chiffrés sur ton ordinateur avant de venir ici : la personne qui gère ce serveur ne peut pas les lire. Elle voit seulement leur nombre, leur taille et leurs dates. Tu peux tout récupérer ou tout supprimer quand tu veux.</p>
       <button class="btn pri" id="invGo" type="submit" style="justify-content:center">Créer mon compte</button><button class="btn ghost" type="button" id="invBack" style="justify-content:center">J’ai déjà un code</button></div>
-    <div class="stack" id="invDone" hidden><p style="margin:0"><b>Voici ton code personnel.</b> C’est ta seule clé : le serveur ne le connaît pas et ne peut pas te le rendre. Garde-le dans ton gestionnaire de mots de passe.</p>
+    <div class="stack" id="invDone" hidden><p style="margin:0"><b>Voici ton code personnel.</b> C’est ta seule clé : le serveur ne le connaît pas et ne peut pas te le rendre. Perdu, ta mémoire est illisible pour toujours. Garde-le dans ton gestionnaire de mots de passe.</p>
       <input class="inp code-in" id="invMine" readonly aria-label="Ton code personnel"><button class="btn" type="button" id="invCopy" style="justify-content:center">Copier mon code</button>
       <label class="check" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="invKept"> Je l’ai gardé en lieu sûr</label><button class="btn pri" type="button" id="invEnter" disabled style="justify-content:center">Ouvrir mon espace</button></div>
     <div class="err" id="invErr" role="alert"></div>
@@ -167,6 +167,9 @@ dialog{width:calc(100vw - 24px)}
       <section class="box" id="cardsBox" hidden><h2><span class="grow">Mes fiches</span></h2><div class="pad stack">
         <form id="cardsForm" role="search" class="find"><input class="inp" id="cardsQ" type="search" maxlength="300" placeholder="Chercher : une décision, un bug, un projet…" aria-label="Chercher dans mes fiches"><button class="btn pri">Chercher</button></form>
         <div id="cards" aria-live="polite"></div><div><button class="btn sm" id="cardsSave" type="button">Tout récupérer (fichier)</button></div></div></section>
+      <section class="box" id="notesBox" hidden><h2><span class="grow">Mémoire de Claude Code, sans l’application</span><span class="tag ok">Chiffrée</span></h2><div class="pad stack"><div class="stack" id="notesTop"></div>
+        <form id="notesForm" role="search" class="find" hidden><input class="inp" id="notesQ" type="search" maxlength="200" placeholder="Chercher : une décision, un bug, un projet…" aria-label="Chercher dans mes fiches privées"></form>
+        <div id="notes" aria-live="polite"></div><div><button class="btn sm" id="notesSave" type="button" hidden>Tout récupérer (fichier)</button></div></div></section>
       <section class="box" id="memoryBox" hidden><h2><span class="grow">Mémoire commune : toutes tes machines et tes autres IA</span></h2><div class="pad stack" id="memory"></div></section>
     </div>
     <div class="view" data-view="fichiers" hidden>
@@ -400,6 +403,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
     wkey = await reqKey(code);
     ckey = await codeKey(code);
     skey = await wipeKeys(code);
+    notes = { raw: await hkdf(code, 'kalyxo-memoire', 'fiches-v1', 32), items: {}, since: 0, busy: false, ready: false }; notes.key = await crypto.subtle.importKey('raw', notes.raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
     data = await api('');
     await loadReqs();
     until = 0;
@@ -418,7 +422,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
 async function load() { try { data = await api(''); await loadReqs(); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
 // clés et données oubliées, retour à l'écran du code (déconnexion, départ vers Google)
-function resetSession() { $('#pass').hidden = true; key = ''; filesReset(); data = null; wkey = null; ckey = null; skey = null; webreqs = {}; storageErr = ''; memToken = null; $('#memory').innerHTML = ''; $('#cards').innerHTML = ''; cards = { q: null, busy: false }; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
+function resetSession() { $('#pass').hidden = true; key = ''; filesReset(); data = null; wkey = null; ckey = null; skey = null; webreqs = {}; storageErr = ''; memToken = null; notes = null; $('#notes').innerHTML = ''; $('#notesTop').innerHTML = ''; $('#memory').innerHTML = ''; $('#cards').innerHTML = ''; cards = { q: null, busy: false }; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
 // durée pendant laquelle ce navigateur garde l'espace ouvert (« Se souvenir de moi » : 30 jours)
 var until = 0;
 function leftText(ms) {
@@ -497,7 +501,7 @@ function mirrorHtml(m, err) {
 var files = { app: '', frame: null, ready: false };
 // venu d'une autre page sans accès (?vers=…) : une étape à son nom, jamais l'espace du compte. Reste sur cette adresse : le code de
 // synchro ne se tape qu'ici
-var INADMIN = { admin: '', cockpit: '&vers=cockpit', dns: '&vers=dns' }; // pages gardées par l'administration → suite de l'adresse du billet
+var INADMIN = { admin: '', invitations: '&vers=invitations', cockpit: '&vers=cockpit', dns: '&vers=dns' }; // pages gardées par l'administration → suite de l'adresse du billet
 var PASS = { admin: 'Administration', cockpit: 'Cockpit', dns: 'DNS', '/': 'Mes sessions' }, passTo = '';
 function passStart(to) {
   passTo = to; var name = PASS[to] || 'Mes fichiers';
@@ -582,7 +586,7 @@ function memoryAppRow(k) {
 }
 var PLUGIN = '/plugin install memoire --marketplace vantaflow/kalyxo-sessions';
 function memoryNewToken(t) {
-  if (t.write) return '<div class="stack" role="status" style="gap:10px"><div><b>Accès « ' + esc(t.label) + ' » créé.</b> Il ne sera plus montré : suis ces étapes maintenant.</div>'
+  if (t.write) return '<div class="stack" role="status" style="gap:10px"><div><b>Accès « ' + esc(t.label) + ' » créé.</b> Il ouvre <b>ta</b> mémoire : à coller sur ton ordinateur, jamais à donner. Il ne sera plus montré.</div>'
     + '<ol style="margin:0;padding-left:20px;display:grid;gap:10px"><li>Dans Claude Code, colle cette ligne, puis confirme :<div class="find" style="margin-top:6px"><input class="inp code" readonly aria-label="Commande d’installation" value="' + PLUGIN + '"><button class="btn sm" data-a="memaddr" data-url="' + PLUGIN + '">Copier</button></div></li>'
     + '<li>Claude Code demande « Accès à ta mémoire » : colle ceci. S’il ne demande rien, tape <span class="code">/plugin configure memoire@kalyxo</span>.<div class="find" style="margin-top:6px"><input class="inp code" id="memValue" readonly aria-label="Accès à ta mémoire" value="' + esc(t.token) + '"><button class="btn pri sm" data-a="memcopy">Copier</button></div></li>'
     + '<li>Ferme et rouvre Claude Code. Ta première fiche arrive ici après une session d’au moins deux échanges.</li></ol><div><button class="btn sm" data-a="memdone">C’est fait, masquer</button></div></div>';
@@ -606,19 +610,16 @@ function memoryHtml(m, o) {
   if (!m || m.on !== true) {
     return '<div><span class="tag">Chiffrée de bout en bout</span></div>'
       + (m && m.purging ? '<p style="margin:0"><b>Effacement des fiches en cours sur le serveur.</b></p>' : '')
-      + '<p class="muted" style="margin:0">Tes machines se partagent la mémoire IA (résumés et observations de tes sessions) chiffrée : ce serveur ne peut pas la lire. <b>En l’activant</b>, tu peux brancher ChatGPT, Claude.ai, Vibe ou un script pour qu’ils retrouvent ce que tu as fait et décidé (lecture seule), relier Claude Code sans l’application, et la recherche par le sens se fait ici, sans modèle ni index sur chaque machine.</p>'
+      + '<p class="muted" style="margin:0">Tes machines se partagent la mémoire IA (résumés et observations de tes sessions) chiffrée : ce serveur ne peut pas la lire. <b>En l’activant</b>, tu peux brancher ChatGPT, Claude.ai, Vibe ou un script pour qu’ils retrouvent ce que tu as fait et décidé (lecture seule), et la recherche par le sens se fait ici, sans modèle ni index sur chaque machine.</p>'
       + '<p style="margin:0">Si tu l’actives, ' + warn + '. L’activation doit ensuite être confirmée dans l’app, sur chaque machine.</p>'
       + '<div><button class="btn pri" data-a="memon">Activer…</button></div>';
   }
-  var known = typeof m.items === 'number' && typeof m.bytes === 'number', since = day(m.since), tokens = m.tokens || [], apps = m.apps || [], full = tokens.length >= (Number(m.max) || 10), codes = tokens.filter(function (k) { return k.write; }), others = tokens.filter(function (k) { return !k.write; });
+  var known = typeof m.items === 'number' && typeof m.bytes === 'number', since = day(m.since), tokens = m.tokens || [], apps = m.apps || [], full = tokens.length >= (Number(m.max) || 10), others = tokens.filter(function (k) { return !k.write; });
   var count = m.busy ? 'Nombre de fiches pas relu : trop d’affichages, réessaie dans une minute.' : !known ? 'Nombre de fiches inconnu : le service mémoire ne répond pas.' : m.items ? m.items + (m.items > 1 ? ' fiches' : ' fiche') + ' · ' + size(m.bytes) + ' sur le serveur' : 'Aucune fiche sur le serveur pour l’instant.';
   return '<div class="memtop"><div class="grow"><div class="memn">' + count + '</div><div class="muted small">' + (since ? 'Activée le ' + esc(since) + ' · ' : '') + 'mise à jour par tes machines</div></div>'
     + '<span class="tag warn">Lisible par ' + esc(o.host) + '</span><button class="btn bad sm" data-a="memoff">Désactiver…</button></div>'
     + memoryDocs(m.docs)
     + '<div class="memaddr"><div class="grow"><b>Adresse à donner à tes autres IA</b><div class="code">' + esc(m.mcpUrl) + '</div></div><button class="btn sm" data-a="memaddr" data-url="' + esc(m.mcpUrl) + '">Copier</button></div>'
-    + '<div class="mempane"><div><b>Claude Code, sans Kalyxo</b><p class="muted small" style="margin:4px 0 0">Un plugin gratuit garde le résumé de chaque session et le redonne à la suivante, sur tous tes ordinateurs. Un accès par ordinateur. Pas besoin si tu as l’application Kalyxo.</p></div>'
-    + (o.token && o.token.write ? memoryNewToken(o.token) : '') + (codes.length ? '<div class="memlist">' + codes.map(memoryTokenRow).join('') + '</div>' : '')
-    + '<div><button class="btn sm" data-a="memcc"' + (full ? ' disabled' : '') + '>Connecter Claude Code…</button></div></div>'
     + '<div class="memcols">'
     + '<div class="mempane"><div><b>ChatGPT et Claude.ai</b><p class="muted small" style="margin:4px 0 0">Applications connectées par leur bouton d’ajout de connecteur.</p></div>'
     + (apps.length ? '<div class="memlist">' + apps.map(memoryAppRow).join('') + '</div>' : '<p class="memnone">Aucune application connectée.</p>')
@@ -683,6 +684,7 @@ function linksHtml(host, owner, entry, dns) {
   if (!/^compte\.[a-z0-9.-]+$/.test(host)) return '';
   var base = host.slice(7), one = function (u, t, d) { return '<a href="https://' + u + '" target="_blank" rel="noopener"><b>' + t + '</b><small>' + d + '</small></a>'; };
   return (owner ? (entry ? '<button type="button" data-a="adminopen"><b>Administration</b><small>Comptes, invitations et ventes</small></button>' : one('admin.' + base + '/', 'Administration', 'Comptes, invitations et ventes')) + (entry ? '<button type="button" data-a="adminopen" data-to="cockpit"><b>Cockpit</b><small>État et réglages du serveur</small></button>' : one('admin.' + base + '/cockpit/', 'Cockpit', 'État et réglages du serveur'))
+    + (entry ? '<button type="button" data-a="adminopen" data-to="invitations"><b>Inviter un ami</b><small>Son propre compte, séparé du tien</small></button>' : '')
     + (entry && dns ? '<button type="button" data-a="adminopen" data-to="dns"><b>DNS</b><small>Publicités bloquées, statistiques et réglages</small></button>' : '') : '')
     + one(base + '/sessions/aide/', 'Aide', 'Une page courte par besoin') + one(base + '/sessions/', 'Site', 'Présentation et téléchargement')
     + one(base + '/sessions/roadmap', 'Feuille de route', 'Ce qui arrive bientôt') + one('status.' + base + '/', 'État du service', 'La synchro fonctionne-t-elle ?');
@@ -710,7 +712,7 @@ function render() {
   $('#storageBox').hidden = !d.mirror;
   $('#storage').innerHTML = d.mirror ? mirrorHtml(d.mirror, storageErr) : '';
   var open = Array.prototype.map.call(document.querySelectorAll('#memory details'), function (x) { return x.open; }); // aides gardées ouvertes à l'actualisation
-  $('#memoryBox').hidden = !d.memory; $('#memNone').hidden = !!d.memory; $('#cardsBox').hidden = !(d.memory && d.memory.on === true && !d.memory.suspended);
+  $('#memoryBox').hidden = !d.memory || (!d.devices.length && d.memory.on !== true); $('#notesBox').hidden = !(d.memory && d.memory.tokens); notesTop(); $('#memNone').hidden = !!d.memory; $('#cardsBox').hidden = !(d.memory && d.memory.on === true && !d.memory.suspended);
   $('#memory').innerHTML = d.memory ? memoryHtml(d.memory, { host: location.host, token: memToken }) : '';
   document.querySelectorAll('#memory details').forEach(function (x, n) { x.open = !!open[n]; });
   var REQ = { pending: 'Accès web demandé : la machine l’installe dès que Kalyxo y est ouvert', refused: 'Accès web refusé par la machine', done: 'Accès web créé' };
@@ -769,7 +771,7 @@ function render() {
     return '<li><time>' + esc(when(l.at)) + '</time><span><b>' + esc(l.action) + '</b>' + (dev ? ' · ' + esc(dev) : '') + ' <span class="muted">(' + esc(ACTOR[l.actor] || l.actor) + ')</span></span></li>';
   }), none = '<li class="empty">Rien pour l’instant.</li>';
   $('#log').innerHTML = logRows.join('') || none; $('#logShort').innerHTML = logRows.slice(0, 5).join('') || none;
-  if (view === 'memoire') loadCards();
+  if (view === 'memoire') { loadCards(); loadNotes(); }
 }
 
 /* ---- mon offre ---- */
@@ -814,7 +816,7 @@ function show(v, keep) {
   document.querySelectorAll('.view').forEach(function (x) { x.hidden = x.dataset.view !== view; });
   document.querySelectorAll('.nv').forEach(function (x) { if (x.dataset.v === view) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   if (!keep) { history.replaceState(null, '', location.pathname + '#' + view); window.scrollTo(0, 0); }
-  if (view === 'memoire') loadCards();
+  if (view === 'memoire') { loadCards(); loadNotes(); }
   if (view === 'fichiers') filesOpen();
   if (view === 'approuver') pullsLoad();
   if (view === 'salons' && data && data.salons) loadSalons();
@@ -875,6 +877,69 @@ function pagerHtml(page, total, size) {
 }
 /* ---- fin mise en forme d'une fiche ---- */
 
+/* ---- fiches privées du plugin Claude Code : déchiffrées dans ce navigateur, avec une clé tirée du code ; le serveur n'a que du texte illisible ---- */
+var notes = null;
+var B = { to: function (u) { var o = ''; for (var i = 0; i < u.length; i += 8192) o += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(o); }, from: function (t) { return Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); }); } };
+var bound = function (id, updated) { return new TextEncoder().encode(id + '|' + updated); };
+async function noteOpen(n) {
+  var b = B.from(n.blob), z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: bound(n.id, n.updated) }, notes.key, b.subarray(12));
+  return JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
+async function noteSave(e) {
+  var z = await new Response(new Blob([JSON.stringify(e)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(), iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: bound(e.id, e.updated) }, notes.key, z)), out = new Uint8Array(12 + c.length);
+  out.set(iv); out.set(c, 12); return api('/memory/notes-put', { id: e.id, updated: e.updated, blob: B.to(out) });
+}
+function notesTop() {
+  var d = data; if (!d || !d.memory) return;
+  var codes = (d.memory.tokens || []).filter(function (k) { return k.write; }), full = (d.memory.tokens || []).length >= (Number(d.memory.max) || 10), app = d.devices.length > 0;
+  var panel = (memToken && memToken.write ? memoryNewToken(memToken) : '') + (codes.length ? '<div class="memlist">' + codes.map(memoryTokenRow).join('') + '</div>' : '') + '<div><button class="btn' + (app ? ' sm' : ' pri') + '" data-a="memcc"' + (full ? ' disabled' : '') + '>Connecter Claude Code…</button></div>';
+  $('#notesTop').innerHTML = app
+    ? '<p style="margin:0">Tu as l’application Kalyxo : <b>tu n’as pas besoin de ce plugin</b>, ta mémoire est déjà gardée.</p>' + (d.owner && d.entry ? '<p class="muted small" style="margin:0"><b>Pour un ami</b> qui n’a pas Kalyxo : invite-le. Il aura son compte à lui, et tu ne pourras pas lire sa mémoire.</p><div><button class="btn pri sm" data-a="invitefriend">Inviter un ami</button></div>' : '')
+      + '<details class="small"' + (codes.length || (memToken && memToken.write) ? ' open' : '') + '><summary>Relier un autre ordinateur à moi, sans Kalyxo</summary><div class="stack" style="margin-top:10px">' + panel + '</div></details>'
+    : '<p class="muted small" style="margin:0">Un plugin gratuit garde le résumé de chaque session et le redonne à la suivante, sur tous tes ordinateurs. <b>Les résumés sont chiffrés sur ton ordinateur : la personne qui gère ce serveur ne peut pas les lire</b>, elle voit seulement leur nombre, leur taille et leurs dates. Sans ton code personnel, ils sont perdus.</p>' + panel;
+}
+async function loadNotes() {
+  if (!key || !data || !notes || notes.busy || $('#notesBox').hidden) return;
+  var n = notes; n.busy = true;
+  try {
+    for (var r = { more: true }; r.more && n === notes;) {
+      r = await api('/memory/notes', { since: n.since });
+      for (var i = 0; i < r.items.length; i++) { var x = r.items[i]; n.since = x.seq; if (x.gone) delete n.items[x.id]; else try { var e = await noteOpen(x); if (e.id === x.id && e.summary) n.items[x.id] = Object.assign(e, { updated: x.updated }); } catch (y) { n.bad = (n.bad || 0) + 1; } }
+      if (!r.items.length) break;
+    }
+    n.ready = true;
+  } catch (x) { if (n === notes) $('#notes').innerHTML = '<div class="empty">' + esc(x.message) + '</div>'; }
+  n.busy = false; if (n === notes && n.ready) notesDraw();
+}
+var plainText = function (v) { return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+function notesDraw() {
+  var all = Object.keys(notes.items).map(function (k) { return notes.items[k]; }).sort(function (a, b) { return b.updated - a.updated; }), ws = plainText($('#notesQ').value).split(/\s+/).filter(Boolean);
+  var list = all.filter(function (e) { if (!ws.length) return true; var t = plainText(JSON.stringify([e.summary, e.project, e.obs])); return ws.every(function (w) { return t.indexOf(w) >= 0; }); });
+  $('#notesForm').hidden = $('#notesSave').hidden = !all.length;
+  $('#notes').innerHTML = (notes.bad ? '<p class="muted small">' + notes.bad + ' fiche(s) illisible(s) avec ce code.</p>' : '') + (list.slice(0, 100).map(function (e) { return '<button type="button" class="cardrow" aria-expanded="false" data-note="' + esc(e.id) + '"><b>' + esc(e.summary.title) + '</b><span class="muted small">' + esc([String(e.project || '').split('/').pop(), String(e.machine || '').replace(/\.local$/, ''), day(e.updated)].filter(Boolean).join(' · ')) + '</span></button>'; }).join('') || (all.length ? '<div class="empty">Aucune fiche pour cette recherche.</div>' : data.devices.length ? '' : '<div class="empty">Aucune fiche pour l’instant.</div>')) + (list.length > 100 ? '<p class="muted small">Les 100 plus récentes : cherche pour voir les autres.</p>' : '');
+}
+function noteHtml(e) {
+  var part = function (h, t, c) { return t ? '<div' + (c ? ' class="' + c + '"' : '') + '><h3>' + h + '</h3><p>' + esc(t) + '</p></div>' : ''; };
+  return part('Demande', e.summary.request) + part('Où on en est', e.summary.state) + part('Ensuite', e.summary.next, 'next') + (e.obs || []).map(function (o) { return '<details><summary>' + esc((KINDS[o.type] || o.type) + ' · ' + o.title) + '</summary><p>' + esc(o.body) + '</p></details>'; }).join('')
+    + '<div class="foot"><span class="grow">' + esc(e.project) + '</span><button type="button" class="btn sm" data-notetitle>Corriger le titre…</button><button type="button" class="btn bad sm" data-notegone>Supprimer…</button></div>';
+}
+$('#notesForm').onsubmit = function (e) { e.preventDefault(); }; $('#notesQ').oninput = function () { notesDraw(); };
+$('#notes').addEventListener('click', async function (ev) {
+  var edit = ev.target.closest('[data-notetitle],[data-notegone]');
+  if (edit) {
+    var e = notes.items[edit.closest('.fiche').previousElementSibling.dataset.note];
+    try {
+      if (edit.hasAttribute('data-notegone')) { if (!(await ask({ title: 'Supprimer cette fiche ?', text: 'Elle disparaît de tous tes ordinateurs. <b>Irréversible.</b>', ok: 'Supprimer', danger: true }))) return; await api('/memory/notes-put', { id: e.id, updated: Date.now(), gone: true }); toast('Fiche supprimée'); }
+      else { var t = await askText('Corriger le titre', 'Il sera gardé quand la session continue.', e.summary.title); if (t === null || t === e.summary.title || t.length < 3) return; if (!(await noteSave(Object.assign({}, e, { updated: Math.max(Date.now(), e.updated + 1), titleFixed: true, summary: Object.assign({}, e.summary, { title: t.slice(0, 120) }) }))).applied) throw new Error('Cette fiche vient de changer : réessaie.'); toast('Titre corrigé'); }
+    } catch (x) { toast(x.message, 'bad'); }
+    await loadNotes(); return;
+  }
+  var b = ev.target.closest('[data-note]'); if (!b) return; var open = b.getAttribute('aria-expanded') === 'true'; b.setAttribute('aria-expanded', String(!open));
+  if (open) { b.nextElementSibling.remove(); return; } var box = document.createElement('div'); box.className = 'fiche'; box.innerHTML = noteHtml(notes.items[b.dataset.note]); b.after(box);
+});
+function saveFile(all) { var a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' })); a.href = u; a.download = 'ma-memoire-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60e3); }
+$('#notesSave').onclick = function () { saveFile(Object.keys(notes.items).map(function (k) { return notes.items[k]; })); };
+
 /* ---- mes fiches ---- */
 // les plus récentes, ou une recherche par mots et par le sens ; le texte d'une fiche est lu à l'ouverture. Lecture seule
 var PAGE = 20, cards = { q: null, busy: false, moved: false, found: null };
@@ -914,7 +979,7 @@ $('#cardsSave').onclick = async function () {
   try {
     do { r = await api('/memory/export', { offset: all.length }); all = all.concat(r.items); b.textContent = all.length + ' sur ' + r.total + '…'; } while (r.items.length && all.length < r.total);
     if (!all.length) { toast('Aucune fiche à récupérer'); return; }
-    var a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' })); a.href = u; a.download = 'ma-memoire-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60e3);
+    saveFile(all);
   } catch (x) { toast(x.message, 'bad'); } finally { b.disabled = false; b.textContent = 'Tout récupérer (fichier)'; }
 };
 $('#cardsForm').onsubmit = function (e) { e.preventDefault(); loadCards($('#cardsQ').value.trim()); };
@@ -1112,7 +1177,8 @@ document.addEventListener('click', async function (e) {
     if (a === 'memon') { if (!(await ask({ title: 'Rendre la mémoire IA lisible par le serveur ?', text: 'L’administrateur de <b>' + esc(location.host) + '</b> pourra lire la mémoire de ce compte. Rien ne part tant que tu n’as pas confirmé dans l’app, sur chaque machine (Réglages › Mémoire).', ok: 'Activer' }))) return; await api('/memory', { on: true }); toast('Mémoire IA activée : confirme dans l’app, sur chaque machine'); }
     if (a === 'memoff') { if (!(await ask({ title: 'Désactiver la mémoire lisible par le serveur ?', text: '<b>Toutes les fiches et leur index sont effacés de ce serveur.</b> Tes machines arrêtent d’en envoyer, et tous les jetons et toutes les applications connectées sont révoqués. La mémoire reste sur tes machines, chiffrée entre elles.', must: 'DÉSACTIVER', ok: 'Désactiver', danger: true }))) return; var mo = await api('/memory', { on: false }); memToken = null; toast(mo && mo.purged === false ? 'Mémoire IA désactivée, accès révoqués. L’effacement des fiches est repris automatiquement.' : 'Mémoire IA désactivée, fiches effacées, accès révoqués'); }
     if (a === 'docsclear') { if (!(await ask({ title: 'Effacer les documents de ton Savoir de ce serveur ?', text: 'Tes fichiers restent sur tes ordinateurs, et ta mémoire n’est pas touchée. Un dossier encore coché dans l’app sera renvoyé : décoche-le d’abord si tu ne le veux plus ici.', ok: 'Effacer', danger: true }))) return; await api('/memory/docs-clear', {}); toast('Documents effacés du serveur'); }
-    if (a === 'memcc') { var mc = await askText('Connecter Claude Code', 'Nom de cet ordinateur, pour le reconnaître dans la liste.', ''); if (mc === null) return; memToken = await api('/memory/tokens', { label: (mc || 'Claude Code').slice(0, 60), write: true }); }
+    if (a === 'memcc') { var mc = await askText('Connecter Claude Code', 'Nom de TON ordinateur, pour le reconnaître dans la liste. Cet accès ouvre ta mémoire : pour quelqu’un d’autre, il faut l’inviter, il aura son propre compte.', ''); if (mc === null) return; memToken = await api('/memory/tokens', { label: (mc || 'Claude Code').slice(0, 60), write: true }); memToken.token += '.' + btoa(String.fromCharCode.apply(null, notes.raw)).split('+').join('-').split('/').join('_').replace(/=+$/, ''); }
+    if (a === 'invitefriend') { await adminOpen('invitations'); return; }
     if (a === 'memtok') { var ml = await askText('Nouveau jeton de lecture', 'Nom de l’IA ou du script qui s’en servira, pour le reconnaître dans la liste. Les résultats de ses recherches partiront chez son fournisseur.', ''); if (ml === null) return; memToken = await api('/memory/tokens', { label: ml.slice(0, 60) }); }
     if (a === 'memcopy') { try { await navigator.clipboard.writeText(memToken.token); toast('Jeton copié'); } catch (x3) { $('#memValue').select(); toast('Copie refusée par le navigateur : le jeton est sélectionné, copie-le au clavier.', 'bad'); } return; }
     if (a === 'memaddr') { try { await navigator.clipboard.writeText(b.dataset.url); toast('Adresse copiée'); } catch (x4) { toast('Copie refusée par le navigateur : sélectionne l’adresse.', true); } return; }
