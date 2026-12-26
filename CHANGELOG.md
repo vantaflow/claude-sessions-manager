@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Kalyxo sur un serveur : « Ne jamais mettre en veille » dans le menu d'une session.
 - Mémoire IA : les fiches écrites par les sessions de ton serveur arrivent aussi sur tes ordinateurs. Une fiche oubliée d'un côté ne revient pas de l'autre.
 - Historique : une partie « Sur le serveur » montre les conversations de ton serveur. Un appui en ouvre une, en lecture seule.
+- « Reprendre ici » marche aussi pour une session créée sur le serveur. Elle arrive avec sa conversation et ses fichiers dans le dossier que tu choisis. Rien n'y est remplacé, et le dossier du serveur ne change pas.
 
 ## [3.146.0] — 2026-12-25
 ### Ajouté

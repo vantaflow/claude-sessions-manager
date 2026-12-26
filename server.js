@@ -1916,7 +1916,7 @@ on('removed', s => { nameSeen.delete(s.id); restarting.delete(s.id); if (s.claud
   let known = new Map();
   setInterval(() => {
     for (const [id, x] of known) if (!sessions.has(id)) emit('removed', x);
-    known = new Map([...sessions.values()].map(s => [s.id, { id: s.id, claudeSessionId: s.claudeSessionId }]));
+    known = new Map([...sessions.values()].map(s => [s.id, { id: s.id, claudeSessionId: s.claudeSessionId, onServer: s.onServer }]));
   }, Number(process.env.CSM_REMOVED_SWEEP) || 60e3).unref?.();
 }
 // relance différée de 800 ms : un message arrivé entre-temps a déjà relancé un tour, que la relance couperait (message
