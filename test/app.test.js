@@ -171,7 +171,11 @@ test('filtre par état : En cours, En veille, Travaillent, Attendent ; re-clic =
   await win.click('#stFilter [data-f=running]');
   assert.ok((await shown()).includes('e2e'));
   await win.evaluate(() => { const s = [...sessions.values()].find(x => x.name === 'e2e'); s.alive = false; render(); });
-  assert.equal(await win.textContent('#list li.gempty'), 'Aucune session en cours.');
+  // vide, mais des sessions en veille : un bouton les montre
+  assert.match(await win.textContent('#list li.gempty'), /^Aucune session en cours\.Voir les sessions en veille \(\d+\)$/);
+  await win.click('#list li.gempty .showAsleep');
+  assert.deepEqual([await win.getAttribute('#stFilter [data-f=sleeping]', 'aria-pressed'), (await shown()).includes('e2e')], ['true', true]);
+  await win.click('#stFilter [data-f=running]');
   await win.evaluate(() => { const s = [...sessions.values()].find(x => x.name === 'e2e'); s.alive = true; render(); });
   // En veille : toute session qui ne tourne pas (arrêtée, en pause ou endormie)
   await win.click('#stFilter [data-f=sleeping]');

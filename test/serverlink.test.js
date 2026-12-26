@@ -17,7 +17,7 @@ let porte, sync;
 function start(name, port, more = {}) {
   const home = path.join(TMP, name, 'home'), data = path.join(TMP, name, 'data');
   for (const d of [home, data]) fs.mkdirSync(d, { recursive: true });
-  const env = { ...process.env, CSM_PORT: String(port), CSM_DATA: data, HOME: home, USERPROFILE: home, CSM_SECRETS_FILE_ONLY: '1', CSM_HARDWARE_FILE: path.join(TMP, name, 'materiel.txt'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_NO_DEVTOOLS: '1',
+  const env = { ...process.env, CSM_SERVER: '', CSM_PORT: String(port), CSM_DATA: data, HOME: home, USERPROFILE: home, CSM_SECRETS_FILE_ONLY: '1', CSM_HARDWARE_FILE: path.join(TMP, name, 'materiel.txt'), CSM_NO_PLUGIN_INSTALL: '1', CSM_NO_RTK: '1', CSM_NO_DEVTOOLS: '1',
     CSM_CLAUDE: process.execPath, CSM_CLAUDE_ARGS: `"${path.join(__dirname, 'fake-claude.js')}"`, CSM_WIPE_DEPS: path.join(__dirname, 'fake-wipe-deps.js'), GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@example.com', ...more };
   for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_)|^AZURE_DEVOPS/.test(k)) delete env[k];
   procs.push(spawn(process.execPath, [path.join(ROOT, 'server.js')], { env, stdio: 'ignore' }));
@@ -35,6 +35,8 @@ let mac, srv, repo;
 before(async () => {
   fs.writeFileSync(path.join(TMP, 'cles'), crypto.createHash('sha256').update(KEY).digest('hex'));
   sync = http.createServer((q, r) => { r.writeHead(q.headers.authorization === `Bearer ${KEY}` ? 200 : 401); r.end('{}'); }); await new Promise(r => sync.listen(P + 3, '127.0.0.1', r));
+  const cards = path.join(TMP, 'serveur', 'data', 'memory', 'ai'); fs.mkdirSync(cards, { recursive: true });
+  fs.writeFileSync(path.join(cards, 'fiche-serveur.json'), JSON.stringify({ v: 1, id: 'fiche-serveur', updated: 1000, summary: { title: 'Fait sur le serveur' }, project: '~/projets/x', machine: 'serveur', obs: [] }));
   srv = start('serveur', P + 1, { CSM_SERVER: '1' }); mac = start('mac', P, { CSM_SERVER_PULL_MS: '400' });
   porte = createPorte({ loginUrl: `http://127.0.0.1:${GATE}`, appUrl: `http://localhost:${GATE}`, checkUrl: `http://127.0.0.1:${P + 3}/`, keysFile: path.join(TMP, 'cles'), stateFile: path.join(TMP, 'acces.json'), upstreamHost: '127.0.0.1', upstreamPort: P + 1, kalyxoHost: `127.0.0.1:${P + 1}` });
   await new Promise(r => porte.listen(GATE, '127.0.0.1', r));
@@ -162,6 +164,31 @@ test('retour piégé : types, noms et tailles inattendus refusés', async () => 
   for (const bad of [[{ h: { k: 'code', name: '../b' }, data: d }], [{ h: { k: 'code', name: 'a' }, data: d }, { h: { k: 'code', name: 'a' }, data: d }], [{ h: { k: 'extension' }, data: d }], [{ h: { k: 'suite' }, data: Buffer.alloc(5e6) }]]) await assert.rejects(read([...bad, end]), /inattendu|abîmé/);
 });
 
+test('mémoire : une fiche écrite sur le serveur arrive ici ; corrigée ou oubliée là-bas, elle suit', async () => {
+  const card = async () => (await mac.api('GET', '/api/memory/ai/cards/fiche-serveur')), change = b => srv.api('PATCH', '/api/memory/ai/cards/fiche-serveur', b);
+  assert.equal((await mac.api('PUT', '/api/settings', { memoryAI: true })).status, 200);
+  await until(async () => (await card()).body?.title === 'Fait sur le serveur', 'fiche reçue');
+  assert.equal((await change({ title: 'Titre corrigé' })).status, 200);
+  await until(async () => (await card()).body?.title === 'Titre corrigé', 'correction reçue');
+  assert.equal((await change({ forget: true })).status, 200);
+  await until(async () => (await card()).status === 404, 'oubliée ici aussi');
+});
+test('historique : une conversation née sur le serveur se lit ici, sans copie ; verrouillée ou déjà ici : pas montrée', async () => {
+  const dirS = path.join(srv.home, '.claude', 'projects', 'ne-ici'), ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+  const lines = who => [{ type: 'user', message: { role: 'user', content: `Question ${who} \x1b]0;piege\x07` }, cwd: '/srv/x' }, { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'Réponse complète' }, { type: 'tool_use', name: 'Bash', input: { command: 'ls -la' } }] } }].map(x => JSON.stringify(x)).join('\n') + '\n' + ' '.repeat(200) + '\n';
+  fs.mkdirSync(dirS, { recursive: true }); ids.forEach((x, i) => fs.writeFileSync(path.join(dirS, `${x}.jsonl`), lines(i)));
+  const dirM = path.join(mac.home, '.claude', 'projects', 'deja'); fs.mkdirSync(dirM, { recursive: true }); fs.writeFileSync(path.join(dirM, `${ids[1]}.jsonl`), lines('ici'));
+  const locked = (await srv.api('POST', '/api/sessions', { cwd: srv.home, name: 'Secret', resume: ids[2] })).body;
+  assert.equal((await srv.api('POST', `/api/sessions/${locked.id}/lock`, { password: 'motdepasse' })).status, 200);
+  const before = (await mac.list()).length, r = await mac.api('GET', '/api/serverlink/talks');
+  assert.equal(r.status, 200, JSON.stringify(r.body)); const found = r.body.talks.map(x => x.id);
+  assert.ok(found.includes(ids[0])); assert.ok(!found.includes(ids[1]), 'déjà ici'); assert.ok(!found.includes(ids[2]), 'verrouillée');
+  const talk = (await mac.api('GET', `/api/serverlink/talks/${ids[0]}`)).body;
+  assert.match(talk.text, /❯ Question 0/); assert.match(talk.text, /● Réponse complète/); assert.match(talk.text, /Bash : ls -la/, 'outils montrés aussi');
+  assert.doesNotMatch(talk.text, /[\x00-\x08\x0b-\x1f\x7f-\x9f]/, 'aucune commande de terminal');
+  assert.equal((await mac.api('GET', `/api/serverlink/talks/${ids[2]}`)).status, 404); assert.equal((await srv.api('GET', '/api/server/talks/44444444-4444-4444-8444-444444444444')).status, 404);
+  assert.equal((await mac.list()).length, before, 'aucune session créée ici');
+});
 test('les autres ordinateurs savent d’où la session a été envoyée', () => {
   const { cleanMeta } = require('../lib/sync');
   assert.equal(cleanMeta({ name: 'x', awayOn: 'Mac' }).awayOn, 'Mac'); assert.equal(cleanMeta({ name: 'x', awayOn: 3 }).awayOn, undefined);

@@ -75,6 +75,34 @@
     toast(t('Retour en cours…'));
     try { const r = await post(`/api/serverlink/${id}/bring`, {}); toast([r.branches.length ? `${t('Session revenue. Code du serveur dans une branche à part :')} ${r.branches.map(b => b.branch).join(', ')}` : t('Session revenue.'), ...(r.files || []).filter(f => f.added.length).map(f => `${f.added.length} ${t('fichier(s) dans')} ${f.dir}.`), t('Appuie sur Entrée pour donner la suite à Claude.'), ...r.failed.map(f => `${t('non intégré :')} ${f.name}`), r.rest.length ? `${t('resté sur le serveur :')} ${r.rest.join(', ')}` : ''].filter(Boolean).join(' ')); } catch (e) { fail(e); }
   }
+  // Historique : partie « Sur le serveur », chargée à l'ouverture ; un appui ouvre la conversation en lecture seule
+  const box = document.querySelector('#histServer'), find = document.querySelector('#histSearch');
+  let talks = [], opened = 0;
+  async function readTalk(h) {
+    let r; try { r = await api('GET', `/api/serverlink/talks/${h.id}`); } catch (e) { fail(e); return; }
+    const text = el('pre', { textContent: r.text || t('Conversation vide.'), tabIndex: 0 }), close = el('button', { type: 'button', textContent: t('Fermer') });
+    const dlg = el('dialog', { className: 'talkDlg' }, el('h2', { textContent: r.title || h.title }), el('p', { className: 'hint', textContent: t('Conversation du serveur, en lecture seule.') }), text, el('menu', {}, close));
+    close.onclick = () => dlg.close();
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg); dlg.showModal(); text.scrollTop = text.scrollHeight;
+  }
+  const say = text => box.replaceChildren(el('h3', { textContent: t('Sur le serveur') }), el('p', { className: 'hint', textContent: text }));
+  function drawTalks() {
+    const q = find.value.toLowerCase().trim(), some = talks.filter(h => `${h.title} ${h.cwd} ${h.lastPrompt} ${h.branch}`.toLowerCase().includes(q)).slice(0, 200);
+    if (!some.length) { say(t(q ? 'Aucune conversation de ce nom sur le serveur.' : 'Aucune autre conversation sur le serveur.')); return; }
+    box.replaceChildren(el('h3', { textContent: t('Sur le serveur') }), ...some.map(h => el('button', { type: 'button', onclick: () => readTalk(h) }, el('b', { textContent: h.title }),
+      el('small', { textContent: [new Date(h.mtime).toLocaleString(LANG === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'short', timeStyle: 'short' }), h.cwd].filter(Boolean).join(' · ') }))));
+  }
+  F.serverHistory = async () => {
+    const turn = ++opened;
+    talks = []; box.hidden = !link.app; say(t('Chargement…'));
+    try {
+      const r = await api('GET', '/api/serverlink/talks');
+      if (turn !== opened) return;
+      box.hidden = !!r.off; talks = r.talks; drawTalks();
+    } catch (e) { if (turn === opened) { box.hidden = false; talks = []; say(`${t('Le serveur ne répond pas : ses conversations ne sont pas affichées.')} (${t(e.message)})`); } }
+  };
+  find.addEventListener('input', () => { if (talks.length) drawTalks(); });
   F.serverBring = bring;
   F.serverItems = id => {
     const s = sessions.get(id);
