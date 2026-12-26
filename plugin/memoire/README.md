@@ -4,6 +4,12 @@ Claude se souvient de tes anciennes sessions : ce qui a été fait, décidé, et
 
 **Il faut** : Claude Code et [Node.js](https://nodejs.org) 20 ou plus.
 
+## Installer
+
+1. Crée ton compte avec ton lien d'invitation, puis compte.kalyxo.cc › Mémoire › **Connecter Claude Code**.
+2. Dans Claude Code : `/plugin install memoire --marketplace vantaflow/kalyxo-sessions`
+3. Colle l'accès quand il est demandé, ou tape `/plugin configure memoire@kalyxo`. Ferme et rouvre Claude Code.
+
 ## Ce qui est envoyé
 
 - À la fin d'une session, et au plus toutes les 15 minutes pendant une longue session, **ton Claude** (modèle Haiku, sur ton abonnement) écrit un résumé : sujet, état, prochaine étape, décisions, corrections.
