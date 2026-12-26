@@ -1773,7 +1773,7 @@ test('version mobile : tiroir des sessions, saisie et touches, une session à la
 });
 test('téléphone : rien ne dépasse de l’écran, dans chaque fenêtre et chaque page de Réglages', async () => {
   await win.setViewportSize({ width: 390, height: 800 });
-  const bad = [];
+  const bad = [], wait = ms => new Promise(r => setTimeout(r, ms));
   // éléments visibles hors de l'écran ; ceux d'une zone qui défile de côté (onglets, tableau de bord) y ont droit
   const look = async name => {
     const out = await win.evaluate(() => [...document.querySelectorAll('dialog[open]')].flatMap(d => {
@@ -1791,13 +1791,14 @@ test('téléphone : rien ne dépasse de l’écran, dans chaque fenêtre et chaq
     await win.evaluate(() => document.body.classList.add('phone')); // écran tactile : cibles plus grandes
     const F = 'window.csmFeatures';
     for (const [name, open] of [['nouvelle session', 'openNew()'], ['usage', `${F}.openUsage()`], ['coffre', `${F}.openVault()`], ['palette', `${F}.openPalette()`], ['historique', 'openHistory()']]) {
-      await win.evaluate(`void ${open}`); await win.waitForSelector('dialog[open]'); await sleep(400); await look(name);
+      await win.evaluate(`void ${open}`); await win.waitForSelector('dialog[open]'); await wait(400); await look(name);
     }
     for (const id of ['dlgAttention', 'dlgQuotaStop', 'dlgSkills', 'dlgPrompts', 'dlgSearch', 'dlgBroadcast', 'dlgQueue', 'dlgImport', 'dlgRename']) { await win.evaluate(x => document.querySelector('#' + x).showModal(), id); await look(id); }
     for (const st of await win.evaluate(() => [...document.querySelectorAll('#dlgSettings .setNav [data-st]')].map(b => b.dataset.st))) {
-      await win.evaluate(x => { void window.csmFeatures.openSettings(x); }, st); await win.waitForSelector('#dlgSettings[open]'); await sleep(250); await look('réglages ' + st);
+      await win.evaluate(x => { void window.csmFeatures.openSettings(x); }, st); await win.waitForSelector('#dlgSettings[open]'); await wait(250); await look('réglages ' + st);
     }
-  } finally { await win.evaluate(() => document.body.classList.remove('phone')); await win.setViewportSize({ width: 1280, height: 800 }); }
+  } finally { await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close('cancel'); document.body.classList.remove('phone'); }); // une fenêtre laissée ouverte ferait échouer tous les tests suivants
+    await win.setViewportSize({ width: 1280, height: 800 }); }
   assert.equal(bad.join('\n'), '');
   await win.waitForFunction(() => !document.body.classList.contains('mobile'));
 });
