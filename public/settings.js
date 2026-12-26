@@ -11,6 +11,8 @@
     library: { title: 'Bibliothèque', lead: 'Modèles de session, prompts, extensions et tâches programmées.', pages: [['templates', 'Modèles de session'], ['prompts', 'Prompts'], ['extensions', 'Extensions'], ['schedules', 'Tâches programmées']] },
     maint: { title: 'Maintenance', lead: 'Changer d’ordinateur sans synchronisation, diagnostiquer un problème.', pages: [['transfer', 'Export / import'], ['diag', 'Diagnostic'], ['logs', 'Journaux']] },
   };
+  // Kalyxo d'un serveur : pas d'export ni d'import (lib/serverlink.js envoie et ramène une session) ; Maintenance s'ouvre sur le diagnostic
+  if (HOSTED) Object.assign(GROUPS.maint, { lead: 'Diagnostiquer un problème.', pages: GROUPS.maint.pages.filter(([st]) => st !== 'transfer') });
   // titre de chaque page (et sous-onglets des pages regroupées), posés une fois
   dlg.querySelectorAll('.setPages > section').forEach(sec => {
     const g = GROUPS[sec.dataset.grp];
@@ -46,7 +48,8 @@
     });
   }
   let current = 'general';
-  function page(name) {
+  function page(asked) {
+    const name = HOSTED && asked === 'transfer' ? 'diag' : asked;
     current = name;
     const sec = dlg.querySelector(`.setPages > section[data-st="${name}"]`), grp = sec?.dataset.grp;
     dlg.querySelectorAll('.setNav [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === name || (!!grp && b.dataset.grp === grp)));
