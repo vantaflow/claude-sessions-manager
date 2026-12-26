@@ -54,7 +54,9 @@ export async function list(env) {
 async function reason(token, repo, sha) {
   const bad = (await runsOf(token, repo, sha)).filter(broken).slice(0, 3), all = await Promise.all(bad.map(c => gh(token, 'GET', `/repos/${repo}/check-runs/${Number(c.id)}/annotations?per_page=30`).catch(() => [])));
   const said = all.flat().filter(a => a?.annotation_level === 'failure' && !String(a.message || '').startsWith('Process completed with exit code'));
-  return said.length ? `${plain(said[0].title || 'Test')} : ${plain(String(said[0].message || '').split('\n')[0])}${said.length > 1 ? ` (et ${said.length - 1} autre${said.length > 2 ? 's' : ''})` : ''}` : `étape « ${plain(bad[0]?.name || 'inconnue')} »`;
+  if (!said.length) return `étape « ${plain(bad[0]?.name || 'inconnue')} »`;
+  const more = said.length - 1, others = more > 1 ? 'autres' : 'autre', first = plain(String(said[0].message || '').split('\n')[0]);
+  return `${plain(said[0].title || 'Test')} : ${first}` + (more ? ` (et ${more} ${others})` : '');
 }
 // à annoncer au propriétaire (minuterie, src/index.js) : proposition prête, tests en échec d'une branche du serveur ou du code officiel.
 // key : proposition ou branche, et commit ; annoncé une fois. known(key) évite de demander la raison d'un échec déjà annoncé
@@ -63,7 +65,7 @@ export async function news(env, known) {
   for (const p of pulls.filter(x => x.state === 'vert')) out.push({ key: `verte ${p.n} ${p.sha}`, text: `Proposition n° ${p.n} à approuver : ${plain(p.title)}. Tests verts.${at}` });
   const main = (await gh(token, 'GET', `/repos/${repo}/git/ref/heads/main`)).object?.sha, red = [...pulls.map(p => ({ ...p, name: p.branch.slice(4) })), ...drafts].filter(x => x.state === 'rouge').map(x => ({ sha: x.sha, what: `Tests en échec pour « ${x.name} »` }));
   if (SHA.test(main || '') && await tests(token, repo, main) === 'rouge') red.push({ sha: main, what: 'Tests en échec pour le code officiel : rien ne sera installé' });
-  const fresh = []; for (const x of red) if (!await known(`rouge ${x.sha}`)) fresh.push(x);
+  const told = await Promise.all(red.map(x => known(`rouge ${x.sha}`))), fresh = red.filter((x, i) => !told[i]);
   out.push(...await Promise.all(fresh.map(async x => ({ key: `rouge ${x.sha}`, text: `${x.what}. ${await reason(token, repo, x.sha)}` }))));
   return out;
 }
