@@ -68,7 +68,10 @@ async function pull(data, ms = 15e3) {
   let c = read(cacheFile(data), null); if (c?.who !== who()) c = { who: who(), since: 0, items: {}, gone: {} };
   const end = Date.now() + ms;
   for (let more = true, changed = false; more; changed = false) {
-    const r = await api('GET', '/memory/notes?since=' + c.since, undefined, Math.max(500, end - Date.now())).catch(e => { if (cutOff(e)) fs.rmSync(cacheFile(data), { force: true }); throw e; });
+    const r = await api('GET', '/memory/notes?since=' + c.since, undefined, Math.max(500, end - Date.now())).catch(e => {
+      if (cutOff(e)) fs.rmSync(cacheFile(data), { force: true });
+      throw e;
+    });
     for (const n of r.items || []) {
       changed = true; c.since = n.seq;
       if (n.gone) { delete c.items[n.id]; c.gone[n.id] = 1; continue; }
@@ -176,7 +179,11 @@ function search(c, a) {
   const b = tools.searchBody(a); return ix.search(list, b.q, b);
 }
 async function tool(data, name, a) {
-  const c = await pull(data, 8000).catch(e => { if (cutOff(e)) throw e; const old = read(cacheFile(data), null); if (old?.who !== who()) throw e; return old; }); // hors ligne : la dernière copie
+  const c = await pull(data, 8000).catch(e => { // hors ligne : la dernière copie
+    const old = cutOff(e) ? null : read(cacheFile(data), null);
+    if (old?.who !== who()) throw e;
+    return old;
+  });
   if (name === 'chercher') { if (!String(a.q ?? '').trim()) throw new Error('mots à chercher manquants (q)'); return tools.hitsText(search(c, a)); }
   const id = String(a.id ?? '').trim(), e = c.items[id.split(':')[0]], obs = id.includes(':') ? e?.obs.find(o => o.id === id) : null; if (!tools.ID.test(id) || !e || (id.includes(':') && !obs)) throw new Error('introuvable');
   return name === 'details' ? format.itemText({ kind: obs ? 'observation' : 'resume', entry: e, obs }) : format.timelineText(e, Object.values(c.items));

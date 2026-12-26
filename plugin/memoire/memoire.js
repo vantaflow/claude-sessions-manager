@@ -1030,8 +1030,7 @@ function search(c, a2) {
 }
 async function tool(data, name, a2) {
   const c = await pull(data, 8e3).catch((e2) => {
-    if (cutOff(e2)) throw e2;
-    const old = read(cacheFile(data), null);
+    const old = cutOff(e2) ? null : read(cacheFile(data), null);
     if (old?.who !== who()) throw e2;
     return old;
   });
