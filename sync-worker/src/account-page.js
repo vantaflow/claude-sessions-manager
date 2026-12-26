@@ -61,7 +61,7 @@ button.stat{text-align:left;cursor:pointer;color:inherit}button.stat:hover{borde
 .pad{padding:14px 16px}
 .banner{padding:14px 16px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--bad) 50%,var(--line));background:color-mix(in srgb,var(--bad) 10%,var(--panel));display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .banner .grow{flex:1;min-width:220px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.duo .btn{justify-content:center;min-height:42px}.alts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin-top:14px}.alts button{padding:6px 0;border:0;background:transparent;color:var(--mut);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.alts button:hover{color:var(--fg)}.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.links a,.links button{display:block;text-align:left;background:transparent;cursor:pointer;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}.links a:hover,.links button:hover{border-color:var(--acc)}.links small{display:block;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#pass{min-height:100vh;place-items:center;padding:20px}#pass:not([hidden]){display:grid}body.passing #app{display:none!important}.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.duo .btn{justify-content:center;min-height:42px}.alts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin-top:14px}.alts button{padding:6px 0;border:0;background:transparent;color:var(--mut);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.alts button:hover{color:var(--fg)}.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.links a,.links button{display:block;text-align:left;background:transparent;cursor:pointer;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}.links a:hover,.links button:hover{border-color:var(--acc)}.links small{display:block;color:var(--mut)}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
 .stat b{display:block;font-size:22px;line-height:1.2}.stat span{color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .gauge{height:6px;border-radius:9px;background:var(--panel2);margin-top:8px;overflow:hidden}.gauge i{display:block;height:100%;background:var(--acc)}
@@ -106,6 +106,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   </form>
 </section>
 
+<section id="pass" hidden><div class="card" style="text-align:center"><div class="logo" aria-hidden="true" style="margin:0 auto 14px"><img src="/favicon.svg" alt=""></div><h1 id="passName" style="font-size:22px"></h1><p class="muted" id="passMsg" role="status"></p>
+  <div class="duo" id="passActs" hidden><button class="btn" type="button" id="passHome">Mon compte</button><button class="btn pri" type="button" id="passRetry">Réessayer</button></div></div></section>
 <section id="app" hidden>
   <header class="top"><a class="back" href="/" title="Page d’accueil du serveur" style="white-space:nowrap">← Site</a>
     <img src="/favicon.svg" alt="" style="width:30px;height:30px">
@@ -358,6 +360,7 @@ async function api(p, body) {
   return j;
 }
 
+var goText = 'Ouvrir mon espace';
 $('#loginForm').addEventListener('submit', async function (e) {
   e.preventDefault();
   var err = $('#err'), go = $('#go'), code = normalize($('#code').value);
@@ -381,12 +384,12 @@ $('#loginForm').addEventListener('submit', async function (e) {
     key = '';
     err.textContent = x.status === 401 ? 'Code inconnu de ce serveur. Vérifie-le dans Kalyxo › Réglages › Synchronisation.' : x.status === 410 ? 'Cet espace est en cours d’effacement.' : 'Ouverture impossible : ' + x.message;
     err.classList.add('on');
-  } finally { go.disabled = false; go.textContent = 'Ouvrir mon espace'; }
+  } finally { go.disabled = false; go.textContent = goText; }
 });
 async function load() { try { data = await api(''); await loadReqs(); render(); } catch (x) { toast(x.message, 'bad'); } }
 $('#refresh').onclick = load;
 // clés et données oubliées, retour à l'écran du code (déconnexion, départ vers Google)
-function resetSession() { key = ''; filesReset(); data = null; wkey = null; ckey = null; skey = null; webreqs = {}; storageErr = ''; memToken = null; $('#memory').innerHTML = ''; $('#cards').innerHTML = ''; cards = { q: null, busy: false }; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
+function resetSession() { $('#pass').hidden = true; key = ''; filesReset(); data = null; wkey = null; ckey = null; skey = null; webreqs = {}; storageErr = ''; memToken = null; $('#memory').innerHTML = ''; $('#cards').innerHTML = ''; cards = { q: null, busy: false }; until = 0; $('#app').hidden = true; $('#login').hidden = false; }
 // durée pendant laquelle ce navigateur garde l'espace ouvert (« Se souvenir de moi » : 30 jours)
 var until = 0;
 function leftText(ms) {
@@ -463,14 +466,32 @@ function mirrorHtml(m, err) {
 // hébergé, si la porte répond. La page des fichiers s'affiche dans un cadre isolé : elle ne lit rien d'ici et n'annonce que sa hauteur.
 // Accès pas encore ouvert dans ce navigateur : demandé à la porte avec la clé de la page. Cadre impossible : bouton vers la page seule.
 var files = { app: '', frame: null, ready: false };
+// venu d'une autre page sans accès (?vers=…) : une étape à son nom, jamais l'espace du compte. Reste sur cette adresse : le code de
+// synchro ne se tape qu'ici
+var PASS = { admin: 'Administration', cockpit: 'Cockpit', '/': 'Mes sessions' }, passTo = '';
+function passStart(to) {
+  passTo = to; var name = PASS[to] || 'Mes fichiers';
+  document.body.classList.add('passing'); document.title = name + ' · Kalyxo'; $('#passName').textContent = name; $('#go').textContent = goText = 'Ouvrir ' + name;
+  document.querySelector('#login h1').textContent = name; document.querySelector('#login .brand p').textContent = 'Ton code de synchro suffit';
+}
+function passShow(msg, acts) { $('#pass').hidden = false; $('#passMsg').textContent = msg; $('#passActs').hidden = !acts; }
+function passEnd(msg) { if (passTo) passShow(msg || 'Pas ouvert.', true); }
+async function passGo() {
+  passShow('Ouverture…');
+  if (passTo !== 'admin' && passTo !== 'cockpit') return sessionsOpen(passTo);
+  if (!data.owner || !data.entry) return passEnd('Réservé au propriétaire du serveur.');
+  try { var r = await adminKnown(); if (r && r.url) location.assign(r.url + (passTo === 'cockpit' ? '&vers=cockpit' : '')); else passEnd(); } catch (x) { passEnd(x.message); }
+}
+$('#passRetry').onclick = function () { passGo(); };
+$('#passHome').onclick = function () { passTo = toApp = ''; document.body.classList.remove('passing'); $('#pass').hidden = true; document.title = 'Mon compte · Kalyxo Sessions'; history.replaceState(null, '', location.pathname); };
 function filesLink(d) {
   var a = $('#navFiles'), s = $('#navSessions');
-  if (!(d.memory && d.memory.docs)) { a.hidden = s.hidden = true; toApp = ''; if (view === 'fichiers') show('accueil'); return; }
+  if (!(d.memory && d.memory.docs)) { a.hidden = s.hidden = true; if (toApp) { toApp = ''; passEnd('Ce compte n’a pas de sessions en ligne.'); } if (view === 'fichiers') show('accueil'); return; }
   if (files.app) { a.hidden = s.hidden = false; if (view === 'fichiers') filesOpen(); return; }
   fetch('/serveur/info').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
     if (!/^https:\/\/[\w.-]+$/.test(j.app || '')) throw new Error('pas de Kalyxo hébergé');
-    files.app = j.app; a.hidden = s.hidden = false; if (toApp) sessionsOpen(toApp); else if (view === 'fichiers') filesOpen();
-  }).catch(function () { if (view === 'fichiers') show('accueil'); });
+    files.app = j.app; a.hidden = s.hidden = false; if (toApp) { toApp = ''; passGo(); } else if (view === 'fichiers') filesOpen();
+  }).catch(function () { if (toApp) { toApp = ''; passEnd('Le serveur des sessions ne répond pas.'); } if (view === 'fichiers') show('accueil'); });
 }
 function filesReset() { files.frame = null; files.ready = false; $('#files').replaceChildren(); }
 function filesAlone() {
@@ -505,6 +526,7 @@ async function sessionsOpen(next) {
   toApp = '';
   var url = await serverEnter(next, until > Date.now());
   if (!key) return;
+  if (!url && passTo) return passEnd('Tes sessions ne s’ouvrent pas pour l’instant.');
   if (url) location.assign(url); else toast('Tes sessions ne s’ouvrent pas pour l’instant. Réessaie dans un instant.', 'bad');
 }
 $('#navSessions').onclick = function () { sessionsOpen('/'); };
@@ -631,8 +653,7 @@ function render() {
   var d = data, blocks = {}, wipes = {};
   d.deviceBlocks.forEach(function (b) { blocks[b.dev] = b; });
   d.wipes.forEach(function (w) { if (!wipes[w.dev]) wipes[w.dev] = w; });
-  // venu d'admin.<domaine> ou de Cockpit sans accès (?vers=admin, ?vers=cockpit) : ouverts dès que l'espace l'est, une seule fois
-  var to = toApp; if (to === 'admin' || to === 'cockpit') { toApp = ''; history.replaceState(null, '', location.pathname + location.hash); if (d.owner && d.entry) setTimeout(function () { adminAct('adminopen', to); }, 0); }
+  if (toApp === 'admin' || toApp === 'cockpit') { toApp = ''; setTimeout(passGo, 0); }
   $('#links').innerHTML = linksHtml(location.hostname, d.owner === true, d.entry === true); $('#entryBox').hidden = !(d.owner && d.entry); $('#navLinks').hidden = !$('#links').innerHTML; if (view === 'raccourcis' && $('#navLinks').hidden) show('accueil');
   $('#who').textContent = d.user ? 'Espace de ' + d.user : 'Mon espace';
   $('#banner').innerHTML = d.blocked ? '<div class="banner"><div class="grow"><b>Espace bloqué</b> ' + (d.blocked.by === 'admin' ? 'par l’administrateur du serveur' : 'depuis cette page') + ' le ' + esc(when(d.blocked.at)) + '. Aucune de tes machines ne se synchronise.' + (d.blocked.by === 'admin' ? ' Contacte l’administrateur pour le lever.' : '') + '</div>'
@@ -914,7 +935,7 @@ async function adminConfirm(mail) {
   for (;;) {
     if (!byRescue && !sent) { try { await api('/admin/mail', {}); err = ''; at = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); } catch (x) { err = x.message; } sent = true; }
     var a = await askEntry(byRescue ? { title: 'Code de secours', text: 'Un des codes gardés dans ton gestionnaire de mots de passe.', label: 'Code de secours', ok: 'Entrer', err: err, alt: [['mail', 'Recevoir un mail']] }
-      : { title: 'Nouveau navigateur', text: 'Tape le code envoyé à ' + mail + (at ? ' à ' + at : '') + ' : il est dans le titre du mail. Seul le dernier reçu marche. Regarde aussi dans les indésirables.', label: 'Code à 6 chiffres', ok: 'Entrer', mode: 'numeric', auto: 'one-time-code', err: err, alt: [['again', 'Renvoyer le mail'], ['rescue', 'Je n’ai plus cette boîte mail']] });
+      : { title: (PASS[passTo] ? PASS[passTo] + ' : nouveau' : 'Nouveau') + ' navigateur', text: 'Tape le code envoyé à ' + mail + (at ? ' à ' + at : '') + ' : il est dans le titre du mail. Seul le dernier reçu marche. Regarde aussi dans les indésirables.', label: 'Code à 6 chiffres', ok: 'Entrer', mode: 'numeric', auto: 'one-time-code', err: err, alt: [['again', 'Renvoyer le mail'], ['rescue', 'Je n’ai plus cette boîte mail']] });
     if (!a) return false;
     err = '';
     if (a.alt) { byRescue = a.alt === 'rescue'; if (!byRescue) sent = false; continue; }
@@ -1019,6 +1040,7 @@ document.addEventListener('click', async function (e) {
 var typing = false;
 ['keydown', 'paste'].forEach(function (n) { $('#code').addEventListener(n, function () { typing = true; }); });
 if (/^compte\./.test(location.hostname)) document.querySelectorAll('a.back').forEach(function (a) { a.href = 'https://' + location.hostname.slice(7) + '/'; a.textContent = '← Site'; }); // adresse réservée au compte : pas d'accueil ici
+if (toApp) passStart(toApp);
 var toDrive = /[?&]drive=1(&|$)/.test(location.search);
 var fromApp = (/^#code=([^&]+)$/.exec(location.hash) || [])[1];
 var first = location.hash.slice(1);
