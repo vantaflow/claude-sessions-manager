@@ -131,7 +131,7 @@ dialog{width:calc(100vw - 24px)}
     <button class="btn sm" id="logout">Fermer</button>
   </header>
   <div class="shell">
-  <nav class="side" aria-label="Rubriques"><button type="button" class="nv" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i id="nb-accueil" hidden></i></button><button type="button" class="nv" data-v="machines"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Mes machines</span><i id="nb-machines" hidden></i></button><button type="button" class="nv" data-v="offre" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Mon offre</span></button><button type="button" class="nv" data-v="memoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Mémoire</span><i id="nb-memoire" hidden></i></button><button type="button" class="nv" id="navSessions" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span>Mes sessions</span></button><button type="button" class="nv" id="navFiles" data-v="fichiers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Mes fichiers</span></button><button type="button" class="nv" data-v="stockage"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span>Stockage</span><i id="nb-stockage" hidden></i></button><button type="button" class="nv" data-v="salons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Salons</span><i id="nb-salons" hidden></i></button><button type="button" class="nv" data-v="securite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.300-7-4.500-7-9V6z"/></svg><span>Sécurité</span><i id="nb-securite" hidden></i></button><button type="button" class="nv" id="navLinks" data-v="raccourcis" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Raccourcis</span></button></nav>
+  <nav class="side" aria-label="Rubriques"><button type="button" class="nv" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i id="nb-accueil" hidden></i></button><button type="button" class="nv" data-v="machines"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Mes machines</span><i id="nb-machines" hidden></i></button><button type="button" class="nv" data-v="offre" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Mon offre</span></button><button type="button" class="nv" data-v="memoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg><span>Mémoire</span><i id="nb-memoire" hidden></i></button><button type="button" class="nv" id="navSessions" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span>Mes sessions</span></button><button type="button" class="nv" id="navFiles" data-v="fichiers" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Mes fichiers</span></button><button type="button" class="nv" id="navPulls" data-v="approuver" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg><span>À approuver</span><i id="nb-approuver" hidden></i></button><button type="button" class="nv" data-v="stockage"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span>Stockage</span><i id="nb-stockage" hidden></i></button><button type="button" class="nv" data-v="salons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Salons</span><i id="nb-salons" hidden></i></button><button type="button" class="nv" data-v="securite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.300-7-4.500-7-9V6z"/></svg><span>Sécurité</span><i id="nb-securite" hidden></i></button><button type="button" class="nv" id="navLinks" data-v="raccourcis" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Raccourcis</span></button></nav>
   <main>
     <div id="banner"></div>
     <div class="view" data-view="accueil">
@@ -161,6 +161,10 @@ dialog{width:calc(100vw - 24px)}
     <div class="view" data-view="fichiers" hidden>
       <p class="lead">Ce que tes sessions du serveur ont préparé pour toi.</p>
       <div id="files"></div>
+    </div>
+    <div class="view" data-view="approuver" hidden>
+      <p class="lead">Ce que les sessions du serveur ont préparé. Rien n’est mis en ligne sans toi.</p>
+      <div id="pulls" class="stack" aria-live="polite"></div>
     </div>
     <div class="view" data-view="raccourcis" hidden>
       <p class="lead">Tes autres pages Kalyxo, à portée de clic.</p>
@@ -668,7 +672,8 @@ function render() {
   d.deviceBlocks.forEach(function (b) { blocks[b.dev] = b; });
   d.wipes.forEach(function (w) { if (!wipes[w.dev]) wipes[w.dev] = w; });
   if (toApp === 'admin' || toApp === 'cockpit') { toApp = ''; setTimeout(passGo, 0); }
-  $('#links').innerHTML = linksHtml(location.hostname, d.owner === true, d.entry === true); $('#entryBox').hidden = !(d.owner && d.entry); $('#navLinks').hidden = !$('#links').innerHTML; if (view === 'raccourcis' && $('#navLinks').hidden) show('accueil');
+  $('#links').innerHTML = linksHtml(location.hostname, d.owner === true, d.entry === true); $('#entryBox').hidden = !(d.owner && d.entry); $('#navPulls').hidden = !d.approve; if (d.approve) pullsLoad(true); else if (view === 'approuver') show('accueil');
+  $('#navLinks').hidden = !$('#links').innerHTML; if (view === 'raccourcis' && $('#navLinks').hidden) show('accueil');
   $('#who').textContent = d.user ? 'Espace de ' + d.user : 'Mon espace';
   $('#banner').innerHTML = d.blocked ? '<div class="banner"><div class="grow"><b>Espace bloqué</b> ' + (d.blocked.by === 'admin' ? 'par l’administrateur du serveur' : 'depuis cette page') + ' le ' + esc(when(d.blocked.at)) + '. Aucune de tes machines ne se synchronise.' + (d.blocked.by === 'admin' ? ' Contacte l’administrateur pour le lever.' : '') + '</div>'
     + (d.blocked.by === 'admin' ? '' : '<button class="btn pri sm" data-a="unblock">Débloquer</button>') + '</div>' : '';
@@ -782,7 +787,7 @@ $('#attachForm').onsubmit = async function (e) {
 };
 
 /* ---- rubriques ---- */
-var VIEWS = ['accueil', 'machines', 'offre', 'memoire', 'fichiers', 'stockage', 'salons', 'securite', 'raccourcis'], view = 'accueil';
+var VIEWS = ['accueil', 'machines', 'offre', 'memoire', 'fichiers', 'approuver', 'stockage', 'salons', 'securite', 'raccourcis'], view = 'accueil';
 function show(v, keep) {
   view = VIEWS.indexOf(v) < 0 ? 'accueil' : v;
   document.querySelectorAll('.view').forEach(function (x) { x.hidden = x.dataset.view !== view; });
@@ -790,6 +795,7 @@ function show(v, keep) {
   if (!keep) { history.replaceState(null, '', location.pathname + '#' + view); window.scrollTo(0, 0); }
   if (view === 'memoire') loadCards();
   if (view === 'fichiers') filesOpen();
+  if (view === 'approuver') pullsLoad();
   if (view === 'salons' && data && data.salons) loadSalons();
 }
 document.addEventListener('click', function (e) {
@@ -984,6 +990,38 @@ async function adminAct(what, to) {
     if (await ask({ title: 'Refaire les codes de secours ?', text: 'Les anciens ne marcheront plus.', ok: 'Refaire' })) await showRescue((await api('/admin/rescue', {})).rescue);
   } catch (x) { toast(x.message, 'bad'); }
 }
+/* ---- à approuver (src/approve.js) ---- */
+var pulls = null, pullsBusy = false;
+function pullsHtml(p) {
+  if (!p) return '<section class="box"><div class="pad"><p class="muted">Ce navigateur n’est pas encore confirmé.</p><button class="btn pri" data-a="pullsopen">Confirmer ce navigateur</button></div></section>';
+  var STATE = { vert: ['ok', 'Tests verts'], rouge: ['bad', 'Tests rouges'], 'en cours': ['warn', 'Tests en cours'] }, tag = function (s) { var t = STATE[s] || STATE['en cours']; return '<span class="tag ' + t[0] + '">' + t[1] + '</span>'; };
+  var cards = p.pulls.map(function (x) {
+    var first = x.done.length ? x.done[0] : x.title;
+    return '<section class="box"><h2><span class="grow">' + esc(first) + '</span>' + tag(x.state) + '</h2><div class="pad stack">'
+      + (x.done.length > 1 ? '<ul style="margin:0;padding-left:20px">' + x.done.slice(1).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '')
+      + x.warn.map(function (w) { return '<p class="muted" style="margin:0"><b>À savoir :</b> ' + esc(w) + '</p>'; }).join('')
+      + '<p class="muted small" style="margin:0">Proposition n° ' + x.n + ' · ' + esc(when(x.at)) + '</p>'
+      + '<div class="duo" style="margin-top:0"><button class="btn" data-a="pulllater">Pas maintenant</button><button class="btn pri" data-a="pullmerge" data-n="' + x.n + '"' + (x.state === 'vert' ? '' : ' disabled') + '>Mettre en ligne</button></div></div></section>';
+  }).join('');
+  var next = p.drafts.length ? '<section class="box"><h2><span class="grow">En préparation</span></h2><div>' + p.drafts.map(function (x) { return '<div class="r"><div class="grow"><b>' + esc(x.name.replace(/-/g, ' ')) + '</b></div>' + tag(x.state) + '</div>'; }).join('') + '</div></section>' : '';
+  return (cards || '<section class="box"><div class="empty">Rien à approuver pour l’instant.</div></section>') + next;
+}
+function pullsDraw() { $('#pulls').innerHTML = pullsHtml(pulls); var n = pulls ? pulls.pulls.filter(function (x) { return x.state === 'vert'; }).length : 0, b = $('#nb-approuver'); b.textContent = n || ''; b.hidden = !n; }
+// quiet : au chargement de l'espace, pour le nombre dans le menu ; un navigateur pas encore confirmé ne demande rien
+async function pullsLoad(quiet) {
+  if (pullsBusy) return; pullsBusy = true;
+  if (!quiet && !pulls) $('#pulls').innerHTML = '<div class="empty">Chargement…</div>';
+  try { pulls = await api('/admin/pulls', {}); pullsDraw(); } catch (x) {
+    if (x.body && x.body.need) { pulls = null; pullsDraw(); } else if (!quiet) $('#pulls').innerHTML = '<div class="empty">' + esc(x.message) + '</div>';
+  } finally { pullsBusy = false; }
+}
+async function pullMerge(n) {
+  var x = pulls && pulls.pulls.find(function (p) { return p.n === n; }); if (!x) return;
+  if (!(await ask({ title: 'Mettre en ligne ?', text: esc(x.done[0] || x.title) + '<br><br>Le serveur l’installe dans environ 30 minutes, après un dernier passage des tests, quand aucune session ne travaille.', ok: 'Mettre en ligne' }))) return;
+  try { await api('/admin/pull-merge', { n: x.n, sha: x.sha }); toast('Accepté : le serveur s’en occupe'); } catch (e) { toast(e.message, 'bad'); }
+  await pullsLoad();
+}
+/* ---- fin à approuver ---- */
 /* ---- fin entrée ---- */
 function ask(o) {
   return new Promise(function (resolve) {
@@ -999,6 +1037,9 @@ function ask(o) {
 }
 document.addEventListener('click', async function (e) {
   var b = e.target.closest('button[data-a]'); if (!b || !data) return;
+  if (b.dataset.a === 'pullmerge') return pullMerge(Number(b.dataset.n));
+  if (b.dataset.a === 'pulllater') return show('accueil');
+  if (b.dataset.a === 'pullsopen') { try { if (await adminKnown()) await pullsLoad(); } catch (x) { toast(x.message, 'bad'); } return; }
   if (/^admin(open|mail|rescue)$/.test(b.dataset.a)) return adminAct(b.dataset.a, b.dataset.to);
   var a = b.dataset.a, dev = b.dataset.dev, x = dev && data.devices.find(function (d) { return d.dev === dev; }), name = x ? label(x) : dev;
   try {

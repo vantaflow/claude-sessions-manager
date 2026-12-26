@@ -29,6 +29,7 @@ import { WIPE_FAILS } from './wipe-labels.js';
 import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs, full } from './devices.js';
 import { listBilling, billingCode, offerInfo, attachCode, billingOn, overUntil } from './billing.js';
 import { ownerEntry, takeTicket, entryReady, entryOnly, entryUsable, linkSession, sessionStands, forgetBrowsers, isOwnerSpace, trustedBrowser } from './owner-entry.js';
+import { approveReady } from './approve.js';
 import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf, planOf, SLOT_USED, contactOf } from './signup.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -417,7 +418,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
       const browsers = (await env.DB.prepare('SELECT COUNT(*) AS n FROM csm_browser_sessions WHERE space = ? AND exp > ?').bind(space, Date.now()).first()).n;
       const mirror = await mirrorStatus(env, space); // undefined si Drive n'est pas configuré
       return json({
-        ...(signupOwner(env, space, await env.DB.prepare('SELECT owner, replaced FROM csm_accounts WHERE space = ?').bind(space).first()) ? { owner: true, entry: entryReady(env) } : {}), // raccourcis de l'administration montrés ; n'ouvre aucun droit
+        ...(signupOwner(env, space, await env.DB.prepare('SELECT owner, replaced FROM csm_accounts WHERE space = ?').bind(space).first()) ? { owner: true, entry: entryReady(env), approve: entryReady(env) && approveReady(env) } : {}), // raccourcis de l'administration montrés ; n'ouvre aucun droit
         user: i.user || '', bytes: i.bytes || 0, max: spaceLimit ? await spaceLimit(env, space) : null, sessions: i.sessions || 0,
         parts: usageParts ? await usageParts(env, space) : {},
         blocked: i.blockedBy ? { by: i.blockedBy, at: i.blockedAt } : null,

@@ -7,10 +7,13 @@
 // POST /account/admin/address         { mail }         → { ok }         navigateur confirmé ; code envoyé à la nouvelle adresse
 // POST /account/admin/address-confirm { code }         → { ok, mail }
 // POST /account/admin/rescue          { }              → { rescue: [..] }   anciens codes annulés
+// POST /account/admin/pulls           { }              → propositions du serveur (src/approve.js)
+// POST /account/admin/pull-merge      { n, sha }       → { ok }
 // url : https://admin.<domaine>/#entree=<billet> ; le billet (une minute, une fois) s'échange contre la session : POST /admin/api/enter
 import { jsonBody, count, ipOf } from './limits.js';
 import { isOwner, ownerSet } from './signup.js';
 import { esc, para, badge, layout } from './mail.js';
+import { approveReady, list, merge } from './approve.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -144,8 +147,19 @@ async function renewRescue({ env, to, log, alert }) {
   await warn(env, to, 'Les codes de secours de l’administration de Kalyxo ont été refaits. Les anciens ne marchent plus.');
   return json({ rescue });
 }
+async function pulls({ env }) {
+  if (!approveReady(env)) return json({ error: 'not found' }, 404);
+  try { return json(await list(env)); } catch (e) { console.error('propositions :', e.message); return json({ error: 'GitHub ne répond pas : réessaie dans un instant' }, 502); }
+}
+async function pullMerge({ env, b, log, alert }) {
+  if (!approveReady(env)) return json({ error: 'not found' }, 404);
+  let r; try { r = await merge(env, b?.n, String(b?.sha || '')); } catch (e) { console.error('fusion :', e.message); r = { status: 502, error: 'GitHub ne répond pas : réessaie dans un instant' }; }
+  if (!r.ok) return json({ error: r.error }, r.status);
+  log(`proposition ${b.n} mise en ligne`); alert(`proposition ${b.n} approuvée depuis Mon compte`);
+  return json({ ok: true });
+}
 const FREE = { '/mail': ({ env, space, to }) => mailCode(env, space, 'mail', to), '/open': openWith };
-const KNOWN = { '/address': newAddress, '/address-confirm': confirmAddress, '/rescue': renewRescue }; // navigateur confirmé seulement
+const KNOWN = { '/address': newAddress, '/address-confirm': confirmAddress, '/rescue': renewRescue, '/pulls': pulls, '/pull-merge': pullMerge }; // navigateur confirmé seulement
 const at = (o, k) => (Object.hasOwn(o, k) ? o[k] : null);
 
 export async function ownerEntry(req, env, url, space, { samePage, log, alert }) {
