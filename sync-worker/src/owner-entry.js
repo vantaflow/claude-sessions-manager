@@ -18,7 +18,7 @@ const sha256 = async v => hex(await crypto.subtle.digest('SHA-256', new TextEnco
 const random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const MIN = 60e3, HOUR = 60 * MIN, YEAR = 365 * 24 * HOUR, RESCUES = 8;
 const MAIL = /^[^\s@<>"',;]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
-const NAME = '__Host-csm_proprio', COOKIE = new RegExp(`(?:^|;\\s*)${NAME}=([0-9a-f]{64})(?:;|$)`); // __Host- : un site voisin (app.) ne peut pas en poser un faux
+const NAME = '__Host-csm_proprio', COOKIE = /(?:^|;\s*)__Host-csm_proprio=([0-9a-f]{64})(?:;|$)/; // __Host- : un site voisin (app.) ne peut pas en poser un faux
 const hidden = m => m.replace(/^(.)[^@]*/, '$1•••');
 export const entryReady = env => !!env.ADMIN_TOTP && !!env.RESEND_API_KEY && /@/.test(String(env.MAIL_FROM || ''));
 

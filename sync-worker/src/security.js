@@ -619,7 +619,8 @@ async function openSession(env, exp) {
 }
 async function sessionOf(req, env) {
   // toutes les valeurs reçues sont essayées : un site voisin peut en poser une fausse, lue en premier
-  for (const c of [...(req.headers.get('cookie') || '').matchAll(/(?<=^|;\s*)csm_admin=(\d+)\.([0-9a-f]{32})\.([0-9a-f]{64})(?=;|$)/g)].slice(0, 10)) {
+  const found = (req.headers.get('cookie') || '').split(';').map(v => /^csm_admin=(\d{1,15})\.([0-9a-f]{32})\.([0-9a-f]{64})$/.exec(v.trim())).filter(Boolean);
+  for (const c of found.slice(0, 10)) {
     if (Number(c[1]) > Date.now() && same(c[3], await mac(env, `admin|${c[1]}|${c[2]}`))) return sha256(c[2]);
   }
   return '';
