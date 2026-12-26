@@ -1798,8 +1798,7 @@ test('téléphone : rien ne dépasse de l’écran, dans chaque fenêtre et chaq
       await win.evaluate(x => { void window.csmFeatures.openSettings(x); }, st); await win.waitForSelector('#dlgSettings[open]'); await sleep(250); await look('réglages ' + st);
     }
   } finally { await win.evaluate(() => document.body.classList.remove('phone')); await win.setViewportSize({ width: 1280, height: 800 }); }
-  if (bad.length && process.env.GITHUB_ACTIONS) console.log(`::warning title=téléphone::${bad.slice(0, 25).join(' | ').replace(/[\r\n%]/g, ' ')}`); // lisible sans ouvrir le journal
-  assert.deepEqual(bad, []);
+  assert.equal(bad.join('\n'), '');
   await win.waitForFunction(() => !document.body.classList.contains('mobile'));
 });
 test('panneau Mémoire de la session ; copie du terminal remise en forme', async () => {
