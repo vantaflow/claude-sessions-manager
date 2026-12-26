@@ -622,7 +622,7 @@ async function mirrorStop() {
 function linksHtml(host, owner, entry) {
   if (!/^compte\.[a-z0-9.-]+$/.test(host)) return '';
   var base = host.slice(7), one = function (u, t, d) { return '<a href="https://' + u + '" target="_blank" rel="noopener"><b>' + t + '</b><small>' + d + '</small></a>'; };
-  return (owner ? (entry ? '<button type="button" data-a="adminopen"><b>Administration</b><small>Comptes, invitations et ventes</small></button>' : one('admin.' + base + '/', 'Administration', 'Comptes, invitations et ventes')) + one('admin.' + base + '/cockpit/', 'Cockpit', 'État et réglages du serveur') : '')
+  return (owner ? (entry ? '<button type="button" data-a="adminopen"><b>Administration</b><small>Comptes, invitations et ventes</small></button>' : one('admin.' + base + '/', 'Administration', 'Comptes, invitations et ventes')) + (entry ? '<button type="button" data-a="adminopen" data-to="cockpit"><b>Cockpit</b><small>État et réglages du serveur</small></button>' : one('admin.' + base + '/cockpit/', 'Cockpit', 'État et réglages du serveur')) : '')
     + one(base + '/sessions/aide/', 'Aide', 'Une page courte par besoin') + one(base + '/sessions/', 'Site', 'Présentation et téléchargement')
     + one(base + '/sessions/roadmap', 'Feuille de route', 'Ce qui arrive bientôt') + one('status.' + base + '/', 'État du service', 'La synchro fonctionne-t-elle ?');
 }
@@ -925,7 +925,7 @@ async function adminConfirm(mail) {
   }
 }
 async function adminKnown() { var r = await api('/admin', {}); return r.url ? r : (await adminConfirm(r.mail)) ? api('/admin', {}) : null; }
-async function adminOpen() { var r = await adminKnown(); if (r && r.url) location.assign(r.url); }
+async function adminOpen(to) { var r = await adminKnown(); if (r && r.url) location.assign(r.url + (to === 'cockpit' ? '&vers=cockpit' : '')); }
 async function adminMail() {
   var err = '', to = null;
   for (;;) {
@@ -939,9 +939,9 @@ async function adminMail() {
     } catch (x) { err = x.message; }
   }
 }
-async function adminAct(what) {
+async function adminAct(what, to) {
   try {
-    if (what === 'adminopen') return void await adminOpen();
+    if (what === 'adminopen') return void await adminOpen(to);
     if (!(await adminKnown())) return;
     if (what === 'adminmail') return void await adminMail();
     if (await ask({ title: 'Refaire les codes de secours ?', text: 'Les anciens ne marcheront plus.', ok: 'Refaire' })) await showRescue((await api('/admin/rescue', {})).rescue);
@@ -962,7 +962,7 @@ function ask(o) {
 }
 document.addEventListener('click', async function (e) {
   var b = e.target.closest('button[data-a]'); if (!b || !data) return;
-  if (/^admin(open|mail|rescue)$/.test(b.dataset.a)) return adminAct(b.dataset.a);
+  if (/^admin(open|mail|rescue)$/.test(b.dataset.a)) return adminAct(b.dataset.a, b.dataset.to);
   var a = b.dataset.a, dev = b.dataset.dev, x = dev && data.devices.find(function (d) { return d.dev === dev; }), name = x ? label(x) : dev;
   try {
     if (a === 'cut') { if (!(await ask({ title: 'Couper l’accès de « ' + name + ' » ?', text: 'Elle ne peut plus se synchroniser ni rien recevoir de tes autres machines, et les navigateurs restés connectés ici sont déconnectés. Ses données restent sur elle ; tu peux rétablir l’accès depuis Kalyxo Sessions sur une autre machine (Réglages › Sécurité). Tes machines en version antérieure à la 3.128 attendent leur mise à jour tant que cet accès est coupé.', ok: 'Couper l’accès', danger: true }))) return; await api('/device', { dev: dev, blocked: true }); toast('Accès coupé pour ' + name); }

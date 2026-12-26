@@ -187,7 +187,7 @@ function code() { return cells.map(function (c) { return c.value; }).join(''); }
 if (/^admin\./.test(location.hostname)) document.querySelectorAll('a.back').forEach(function (a) { a.href = 'https://' + location.hostname.slice(6) + '/'; a.textContent = '← Site'; }); // adresse réservée à l'administration
 var preset = (/^#code=(\d{6})$/.exec(location.hash) || [])[1] || '';
 if (/^admin\./.test(location.hostname)) { $('#viaAccount').hidden = false; $('#viaLink').href = 'https://compte.' + location.hostname.slice(6) + '/#raccourcis'; }
-var ticket = (/^#entree=([0-9a-f]{64})$/.exec(location.hash) || [])[1] || ''; // venu de Mon compte (src/owner-entry.js) : effacé de l'adresse aussitôt
+var ticket = (/^#entree=([0-9a-f]{64})(?:&vers=cockpit)?$/.exec(location.hash) || [])[1] || '', toCockpit = !!ticket && /&vers=cockpit$/.test(location.hash); // venu de Mon compte (src/owner-entry.js) : effacé de l'adresse aussitôt
 var first = /^#(accueil|comptes|machines|invitations|salons|journal|entretien)$/.test(location.hash) ? location.hash.slice(1) : 'accueil';
 if (preset || ticket) history.replaceState(null, '', location.pathname + location.search);
 cells.forEach(function (c, i) {
@@ -576,6 +576,6 @@ $('#purge').onclick = async function () {
 
 /* ---- démarrage ---- */
 if (!CONFIGURED) { showLogin('Backoffice pas encore configuré : lance sync-worker/scripts/admin-setup.mjs.'); $('#go').disabled = true; }
-else (ticket ? api('enter', { ticket: ticket }).then(function (r) { try { localStorage.setItem('csm_admin_exp', String(r.exp)); } catch (e) { } }) : Promise.resolve()).then(function () { return api('spaces'); }).then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); show(first); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
+else (ticket ? api('enter', { ticket: ticket }).then(function (r) { try { localStorage.setItem('csm_admin_exp', String(r.exp)); } catch (e) { } if (toCockpit) { location.replace('/cockpit/'); return new Promise(function () { }); } }) : Promise.resolve()).then(function () { return api('spaces'); }).then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); show(first); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
 setInterval(function () { if (!$('#app').hidden && ['accueil', 'comptes', 'machines'].indexOf(view) >= 0) load(); }, 60e3);
 </script></body></html>`;

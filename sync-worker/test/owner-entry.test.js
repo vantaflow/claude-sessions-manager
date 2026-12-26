@@ -28,7 +28,7 @@ test('nouveau navigateur : code par mail, puis plus rien à taper ; billet valab
   assert.deepEqual(a.body, { need: 'code', mail: 'm•••@exemple.test' });
   const o = await x.acc('/open', { code: await x.code() }); assert.equal(o.status, 200, JSON.stringify(o.body));
   assert.equal(x.mails[0].to, 'moi@exemple.test'); assert.equal(o.body.rescue.length, 8); assert.match(o.set, /^__Host-csm_proprio=[0-9a-f]{64}; Path=\/; HttpOnly; Secure; SameSite=Strict/);
-  const tk = ticketOf(o.body.url), s = await x.enter(tk); assert.equal(s.status, 200); assert.match(s.set, /^csm_admin=.*Path=\/admin; HttpOnly; Secure; SameSite=Strict/);
+  const tk = ticketOf(o.body.url), s = await x.enter(tk); assert.equal(s.status, 200); assert.match(s.set, /^csm_admin=.*Path=\/; HttpOnly; Secure; SameSite=Strict/);
   assert.equal((await x.enter(tk)).status, 401, 'billet déjà utilisé');
   const r = await worker.fetch(new Request(ADMIN + '/admin/api/spaces', { headers: { cookie: s.cookie } }), x.env, {}); assert.equal(r.status, 200);
   const again = await x.acc('', {}, { cookie: o.cookie }); assert.ok(again.body.url); assert.equal(x.mails.length, 1);
@@ -93,4 +93,12 @@ test('tout se ferme : navigateurs déconnectés, ou code de synchro changé ; un
 test('ADMIN_ENTRY=compte sans adresse liée : l’ancienne entrée reste ouverte, jamais les deux fermées', async t => {
   const x = server(t, { ADMIN_ENTRY: 'compte' }); x.env.DB.raw.exec('DELETE FROM csm_owner_mail');
   assert.equal((await x.send(ADMIN, '/admin/api/login', { code: '123456' })).status, 401);
+});
+test('Cockpit : gardé par la session de l’administration, jamais lancé par une page voisine', async t => {
+  const x = server(t), ask = async (h = {}) => { const r = await worker.fetch(new Request(ADMIN + '/admin/api/cockpit', { headers: h, redirect: 'manual' }), x.env, {}); return [r.status, r.headers.get('location')]; };
+  assert.deepEqual(await ask(), [401, null]); assert.deepEqual(await ask({ 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-site' }), [302, HOST + '/#raccourcis']);
+  const { cookie } = await x.enter(ticketOf((await x.acc('/open', { code: await x.code() })).body.url));
+  assert.deepEqual(await ask({ cookie }), [204, null]); assert.deepEqual(await ask({ cookie, 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'same-site' }), [204, null]);
+  for (const site of ['same-site', 'cross-site']) assert.equal((await ask({ cookie, 'sec-fetch-mode': 'websocket', 'sec-fetch-site': site }))[0], 403);
+  await x.send(HOST, '/account/browsers-close', {}, { authorization: 'Bearer ' + x.key }); assert.equal((await ask({ cookie }))[0], 401, 'fermé avec le reste');
 });

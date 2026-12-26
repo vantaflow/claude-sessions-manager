@@ -691,7 +691,15 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     const session = await openSession(env, exp);
     await linkSession(env, await sha256(session.split('.')[1]), owner, exp);
     void audit(env, ctx, req, 'admin', 'connexion depuis Mon compte');
-    return json({ ok: true, exp }, 200, { ...sec, 'set-cookie': `csm_admin=${session}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=43200` });
+    return json({ ok: true, exp }, 200, { ...sec, 'set-cookie': `csm_admin=${session}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200` }); // Path=/ : Cockpit, sur la même adresse, est gardé par cette session
+  }
+  // Cockpit (facultatif) : le serveur web demande ici, à chaque requête, si l'administration est ouverte (forward_auth). Une page
+  // voisine ne peut rien y lancer ; une adresse ouverte sans accès mène à Mon compte
+  if (url.pathname === '/admin/api/cockpit') {
+    const go = req.headers.get('sec-fetch-mode') === 'navigate', site = req.headers.get('sec-fetch-site');
+    if (!go && site !== null && site !== 'same-origin' && site !== 'none') return json({ error: 'demande refusée : venue d’une autre page' }, 403, sec);
+    if (await adminOk(req, env)) return new Response(null, { status: 204, headers: sec });
+    return go && url.hostname.startsWith('admin.') ? new Response(null, { status: 302, headers: { ...sec, location: `https://compte.${url.host.slice(6)}/#raccourcis` } }) : json({ error: 'connexion requise' }, 401, sec);
   }
   // ADMIN_ENTRY=compte : mot de passe et application de codes retirés
   if (url.pathname === '/admin/api/login' && await entryOnly(env)) return json({ error: 'entre depuis Mon compte' }, 403, sec);
@@ -724,7 +732,9 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     // session retirée de la base : une copie du cookie ne sert plus ; { all: true } : toutes les sessions
     const h = req.method === 'POST' ? await sessionOf(req, env) : '', all = h && (await jsonBody(req, 1024)).b?.all === true && await adminOk(req, env);
     if (h) await (all ? env.DB.prepare('DELETE FROM csm_admin_sessions') : env.DB.prepare('DELETE FROM csm_admin_sessions WHERE h = ?').bind(h)).run();
-    return json({ ok: true }, 200, { ...sec, 'set-cookie': 'csm_admin=; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=0' });
+    const out = json({ ok: true }, 200, sec);
+    for (const p of ['/admin', '/']) out.headers.append('set-cookie', `csm_admin=; Path=${p}; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
+    return out;
   }
   if (!(await adminOk(req, env))) return json({ error: 'connexion requise' }, 401, sec);
   const log = (action, o) => audit(env, ctx, req, 'admin', action, o);
