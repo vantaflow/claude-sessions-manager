@@ -814,17 +814,21 @@ async function api(method, p, body, ms = 15e3) {
   const r = await fetch(new URL(p, base), { method, redirect: "error", signal: AbortSignal.timeout(ms), headers: { authorization: "Bearer " + ACCESS[1], ...body ? { "content-type": "application/json" } : {} }, body: body && JSON.stringify(body) });
   const j = await r.json().catch(() => null);
   if (r.ok) return j;
-  const why = r.status === 401 ? "accès refusé : refais-le dans compte.kalyxo.cc, puis /plugin › memoire" : j?.error;
+  const why = { 401: "accès refusé : refais-le dans compte.kalyxo.cc, puis /plugin › memoire", 403: "accès coupé par la personne qui gère le serveur" }[r.status] || j?.error;
   throw Object.assign(new Error(why || `réponse ${r.status}`), { status: r.status });
 }
 var cacheFile = (data) => path.join(data, "fiches.json");
 var who = () => crypto.createHash("sha256").update(ACCESS[2]).digest("hex").slice(0, 16);
+var cutOff = (e) => e.status === 401 || e.status === 403;
 async function pull(data, ms = 15e3) {
   let c = read(cacheFile(data), null);
   if (c?.who !== who()) c = { who: who(), since: 0, items: {}, gone: {} };
   const end = Date.now() + ms;
   for (let more = true, changed = false; more; changed = false) {
-    const r = await api("GET", "/memory/notes?since=" + c.since, void 0, Math.max(500, end - Date.now()));
+    const r = await api("GET", "/memory/notes?since=" + c.since, void 0, Math.max(500, end - Date.now())).catch((e) => {
+      if (cutOff(e)) fs.rmSync(cacheFile(data), { force: true });
+      throw e;
+    });
     for (const n of r.items || []) {
       changed = true;
       c.since = n.seq;
@@ -1002,7 +1006,7 @@ async function hook() {
   if (i.hook_event_name === "SessionStart") {
     const text = await context(data, cwd).catch((e) => {
       log(data, e.message);
-      return e.status === 401 ? "La mémoire Kalyxo est débranchée (accès refusé). Dis-le à l’utilisateur en une phrase : il doit refaire un accès dans compte.kalyxo.cc, puis /plugin › memoire › Configure." : "";
+      return cutOff(e) ? `La mémoire (plugin « memoire ») est débranchée : ${e.message}. Rien n’est lu ni enregistré. Dis-le à l’utilisateur en une phrase, une seule fois.` : "";
     });
     if (text) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } }));
     return;
@@ -1026,6 +1030,7 @@ function search(c, a2) {
 }
 async function tool(data, name, a2) {
   const c = await pull(data, 8e3).catch((e2) => {
+    if (cutOff(e2)) throw e2;
     const old = read(cacheFile(data), null);
     if (old?.who !== who()) throw e2;
     return old;

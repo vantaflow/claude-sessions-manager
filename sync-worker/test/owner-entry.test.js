@@ -104,3 +104,11 @@ test('Cockpit : gardé par la session de l’administration, jamais lancé par u
   for (const site of ['same-site', 'cross-site']) assert.equal((await ask({ cookie, 'sec-fetch-mode': 'websocket', 'sec-fetch-site': site }))[0], 403);
   await x.send(HOST, '/account/browsers-close', {}, { authorization: 'Bearer ' + x.key }); assert.equal((await ask({ cookie }))[0], 401, 'fermé avec le reste');
 });
+test('compte invité : supprimé pour de bon seulement après révocation, avec ses fiches ; jamais le propriétaire ni un abonnement en cours', async t => {
+  const x = server(t), s = await x.enter(ticketOf((await x.acc('/open', { code: await x.code() })).body.url)), db = x.env.DB.raw, ami = 'c'.repeat(64), sub = 'd'.repeat(64), now = Date.now(); Object.assign(x.env, { STORE: 'do', HUB: { idFromName: n => n, get: () => ({ fetch: async () => new Response('{}') }) } });
+  for (const [sp, kind, until] of [[ami, 'ami', null], [sub, 'payant', now + 9e8]]) { db.prepare("INSERT INTO csm_spaces (space, createdAt, ipHash) VALUES (?, 1, '')").run(sp); db.prepare("INSERT INTO csm_accounts (space, line, person, kind, until, machines, at) VALUES (?, ?, 'Ami', ?, ?, 1, 1)").run(sp, sp, kind, until); db.prepare("INSERT INTO csm_notes (space, id, updated, gone, blob, size, seq) VALUES (?, 'session-0001', 1, 0, 'x', 1, 1)").run(sp); }
+  const adm = async (p, b, h = { cookie: s.cookie }) => (await x.send(ADMIN, '/admin/api/' + p, b, h)).status, left = sp => ['csm_spaces', 'csm_accounts', 'csm_notes'].map(q => db.prepare(`SELECT COUNT(*) AS n FROM ${q} WHERE space = ?`).get(sp).n), del = sp => adm('account-delete', { space: sp, confirm: 'SUPPRIMER' });
+  assert.equal(await del(ami), 409, 'pas encore révoqué'); assert.equal(await adm('block', { space: ami, blocked: true }), 200); assert.equal(await adm('account-delete', { space: ami }), 400); assert.equal(await adm('account-delete', { space: ami, confirm: 'SUPPRIMER' }, {}), 401); assert.deepEqual(left(ami), [1, 1, 1]);
+  await adm('block', { space: sub, blocked: true }); assert.equal(await del(sub), 409, 'abonnement en cours'); assert.equal(await del(x.env.OWNER_SPACE), 403);
+  assert.equal(await del(ami), 200); assert.deepEqual(left(ami), [0, 0, 0]); assert.deepEqual(left(sub), [1, 1, 1]);
+});

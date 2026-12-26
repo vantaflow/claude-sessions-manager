@@ -409,7 +409,7 @@ $('#loginForm').addEventListener('submit', async function (e) {
     data = await api('');
     await loadReqs();
     until = 0;
-    try { if ($('#remember').checked) until = kept && kept.c === code ? kept.exp : await remember(code); } catch (e) { }
+    try { if ($('#remember').checked) { until = kept && kept.c === code ? kept.exp : await remember(code); if (!until) throw 0; } } catch (e) { until = 0; toast('Ce navigateur n’a pas pu te garder connecté : il bloque peut-être les données des sites.', 'bad'); }
     kept = null;
     tick();
     $('#code').value = ''; $('#login').hidden = true; $('#app').hidden = false; render();
@@ -434,10 +434,15 @@ function leftText(ms) {
 function tick() {
   if (!key) return;
   if (until && until <= Date.now()) { forgetBrowser(); resetSession(); return; }
+  $('#logout').textContent = until ? 'Se déconnecter' : 'Fermer';
   $('#left').textContent = until ? 'Mémorisé · ' + leftText(until - Date.now()) : 'Jusqu’à la fermeture';
 }
 setInterval(tick, 1000);
-$('#logout').onclick = function () { forgetBrowser(); resetSession(); $('#code').focus(); };
+// mémorisé ici : se déconnecter l'oublie, donc le bouton le dit et le demande. Sinon : fermé, sans toucher à un autre compte mémorisé
+$('#logout').onclick = async function () {
+  if (until) { if (!(await ask({ title: 'Te déconnecter de ce navigateur ?', text: 'Il ne te gardera plus connecté : il faudra retaper ton code la prochaine fois. Pour rester connecté, ferme simplement l’onglet.', ok: 'Me déconnecter' }))) return; forgetBrowser(); }
+  resetSession(); $('#code').focus();
+};
 setInterval(function () { if (key && !document.hidden && !$('#dlg').open) load(); }, 60e3);
 
 /* ---- « rester connecté » ---- */
@@ -706,7 +711,8 @@ function render() {
   $('#links').innerHTML = linksHtml(location.hostname, d.owner === true, d.entry === true, d.dns === true); $('#entryBox').hidden = !(d.owner && d.entry); $('#navPulls').hidden = !d.approve; if (d.approve) pullsLoad(true); else if (view === 'approuver') show('accueil');
   $('#navLinks').hidden = !$('#links').innerHTML; if (view === 'raccourcis' && $('#navLinks').hidden) show('accueil');
   $('#who').textContent = d.user ? 'Espace de ' + d.user : 'Mon espace';
-  $('#banner').innerHTML = d.blocked ? '<div class="banner"><div class="grow"><b>Espace bloqué</b> ' + (d.blocked.by === 'admin' ? 'par l’administrateur du serveur' : 'depuis cette page') + ' le ' + esc(when(d.blocked.at)) + '. Aucune de tes machines ne se synchronise.' + (d.blocked.by === 'admin' ? ' Contacte l’administrateur pour le lever.' : '') + '</div>'
+  var off = d.blocked && d.blocked.by === 'admin' && document.body.classList.contains('seul');
+  $('#banner').innerHTML = off ? '<div class="banner"><div class="grow"><b>Accès à ta mémoire coupé</b> par la personne qui gère ce serveur, le ' + esc(when(d.blocked.at)) + '. Ni cette page ni Claude Code ne peuvent plus la lire ou y enregistrer. Tes résumés ne sont pas effacés : pour les retrouver, contacte la personne qui t’a envoyé l’invitation. Tu peux aussi tout supprimer, dans Sécurité.</div></div>' : d.blocked ? '<div class="banner"><div class="grow"><b>Espace bloqué</b> ' + (d.blocked.by === 'admin' ? 'par l’administrateur du serveur' : 'depuis cette page') + ' le ' + esc(when(d.blocked.at)) + '. Aucune de tes machines ne se synchronise.' + (d.blocked.by === 'admin' ? ' Contacte l’administrateur pour le lever.' : '') + '</div>'
     + (d.blocked.by === 'admin' ? '' : '<button class="btn pri sm" data-a="unblock">Débloquer</button>') + '</div>' : '';
   if (d.access) $('#banner').innerHTML += '<div class="banner"><div class="grow"><b>' + (d.access.readonly ? 'Accès terminé' : 'Accès à durée') + '</b> ' + (Date.now() > d.access.closes ? 'depuis le ' + esc(when(d.access.until)) + ' : synchro fermée' : d.access.readonly ? 'lecture seule jusqu’au ' + esc(when(d.access.closes)) : 'jusqu’au ' + esc(when(d.access.until))) + '. ' + (d.plan && d.plan.attach ? 'Pour continuer, ouvre « Mon offre ».' : 'Pour prolonger, demande au propriétaire du serveur.') + ' Rien n’est effacé.</div>' + (d.plan && d.plan.attach ? '<button type="button" class="btn pri sm" data-go="offre">Mon offre</button>' : '') + '</div>';
   var pct = d.max ? Math.min(100, Math.round((d.bytes + (d.rows || 0) + (d.files || 0)) / d.max * 100)) : 0, on = d.devices.filter(function (x) { return x.seen && Date.now() - x.seen < ONLINE; }).length;
@@ -720,7 +726,7 @@ function render() {
   $('#storageBox').hidden = !d.mirror;
   $('#storage').innerHTML = d.mirror ? mirrorHtml(d.mirror, storageErr) : '';
   var open = Array.prototype.map.call(document.querySelectorAll('#memory details'), function (x) { return x.open; }); // aides gardées ouvertes à l'actualisation
-  $('#memoryBox').hidden = !d.memory || (!d.devices.length && d.memory.on !== true); $('#notesBox').hidden = !(d.memory && d.memory.tokens); notesTop(); $('#memNone').hidden = !!d.memory; $('#cardsBox').hidden = !(d.memory && d.memory.on === true && !d.memory.suspended);
+  $('#memoryBox').hidden = !d.memory || (!d.devices.length && d.memory.on !== true); $('#notesBox').hidden = !(d.memory && d.memory.tokens) || !!off; if (off && notes) { notes.items = {}; notes.since = 0; $('#notes').innerHTML = ''; } notesTop(); $('#memNone').hidden = !!d.memory; $('#cardsBox').hidden = !(d.memory && d.memory.on === true && !d.memory.suspended);
   $('#memory').innerHTML = d.memory ? memoryHtml(d.memory, { host: location.host, token: memToken }) : '';
   document.querySelectorAll('#memory details').forEach(function (x, n) { x.open = !!open[n]; });
   var REQ = { pending: 'Accès web demandé : la machine l’installe dès que Kalyxo y est ouvert', refused: 'Accès web refusé par la machine', done: 'Accès web créé' };

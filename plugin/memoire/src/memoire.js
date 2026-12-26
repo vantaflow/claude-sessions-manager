@@ -56,17 +56,19 @@ async function api(method, p, body, ms = 15e3) {
   const r = await fetch(new URL(p, base), { method, redirect: 'error', signal: AbortSignal.timeout(ms), headers: { authorization: 'Bearer ' + ACCESS[1], ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
   const j = await r.json().catch(() => null);
   if (r.ok) return j;
-  const why = r.status === 401 ? 'accès refusé : refais-le dans compte.kalyxo.cc, puis /plugin › memoire' : j?.error;
+  const why = { 401: 'accès refusé : refais-le dans compte.kalyxo.cc, puis /plugin › memoire', 403: 'accès coupé par la personne qui gère le serveur' }[r.status] || j?.error;
   throw Object.assign(new Error(why || `réponse ${r.status}`), { status: r.status });
 }
 
 // copie des fiches sur cet ordinateur, complétée depuis le serveur ; d'un autre accès (autre compte) : refaite
 const cacheFile = data => path.join(data, 'fiches.json'), who = () => crypto.createHash('sha256').update(ACCESS[2]).digest('hex').slice(0, 16);
+// accès révoqué ou compte bloqué : la copie d'ici ne sert plus (redemandée au serveur si l'accès revient)
+const cutOff = e => e.status === 401 || e.status === 403;
 async function pull(data, ms = 15e3) {
   let c = read(cacheFile(data), null); if (c?.who !== who()) c = { who: who(), since: 0, items: {}, gone: {} };
   const end = Date.now() + ms;
   for (let more = true, changed = false; more; changed = false) {
-    const r = await api('GET', '/memory/notes?since=' + c.since, undefined, Math.max(500, end - Date.now()));
+    const r = await api('GET', '/memory/notes?since=' + c.since, undefined, Math.max(500, end - Date.now())).catch(e => { if (cutOff(e)) fs.rmSync(cacheFile(data), { force: true }); throw e; });
     for (const n of r.items || []) {
       changed = true; c.since = n.seq;
       if (n.gone) { delete c.items[n.id]; c.gone[n.id] = 1; continue; }
@@ -156,7 +158,7 @@ async function hook() {
   const data = E.CLAUDE_PLUGIN_DATA; if (!data) return;
   const i = JSON.parse(fs.readFileSync(0, 'utf8')), sid = String(i.session_id || ''), file = String(i.transcript_path || ''), cwd = String(i.cwd || process.cwd());
   if (i.hook_event_name === 'SessionStart') {
-    const text = await context(data, cwd).catch(e => { log(data, e.message); return e.status === 401 ? 'La mémoire Kalyxo est débranchée (accès refusé). Dis-le à l’utilisateur en une phrase : il doit refaire un accès dans compte.kalyxo.cc, puis /plugin › memoire › Configure.' : ''; });
+    const text = await context(data, cwd).catch(e => { log(data, e.message); return cutOff(e) ? `La mémoire (plugin « memoire ») est débranchée : ${e.message}. Rien n’est lu ni enregistré. Dis-le à l’utilisateur en une phrase, une seule fois.` : ''; });
     if (text) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
     return;
   }
@@ -174,7 +176,7 @@ function search(c, a) {
   const b = tools.searchBody(a); return ix.search(list, b.q, b);
 }
 async function tool(data, name, a) {
-  const c = await pull(data, 8000).catch(e => { const old = read(cacheFile(data), null); if (old?.who !== who()) throw e; return old; }); // hors ligne : la dernière copie
+  const c = await pull(data, 8000).catch(e => { if (cutOff(e)) throw e; const old = read(cacheFile(data), null); if (old?.who !== who()) throw e; return old; }); // hors ligne : la dernière copie
   if (name === 'chercher') { if (!String(a.q ?? '').trim()) throw new Error('mots à chercher manquants (q)'); return tools.hitsText(search(c, a)); }
   const id = String(a.id ?? '').trim(), e = c.items[id.split(':')[0]], obs = id.includes(':') ? e?.obs.find(o => o.id === id) : null; if (!tools.ID.test(id) || !e || (id.includes(':') && !obs)) throw new Error('introuvable');
   return name === 'details' ? format.itemText({ kind: obs ? 'observation' : 'resume', entry: e, obs }) : format.timelineText(e, Object.values(c.items));

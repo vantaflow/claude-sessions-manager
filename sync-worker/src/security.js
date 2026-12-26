@@ -485,9 +485,10 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     return json({ ok: true }, 200, sec);
   }
   if (url.pathname === '/account/delete-space') {
-    // bloqué par l'administrateur : ni supprimé ni recréé (la suppression lèverait le blocage)
+    // bloqué par l'administrateur : ni supprimé ni recréé (la suppression lèverait le blocage). Serveur sur invitation : sans nouveau
+    // code, rien ne se recrée ; la personne peut donc toujours effacer ce qui est à elle
     const by = await env.DB.prepare('SELECT origin FROM csm_blocked WHERE space = ?').bind(space).first();
-    if (by?.origin === 'admin') return json({ error: 'espace bloqué par l’administrateur : lui seul peut le supprimer' }, 403, sec);
+    if (by?.origin === 'admin' && modeOf(env) === 'open') return json({ error: 'espace bloqué par l’administrateur : lui seul peut le supprimer' }, 403, sec);
     // tout l'espace : données en ligne et accès ; les machines reçoivent ensuite « code refusé »
     if (await ownerAlone(req, env, space)) return json({ error: OWNER_KEEPS }, 403, sec);
     if (b.confirm !== 'SUPPRIMER' || !clearSpace) return json({ error: 'confirmation manquante' }, 400, sec);
@@ -835,6 +836,19 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   if (url.pathname === '/admin/api/block') {
     await setSpaceBlock(env, space, !!b.blocked, 'admin', b.reason || '');
     void log(b.blocked ? 'espace bloqué' : 'espace débloqué', { space, detail: b.blocked ? String(b.reason || '') : '' });
+    return json({ ok: true }, 200, sec);
+  }
+  // compte supprimé pour de bon : seulement une fois bloqué par l'administrateur, jamais celui du propriétaire, ni un abonnement en cours
+  if (url.pathname === '/admin/api/account-delete') {
+    if (b.confirm !== 'SUPPRIMER' || !clearSpace) return json({ error: 'confirmation manquante' }, 400, sec);
+    if (await isOwnerSpace(env, space)) return json({ error: 'le compte du propriétaire ne se supprime pas ici' }, 403, sec);
+    if ((await env.DB.prepare('SELECT origin FROM csm_blocked WHERE space = ?').bind(space).first())?.origin !== 'admin') return json({ error: 'révoque d’abord son accès' }, 409, sec);
+    const acc = await env.DB.prepare('SELECT kind, until FROM csm_accounts WHERE space = ?').bind(space).first();
+    if (acc?.kind === 'payant' && (!acc.until || acc.until > Date.now())) return json({ error: 'abonnement en cours : arrête-le d’abord' }, 409, sec);
+    const who = await spaceName(env, space);
+    await clearSpace(env, space, { ctx, salons: 'close' });
+    await env.DB.batch(forgetSpaceStmts(env, space));
+    void log('compte supprimé', { space, detail: who });
     return json({ ok: true }, 200, sec);
   }
   if (url.pathname === '/admin/api/device') {

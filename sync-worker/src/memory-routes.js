@@ -400,6 +400,9 @@ export async function accountMemory(req, env, space, ctx, url) {
   if (sub) {
     if (!enabled) return json({ error: 'not found' }, 404);
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+    // coupé par l'administrateur : ni lecture, ni écriture, ni nouvel accès depuis la page ; révoquer un accès reste possible
+    const cut = sub === '/revoke' ? null : await blockedStop(env, space);
+    if (cut) return cut;
     if (sub === '/notes' || sub === '/notes-put') {
       const slow = await overRate(env, space, sub === '/notes' ? 'read' : 'write'); if (slow) return tooMany(slow);
       const got = await noteBody(req); if (got.big) return got.big;
