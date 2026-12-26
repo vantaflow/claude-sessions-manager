@@ -65,6 +65,10 @@ body.mobile dialog :is(p, li, small, h2, h3, code, .hint) { overflow-wrap: anywh
 body.mobile :is(.trPw, #trPwRow, .coRow, .coAddBox, .mcmCols, .svCols, .typeView .tvBody, .typeView .tvHero, .typeView .tvLot) { grid-template-columns: minmax(0, 1fr); }
 body.mobile .boardCols { grid-template-columns: repeat(5, 80vw); scroll-snap-type: x proximity; } body.mobile .boardCols > * { scroll-snap-align: start; }
 body.mobile :is(.vaultForm .row input, .vEdit input, .coMe input, #remoteWeb .row input, .mcmAddr code, .vaultLoad small, .ptDebate > footer textarea) { min-width: 0; flex-basis: 100%; }
+/* en-têtes : titre et boutons sur une ligne, recherche dessous sur toute la largeur */
+body.mobile .histHead { flex-wrap: wrap; row-gap: 8px; } body.mobile .histHead h2 { flex: 1 1 0; min-width: 0; } body.mobile .histHead > .spacer { display: none; }
+body.mobile .histHead > :is(input, .setSearch) { order: 9; flex: 1 0 100%; max-width: 100%; margin: 0; } body.mobile .histHead .setSearch input { max-width: none; }
+body.mobile .setNav { align-items: center; } body.mobile .setNav h6 { display: none; }
 /* réglages : le choix sous son nom, sur toute la largeur */
 body.mobile #dlgSettings .setCard > label:not(.check, .sw):has(> select, > input) { flex-direction: column; align-items: stretch; gap: 6px; }
 body.mobile #dlgSettings .setCard > label > :is(select, input:not([type=checkbox], [type=radio])) { width: 100%; max-width: 100%; flex: none; }

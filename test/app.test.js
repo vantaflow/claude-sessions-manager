@@ -1778,10 +1778,12 @@ test('téléphone : rien ne dépasse de l’écran, dans chaque fenêtre et chaq
   const look = async name => {
     const out = await win.evaluate(() => [...document.querySelectorAll('dialog[open]')].flatMap(d => {
       const slides = e => { for (let x = e.parentElement; x && x !== d; x = x.parentElement) if (['auto', 'scroll'].includes(getComputedStyle(x).overflowX)) return true; return false; };
-      return [d, ...d.querySelectorAll('button, input, select, textarea, label, h2, h3, p, table, code, section')].filter(e => {
+      const thin = [...d.querySelectorAll('.histHead input')].filter(e => e.checkVisibility() && e.getBoundingClientRect().width < 200).map(e => `champ #${e.id} écrasé : ${Math.round(e.getBoundingClientRect().width)} px`);
+      const on = d.querySelector('.setNav [data-st].on')?.getBoundingClientRect(), lost = on && (on.left < -1 || on.right > innerWidth + 1) ? ['onglet ouvert hors de l’écran'] : [];
+      return [...thin, ...lost, ...[d, ...d.querySelectorAll('button, input, select, textarea, label, h2, h3, p, table, code, section')].filter(e => {
         const r = e.getBoundingClientRect();
         return e.checkVisibility() && r.width > 2 && (r.right > innerWidth + 1 || r.left < -1) && (e === d || !slides(e));
-      }).slice(0, 3).map(e => { const r = e.getBoundingClientRect(); return `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${e.className} ${Math.round(r.left)}-${Math.round(r.right)} ${(e.textContent || '').trim().slice(0, 30)}`; });
+      }).slice(0, 3).map(e => { const r = e.getBoundingClientRect(); return `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${e.className} ${Math.round(r.left)}-${Math.round(r.right)} ${(e.textContent || '').trim().slice(0, 30)}`; })];
     }));
     bad.push(...out.map(x => `${name} : ${x}`));
     await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close('cancel'); });
