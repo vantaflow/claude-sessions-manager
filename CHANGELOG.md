@@ -6,6 +6,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 ### Ajouté
 - Rien en cours dans la liste ? Un bouton montre tes sessions en veille.
 - Kalyxo sur un serveur : « Ne jamais mettre en veille » dans le menu d'une session.
+- Mémoire IA : les fiches écrites par les sessions de ton serveur arrivent aussi sur tes ordinateurs. Une fiche oubliée d'un côté ne revient pas de l'autre.
+- Historique : une partie « Sur le serveur » montre les conversations de ton serveur. Un appui en ouvre une, en lecture seule.
 
 ### Modifié
 - Téléphone : réglages, usage, nouvelle session, coffre, palette et historique tiennent dans l'écran. Les boutons sont plus grands au doigt.

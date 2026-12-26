@@ -1815,6 +1815,7 @@ async function openHistory() {
   $('#histList').innerHTML = `<li><span class="t">${t('Chargement…')}</span></li>`;
   $('#dlgHistory').showModal();
   $('#histSearch').focus();
+  window.csmFeatures.serverHistory?.();
   await loadHistory();
   renderHistory();
 }

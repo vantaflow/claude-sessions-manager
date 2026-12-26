@@ -1453,3 +1453,6 @@ details.syncDanger .setRowBtn { display: flex; gap: 8px; padding: 0 14px 14px; m
 .slDlg { width: min(600px, 94vw); } .slDlg fieldset { display: grid; gap: 8px; border: 0; padding: 0; margin: 14px 0; } .slDlg legend { font-weight: 600; padding: 0 0 6px; } .slDlg label.check { flex-direction: row; align-items: baseline; gap: 8px; margin: 0; } .slDlg small { color: var(--dim); }
 [data-serveur] :is(#btnDebate, #btnOpen) { display: none !important; }
 .showAsleep { margin-top: 8px; font-style: normal; }
+#histServer { flex: 0 1 auto; max-height: 45%; overflow-y: auto; border-top: 1px solid var(--line); padding: 8px 12px; } #histServer h3 { margin: 4px 0 6px; font-size: 13px; }
+#histServer button { display: grid; gap: 2px; width: 100%; padding: 8px 10px; margin-bottom: 4px; text-align: left; } #histServer small { color: var(--dim); overflow-wrap: anywhere; }
+.talkDlg { width: min(900px, 96vw); max-height: 90vh; } .talkDlg pre { max-height: 65vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
