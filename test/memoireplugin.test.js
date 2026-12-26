@@ -46,6 +46,8 @@ test('début de session : fiches de ce projet seulement ; serveur en panne ou ac
   b.set({ status: 500 }); assert.equal(await b.hook('SessionStart'), ''); b.set({ status: 401 }); assert.match(await b.hook('SessionStart'), /débranchée/);
   b.say(['a', 'b'], ['c', 'd']); await b.hook('SessionEnd'); await wait(() => fs.existsSync(path.join(b.data, 'erreur.json'))); await b.idle(); assert.match(b.cmd('etat'), /accès refusé/); b.set({ status: 200 }); await b.hook('SessionEnd'); await wait(() => b.asked.filter(x => x[0] === 'PUT').length === 2);
 });
-test('fichier du plugin à jour avec ses sources', async () => {
+// esbuild n'est installé que dans sync-worker : ce contrôle se fait là (sync-worker/test/run-all.mjs)
+const bundler = (() => { try { return !!require('node:module').createRequire(path.join(__dirname, '..', 'sync-worker', 'package.json')).resolve('esbuild'); } catch { return false; } })();
+test('fichier du plugin à jour avec ses sources', { skip: !bundler && 'esbuild absent ici' }, async () => {
   const { build } = await import('../scripts/memoire-plugin.mjs'); assert.equal(fs.readFileSync(JS, 'utf8').replaceAll('\r\n', '\n'), build().replaceAll('\r\n', '\n'), 'lancer : npm run memoire-plugin');
 });
