@@ -577,7 +577,7 @@ $('#purge').onclick = async function () {
 
 /* ---- démarrage ---- */
 // ouverte directement, sans session : passage par Mon compte, qui ramène ici
-var direct = VIA_ACCOUNT && /^admin\./.test(location.hostname) && !ticket && !wasPreset;
+var direct = VIA_ACCOUNT && /^admin\./.test(location.hostname) && !ticket && (!wasPreset || ${fromAccount ? 'true' : 'false'}); // ancien raccourci de l'application (#code=…) : sans effet une fois l'entrée par mot de passe retirée
 if (!CONFIGURED) { showLogin('Backoffice pas encore configuré : lance sync-worker/scripts/admin-setup.mjs.'); $('#go').disabled = true; }
 else (direct ? fetch('/admin/api/cockpit', { credentials: 'same-origin' }).then(function (r) { if (r.status !== 401) return; location.replace($('#viaLink').href); return new Promise(function () { }); }) : ticket ? api('enter', { ticket: ticket }).then(function (r) { try { localStorage.setItem('csm_admin_exp', String(r.exp)); } catch (e) { } if (toCockpit) { location.replace('/cockpit/'); return new Promise(function () { }); } }) : Promise.resolve()).then(function () { return api('spaces'); }).then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); show(first); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
 setInterval(function () { if (!$('#app').hidden && ['accueil', 'comptes', 'machines'].indexOf(view) >= 0) load(); }, 60e3);
