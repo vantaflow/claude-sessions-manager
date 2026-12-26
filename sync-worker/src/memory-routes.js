@@ -35,6 +35,9 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')
 //      l'index du service : purged (false : service injoignable, effacement repris toutes les 5 minutes et la nuit ;
 //      réactiver est refusé d'ici là, 503)
 // POST /account/memory/tokens { label } → { id, token, label, created }   valeur du jeton rendue ici seulement
+//      { label, write: true } : accès « Claude Code » (plugin/memoire) : lit, envoie des fiches (PUT /memory/items/<id>) et voit les
+//      dernières (POST /memory/recent). Les autres jetons ne font que lire
+// POST /account/memory/forget { id }, /title { id, title }, /export { offset }   tableau de bord : fiche retirée, titre corrigé, tout récupérer
 // POST /account/memory/revoke { id }    → { ok }   jeton ou application connectée
 //
 // Jetons « lecture mémoire » (S-05), pour d'autres IA : « Authorization: Bearer mem_<64 hex> » (32 octets tirés au
@@ -140,6 +143,18 @@ async function putDoc(req, env, space, docs, id) {
   return relay(env, docs, 'PUT', '/items/' + id, raw, { ts });
 }
 
+// envoi d'une fiche. still : accès et option relus une fois le corps arrivé, après l'instant signé : coupés entre-temps, rien ne part ;
+// coupés juste après, l'effacement est signé plus tard et le service refuse cet envoi
+async function putItem(req, env, space, rawRef, still) {
+  const ref = refOf(rawRef);
+  if (!ITEM.test(ref)) return json({ error: 'identifiant invalide' }, 400);
+  const raw = await readBody(req, BODY_MAX);
+  if (!raw) return json({ error: 'fiche trop grosse' }, 413);
+  const ts = Date.now();
+  return await still() ? relay(env, space, 'PUT', '/items/' + ref, raw, { ts }) : json({ error: OFF }, 409);
+}
+const recentRoute = (env, space, b) => relay(env, space, 'POST', '/recent', JSON.stringify({ offset: Number(b?.offset) || 0, limit: Number(b?.limit) || 20 }));
+
 export async function memoryRoutes(req, env, url, space) {
   const p = url.pathname, m = req.method;
   if (p === '/memory/status') {
@@ -163,17 +178,7 @@ export async function memoryRoutes(req, env, url, space) {
 
   if (p === '/memory/items') return relay(env, space, 'GET', '/items');
   if (p === '/memory/search') return searchRoute(req, env, space);
-  if (it && m === 'PUT') {
-    const ref = refOf(it[1]);
-    if (!ITEM.test(ref)) return json({ error: 'identifiant invalide' }, 400);
-    const raw = await readBody(req, BODY_MAX);
-    if (!raw) return json({ error: 'fiche trop grosse' }, 413);
-    // option relue une fois le corps arrivé, après l'instant signé : coupée entre-temps, rien ne part ; coupée juste après,
-    // l'effacement est signé plus tard et le service refuse cet envoi
-    const ts = Date.now();
-    if (!(await optionOf(env, space)).on) return json({ error: OFF }, 409);
-    return relay(env, space, 'PUT', '/items/' + ref, raw, { ts });
-  }
+  if (it && m === 'PUT') return putItem(req, env, space, it[1], async () => (await optionOf(env, space)).on);
   return readRoute(env, space, it ? 'items' : 'timeline', (it || tl)[1]);
 }
 
@@ -226,7 +231,7 @@ function unauthorized(req, env, url) {
 async function tokenRow(env, url, token) {
   if (token.startsWith('mem_at_')) { const g = await grantRow(env, token, mcpUrlOf(env, url)); return g && { ...g, oauth: true }; }
   if (!TOKEN.test(token)) return null;
-  return env.DB.prepare(`SELECT h, substr(h, 1, 16) AS id, space, last_used FROM csm_memory_tokens WHERE h = ? AND kind = 'jeton' AND (exp IS NULL OR exp > ?)`).bind(await sha256(token), Date.now()).first();
+  return env.DB.prepare(`SELECT h, substr(h, 1, 16) AS id, space, last_used, kind FROM csm_memory_tokens WHERE h = ? AND kind IN ('jeton', 'ecriture') AND (exp IS NULL OR exp > ?)`).bind(await sha256(token), Date.now()).first();
 }
 // dernier usage, écrit au plus une fois par minute
 async function touch(env, row) {
@@ -241,6 +246,12 @@ function tokenRead(m, p) {
   if (p === '/memory/search') return m === 'POST' ? { search: true } : null;
   const r = m === 'GET' && /^\/memory\/(items|timeline)\/([^/]+)$/.exec(p);
   return r ? { what: r[1], ref: r[2] } : null;
+}
+// en plus, pour un accès « Claude Code » : envoyer une fiche, voir les dernières
+function tokenWrite(m, p) {
+  if (p === '/memory/recent') return m === 'POST' ? { recent: true } : null;
+  const r = m === 'PUT' && /^\/memory\/items\/([^/]+)$/.exec(p);
+  return r ? { put: r[1] } : null;
 }
 // lecture d'un outil MCP → { status, body } (memory-mcp.js) ; 503 si le service ne répond pas ou pas en JSON
 async function mcpRead(env, space, what, arg) {
@@ -265,9 +276,9 @@ export async function memoryTokenRoutes(req, env, url) {
   // espace bloqué : 403. Requête sans les en-têtes du client : un jeton n'enregistre ni machine ni nom
   const stop = await blockedStop(env, space);
   if (stop) return stop;
-  const read = tokenRead(req.method, url.pathname);
-  if (!read) return json({ error: 'ce jeton ne permet que de lire la mémoire' }, 403);
-  if (row.oauth && !read.mcp) return json({ error: 'cet accès ne vaut que pour le serveur MCP' }, 403);
+  const read = tokenRead(req.method, url.pathname), more = !read && row.kind === 'ecriture' ? tokenWrite(req.method, url.pathname) : null;
+  if (!read && !more) return json({ error: 'ce jeton ne permet que de lire la mémoire' }, 403);
+  if (row.oauth && !read?.mcp) return json({ error: 'cet accès ne vaut que pour le serveur MCP' }, 403);
   const wait = await overRate(env, space, 'jeton:' + row.id, MEMORY_RATE.token) || await overRate(env, space, 'tokens');
   if (wait) return tooMany(wait);
   await touch(env, row);
@@ -275,6 +286,15 @@ export async function memoryTokenRoutes(req, env, url) {
   // accès relu juste avant chaque appel au service : un corps gardé ouvert ne survit ni à la révocation, ni au blocage, ni à
   // l'option coupée entre-temps
   const still = async () => !!await tokenRow(env, url, memoryToken(req)) && !await blockedStop(env, space) && (await optionOf(env, space)).on;
+  if (more?.put) {
+    const slow = await overRate(env, space, 'write');
+    return slow ? tooMany(slow) : putItem(req, env, space, more.put, still);
+  }
+  if (more) {
+    const { b, big } = await accountBody(req);
+    if (big) return big;
+    return await still() ? recentRoute(env, space, b) : unauthorized(req, env, url);
+  }
   if (read.mcp) return memoryMcp(req, async (what, arg) => (await still() ? mcpRead(env, space, what, arg) : { status: 401, body: { error: 'jeton inconnu ou révoqué' } }), { hub: hubAllowed(env, space) });
   return read.search ? searchRoute(req, env, space, async () => (await still() ? null : unauthorized(req, env, url))) : readRoute(env, space, read.what, read.ref);
 }
@@ -282,13 +302,13 @@ export async function memoryTokenRoutes(req, env, url) {
 // pourquoi aucun jeton ne peut être créé ; '' sinon
 async function noToken(env, space) {
   if (!(await optionOf(env, space)).on) return OFF;
-  const { n } = await env.DB.prepare(`SELECT COUNT(*) AS n FROM csm_memory_tokens WHERE space = ? AND kind = 'jeton'`).bind(space).first();
+  const { n } = await env.DB.prepare(`SELECT COUNT(*) AS n FROM csm_memory_tokens WHERE space = ? AND kind IN ('jeton', 'ecriture')`).bind(space).first();
   return n >= TOKENS_MAX ? `${TOKENS_MAX} jetons au plus : révoques-en un d'abord` : '';
 }
 // création : plafond et option vérifiés dans la même écriture (créations en parallèle, option coupée entre-temps)
 async function createToken(req, env, space, ctx, b) {
   if (typeof b?.label !== 'string') return json({ error: 'nom du jeton attendu' }, 400);
-  const label = b.label.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim() || 'Autre IA';
+  const write = b.write === true, label = b.label.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim() || 'Autre IA';
   if (label.length > LABEL_MAX) return json({ error: `nom du jeton trop long (${LABEL_MAX} caractères au plus)` }, 400);
   // refus connus d'avance : pas comptés parmi les créations de l'heure
   const why = await noToken(env, space);
@@ -297,13 +317,13 @@ async function createToken(req, env, space, ctx, b) {
   if (wait) return tooMany(wait, 'trop de jetons créés, réessaie dans une heure');
   const token = 'mem_' + hex(crypto.getRandomValues(new Uint8Array(32)));
   const h = await sha256(token), id = h.slice(0, 16), created = Date.now();
-  const out = await env.DB.prepare(`INSERT INTO csm_memory_tokens (h, space, label, created, kind) SELECT ?1, ?2, ?3, ?4, 'jeton'
-    WHERE (SELECT COUNT(*) FROM csm_memory_tokens WHERE space = ?2 AND kind = 'jeton') < ?5
-      AND EXISTS (SELECT 1 FROM csm_memory_opt WHERE space = ?2 AND enabled = 1)`).bind(h, space, label, created, TOKENS_MAX).run();
+  const out = await env.DB.prepare(`INSERT INTO csm_memory_tokens (h, space, label, created, kind) SELECT ?1, ?2, ?3, ?4, ?6
+    WHERE (SELECT COUNT(*) FROM csm_memory_tokens WHERE space = ?2 AND kind IN ('jeton', 'ecriture')) < ?5
+      AND EXISTS (SELECT 1 FROM csm_memory_opt WHERE space = ?2 AND enabled = 1)`).bind(h, space, label, created, TOKENS_MAX, write ? 'ecriture' : 'jeton').run();
   if (!out.meta?.changes) return json({ error: await noToken(env, space) || 'création refusée' }, 409);
-  void audit(env, ctx, req, 'compte', 'jeton mémoire créé', { space, detail: id });
-  void alert(env, ctx, `jeton de lecture de la mémoire IA créé dans l'espace ${space.slice(0, 12)}…`, space);
-  return json({ id, token, label, created });
+  void audit(env, ctx, req, 'compte', write ? 'accès Claude Code à la mémoire créé' : 'jeton mémoire créé', { space, detail: id });
+  void alert(env, ctx, `${write ? 'accès Claude Code à' : 'jeton de lecture de'} la mémoire IA créé dans l'espace ${space.slice(0, 12)}…`, space);
+  return json({ id, token, label, created, ...(write ? { write } : {}) });
 }
 async function revokeToken(req, env, space, ctx, b) {
   const id = b?.id;
@@ -331,8 +351,8 @@ export async function memoryAccount(env, url, space) {
   const suspended = !memoryEnabled(env);
   if (suspended && !await memoryLeft(env, space)) return undefined;
   const opt = await optionOf(env, space);
-  const { results } = await env.DB.prepare(`SELECT substr(h, 1, 16) AS id, label, created, last_used AS lastUsed FROM csm_memory_tokens
-    WHERE space = ? AND kind = 'jeton' ORDER BY created DESC, h`).bind(space).all();
+  const { results } = await env.DB.prepare(`SELECT substr(h, 1, 16) AS id, label, created, last_used AS lastUsed, kind = 'ecriture' AS write FROM csm_memory_tokens
+    WHERE space = ? AND kind IN ('jeton', 'ecriture') ORDER BY created DESC, h`).bind(space).all();
   let use = null;
   const busy = opt.on && !suspended && !!await overRate(env, space, 'usage');
   if (opt.on && !suspended && !busy) try { use = await (await serviceCall(env, space, 'GET', '/usage', undefined, { timeout: 2000 })).json(); } catch { /* service muet */ }
@@ -341,7 +361,7 @@ export async function memoryAccount(env, url, space) {
   // effacement en attente : l'afficher ne doit jamais empêcher la page de s'ouvrir
   const purging = !opt.on && await pendingPurge(env, space).catch(() => null) !== null;
   const num = v => (Number.isFinite(v) ? v : null);
-  return { ...opt, items: num(use?.items), bytes: num(use?.bytes), ...(num(docs?.items) || hubAllowed(env, space) ? { docs: { items: num(docs?.items), bytes: num(docs?.bytes) } } : {}), tokens: results.map(r => ({ ...r })), apps: await grantsOf(env, space), max: TOKENS_MAX, mcpUrl: mcpUrlOf(env, url), ...(busy ? { busy } : {}), ...(purging ? { purging } : {}), ...(suspended ? { suspended } : {}) };
+  return { ...opt, items: num(use?.items), bytes: num(use?.bytes), ...(num(docs?.items) || hubAllowed(env, space) ? { docs: { items: num(docs?.items), bytes: num(docs?.bytes) } } : {}), tokens: results.map(({ write, ...r }) => ({ ...r, ...(write ? { write: true } : {}) })), apps: await grantsOf(env, space), max: TOKENS_MAX, mcpUrl: mcpUrlOf(env, url), ...(busy ? { busy } : {}), ...(purging ? { purging } : {}), ...(suspended ? { suspended } : {}) };
 }
 
 // corps JSON des routes du compte, borné : { b } (null si illisible) ou { big : réponse 413 }
@@ -357,12 +377,23 @@ async function accountRead(env, space, sub, b) {
   const wait = await overRate(env, space, 'read');
   if (wait) return tooMany(wait);
   if (sub === '/item') return readRoute(env, space, 'items', typeof b?.id === 'string' ? encodeURIComponent(b.id) : '');
-  if (sub === '/recent') return relay(env, space, 'POST', '/recent', JSON.stringify({ offset: Number(b?.offset) || 0, limit: Number(b?.limit) || 20 }));
+  if (sub === '/recent') return recentRoute(env, space, b);
+  if (sub === '/export') return relay(env, space, 'POST', '/export', JSON.stringify({ offset: Number(b?.offset) || 0 }));
   const s = searchOf(b);
   return s.error ? json({ error: s.error }, 400) : relay(env, space, 'POST', '/search', s.body);
 }
+// une fiche oubliée ici ne revient jamais (pierre tombale) ; un ordinateur qui a Kalyxo garde la sienne, hors ligne
+async function accountEdit(req, env, space, ctx, sub, b) {
+  if (!(await optionOf(env, space)).on) return json({ error: OFF }, 409);
+  if (typeof b?.id !== 'string' || !ITEM.test(b.id)) return json({ error: 'identifiant invalide' }, 400);
+  const wait = await overRate(env, space, 'write');
+  if (wait) return tooMany(wait);
+  if (sub === '/title') return relay(env, space, 'POST', '/title', JSON.stringify({ id: b.id, title: String(b.title || '').slice(0, 400) }));
+  void audit(env, ctx, req, 'compte', 'fiche de mémoire oubliée', { space, detail: b.id });
+  return relay(env, space, 'PUT', '/items/' + b.id, JSON.stringify({ v: 1, id: b.id, updated: Date.now(), forgotten: true }));
+}
 export async function accountMemory(req, env, space, ctx, url) {
-  const sub = url.pathname.slice('/account/memory'.length); // '' | '/tokens' | '/revoke' | '/search' | '/recent' | '/item' | '/docs-clear'
+  const sub = url.pathname.slice('/account/memory'.length); // '' | '/tokens' | '/revoke' | '/search' | '/recent' | '/item' | '/export' | '/forget' | '/title' | '/docs-clear'
   const enabled = memoryEnabled(env); // coupée : lire l'option et désactiver seulement
   if (sub) {
     if (!enabled) return json({ error: 'not found' }, 404);
@@ -370,7 +401,8 @@ export async function accountMemory(req, env, space, ctx, url) {
     const { b, big } = await accountBody(req);
     if (big) return big;
     if (sub === '/docs-clear') return await eraseDocs(env, space) ? json({ ok: true }) : json({ error: DOWN }, 503);
-    if (['/search', '/recent', '/item'].includes(sub)) return accountRead(env, space, sub, b);
+    if (['/forget', '/title'].includes(sub)) return accountEdit(req, env, space, ctx, sub, b);
+    if (['/search', '/recent', '/item', '/export'].includes(sub)) return accountRead(env, space, sub, b);
     return sub === '/tokens' ? createToken(req, env, space, ctx, b) : revokeToken(req, env, space, ctx, b);
   }
   if (req.method === 'GET') return json(await optionOf(env, space));

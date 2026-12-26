@@ -1,0 +1,1 @@
+{ "mcpServers": { "memoire": { "type": "http", "url": "${user_config.serveur}/memory/mcp", "headers": { "Authorization": "Bearer ${user_config.acces}" } } } }

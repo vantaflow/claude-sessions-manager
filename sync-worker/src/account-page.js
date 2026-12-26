@@ -117,6 +117,17 @@ dialog{width:calc(100vw - 24px)}
     </div>
     <div class="err" id="err" role="alert"></div>
     <p class="note">Ton code ne quitte pas ce navigateur : la page en tire la clé d'accès, comme l'app, et l'oublie quand tu fermes l'onglet (sauf « Rester connecté » : gardé ici chiffré, illisible sans le serveur). Tu le trouves dans Kalyxo › Réglages › Synchronisation.</p>
+    <p class="note"><button class="btn sm" type="button" id="invOpen">J’ai une invitation, sans Kalyxo</button></p>
+  </form>
+  <form class="card" id="invForm" novalidate autocomplete="off" hidden>
+    <div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Créer mon compte</h1><p>Mémoire pour Claude Code · gratuit</p></div></div>
+    <div class="stack" id="invAsk"><div class="field"><label for="invCode">Code d’invitation</label><input class="inp code-in" id="invCode" maxlength="40" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>
+      <p class="muted small" style="margin:0">Des résumés de tes sessions seront gardés ici. La personne qui gère ce serveur peut techniquement les lire : exclus tes projets confidentiels. Tu peux tout récupérer ou tout supprimer quand tu veux.</p>
+      <button class="btn pri" id="invGo" type="submit" style="justify-content:center">Créer mon compte</button><button class="btn ghost" type="button" id="invBack" style="justify-content:center">J’ai déjà un code</button></div>
+    <div class="stack" id="invDone" hidden><p style="margin:0"><b>Voici ton code personnel.</b> C’est ta seule clé : le serveur ne le connaît pas et ne peut pas te le rendre. Garde-le dans ton gestionnaire de mots de passe.</p>
+      <input class="inp code-in" id="invMine" readonly aria-label="Ton code personnel"><button class="btn" type="button" id="invCopy" style="justify-content:center">Copier mon code</button>
+      <label class="check" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="invKept"> Je l’ai gardé en lieu sûr</label><button class="btn pri" type="button" id="invEnter" disabled style="justify-content:center">Ouvrir mon espace</button></div>
+    <div class="err" id="invErr" role="alert"></div>
   </form>
 </section>
 
@@ -155,7 +166,7 @@ dialog{width:calc(100vw - 24px)}
       <p class="lead" id="memNone" hidden>Ce serveur ne propose pas la mémoire commune.</p>
       <section class="box" id="cardsBox" hidden><h2><span class="grow">Mes fiches</span></h2><div class="pad stack">
         <form id="cardsForm" role="search" class="find"><input class="inp" id="cardsQ" type="search" maxlength="300" placeholder="Chercher : une décision, un bug, un projet…" aria-label="Chercher dans mes fiches"><button class="btn pri">Chercher</button></form>
-        <div id="cards" aria-live="polite"></div></div></section>
+        <div id="cards" aria-live="polite"></div><div><button class="btn sm" id="cardsSave" type="button">Tout récupérer (fichier)</button></div></div></section>
       <section class="box" id="memoryBox" hidden><h2><span class="grow">Mémoire commune : toutes tes machines et tes autres IA</span></h2><div class="pad stack" id="memory"></div></section>
     </div>
     <div class="view" data-view="fichiers" hidden>
@@ -569,7 +580,12 @@ function memoryAppRow(k) {
   return '<div class="row"><div class="grow"><b><bdi>' + esc(k.label) + '</bdi></b> <span class="muted small">(nom donné par l’application) · ' + esc(k.host) + '</span><div class="muted small">' + (made ? 'Autorisée le ' + esc(made) + ' · ' : '') + esc(used) + '</div></div>'
     + '<button class="btn bad sm" data-a="memrevoke" data-id="' + esc(k.id) + '">Révoquer</button></div>';
 }
+var PLUGIN = '/plugin install memoire --marketplace vantaflow/kalyxo-sessions';
 function memoryNewToken(t) {
+  if (t.write) return '<div class="stack" role="status" style="gap:10px"><div><b>Accès « ' + esc(t.label) + ' » créé.</b> Il ne sera plus montré : suis ces étapes maintenant.</div>'
+    + '<ol style="margin:0;padding-left:20px;display:grid;gap:10px"><li>Dans Claude Code, colle cette ligne, puis confirme :<div class="find" style="margin-top:6px"><input class="inp code" readonly aria-label="Commande d’installation" value="' + PLUGIN + '"><button class="btn sm" data-a="memaddr" data-url="' + PLUGIN + '">Copier</button></div></li>'
+    + '<li>Claude Code demande « Accès à ta mémoire » : colle ceci. S’il ne demande rien, tape <span class="code">/plugin configure memoire@kalyxo</span>.<div class="find" style="margin-top:6px"><input class="inp code" id="memValue" readonly aria-label="Accès à ta mémoire" value="' + esc(t.token) + '"><button class="btn pri sm" data-a="memcopy">Copier</button></div></li>'
+    + '<li>Ferme et rouvre Claude Code. Ta première fiche arrive ici après une session d’au moins deux échanges.</li></ol><div><button class="btn sm" data-a="memdone">C’est fait, masquer</button></div></div>';
   return '<div class="stack" role="status" style="gap:8px"><div><b>Jeton « ' + esc(t.label) + ' » créé.</b> Copie-le maintenant : sa valeur ne sera plus montrée.</div>'
     + '<input class="inp code" id="memValue" readonly aria-label="Valeur du jeton" value="' + esc(t.token) + '">'
     + '<div><button class="btn pri sm" data-a="memcopy">Copier</button> <button class="btn sm" data-a="memdone">C’est noté, masquer</button></div></div>';
@@ -590,24 +606,27 @@ function memoryHtml(m, o) {
   if (!m || m.on !== true) {
     return '<div><span class="tag">Chiffrée de bout en bout</span></div>'
       + (m && m.purging ? '<p style="margin:0"><b>Effacement des fiches en cours sur le serveur.</b></p>' : '')
-      + '<p class="muted" style="margin:0">Tes machines se partagent la mémoire IA (résumés et observations de tes sessions) chiffrée : ce serveur ne peut pas la lire. <b>En l’activant</b>, tu peux brancher ChatGPT, Claude.ai, Vibe ou un script pour qu’ils retrouvent ce que tu as fait et décidé (lecture seule), et la recherche par le sens se fait ici, sans modèle ni index sur chaque machine.</p>'
+      + '<p class="muted" style="margin:0">Tes machines se partagent la mémoire IA (résumés et observations de tes sessions) chiffrée : ce serveur ne peut pas la lire. <b>En l’activant</b>, tu peux brancher ChatGPT, Claude.ai, Vibe ou un script pour qu’ils retrouvent ce que tu as fait et décidé (lecture seule), relier Claude Code sans l’application, et la recherche par le sens se fait ici, sans modèle ni index sur chaque machine.</p>'
       + '<p style="margin:0">Si tu l’actives, ' + warn + '. L’activation doit ensuite être confirmée dans l’app, sur chaque machine.</p>'
       + '<div><button class="btn pri" data-a="memon">Activer…</button></div>';
   }
-  var known = typeof m.items === 'number' && typeof m.bytes === 'number', since = day(m.since), tokens = m.tokens || [], apps = m.apps || [], full = tokens.length >= (Number(m.max) || 10);
+  var known = typeof m.items === 'number' && typeof m.bytes === 'number', since = day(m.since), tokens = m.tokens || [], apps = m.apps || [], full = tokens.length >= (Number(m.max) || 10), codes = tokens.filter(function (k) { return k.write; }), others = tokens.filter(function (k) { return !k.write; });
   var count = m.busy ? 'Nombre de fiches pas relu : trop d’affichages, réessaie dans une minute.' : !known ? 'Nombre de fiches inconnu : le service mémoire ne répond pas.' : m.items ? m.items + (m.items > 1 ? ' fiches' : ' fiche') + ' · ' + size(m.bytes) + ' sur le serveur' : 'Aucune fiche sur le serveur pour l’instant.';
   return '<div class="memtop"><div class="grow"><div class="memn">' + count + '</div><div class="muted small">' + (since ? 'Activée le ' + esc(since) + ' · ' : '') + 'mise à jour par tes machines</div></div>'
     + '<span class="tag warn">Lisible par ' + esc(o.host) + '</span><button class="btn bad sm" data-a="memoff">Désactiver…</button></div>'
     + memoryDocs(m.docs)
     + '<div class="memaddr"><div class="grow"><b>Adresse à donner à tes autres IA</b><div class="code">' + esc(m.mcpUrl) + '</div></div><button class="btn sm" data-a="memaddr" data-url="' + esc(m.mcpUrl) + '">Copier</button></div>'
+    + '<div class="mempane"><div><b>Claude Code, sans Kalyxo</b><p class="muted small" style="margin:4px 0 0">Un plugin gratuit garde le résumé de chaque session et le redonne à la suivante, sur tous tes ordinateurs. Un accès par ordinateur. Pas besoin si tu as l’application Kalyxo.</p></div>'
+    + (o.token && o.token.write ? memoryNewToken(o.token) : '') + (codes.length ? '<div class="memlist">' + codes.map(memoryTokenRow).join('') + '</div>' : '')
+    + '<div><button class="btn sm" data-a="memcc"' + (full ? ' disabled' : '') + '>Connecter Claude Code…</button></div></div>'
     + '<div class="memcols">'
     + '<div class="mempane"><div><b>ChatGPT et Claude.ai</b><p class="muted small" style="margin:4px 0 0">Applications connectées par leur bouton d’ajout de connecteur.</p></div>'
     + (apps.length ? '<div class="memlist">' + apps.map(memoryAppRow).join('') + '</div>' : '<p class="memnone">Aucune application connectée.</p>')
     + '<details class="small"><summary>Comment les brancher</summary><p class="muted" style="margin:6px 0">Ajoute un connecteur personnalisé (serveur MCP), selon ton offre, avec l’adresse ci-dessus, sans barre à la fin.</p>'
     + '<p class="muted" style="margin:6px 0">Claude.ai : Paramètres › Connecteurs › Ajouter un connecteur personnalisé. ChatGPT : Plugins › « + » › Add custom MCP server. Une page de ce serveur s’ouvre : vérifie le nom et le site affichés, saisis ton code de synchro, puis « Autoriser ».</p></details></div>'
     + '<div class="mempane"><div><b>Vibe, un script, une autre IA</b><p class="muted small" style="margin:4px 0 0">Un jeton par IA, en lecture seule : chercher et lire, rien d’autre.</p></div>'
-    + (o.token ? memoryNewToken(o.token) : '')
-    + (tokens.length ? '<div class="memlist">' + tokens.map(memoryTokenRow).join('') + '</div>' : '<p class="memnone">Aucun jeton.</p>')
+    + (o.token && !o.token.write ? memoryNewToken(o.token) : '')
+    + (others.length ? '<div class="memlist">' + others.map(memoryTokenRow).join('') + '</div>' : '<p class="memnone">Aucun jeton.</p>')
     + '<div><button class="btn sm" data-a="memtok"' + (full ? ' disabled' : '') + '>Créer un jeton…</button>' + (full ? ' <span class="muted small">' + (Number(m.max) || 10) + ' jetons au plus : révoques-en un d’abord.</span>' : '') + '</div>'
     + '<details class="small"><summary>Comment s’en servir</summary><p class="muted" style="margin:6px 0">Serveur MCP (Streamable HTTP), avec l’en-tête <span class="code">Authorization: Bearer &lt;jeton&gt;</span> ; jamais le jeton dans l’adresse.</p>'
     + '<p class="muted" style="margin:6px 0">Vibe : dans <span class="code">~/.vibe/config.toml</span>, avec le jeton dans la variable d’environnement <span class="code">CSM_MEMOIRE_TOKEN</span> :</p>'
@@ -844,7 +863,7 @@ function ficheHtml(text) {
       var l = f.obs.filter(function (o) { return o.type === k; }); if (!l.length) return '';
       return '<div><h3>' + esc(KINDS[k] || k) + ' (' + l.length + ')</h3><div class="pts">' + l.slice(0, l.length > 6 ? 5 : 6).map(pt).join('') + (l.length > 6 ? '<details><summary>Voir les ' + (l.length - 5) + ' autres</summary>' + l.slice(5).map(pt).join('') + '</details>' : '') + '</div></div>';
     }).join('')
-    + '<div class="foot"><span class="grow">' + esc(f.where.replace(/ · HEAD$/, '').replace('{home}', '~')) + '</span><button type="button" class="btn sm" data-cardcopy>Copier le texte</button></div>';
+    + '<div class="foot"><span class="grow">' + esc(f.where.replace(/ · HEAD$/, '').replace('{home}', '~')) + '</span><button type="button" class="btn sm" data-cardcopy>Copier le texte</button><button type="button" class="btn sm" data-cardtitle>Corriger le titre…</button><button type="button" class="btn bad sm" data-cardforget>Supprimer…</button></div>';
 }
 // « ‹ 1 … 4 5 6 … 41 › » et la place dans la liste ; rien pour une seule page
 function pagerHtml(page, total, size) {
@@ -878,11 +897,33 @@ async function loadCards(q, page) {
   } catch (x) { if (cards.moved) toast(x.message, 'bad'); else { cards.q = null; $('#cards').innerHTML = '<div class="empty">' + esc(x.message) + '</div>'; } }
   cards.busy = cards.moved = false;
 }
+async function cardEdit(box, forget) {
+  var row = box.previousElementSibling, id = row.dataset.card, b = row.querySelector('b');
+  try {
+    if (forget) {
+      if (!(await ask({ title: 'Supprimer cette fiche ?', text: 'Elle disparaît d’ici et de tes autres IA. <b>Irréversible.</b> Un ordinateur qui a l’application Kalyxo garde sa propre copie.', ok: 'Supprimer', danger: true }))) return;
+      await api('/memory/forget', { id: id }); box.remove(); row.remove(); cards.found = null; toast('Fiche supprimée'); return;
+    }
+    var t = await askText('Corriger le titre', 'Il sera gardé quand la session continue.', b.textContent); if (t === null || t === b.textContent) return;
+    await api('/memory/title', { id: id, title: t.slice(0, 120) }); b.textContent = t; cards.found = null; toast('Titre corrigé');
+  } catch (x) { toast(x.message, 'bad'); }
+}
+// toutes les fiches dans un fichier, fait dans ce navigateur
+$('#cardsSave').onclick = async function () {
+  var b = this, all = [], r; b.disabled = true;
+  try {
+    do { r = await api('/memory/export', { offset: all.length }); all = all.concat(r.items); b.textContent = all.length + ' sur ' + r.total + '…'; } while (r.items.length && all.length < r.total);
+    if (!all.length) { toast('Aucune fiche à récupérer'); return; }
+    var a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' })); a.href = u; a.download = 'ma-memoire-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 60e3);
+  } catch (x) { toast(x.message, 'bad'); } finally { b.disabled = false; b.textContent = 'Tout récupérer (fichier)'; }
+};
 $('#cardsForm').onsubmit = function (e) { e.preventDefault(); loadCards($('#cardsQ').value.trim()); };
 $('#cardsQ').addEventListener('search', function () { if (!this.value) loadCards(''); });
 $('#cards').addEventListener('click', async function (e) {
   var copy = e.target.closest('[data-cardcopy]');
   if (copy) { try { await navigator.clipboard.writeText(copy.closest('.fiche').fiche); toast('Copié'); } catch (x) { toast('Copie refusée par le navigateur.', 'bad'); } return; }
+  var edit = e.target.closest('[data-cardtitle],[data-cardforget]');
+  if (edit) { await cardEdit(edit.closest('.fiche'), edit.hasAttribute('data-cardforget')); return; }
   var to = e.target.closest('[data-page]');
   if (to) { cards.moved = true; await loadCards(cards.q, Number(to.dataset.page)); cards.moved = false; return; }
   // une fiche, ou un de ses points : ouvert juste dessous, refermé au second clic
@@ -1071,6 +1112,7 @@ document.addEventListener('click', async function (e) {
     if (a === 'memon') { if (!(await ask({ title: 'Rendre la mémoire IA lisible par le serveur ?', text: 'L’administrateur de <b>' + esc(location.host) + '</b> pourra lire la mémoire de ce compte. Rien ne part tant que tu n’as pas confirmé dans l’app, sur chaque machine (Réglages › Mémoire).', ok: 'Activer' }))) return; await api('/memory', { on: true }); toast('Mémoire IA activée : confirme dans l’app, sur chaque machine'); }
     if (a === 'memoff') { if (!(await ask({ title: 'Désactiver la mémoire lisible par le serveur ?', text: '<b>Toutes les fiches et leur index sont effacés de ce serveur.</b> Tes machines arrêtent d’en envoyer, et tous les jetons et toutes les applications connectées sont révoqués. La mémoire reste sur tes machines, chiffrée entre elles.', must: 'DÉSACTIVER', ok: 'Désactiver', danger: true }))) return; var mo = await api('/memory', { on: false }); memToken = null; toast(mo && mo.purged === false ? 'Mémoire IA désactivée, accès révoqués. L’effacement des fiches est repris automatiquement.' : 'Mémoire IA désactivée, fiches effacées, accès révoqués'); }
     if (a === 'docsclear') { if (!(await ask({ title: 'Effacer les documents de ton Savoir de ce serveur ?', text: 'Tes fichiers restent sur tes ordinateurs, et ta mémoire n’est pas touchée. Un dossier encore coché dans l’app sera renvoyé : décoche-le d’abord si tu ne le veux plus ici.', ok: 'Effacer', danger: true }))) return; await api('/memory/docs-clear', {}); toast('Documents effacés du serveur'); }
+    if (a === 'memcc') { var mc = await askText('Connecter Claude Code', 'Nom de cet ordinateur, pour le reconnaître dans la liste.', ''); if (mc === null) return; memToken = await api('/memory/tokens', { label: (mc || 'Claude Code').slice(0, 60), write: true }); }
     if (a === 'memtok') { var ml = await askText('Nouveau jeton de lecture', 'Nom de l’IA ou du script qui s’en servira, pour le reconnaître dans la liste. Les résultats de ses recherches partiront chez son fournisseur.', ''); if (ml === null) return; memToken = await api('/memory/tokens', { label: ml.slice(0, 60) }); }
     if (a === 'memcopy') { try { await navigator.clipboard.writeText(memToken.token); toast('Jeton copié'); } catch (x3) { $('#memValue').select(); toast('Copie refusée par le navigateur : le jeton est sélectionné, copie-le au clavier.', 'bad'); } return; }
     if (a === 'memaddr') { try { await navigator.clipboard.writeText(b.dataset.url); toast('Adresse copiée'); } catch (x4) { toast('Copie refusée par le navigateur : sélectionne l’adresse.', true); } return; }
@@ -1097,7 +1139,28 @@ document.addEventListener('click', async function (e) {
 var typing = false;
 ['keydown', 'paste'].forEach(function (n) { $('#code').addEventListener(n, function () { typing = true; }); });
 if (/^compte\./.test(location.hostname)) document.querySelectorAll('a.back').forEach(function (a) { a.href = 'https://' + location.hostname.slice(7) + '/'; a.textContent = '← Site'; }); // adresse réservée au compte : pas d'accueil ici
+/* ---- compte créé ici avec une invitation, sans l'application : code tiré dans ce navigateur, seule la clé d'accès part ---- */
+var invMine = '';
+async function digestHex(v) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))), function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+function invShow(on) { $('#loginForm').hidden = on; $('#invForm').hidden = !on; if (on) $('#invCode').focus(); }
+$('#invOpen').onclick = function () { invShow(true); }; $('#invBack').onclick = function () { invShow(false); };
+$('#invForm').onsubmit = async function (e) {
+  e.preventDefault(); var er = $('#invErr'), inv = $('#invCode').value.trim(); er.classList.remove('on'); if (!inv) return; $('#invGo').disabled = true;
+  try {
+    invMine = invMine || Array.from(crypto.getRandomValues(new Uint8Array(20)), function (b) { return '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[b & 31]; }).join(''); // gardé si la réponse se perd : le même code est redemandé
+    var r = await fetch('/spaces', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csm-fp': '-' }, body: JSON.stringify({ auth: await digestHex(await accessKey(invMine)), invite: inv }) }), j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.error || 'Réponse ' + r.status);
+    $('#invMine').value = invMine.match(/.{4}/g).join('-'); $('#invAsk').hidden = true; $('#invDone').hidden = false;
+  } catch (x) { er.textContent = x.message; er.classList.add('on'); }
+  $('#invGo').disabled = false;
+};
+$('#invCopy').onclick = async function () { try { await navigator.clipboard.writeText($('#invMine').value); toast('Copié'); } catch (x) { $('#invMine').select(); } };
+$('#invKept').onchange = function () { $('#invEnter').disabled = !this.checked; };
+$('#invEnter').onclick = function () { $('#code').value = invMine; invMine = ''; $('#invMine').value = ''; invShow(false); first = 'memoire'; show('memoire', true); $('#loginForm').requestSubmit(); };
+
 if (toApp) passStart(toApp);
+var invited = (/^#invitation=([\w-]{8,40})$/.exec(location.hash) || [])[1];
+if (invited) { $('#invCode').value = invited; invShow(true); }
 var toDrive = /[?&]drive=1(&|$)/.test(location.search);
 var fromApp = (/^#code=([^&]+)$/.exec(location.hash) || [])[1];
 var first = location.hash.slice(1);
