@@ -123,7 +123,8 @@ dialog{width:calc(100vw - 24px)}
   <form class="card" id="invForm" novalidate autocomplete="off" hidden>
     <div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Créer mon compte</h1><p>Mémoire pour Claude Code · gratuit</p></div></div>
     <div class="stack" id="invAsk"><div class="field"><label for="invCode">Code d’invitation</label><input class="inp code-in" id="invCode" maxlength="40" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>
-      <p class="muted small" style="margin:0">Les résumés de tes sessions sont chiffrés sur ton ordinateur avant de venir ici : la personne qui gère ce serveur ne peut pas les lire. Elle voit seulement leur nombre, leur taille et leurs dates. Tu peux tout récupérer ou tout supprimer quand tu veux.</p>
+      <p class="muted small" style="margin:0">Les résumés de tes sessions sont chiffrés sur ton ordinateur avant de venir ici : la personne qui gère ce serveur ne peut pas les lire. Tu peux tout récupérer ou tout supprimer quand tu veux.</p>
+      <div id="invTrust"></div>
       <button class="btn pri" id="invGo" type="submit" style="justify-content:center">Créer mon compte</button><button class="btn ghost" type="button" id="invBack" style="justify-content:center">J’ai déjà un code</button></div>
     <div class="stack" id="invDone" hidden><p style="margin:0"><b>Voici ton code personnel.</b> C’est ta seule clé : le serveur ne le connaît pas et ne peut pas te le rendre. Perdu, ta mémoire est illisible pour toujours. Garde-le dans ton gestionnaire de mots de passe.</p>
       <input class="inp code-in" id="invMine" readonly aria-label="Ton code personnel"><button class="btn" type="button" id="invCopy" style="justify-content:center">Copier mon code</button>
@@ -587,6 +588,7 @@ function memoryAppRow(k) {
 }
 var PLUGIN = '/plugin install memoire --marketplace vantaflow/kalyxo-sessions';
 var PROMPT = 'Qu’est-ce que ma mémoire sait déjà de ce projet, et où on en était ?';
+var TRUST = '<details class="small trust"><summary>Que voit la personne qui m’a envoyé l’invitation ?</summary><div class="stack" style="gap:8px;margin-top:8px"><div><b>Elle n’a pas accès à :</b><ul style="margin:4px 0 0;padding-left:18px"><li>ton compte Claude, ni son mot de passe</li><li>tes conversations et tes fichiers : ils ne sont jamais envoyés ici</li><li>ton ordinateur : rien ne permet de le piloter</li><li>tes résumés : ils arrivent chiffrés, et ce serveur n’a pas la clé</li></ul></div><div><b>Elle voit :</b> le nom écrit sur ton invitation, le nom donné à tes ordinateurs sur cette page, le nombre, la taille et les dates de tes résumés, et les dates et adresses Internet de tes connexions. Elle peut bloquer ou supprimer ton compte.</div><div class="muted">« Connecter Claude Code » donne à ton Claude un accès à <b>ta</b> mémoire, jamais l’inverse. Tu peux le couper ici à tout moment. Le code du plugin est public : <a href="https://github.com/vantaflow/kalyxo-sessions/tree/main/plugin/memoire" target="_blank" rel="noopener" style="color:inherit">le lire</a>.</div></div></details>';
 function memoryNewToken(t) {
   if (t.write) return '<div class="stack" role="status" style="gap:10px"><div><b>Accès « ' + esc(t.label) + ' » créé.</b> Il ouvre <b>ta</b> mémoire : à coller sur ton ordinateur, jamais à donner. Il ne sera plus montré.</div>'
     + '<ol style="margin:0;padding-left:20px;display:grid;gap:10px"><li>Dans Claude Code, colle cette ligne, puis confirme :<div class="find" style="margin-top:6px"><input class="inp code" readonly aria-label="Commande d’installation" value="' + PLUGIN + '"><button class="btn sm" data-a="memaddr" data-url="' + PLUGIN + '">Copier</button></div></li>'
@@ -905,7 +907,7 @@ function notesTop() {
   $('#notesTop').innerHTML = app
     ? '<p style="margin:0">Tu as l’application Kalyxo : <b>tu n’as pas besoin de ce plugin</b>, ta mémoire est déjà gardée.</p>' + (d.owner && d.entry ? '<p class="muted small" style="margin:0"><b>Pour un ami</b> qui n’a pas Kalyxo : invite-le. Il aura son compte à lui, et tu ne pourras pas lire sa mémoire.</p><div><button class="btn pri sm" data-a="invitefriend">Inviter un ami</button></div>' : '')
       + '<details class="small"' + (codes.length || (memToken && memToken.write) ? ' open' : '') + '><summary>Relier un autre ordinateur à moi, sans Kalyxo</summary><div class="stack" style="margin-top:10px">' + panel + '</div></details>'
-    : '<p class="muted small" style="margin:0">Un plugin gratuit garde le résumé de chaque session et le redonne à la suivante, sur tous tes ordinateurs. <b>Les résumés sont chiffrés sur ton ordinateur : la personne qui gère ce serveur ne peut pas les lire</b>, elle voit seulement leur nombre, leur taille et leurs dates. Sans ton code personnel, ils sont perdus.</p>' + panel;
+    : '<p class="muted small" style="margin:0">Un plugin gratuit garde le résumé de chaque session et le redonne à la suivante, sur tous tes ordinateurs. <b>Les résumés sont chiffrés sur ton ordinateur : la personne qui gère ce serveur ne peut pas les lire.</b> Sans ton code personnel, ils sont perdus.</p>' + TRUST + panel;
 }
 async function loadNotes() {
   if (!key || !data || !notes || notes.busy || $('#notesBox').hidden) return;
@@ -1217,6 +1219,7 @@ var typing = false;
 if (/^compte\./.test(location.hostname)) document.querySelectorAll('a.back').forEach(function (a) { a.href = 'https://' + location.hostname.slice(7) + '/'; a.textContent = '← Site'; }); // adresse réservée au compte : pas d'accueil ici
 /* ---- compte créé ici avec une invitation, sans l'application : code tiré dans ce navigateur, seule la clé d'accès part ---- */
 var invMine = '';
+$('#invTrust').innerHTML = TRUST;
 async function digestHex(v) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))), function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
 function invShow(on) { $('#loginForm').hidden = on; $('#invForm').hidden = !on; if (on) $('#invCode').focus(); }
 $('#invOpen').onclick = function () { invShow(true); }; $('#invBack').onclick = function () { invShow(false); };
