@@ -61,7 +61,7 @@ button.stat{text-align:left;cursor:pointer;color:inherit}button.stat:hover{borde
 .pad{padding:14px 16px}
 .banner{padding:14px 16px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--bad) 50%,var(--line));background:color-mix(in srgb,var(--bad) 10%,var(--panel));display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .banner .grow{flex:1;min-width:220px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.links a,.links button{display:block;text-align:left;background:transparent;cursor:pointer;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}.links a:hover,.links button:hover{border-color:var(--acc)}.links small{display:block;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.duo .btn{justify-content:center;min-height:42px}.alts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin-top:14px}.alts button{padding:6px 0;border:0;background:transparent;color:var(--mut);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.alts button:hover{color:var(--fg)}.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.links a,.links button{display:block;text-align:left;background:transparent;cursor:pointer;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}.links a:hover,.links button:hover{border-color:var(--acc)}.links small{display:block;color:var(--mut)}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
 .stat b{display:block;font-size:22px;line-height:1.2}.stat span{color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .gauge{height:6px;border-radius:9px;background:var(--panel2);margin-top:8px;overflow:hidden}.gauge i{display:block;height:100%;background:var(--acc)}
@@ -895,7 +895,8 @@ function askEntry(o) {
     var dl = $('#dlg'), f = $('#dlgForm');
     f.innerHTML = '<h2>' + esc(o.title) + '</h2><p class="muted">' + esc(o.text) + '</p>' + (o.err ? '<div class="err on" role="alert">' + esc(o.err) + '</div>' : '')
       + '<div class="field"><label for="dlgIn">' + esc(o.label) + '</label><input class="inp" id="dlgIn" autocomplete="' + (o.auto || 'off') + '" inputmode="' + (o.mode || 'text') + '" spellcheck="false" maxlength="200"></div>'
-      + '<div class="row"><button class="btn pri" value="ok">' + esc(o.ok) + '</button>' + (o.alt || []).map(function (a) { return '<button class="btn sm" type="button" data-alt="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join('') + '<button class="btn ghost" type="button" data-alt="">Annuler</button></div>';
+      + '<div class="duo"><button class="btn" type="button" data-alt="">Annuler</button><button class="btn pri" value="ok">' + esc(o.ok) + '</button></div>'
+      + (o.alt ? '<div class="alts">' + o.alt.map(function (a) { return '<button type="button" data-alt="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join('') + '</div>' : '');
     var input = f.querySelector('#dlgIn'), alt = null;
     f.querySelectorAll('[data-alt]').forEach(function (b) { b.onclick = function () { alt = b.dataset.alt; dl.close(''); }; });
     dl.onclose = function () { var v = input.value.trim(); input.value = ''; resolve(dl.returnValue === 'ok' ? { v: v } : alt ? { alt: alt } : null); };
