@@ -59,7 +59,7 @@ main{max-width:1180px;margin:0 auto;padding:20px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--mut);flex:none}.dot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
 .gauge{height:6px;border-radius:9px;background:var(--panel2);margin-top:6px;overflow:hidden}.gauge i{display:block;height:100%;background:var(--acc)}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 20px;margin:0;padding:16px}.facts div{min-width:0}.facts dt{font-size:12.5px;color:var(--mut)}.facts dd{margin:2px 0 0;font-weight:600}.facts .wide{grid-column:1/-1}.finger{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.finger .code{overflow-wrap:anywhere;font-size:13px;color:var(--fg)}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end;padding:16px}.form details{grid-column:1/-1}.form summary{cursor:pointer;color:var(--mut);font-weight:600}.form details>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:12px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end;padding:16px}.form .inp{height:44px}.form details{grid-column:1/-1}.form summary{cursor:pointer;color:var(--mut);font-weight:600}.form details>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:12px}
 .steps{margin:0;padding-left:20px;display:grid;gap:8px}
 .empty{padding:22px 16px;color:var(--mut)}
 .skel{height:92px;border-radius:var(--r);background:linear-gradient(90deg,var(--panel) 25%,var(--panel2) 50%,var(--panel) 75%);background-size:200% 100%;animation:sk 1.2s infinite}
@@ -500,16 +500,16 @@ async function loadInvites() {
     $('#goneBox').hidden = !(j.gone || []).length;
     $('#gone').innerHTML = (j.gone || []).map(function (v) { return '<div class="r"><time>' + esc(day(v.gone)) + '</time><div class="grow"><b>' + esc(v.person || v.space.slice(0, 12) + '…') + '</b><div class="muted small">' + esc(KIND[v.kind] || v.kind) + (v.until ? ' · accès jusqu’au ' + day(v.until) : '') + '</div></div><button class="btn sm" data-restore="' + esc(v.space) + '">Rendre le compte</button></div>'; }).join('');
     $('#invites').innerHTML = j.items.length ? j.items.map(function (v) {
-      var st = INV[v.state] || ['', v.state];
-      return '<div class="r"><time>' + esc(day(v.created)) + '</time><div class="grow"><b>' + esc(v.person) + '</b> <span class="tag ' + st[0] + '">' + esc(st[1]) + (v.used ? ' le ' + day(v.used) : '') + '</span><div class="muted small">' + esc(offerName(v.kind, v.machines) || v.kind) + ' · ' + (v.months ? v.months + ' mois' : 'illimitée') + ' · ' + plural(v.machines, 'machine', 'machines')
-        + (v.machine ? ' · réservée à ' + esc(v.machine.slice(0, 6)) : '') + (v.state === 'waiting' ? ' · à utiliser avant le ' + day(v.exp) : '') + (v.space ? ' · compte ' + esc(spaceLabel(v.space)) : '') + (v.note ? ' · ' + esc(v.note) : '') + '</div></div>'
+      var lost = v.used && !data.some(function (x) { return x.space === v.space; }), st = lost ? ['', 'Compte supprimé'] : INV[v.state] || ['', v.state];
+      return '<div class="r"><time>' + esc(day(v.created)) + '</time><div class="grow"><b>' + esc(v.person) + '</b> <span class="tag ' + st[0] + '">' + esc(st[1]) + (v.used && !lost ? ' le ' + day(v.used) : '') + '</span><div class="muted small">' + esc(offerName(v.kind, v.machines) || v.kind) + ' · ' + (v.months ? v.months + ' mois' : 'illimitée') + ' · ' + plural(v.machines, 'machine', 'machines')
+        + (v.machine ? ' · réservée à ' + esc(v.machine.slice(0, 6)) : '') + (v.state === 'waiting' ? ' · à utiliser avant le ' + day(v.exp) : '') + (v.space && !lost ? ' · compte ' + esc(spaceLabel(v.space)) : '') + (v.note ? ' · ' + esc(v.note) : '') + '</div></div>'
         + (v.state === 'waiting' ? '<button class="btn bad sm" data-revoke="' + esc(v.id) + '">Révoquer</button>' : inviteActs(v)) + '</div>';
     }).join('') : '<div class="empty">Aucune invitation.</div>';
   } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); }
 }
 // invitation déjà utilisée : le compte qu'elle a ouvert. Révoquer se défait ; supprimer, non, et seulement après avoir révoqué
 function inviteActs(v) {
-  var s = v.space && data.find(function (x) { return x.space === v.space; }); if (!s || (s.account && s.account.owner)) return '';
+  var s = v.space && data.find(function (x) { return x.space === v.space; }); if (!s) return '<button class="btn sm" data-invdrop="' + esc(v.id) + '">Retirer de la liste</button>'; if (s.account && s.account.owner) return '';
   var b = function (k, t, bad) { return '<button class="btn sm' + (bad ? ' bad' : '') + '" data-inv="' + k + '" data-space="' + esc(v.space) + '" data-who="' + esc(v.person) + '">' + t + '</button>'; };
   return (s.blocked === null ? b('off', 'Révoquer l’accès…', 1) : '<span class="tag bad">Accès révoqué</span>' + b('on', 'Rétablir')) + b('del', 'Supprimer…', 1);
 }
@@ -519,6 +519,7 @@ async function dropAccount(space, who) {
   await api('block', { space: space, blocked: true, reason: 'accès révoqué' }); await api('account-delete', { space: space, confirm: 'SUPPRIMER' }); toast('Compte supprimé'); return true;
 }
 $('#invites').addEventListener('click', async function (e) {
+  var x0 = e.target.closest('[data-invdrop]'); if (x0) { try { await api('invite-drop', { id: x0.dataset.invdrop }); loadInvites(); } catch (x) { if (x.message !== 'session') toast(x.message, 'bad'); } return; }
   var b = e.target.closest('[data-inv]'); if (!b) return; var k = b.dataset.inv, who = esc(b.dataset.who), o = { space: b.dataset.space };
   try {
     if (k === 'off') { if (!(await ask({ title: 'Révoquer l’accès de « ' + b.dataset.who + ' » ?', text: 'Effet immédiat : ' + who + ' ne peut plus rien lire ni enregistrer, depuis sa page, son plugin ou ses ordinateurs. Rien n’est effacé, tu peux rétablir.', ok: 'Révoquer', danger: true }))) return; await api('block', Object.assign(o, { blocked: true, reason: 'accès révoqué' })); toast('Accès révoqué'); }

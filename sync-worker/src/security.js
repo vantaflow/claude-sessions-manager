@@ -848,6 +848,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     const who = await spaceName(env, space);
     await clearSpace(env, space, { ctx, salons: 'close' });
     await env.DB.batch(forgetSpaceStmts(env, space));
+    await env.DB.prepare('DELETE FROM csm_invitations WHERE space = ? AND used IS NOT NULL').bind(space).run(); // servie, et son compte n'existe plus
     void log('compte supprimé', { space, detail: who });
     return json({ ok: true }, 200, sec);
   }
