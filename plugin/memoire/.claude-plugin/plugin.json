@@ -1,7 +1,7 @@
 {
   "name": "memoire",
   "description": "Garde la mémoire de tes sessions Claude Code et la retrouve d'une session et d'un ordinateur à l'autre. Chiffrée : le serveur ne peut pas la lire.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "author": { "name": "Kalyxo" },
   "homepage": "https://kalyxo.cc/sessions/",
   "license": "FSL-1.1-MIT",

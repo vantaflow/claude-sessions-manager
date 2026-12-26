@@ -26,7 +26,7 @@ async function bench(t) {
   const say = (...pairs) => fs.appendFileSync(file, pairs.flatMap(([q, a]) => [{ type: 'user', cwd: proj, gitBranch: 'main', timestamp: '2026-12-26T10:00:00Z', message: { content: q } }, { type: 'assistant', message: { content: [{ type: 'text', text: a }] } }]).map(x => JSON.stringify(x) + '\n').join(''));
   const hook = (ev, more = {}) => new Promise(ok => { const p = spawn(process.execPath, [JS, 'hook'], { env: { ...env, ...more }, stdio: ['pipe', 'pipe', 'inherit'] }); let o = ''; p.stdout.on('data', d => { o += d; }); p.on('close', () => ok(o)); p.stdin.end(JSON.stringify({ hook_event_name: ev, session_id: sid, transcript_path: file, cwd: proj })); });
   const idle = () => wait(() => !fs.existsSync(path.join(data, 'sessions', sid + '.verrou')));
-  t.after(async () => { srv.close(); await idle().catch(() => { }); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (e) { if (process.platform !== 'win32' || e.code !== 'EBUSY') throw e; } }); // Windows : le programme d'analyse, lancé dans ce dossier, peut finir après ; un reste temporaire n'est pas un échec
+  t.after(async () => { srv.close(); await idle().catch(() => { }); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   return { data, proj, puts, raw, asked, store, dir, say, hook, idle, env, calls: () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n').map(x => JSON.parse(x)) : []), set: o => { if (o.status) status = o.status; }, cmd: what => execFileSync(process.execPath, [JS, what, data], { cwd: proj, encoding: 'utf8', env }) };
 }
 

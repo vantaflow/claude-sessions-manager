@@ -1020,7 +1020,7 @@ async function hook() {
     }
     if (Date.now() - (st.at || 0) < EVERY) return;
   }
-  spawn(process.execPath, [__filename, "analyser", data, sid, file, cwd], { detached: true, stdio: "ignore", windowsHide: true, cwd: data }).unref();
+  spawn(process.execPath, [__filename, "analyser", data, sid, file, cwd], { detached: true, stdio: "ignore", windowsHide: true, cwd: os.homedir() }).unref();
 }
 function search(c, a2) {
   const ix = bm25.create(), list = recent(c);
