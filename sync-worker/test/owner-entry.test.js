@@ -19,7 +19,7 @@ function server(t, vars = {}) {
   const acc = (p, body, { cookie = '', k = key, ...h } = {}) => send(HOST, '/account/admin' + p, body, { authorization: 'Bearer ' + k, cookie, ...h });
   const enter = ticket => send(ADMIN, '/admin/api/enter', { ticket });
   const code = async () => { assert.equal((await acc('/mail')).status, 200); return mails.at(-1).code; };
-  return { env, mails, down, acc, enter, send, code, other };
+  return { env, mails, down, acc, enter, send, code, other, key };
 }
 const ticketOf = u => { assert.ok(u.startsWith(ADMIN + '/#entree=')); return u.split('=')[1]; };
 
@@ -27,12 +27,12 @@ test('nouveau navigateur : code par mail, puis plus rien à taper ; billet valab
   const x = server(t), a = await x.acc('');
   assert.deepEqual(a.body, { need: 'code', mail: 'm•••@exemple.test' });
   const o = await x.acc('/open', { code: await x.code() }); assert.equal(o.status, 200, JSON.stringify(o.body));
-  assert.equal(x.mails[0].to, 'moi@exemple.test'); assert.equal(o.body.rescue.length, 8); assert.match(o.set, /Path=\/account\/admin; HttpOnly; Secure; SameSite=Strict/);
+  assert.equal(x.mails[0].to, 'moi@exemple.test'); assert.equal(o.body.rescue.length, 8); assert.match(o.set, /^__Host-csm_proprio=[0-9a-f]{64}; Path=\/; HttpOnly; Secure; SameSite=Strict/);
   const tk = ticketOf(o.body.url), s = await x.enter(tk); assert.equal(s.status, 200); assert.match(s.set, /^csm_admin=.*Path=\/admin; HttpOnly; Secure; SameSite=Strict/);
   assert.equal((await x.enter(tk)).status, 401, 'billet déjà utilisé');
   const r = await worker.fetch(new Request(ADMIN + '/admin/api/spaces', { headers: { cookie: s.cookie } }), x.env, {}); assert.equal(r.status, 200);
   const again = await x.acc('', {}, { cookie: o.cookie }); assert.ok(again.body.url); assert.equal(x.mails.length, 1);
-  assert.equal((await x.acc('', {}, { cookie: 'csm_proprio=' + hex(32) })).body.need, 'code');
+  assert.equal((await x.acc('', {}, { cookie: '__Host-csm_proprio=' + hex(32) })).body.need, 'code');
   const all = JSON.stringify(['csm_owner_codes', 'csm_owner_passes', 'csm_audit'].map(n => x.env.DB.raw.prepare('SELECT * FROM ' + n).all()));
   for (const v of [tk, o.cookie.split('=')[1], ...o.body.rescue.map(c => c.replaceAll('-', ''))]) assert.ok(!all.includes(v), 'empreintes seulement');
 });
@@ -50,8 +50,9 @@ test('codes : faux, périmé, remplacé, essais et envois limités ; mail non pa
   const c3 = await x.code(), bad = c3 === '000000' ? '111111' : '000000';
   const rs = await Promise.all(Array.from({ length: 8 }, () => x.acc('/open', { code: bad }))); assert.ok(rs.some(r => r.status === 429)); assert.ok(!rs.some(r => r.status === 200));
   assert.equal((await x.acc('/open', { code: c3 })).status, 429, 'même le bon, après trop d’essais');
+  assert.equal((await x.acc('/open', { code: await x.code() })).status, 200, 'un nouveau code repart de zéro');
   x.down.on = true; assert.equal((await x.acc('/mail')).status, 502); assert.equal(x.env.DB.raw.prepare(`SELECT COUNT(*) AS n FROM csm_owner_codes WHERE kind = 'mail'`).get().n, 0);
-  x.down.on = false; const out = []; for (let i = 0; i < 5; i++) out.push((await x.acc('/mail')).status); assert.ok(out.includes(429));
+  x.down.on = false; const out = []; for (let i = 0; i < 6; i++) out.push((await x.acc('/mail')).status); assert.ok(out.includes(429));
 });
 test('même code envoyé deux fois en même temps : une seule entrée', async t => {
   const x = server(t), code = await x.code(), r = await Promise.all([1, 2, 3].map(() => x.acc('/open', { code })));
@@ -72,4 +73,24 @@ test('ADMIN_ENTRY=compte : mot de passe et application de codes fermés, l’ent
   const x = server(t, { ADMIN_ENTRY: 'compte' });
   assert.equal((await x.send(ADMIN, '/admin/api/login', { code: '123456' })).status, 403);
   assert.equal((await x.enter(ticketOf((await x.acc('/open', { code: await x.code() })).body.url))).status, 200);
+});
+test('code de synchro volé, sans la boîte mail : ne supprime pas le compte, ne ferme pas les codes de secours', async t => {
+  const x = server(t), { rescue } = (await x.acc('/open', { code: await x.code() })).body, thief = { 'cf-connecting-ip': '198.51.100.9' };
+  assert.equal((await x.send(HOST, '/account/delete-space', { confirm: 'SUPPRIMER' }, { authorization: 'Bearer ' + x.key })).status, 403);
+  const del = await worker.fetch(new Request(HOST + '/space', { method: 'DELETE', headers: { authorization: 'Bearer ' + x.key, 'content-type': 'application/json' }, body: '{}' }), x.env, {}); assert.equal(del.status, 403);
+  for (let i = 0; i < 12; i++) await x.acc('/open', { rescue: 'FAUX' + i }, thief);
+  assert.equal((await x.acc('/open', { rescue: rescue[0] }, thief)).status, 429); assert.equal((await x.acc('/open', { rescue: rescue[0] })).status, 200);
+});
+test('tout se ferme : navigateurs déconnectés, ou code de synchro changé ; un faux cookie devant le vrai ne gêne pas', async t => {
+  const x = server(t), open = async () => { const o = await x.acc('/open', { code: await x.code() }); return { o, s: await x.enter(ticketOf(o.body.url)) }; };
+  const see = async cookie => (await worker.fetch(new Request(ADMIN + '/admin/api/spaces', { headers: { cookie } }), x.env, {})).status;
+  let { o, s } = await open(); assert.equal(await see(`csm_admin=9999999999999.${hex(16)}.${hex(32)}; ${s.cookie}`), 200);
+  assert.equal((await x.send(HOST, '/account/browsers-close', {}, { authorization: 'Bearer ' + x.key })).status, 200);
+  assert.equal(await see(s.cookie), 401); assert.equal((await x.acc('', {}, { cookie: o.cookie })).body.need, 'code');
+  ({ o, s } = await open()); assert.equal(await see(s.cookie), 200);
+  x.env.OWNER_SPACE = sha(x.other); assert.equal(await see(s.cookie), 401, 'plus le compte du propriétaire'); assert.equal((await x.acc('', {}, { cookie: o.cookie, k: x.other })).body.need, 'code');
+});
+test('ADMIN_ENTRY=compte sans adresse liée : l’ancienne entrée reste ouverte, jamais les deux fermées', async t => {
+  const x = server(t, { ADMIN_ENTRY: 'compte' }); x.env.DB.raw.exec('DELETE FROM csm_owner_mail');
+  assert.equal((await x.send(ADMIN, '/admin/api/login', { code: '123456' })).status, 401);
 });

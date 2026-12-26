@@ -50,7 +50,7 @@ import { store, storeKind, blobHandler } from './store.js';
 import { ipOf, jsonBody, count, room, NO_ROOM, spaceMax, totalMax, spaceLimit, EXTRA, TOTAL, ROW_COST, NEW_IP, rowsStmt } from './limits.js';
 import { readBody } from './read-body.js';
 import { salonRoutes } from './salon.js';
-import { gate, wipeRoutes, wipeDone, wipeAnswer, wipeReport, adminRoutes, accountRoutes, audit, alert, blockedStop, eachSalon } from './security.js';
+import { gate, wipeRoutes, wipeDone, wipeAnswer, wipeReport, adminRoutes, accountRoutes, audit, alert, blockedStop, eachSalon, ownerAlone, OWNER_KEEPS } from './security.js';
 import { whoIs, devOf, deviceKeyRoute, browserSession, cutSockets } from './devices.js';
 import { ACCOUNT_PAGE, framesOf } from './account-page.js';
 import { gdriveConnect, gdriveCallback, gdriveDisconnect, gdriveForget } from './gdrive-routes.js';
@@ -770,6 +770,7 @@ export default {
     }
     if (url.pathname === '/space') {
       if (req.method !== 'DELETE') return json({ error: 'method not allowed' }, 405);
+      if (await ownerAlone(req, env, space)) return json({ error: OWNER_KEEPS }, 403);
       // why : raison donnée par l'app (3.128) ; next : espace du nouveau code, où vont les salons
       const { b } = await jsonBody(req), why = b?.why === 'changement' ? 'changement de code' : b?.why === 'effacement' ? 'effacement demandé sur une machine' : 'demandé par une machine';
       // successeur prouvé : créé par ce compte-ci (POST /spaces avec l'ancienne clé, src/signup.js), demande d'une machine reconnue. Lu avant

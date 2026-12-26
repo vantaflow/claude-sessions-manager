@@ -28,7 +28,7 @@ import { ipOf, jsonBody, count, plain } from './limits.js';
 import { WIPE_FAILS } from './wipe-labels.js';
 import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs, full } from './devices.js';
 import { listBilling, billingCode, offerInfo, attachCode, billingOn, overUntil } from './billing.js';
-import { ownerEntry, takeTicket, entryReady } from './owner-entry.js';
+import { ownerEntry, takeTicket, entryReady, entryOnly, linkSession, sessionStands, forgetBrowsers, isOwnerSpace, trustedBrowser } from './owner-entry.js';
 import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf, planOf, SLOT_USED, contactOf } from './signup.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -362,6 +362,10 @@ export async function releaseDevice(env, space, dev, keyed) {
   ]);
   if (keyed) await cutSockets(env, space, dev);
 }
+// compte du propriétaire : jamais supprimé avec le code de synchro seul (il fermerait aussi l'administration) ; machine reconnue ou
+// navigateur confirmé exigés
+export const OWNER_KEEPS = 'compte du propriétaire du serveur : à supprimer depuis une de tes machines, ou après être entré dans l’administration avec ce navigateur';
+export const ownerAlone = async (req, env, space) => await isOwnerSpace(env, space) && !whoIs(req).trusted && !(await trustedBrowser(req, env, space));
 async function planInfo(env, space) {
   if (modeOf(env) === 'open') return undefined;
   const a = await env.DB.prepare(`SELECT kind, machines, owner, replaced, prev, until, ${SLOT_USED} AS used FROM csm_accounts WHERE space = ?1`).bind(space).first();
@@ -475,6 +479,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
   if (url.pathname === '/account/plan-code') return attachCode(req, env, ctx, space, String(b.code || '').slice(0, 60)); // nouvel abonnement sur ce compte
   if (url.pathname === '/account/browsers-close') {
     await dropBrowsers(env, space);
+    if (await isOwnerSpace(env, space)) await forgetBrowsers(env); // administration fermée partout, navigateurs à confirmer de nouveau
     void audit(env, ctx, req, 'compte', 'navigateurs déconnectés', { space });
     return json({ ok: true }, 200, sec);
   }
@@ -483,6 +488,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
     const by = await env.DB.prepare('SELECT origin FROM csm_blocked WHERE space = ?').bind(space).first();
     if (by?.origin === 'admin') return json({ error: 'espace bloqué par l’administrateur : lui seul peut le supprimer' }, 403, sec);
     // tout l'espace : données en ligne et accès ; les machines reçoivent ensuite « code refusé »
+    if (await ownerAlone(req, env, space)) return json({ error: OWNER_KEEPS }, 403, sec);
     if (b.confirm !== 'SUPPRIMER' || !clearSpace) return json({ error: 'confirmation manquante' }, 400, sec);
     // nom choisi par l'utilisateur seulement : le libellé de l'administrateur est privé
     const own = await env.DB.prepare('SELECT name FROM csm_space_names WHERE space = ?').bind(space).first();
@@ -612,12 +618,15 @@ async function openSession(env, exp) {
   return `${exp}.${id}.${await mac(env, `admin|${exp}|${id}`)}`;
 }
 async function sessionOf(req, env) {
-  const c = (req.headers.get('cookie') || '').match(/(?:^|;\s*)csm_admin=(\d+)\.([0-9a-f]{32})\.([0-9a-f]{64})(?:;|$)/);
-  return c && Number(c[1]) > Date.now() && same(c[3], await mac(env, `admin|${c[1]}|${c[2]}`)) ? sha256(c[2]) : '';
+  // toutes les valeurs reçues sont essayées : un site voisin peut en poser une fausse, lue en premier
+  for (const c of [...(req.headers.get('cookie') || '').matchAll(/(?<=^|;\s*)csm_admin=(\d+)\.([0-9a-f]{32})\.([0-9a-f]{64})(?=;|$)/g)].slice(0, 10)) {
+    if (Number(c[1]) > Date.now() && same(c[3], await mac(env, `admin|${c[1]}|${c[2]}`))) return sha256(c[2]);
+  }
+  return '';
 }
 async function adminOk(req, env) {
   const h = await sessionOf(req, env);
-  return !!h && !!(await env.DB.prepare('SELECT 1 AS x FROM csm_admin_sessions WHERE h = ? AND exp > ?').bind(h, Date.now()).first());
+  return !!h && !!(await env.DB.prepare('SELECT 1 AS x FROM csm_admin_sessions WHERE h = ? AND exp > ?').bind(h, Date.now()).first()) && sessionStands(env, h);
 }
 // navigateur d'où l'administrateur s'est déjà connecté (cookie signé, un an) : compté à part, jamais bloqué par les échecs
 // des autres adresses
@@ -667,7 +676,7 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   const configured = !!env.ADMIN_TOTP, withPassword = !!env.ADMIN_PASSWORD_HASH;
   const sec = { 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
   if (url.pathname === '/admin' || url.pathname === '/admin/') {
-    return new Response(ADMIN_PAGE(configured, withPassword, env.ADMIN_ENTRY === 'compte'), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
+    return new Response(ADMIN_PAGE(configured, withPassword, await entryOnly(env)), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
   }
   if (req.method !== 'GET' && !samePage(req, url, env)) return json({ error: 'demande refusée : venue d’une autre page, ou navigateur trop ancien derrière un relais (mets-le à jour, ou règle PUBLIC_URL sur le serveur)' }, 403, sec);
   if (!configured) return json({ error: 'backoffice non configuré (secret ADMIN_TOTP)' }, 503, sec);
@@ -675,13 +684,16 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   if (url.pathname === '/admin/api/enter') {
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405, sec);
     if (await count(env, 'entree-billet:' + ipOf(req), 900e3) > 20) return json({ error: 'trop d’essais' }, 429, sec);
-    if (!(await takeTicket(env, (await jsonBody(req, 1024)).b?.ticket))) return json({ error: 'lien périmé : rouvre l’administration depuis Mon compte' }, 401, sec);
+    const owner = await takeTicket(env, (await jsonBody(req, 1024)).b?.ticket);
+    if (!owner) return json({ error: 'lien périmé : rouvre l’administration depuis Mon compte' }, 401, sec);
     const exp = Date.now() + 12 * 3600e3;
+    const session = await openSession(env, exp);
+    await linkSession(env, await sha256(session.split('.')[1]), owner, exp);
     void audit(env, ctx, req, 'admin', 'connexion depuis Mon compte');
-    return json({ ok: true, exp }, 200, { ...sec, 'set-cookie': `csm_admin=${await openSession(env, exp)}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=43200` });
+    return json({ ok: true, exp }, 200, { ...sec, 'set-cookie': `csm_admin=${session}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=43200` });
   }
   // ADMIN_ENTRY=compte : mot de passe et application de codes retirés
-  if (url.pathname === '/admin/api/login' && env.ADMIN_ENTRY === 'compte') return json({ error: 'entre depuis Mon compte' }, 403, sec);
+  if (url.pathname === '/admin/api/login' && await entryOnly(env)) return json({ error: 'entre depuis Mon compte' }, 403, sec);
   if (url.pathname === '/admin/api/login') {
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405, sec);
     const now = Date.now(), ip = ipOf(req), known = await knownAdmin(req, env);

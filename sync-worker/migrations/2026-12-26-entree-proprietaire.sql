@@ -10,11 +10,14 @@ CREATE TABLE IF NOT EXISTS csm_owner_codes (
   h    TEXT PRIMARY KEY,
   kind TEXT NOT NULL,
   mail TEXT NOT NULL DEFAULT '',
-  exp  INTEGER NOT NULL
+  exp  INTEGER NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0
 );
--- Navigateurs confirmés ('navigateur', un an) et billets vers l'administration ('billet', une minute, une fois).
+-- Navigateurs confirmés ('navigateur', un an), billets vers l'administration ('billet', une minute, une fois) et sessions ouvertes ainsi
+-- ('session'). space : compte du propriétaire à ce moment ; code de synchro changé depuis, plus rien n'est valable.
 CREATE TABLE IF NOT EXISTS csm_owner_passes (
   h    TEXT PRIMARY KEY,
   kind TEXT NOT NULL,
+  space TEXT NOT NULL,
   exp  INTEGER NOT NULL
 );
