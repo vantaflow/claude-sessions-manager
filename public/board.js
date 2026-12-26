@@ -90,8 +90,8 @@
   function show() {
     window.csmFeatures.partyHide?.(); window.csmFeatures.chantierHide?.(); window.csmFeatures.hubHide?.();
     view.hidden = false; document.body.classList.add('boardOn');
-    load().catch(() => { }); loadTopics();
-    clearInterval(timer); timer = setInterval(() => { if (shown() && !document.hidden) { load().catch(() => { }); loadTopics(); } }, 15000);
+    load().catch(() => { }); loadTopics().catch(() => { });
+    clearInterval(timer); timer = setInterval(() => { if (shown() && !document.hidden) { load().catch(() => { }); loadTopics().catch(() => { }); } }, 15000);
   }
   function hide() {
     if (!shown()) return;
@@ -103,6 +103,6 @@
   F.boardRender = () => render(); // état d'une session changé (public/app.js) : carte déplacée sans attendre
   $('#btnBoard').onclick = () => F.toggleBoard();
   $('#boardClose').onclick = hide;
-  $('#boardRefresh').onclick = () => { load().catch(() => { }); loadTopics(true); };
+  $('#boardRefresh').onclick = () => { load().catch(() => { }); loadTopics(true).catch(() => { }); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && shown() && !document.querySelector('dialog[open]')) { e.preventDefault(); hide(); } });
 })();
