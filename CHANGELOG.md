@@ -10,6 +10,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Historique : une partie « Sur le serveur » montre les conversations de ton serveur. Un appui en ouvre une, en lecture seule.
 - « Reprendre ici » marche aussi pour une session créée sur le serveur. Elle arrive avec sa conversation et ses fichiers dans le dossier que tu choisis. Rien n'y est remplacé, et le dossier du serveur ne change pas.
 - Kalyxo sur un serveur : « Savoir » cherche dans les documents et la mémoire que tes ordinateurs ont mis en ligne. « Demander à Claude » les cite.
+- Tableau des sessions : « Où en est-on » montre chaque sujet et son étape : en cours, en test, à corriger (avec la raison), à approuver, en ligne.
 
 ### Modifié
 - Téléphone : réglages, usage, nouvelle session, coffre, palette et historique tiennent dans l'écran. Les boutons sont plus grands au doigt.

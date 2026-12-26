@@ -64,6 +64,25 @@
       li.onclick = go; li.onkeydown = e => { if (e.key === 'Enter') go(); };
     });
   }
+  // « Où en est-on » (lib/topics.js) : chaque sujet et son étape ; sur le serveur, une proposition s'approuve dans Mon compte
+  const STEP = { fix: ['bad', 'À corriger'], approve: ['ask', 'À approuver'], testing: ['run', 'En test'], work: ['off', 'En cours'], merged: ['off', 'Fusionné'], live: ['ok', 'En ligne'] };
+  const account = document.documentElement.dataset.compte;
+  function topicHtml(x, here) {
+    const [cls, label] = STEP[x.state], step = x.state === 'merged' && here ? 'Bientôt en ligne' : label;
+    const url = x.state === 'approve' && here && account && x.branch.startsWith('vps/') ? account : x.url, title = esc(x.title) + (x.n ? ' <small>#' + x.n + '</small>' : '');
+    const why = x.reasons.slice(0, 3).map(r => '<p>' + esc(r.title) + ' : ' + esc(r.text) + '</p>').join('');
+    return '<li><span class="tpStep ' + cls + '">' + t(step) + '</span><div>' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + title + '</a>' : '<b>' + title + '</b>') + why + '</div><small class="tpAgo">' + ago(x.at) + '</small></li>';
+  }
+  function repoHtml(r) {
+    const list = r.error ? '<p class="err">' + esc(t(r.error)) + '</p>' : '<ul>' + r.topics.map(x => topicHtml(x, r.here)).join('') + '</ul>';
+    return '<details open><summary>' + t('Où en est-on') + ' <small>' + esc(r.repo.split('/')[1]) + ' · ' + t('vu') + ' ' + ago(r.at) + '</small></summary>' + list + '</details>';
+  }
+  async function loadTopics(fresh) {
+    const el = $('#boardTopics'); let list; try { list = await api('GET', '/api/topics' + (fresh ? '?fresh=1' : '')); } catch { return; } // garde ce qui est affiché
+    const shut = !!el.querySelector('details:not([open])');
+    el.innerHTML = list.map(repoHtml).join('');
+    if (shut) el.querySelectorAll('details').forEach(d => { d.open = false; });
+  }
   async function load() {
     try { data = await api('GET', '/api/board'); } catch (e) { cols.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
     render();
@@ -71,8 +90,8 @@
   function show() {
     window.csmFeatures.partyHide?.(); window.csmFeatures.chantierHide?.(); window.csmFeatures.hubHide?.();
     view.hidden = false; document.body.classList.add('boardOn');
-    load().catch(() => { });
-    clearInterval(timer); timer = setInterval(() => { if (shown() && !document.hidden) load().catch(() => { }); }, 15000);
+    load().catch(() => { }); loadTopics();
+    clearInterval(timer); timer = setInterval(() => { if (shown() && !document.hidden) { load().catch(() => { }); loadTopics(); } }, 15000);
   }
   function hide() {
     if (!shown()) return;
@@ -84,6 +103,6 @@
   F.boardRender = () => render(); // état d'une session changé (public/app.js) : carte déplacée sans attendre
   $('#btnBoard').onclick = () => F.toggleBoard();
   $('#boardClose').onclick = hide;
-  $('#boardRefresh').onclick = () => load().catch(() => { });
+  $('#boardRefresh').onclick = () => { load().catch(() => { }); loadTopics(true); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && shown() && !document.querySelector('dialog[open]')) { e.preventDefault(); hide(); } });
 })();

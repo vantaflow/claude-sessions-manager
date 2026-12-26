@@ -102,7 +102,8 @@
   const whyHtml = list => (list?.length ? `<details class="ciWhy" open><summary>${t('Pourquoi')} (${list.length})</summary><ul>${list.map(whyItem).join('')}</ul></details>` : '');
   function openItem(p) {
     const c = CI[p.ci], draft = p.draft ? ` <small>${t('brouillon')}</small>` : '', badge = c ? ` <span class="ciBadge ${c[0]}">● ${t(c[1])}</span>` : '';
-    return `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.branch)}"><b>#${p.id}</b> <span class="ttl">${esc(p.title)}</span>${draft}${badge} ↗</a>`;
+    const account = p.branch.startsWith('vps/') && document.documentElement.dataset.compte; // Kalyxo hébergé : s'approuve dans Mon compte
+    return `<a href="${esc(account || p.url)}" target="_blank" rel="noopener" title="${esc(p.branch)}"><b>#${p.id}</b> <span class="ttl">${esc(p.title)}</span>${draft}${badge} ↗</a>`;
   }
   const openHtml = list => (list?.length ? `<div class="prWait"><h6>${t('À approuver')}</h6>${list.map(openItem).join('')}</div>` : '');
   function hostHtml() {
