@@ -1,0 +1,75 @@
+// Entrée du propriétaire dans l'administration depuis Mon compte (src/owner-entry.js) : le Worker entier, sur une base en mémoire.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { memoryDb } from './helpers-db.mjs';
+import worker from './worker-node.mjs';
+
+const hex = n => crypto.randomBytes(n).toString('hex'), sha = v => crypto.createHash('sha256').update(v).digest('hex');
+const HOST = 'https://compte.exemple.test', ADMIN = 'https://admin.exemple.test';
+function server(t, vars = {}) {
+  const key = hex(32), other = hex(32), mails = [], down = { on: false }, real = globalThis.fetch;
+  const env = { DB: memoryDb(), STORE: 's3', S3_ENDPOINT: 'https://s3.test', S3_BUCKET: 'b', S3_REGION: 'r', S3_KEY_ID: 'x', S3_SECRET: 'y', ADMIN_TOTP: 'JBSWY3DPEHPK3PXP', SIGNUP: 'invite', OWNER_SPACE: sha(key), RESEND_API_KEY: 'k', MAIL_FROM: 'Kalyxo <a@exemple.test>', ...vars };
+  for (const k of [key, other]) env.DB.raw.exec(`INSERT INTO csm_spaces (space, createdAt, ipHash) VALUES ('${sha(k)}', 1, '')`);
+  env.DB.raw.exec(`INSERT INTO csm_owner_mail VALUES (1, 'moi@exemple.test', 1)`);
+  globalThis.fetch = async (u, o) => { if (u !== 'https://api.resend.com/emails') throw new Error('appel inattendu ' + u); if (down.on) return new Response('', { status: 500 }); const b = JSON.parse(o.body); mails.push({ to: b.to[0], subject: b.subject, code: /\n(\d{6})\n/.exec(b.text)?.[1] }); return new Response('{}'); };
+  t.after(() => { globalThis.fetch = real; });
+  const tasks = [], ctx = { waitUntil: p => tasks.push(p) };
+  const send = async (base, p, body, h) => { const r = await worker.fetch(new Request(base + p, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, 'cf-connecting-ip': '192.0.2.1', ...h }, body: JSON.stringify(body || {}) }), env, ctx); while (tasks.length) await Promise.all(tasks.splice(0)); return { status: r.status, body: await r.json(), cookie: r.headers.get('set-cookie')?.split(';')[0] || '', set: r.headers.get('set-cookie') || '' }; };
+  const acc = (p, body, { cookie = '', k = key, ...h } = {}) => send(HOST, '/account/admin' + p, body, { authorization: 'Bearer ' + k, cookie, ...h });
+  const enter = ticket => send(ADMIN, '/admin/api/enter', { ticket });
+  const code = async () => { assert.equal((await acc('/mail')).status, 200); return mails.at(-1).code; };
+  return { env, mails, down, acc, enter, send, code, other };
+}
+const ticketOf = u => { assert.ok(u.startsWith(ADMIN + '/#entree=')); return u.split('=')[1]; };
+
+test('nouveau navigateur : code par mail, puis plus rien à taper ; billet valable une fois, session ouverte', async t => {
+  const x = server(t), a = await x.acc('');
+  assert.deepEqual(a.body, { need: 'code', mail: 'm•••@exemple.test' });
+  const o = await x.acc('/open', { code: await x.code() }); assert.equal(o.status, 200, JSON.stringify(o.body));
+  assert.equal(x.mails[0].to, 'moi@exemple.test'); assert.equal(o.body.rescue.length, 8); assert.match(o.set, /Path=\/account\/admin; HttpOnly; Secure; SameSite=Strict/);
+  const tk = ticketOf(o.body.url), s = await x.enter(tk); assert.equal(s.status, 200); assert.match(s.set, /^csm_admin=.*Path=\/admin; HttpOnly; Secure; SameSite=Strict/);
+  assert.equal((await x.enter(tk)).status, 401, 'billet déjà utilisé');
+  const r = await worker.fetch(new Request(ADMIN + '/admin/api/spaces', { headers: { cookie: s.cookie } }), x.env, {}); assert.equal(r.status, 200);
+  const again = await x.acc('', {}, { cookie: o.cookie }); assert.ok(again.body.url); assert.equal(x.mails.length, 1);
+  assert.equal((await x.acc('', {}, { cookie: 'csm_proprio=' + hex(32) })).body.need, 'code');
+  const all = JSON.stringify(['csm_owner_codes', 'csm_owner_passes', 'csm_audit'].map(n => x.env.DB.raw.prepare('SELECT * FROM ' + n).all()));
+  for (const v of [tk, o.cookie.split('=')[1], ...o.body.rescue.map(c => c.replaceAll('-', ''))]) assert.ok(!all.includes(v), 'empreintes seulement');
+});
+test('réservée au propriétaire, à sa page et à un serveur qui envoie des mails', async t => {
+  const x = server(t);
+  assert.equal((await x.acc('', {}, { k: x.other })).status, 404); assert.equal((await x.acc('', {}, { k: hex(32) })).status, 401);
+  assert.equal((await x.acc('', {}, { origin: 'https://pirate.test' })).status, 403); assert.equal((await x.acc('', {}, { 'sec-fetch-site': 'same-site' })).status, 403);
+  for (const p of ['/address', '/address-confirm', '/rescue']) assert.equal((await x.acc(p, { mail: 'pirate@exemple.test', code: '000000' })).status, 403, p);
+  assert.equal((await server(t, { RESEND_API_KEY: '' }).acc('')).status, 404);
+});
+test('codes : faux, périmé, remplacé, essais et envois limités ; mail non parti : dit, et code annulé', async t => {
+  const x = server(t), c1 = await x.code(), c2 = await x.code();
+  if (c1 !== c2) assert.equal((await x.acc('/open', { code: c1 })).status, 403, 'remplacé');
+  x.env.DB.raw.exec('UPDATE csm_owner_codes SET exp = 1'); assert.equal((await x.acc('/open', { code: c2 })).status, 403, 'périmé');
+  const c3 = await x.code(), bad = c3 === '000000' ? '111111' : '000000';
+  const rs = await Promise.all(Array.from({ length: 8 }, () => x.acc('/open', { code: bad }))); assert.ok(rs.some(r => r.status === 429)); assert.ok(!rs.some(r => r.status === 200));
+  assert.equal((await x.acc('/open', { code: c3 })).status, 429, 'même le bon, après trop d’essais');
+  x.down.on = true; assert.equal((await x.acc('/mail')).status, 502); assert.equal(x.env.DB.raw.prepare(`SELECT COUNT(*) AS n FROM csm_owner_codes WHERE kind = 'mail'`).get().n, 0);
+  x.down.on = false; const out = []; for (let i = 0; i < 5; i++) out.push((await x.acc('/mail')).status); assert.ok(out.includes(429));
+});
+test('même code envoyé deux fois en même temps : une seule entrée', async t => {
+  const x = server(t), code = await x.code(), r = await Promise.all([1, 2, 3].map(() => x.acc('/open', { code })));
+  assert.deepEqual(r.map(y => y.status).sort(), [200, 403, 403]);
+});
+test('boîte mail perdue : code de secours une seule fois, nouvelle adresse confirmée avant de compter, ancienne prévenue', async t => {
+  const x = server(t), { rescue } = (await x.acc('/open', { code: await x.code() })).body;
+  const r = await x.acc('/open', { rescue: rescue[0].toLowerCase() }); assert.equal(r.status, 200); assert.equal(r.body.change, true); assert.equal(r.body.left, 7);
+  assert.equal((await x.acc('/open', { rescue: rescue[0] })).status, 403, 'déjà utilisé');
+  const k = { cookie: r.cookie }; assert.equal((await x.acc('/address', { mail: 'pas une adresse' }, k)).status, 400);
+  assert.equal((await x.acc('/address', { mail: 'neuf@exemple.test' }, k)).status, 200); const c = x.mails.at(-1); assert.equal(c.to, 'neuf@exemple.test');
+  assert.equal((await x.acc('')).body.mail, 'm•••@exemple.test', 'pas encore changée');
+  assert.equal((await x.acc('/open', { code: c.code })).status, 403, 'ce code n’ouvre rien');
+  assert.equal((await x.acc('/address-confirm', { code: c.code }, k)).status, 200); assert.equal((await x.acc('')).body.mail, 'n•••@exemple.test'); assert.equal(x.mails.at(-1).to, 'moi@exemple.test');
+  const n = (await x.acc('/rescue', {}, k)).body.rescue; assert.equal(n.length, 8); assert.equal((await x.acc('/open', { rescue: rescue[1] })).status, 403, 'anciens annulés'); assert.equal((await x.acc('/open', { rescue: n[0] })).status, 200);
+});
+test('ADMIN_ENTRY=compte : mot de passe et application de codes fermés, l’entrée depuis Mon compte reste', async t => {
+  const x = server(t, { ADMIN_ENTRY: 'compte' });
+  assert.equal((await x.send(ADMIN, '/admin/api/login', { code: '123456' })).status, 403);
+  assert.equal((await x.enter(ticketOf((await x.acc('/open', { code: await x.code() })).body.url))).status, 200);
+});

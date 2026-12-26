@@ -28,6 +28,7 @@ import { ipOf, jsonBody, count, plain } from './limits.js';
 import { WIPE_FAILS } from './wipe-labels.js';
 import { DEV, devOf, identify, mayLoosen, LOOSEN, ALONE, ALONE_BLOCK, isAlone, approveDevice, APPROVE, refuseDevice, mayAct, shortCode, cutSockets, dropBrowsers, whoIs, full } from './devices.js';
 import { listBilling, billingCode, offerInfo, attachCode, billingOn, overUntil } from './billing.js';
+import { ownerEntry, takeTicket, entryReady } from './owner-entry.js';
 import { policy, overStop, isOwner as signupOwner, signupState, accountsState, listInvitations, goneAccounts, adminSignup, modeOf, planOf, SLOT_USED, contactOf } from './signup.js';
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -387,6 +388,7 @@ export const forgetSpaceStmts = (env, space) => [
 const ACCOUNT_SALONS = 20; // une requête à chaque salon (limite de sous-requêtes d'un Worker gratuit : 50)
 export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usageParts, revokeWeb, clearSpace, memoryAccount, extraBytes } = {}) {
   const sec = { 'cache-control': 'no-store' };
+  if (url.pathname === '/account/admin' || url.pathname.startsWith('/account/admin/')) return ownerEntry(req, env, url, space, { samePage: samePage(req, url, env), log: action => void audit(env, ctx, req, 'admin', action), alert: text => void alert(env, ctx, text) });
   if (req.method === 'GET') {
     if (url.pathname === '/account') {
       const [devices, wipes, blocks, info, log, webs, vers, salons] = await env.DB.batch([
@@ -411,7 +413,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
       const browsers = (await env.DB.prepare('SELECT COUNT(*) AS n FROM csm_browser_sessions WHERE space = ? AND exp > ?').bind(space, Date.now()).first()).n;
       const mirror = await mirrorStatus(env, space); // undefined si Drive n'est pas configuré
       return json({
-        ...(signupOwner(env, space, await env.DB.prepare('SELECT owner, replaced FROM csm_accounts WHERE space = ?').bind(space).first()) ? { owner: true } : {}), // raccourcis de l'administration montrés ; n'ouvre aucun droit
+        ...(signupOwner(env, space, await env.DB.prepare('SELECT owner, replaced FROM csm_accounts WHERE space = ?').bind(space).first()) ? { owner: true, entry: entryReady(env) } : {}), // raccourcis de l'administration montrés ; n'ouvre aucun droit
         user: i.user || '', bytes: i.bytes || 0, max: spaceLimit ? await spaceLimit(env, space) : null, sessions: i.sessions || 0,
         parts: usageParts ? await usageParts(env, space) : {},
         blocked: i.blockedBy ? { by: i.blockedBy, at: i.blockedAt } : null,
@@ -665,10 +667,21 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
   const configured = !!env.ADMIN_TOTP, withPassword = !!env.ADMIN_PASSWORD_HASH;
   const sec = { 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
   if (url.pathname === '/admin' || url.pathname === '/admin/') {
-    return new Response(ADMIN_PAGE(configured, withPassword), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
+    return new Response(ADMIN_PAGE(configured, withPassword, env.ADMIN_ENTRY === 'compte'), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'", ...sec } });
   }
   if (req.method !== 'GET' && !samePage(req, url, env)) return json({ error: 'demande refusée : venue d’une autre page, ou navigateur trop ancien derrière un relais (mets-le à jour, ou règle PUBLIC_URL sur le serveur)' }, 403, sec);
   if (!configured) return json({ error: 'backoffice non configuré (secret ADMIN_TOTP)' }, 503, sec);
+  // entrée depuis Mon compte (src/owner-entry.js) : billet d'une minute échangé contre une session de 12 heures
+  if (url.pathname === '/admin/api/enter') {
+    if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405, sec);
+    if (await count(env, 'entree-billet:' + ipOf(req), 900e3) > 20) return json({ error: 'trop d’essais' }, 429, sec);
+    if (!(await takeTicket(env, (await jsonBody(req, 1024)).b?.ticket))) return json({ error: 'lien périmé : rouvre l’administration depuis Mon compte' }, 401, sec);
+    const exp = Date.now() + 12 * 3600e3;
+    void audit(env, ctx, req, 'admin', 'connexion depuis Mon compte');
+    return json({ ok: true, exp }, 200, { ...sec, 'set-cookie': `csm_admin=${await openSession(env, exp)}; Path=/admin; HttpOnly; Secure; SameSite=Strict; Max-Age=43200` });
+  }
+  // ADMIN_ENTRY=compte : mot de passe et application de codes retirés
+  if (url.pathname === '/admin/api/login' && env.ADMIN_ENTRY === 'compte') return json({ error: 'entre depuis Mon compte' }, 403, sec);
   if (url.pathname === '/admin/api/login') {
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405, sec);
     const now = Date.now(), ip = ipOf(req), known = await knownAdmin(req, env);

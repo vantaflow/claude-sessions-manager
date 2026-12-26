@@ -61,7 +61,7 @@ button.stat{text-align:left;cursor:pointer;color:inherit}button.stat:hover{borde
 .pad{padding:14px 16px}
 .banner{padding:14px 16px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--bad) 50%,var(--line));background:color-mix(in srgb,var(--bad) 10%,var(--panel));display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .banner .grow{flex:1;min-width:220px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.links a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}.links a:hover{border-color:var(--acc)}.links small{display:block;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.links a,.links button{display:block;text-align:left;background:transparent;cursor:pointer;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}.links a:hover,.links button:hover{border-color:var(--acc)}.links small{display:block;color:var(--mut)}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
 .stat b{display:block;font-size:22px;line-height:1.2}.stat span{color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .gauge{height:6px;border-radius:9px;background:var(--panel2);margin-top:8px;overflow:hidden}.gauge i{display:block;height:100%;background:var(--acc)}
@@ -149,6 +149,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div class="view" data-view="raccourcis" hidden>
       <p class="lead">Tes autres pages Kalyxo, à portée de clic.</p>
       <section class="box"><div class="pad links" id="links"></div></section>
+      <section class="box" id="entryBox" hidden><h2><span class="grow">Entrer dans l’administration</span></h2><div class="pad stack"><p class="muted" style="margin:0">Ton code de synchro suffit. Sur un nouveau navigateur, un code arrive en plus par mail, une seule fois.</p>
+        <div><button class="btn sm" data-a="adminmail">Changer d’adresse mail…</button> <button class="btn sm" data-a="adminrescue">Nouveaux codes de secours…</button></div></div></section>
     </div>
     <div class="view" data-view="stockage" hidden>
       <section class="box"><h2><span class="grow">Place utilisée</span></h2><div class="pad" id="usage"></div></section>
@@ -617,10 +619,10 @@ async function mirrorStop() {
 }
 
 // raccourcis vers les autres pages du même domaine (page servie sur compte.<domaine> seulement) ; ceux du serveur : au propriétaire
-function linksHtml(host, owner) {
+function linksHtml(host, owner, entry) {
   if (!/^compte\.[a-z0-9.-]+$/.test(host)) return '';
   var base = host.slice(7), one = function (u, t, d) { return '<a href="https://' + u + '" target="_blank" rel="noopener"><b>' + t + '</b><small>' + d + '</small></a>'; };
-  return (owner ? one('admin.' + base + '/', 'Administration', 'Comptes, invitations et ventes') + one('admin.' + base + '/cockpit/', 'Cockpit', 'État et réglages du serveur') : '')
+  return (owner ? (entry ? '<button type="button" data-a="adminopen"><b>Administration</b><small>Comptes, invitations et ventes</small></button>' : one('admin.' + base + '/', 'Administration', 'Comptes, invitations et ventes')) + one('admin.' + base + '/cockpit/', 'Cockpit', 'État et réglages du serveur') : '')
     + one(base + '/sessions/aide/', 'Aide', 'Une page courte par besoin') + one(base + '/sessions/', 'Site', 'Présentation et téléchargement')
     + one(base + '/sessions/roadmap', 'Feuille de route', 'Ce qui arrive bientôt') + one('status.' + base + '/', 'État du service', 'La synchro fonctionne-t-elle ?');
 }
@@ -629,7 +631,7 @@ function render() {
   var d = data, blocks = {}, wipes = {};
   d.deviceBlocks.forEach(function (b) { blocks[b.dev] = b; });
   d.wipes.forEach(function (w) { if (!wipes[w.dev]) wipes[w.dev] = w; });
-  $('#links').innerHTML = linksHtml(location.hostname, d.owner === true); $('#navLinks').hidden = !$('#links').innerHTML; if (view === 'raccourcis' && $('#navLinks').hidden) show('accueil');
+  $('#links').innerHTML = linksHtml(location.hostname, d.owner === true, d.entry === true); $('#entryBox').hidden = !(d.owner && d.entry); $('#navLinks').hidden = !$('#links').innerHTML; if (view === 'raccourcis' && $('#navLinks').hidden) show('accueil');
   $('#who').textContent = d.user ? 'Espace de ' + d.user : 'Mon espace';
   $('#banner').innerHTML = d.blocked ? '<div class="banner"><div class="grow"><b>Espace bloqué</b> ' + (d.blocked.by === 'admin' ? 'par l’administrateur du serveur' : 'depuis cette page') + ' le ' + esc(when(d.blocked.at)) + '. Aucune de tes machines ne se synchronise.' + (d.blocked.by === 'admin' ? ' Contacte l’administrateur pour le lever.' : '') + '</div>'
     + (d.blocked.by === 'admin' ? '' : '<button class="btn pri sm" data-a="unblock">Débloquer</button>') + '</div>' : '';
@@ -886,6 +888,65 @@ $('#export').onclick = async function () {
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   } catch (x) { toast(x.message, 'bad'); }
 };
+/* ---- entrée dans l'administration (src/owner-entry.js) ---- */
+// une valeur à taper ; alt : autres boutons [valeur, libellé]. → { v } , { alt } ou null (fermé)
+function askEntry(o) {
+  return new Promise(function (resolve) {
+    var dl = $('#dlg'), f = $('#dlgForm');
+    f.innerHTML = '<h2>' + esc(o.title) + '</h2><p class="muted">' + esc(o.text) + '</p>' + (o.err ? '<div class="err on" role="alert">' + esc(o.err) + '</div>' : '')
+      + '<div class="field"><label for="dlgIn">' + esc(o.label) + '</label><input class="inp" id="dlgIn" autocomplete="' + (o.auto || 'off') + '" inputmode="' + (o.mode || 'text') + '" spellcheck="false" maxlength="200"></div>'
+      + '<div class="row"><button class="btn pri" value="ok">' + esc(o.ok) + '</button>' + (o.alt || []).map(function (a) { return '<button class="btn sm" type="button" data-alt="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join('') + '<button class="btn ghost" type="button" data-alt="">Annuler</button></div>';
+    var input = f.querySelector('#dlgIn'), alt = null;
+    f.querySelectorAll('[data-alt]').forEach(function (b) { b.onclick = function () { alt = b.dataset.alt; dl.close(''); }; });
+    dl.onclose = function () { var v = input.value.trim(); input.value = ''; resolve(dl.returnValue === 'ok' ? { v: v } : alt ? { alt: alt } : null); };
+    dl.returnValue = ''; dl.showModal(); input.focus();
+  });
+}
+async function showRescue(list) {
+  await ask({ title: 'Tes codes de secours', ok: 'Je les ai enregistrés', text: 'Garde-les dans ton gestionnaire de mots de passe : <b>ils ne seront plus montrés.</b> Si tu perds ta boîte mail, un de ces codes la remplace. Chacun marche une fois.<br><br><textarea class="inp code" rows="8" readonly aria-label="Codes de secours">' + esc(list.join('\n')) + '</textarea>' });
+}
+// navigateur confirmé, par mail ou par un code de secours → true
+async function adminConfirm(mail) {
+  var err = '', byRescue = false, sent = false;
+  for (;;) {
+    if (!byRescue && !sent) { try { await api('/admin/mail', {}); err = ''; } catch (x) { err = x.message; } sent = true; }
+    var a = await askEntry(byRescue ? { title: 'Code de secours', text: 'Un des codes gardés dans ton gestionnaire de mots de passe.', label: 'Code de secours', ok: 'Entrer', err: err, alt: [['mail', 'Recevoir un mail']] }
+      : { title: 'Nouveau navigateur', text: 'Tape le code envoyé à ' + mail + '. Regarde aussi dans les indésirables.', label: 'Code à 6 chiffres', ok: 'Entrer', mode: 'numeric', auto: 'one-time-code', err: err, alt: [['again', 'Renvoyer le mail'], ['rescue', 'Je n’ai plus cette boîte mail']] });
+    if (!a) return false;
+    err = '';
+    if (a.alt) { byRescue = a.alt === 'rescue'; if (!byRescue) sent = false; continue; }
+    try {
+      var r = await api('/admin/open', byRescue ? { rescue: a.v } : { code: a.v });
+      if (r.rescue) await showRescue(r.rescue);
+      if (r.change) await adminMail();
+      return true;
+    } catch (x) { err = x.message; }
+  }
+}
+async function adminKnown() { var r = await api('/admin', {}); return r.url ? r : (await adminConfirm(r.mail)) ? api('/admin', {}) : null; }
+async function adminOpen() { var r = await adminKnown(); if (r && r.url) location.assign(r.url); }
+async function adminMail() {
+  var err = '', to = null;
+  for (;;) {
+    var a = await askEntry(to ? { title: 'Confirme ta nouvelle adresse', text: 'Tape le code envoyé à ' + to + '.', label: 'Code à 6 chiffres', ok: 'Confirmer', mode: 'numeric', auto: 'one-time-code', err: err, alt: [['back', 'Autre adresse']] }
+      : { title: 'Adresse mail de l’administration', text: 'Les codes d’entrée partiront vers cette adresse.', label: 'Nouvelle adresse mail', ok: 'Envoyer un code', mode: 'email', auto: 'email', err: err });
+    if (!a) return;
+    err = '';
+    if (a.alt) { to = null; continue; }
+    try {
+      if (!to) { await api('/admin/address', { mail: a.v }); to = a.v; } else { await api('/admin/address-confirm', { code: a.v }); toast('Adresse mail changée'); return; }
+    } catch (x) { err = x.message; }
+  }
+}
+async function adminAct(what) {
+  try {
+    if (what === 'adminopen') return void await adminOpen();
+    if (!(await adminKnown())) return;
+    if (what === 'adminmail') return void await adminMail();
+    if (await ask({ title: 'Refaire les codes de secours ?', text: 'Les anciens ne marcheront plus.', ok: 'Refaire' })) await showRescue((await api('/admin/rescue', {})).rescue);
+  } catch (x) { toast(x.message, 'bad'); }
+}
+/* ---- fin entrée ---- */
 function ask(o) {
   return new Promise(function (resolve) {
     var dl = $('#dlg'), f = $('#dlgForm');
@@ -900,6 +961,7 @@ function ask(o) {
 }
 document.addEventListener('click', async function (e) {
   var b = e.target.closest('button[data-a]'); if (!b || !data) return;
+  if (/^admin(open|mail|rescue)$/.test(b.dataset.a)) return adminAct(b.dataset.a);
   var a = b.dataset.a, dev = b.dataset.dev, x = dev && data.devices.find(function (d) { return d.dev === dev; }), name = x ? label(x) : dev;
   try {
     if (a === 'cut') { if (!(await ask({ title: 'Couper l’accès de « ' + name + ' » ?', text: 'Elle ne peut plus se synchroniser ni rien recevoir de tes autres machines, et les navigateurs restés connectés ici sont déconnectés. Ses données restent sur elle ; tu peux rétablir l’accès depuis Kalyxo Sessions sur une autre machine (Réglages › Sécurité). Tes machines en version antérieure à la 3.128 attendent leur mise à jour tant que cet accès est coupé.', ok: 'Couper l’accès', danger: true }))) return; await api('/device', { dev: dev, blocked: true }); toast('Accès coupé pour ' + name); }

@@ -4,7 +4,7 @@
 // Invitations, Salons, Journal, Entretien (comptes inactifs). Actions rangées dans « Gérer », avec fenêtre de confirmation.
 // Thème clair ou sombre selon le système.
 import { WIPE_FAILS } from './wipe-labels.js';
-export const ADMIN_PAGE = (configured, withPassword = true) => String.raw`<!doctype html>
+export const ADMIN_PAGE = (configured, withPassword = true, fromAccount = false) => String.raw`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Administration · Kalyxo Sessions</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
@@ -84,7 +84,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <section id="login" hidden>
   <form class="card" id="loginForm" novalidate>
     <a class="back" href="/" style="margin-bottom:18px">← Accueil du serveur</a><div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Administration</h1><p>Serveur de synchro · Kalyxo Sessions</p></div></div>
-    <div class="stack">
+    <p id="viaAccount" hidden><a class="btn pri" id="viaLink" style="justify-content:center;text-decoration:none;display:flex">Entrer avec Mon compte</a><span class="muted small">Ton code de synchro suffit. Clique ensuite sur Raccourcis › Administration.</span></p>
+    <div class="stack"${fromAccount ? ' hidden' : ''}>
       <div class="field" id="pwField"${withPassword ? '' : ' hidden'}><label for="pw">Mot de passe</label>
         <div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password"${withPassword ? ' required' : ''}><button type="button" class="eye" id="eye" aria-label="Afficher le mot de passe">Afficher</button></div></div>
       <div class="field"><label id="otpL">Code à 6 chiffres <span class="muted small">(application d'authentification)</span></label>
@@ -93,7 +94,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <button class="btn pri" id="go" type="submit" style="justify-content:center">Se connecter</button>
     </div>
     <div class="err" id="err" role="alert"></div>
-    <p class="note">Session de 30 minutes (ou 30 jours si tu restes connecté) · 5 essais par quart d'heure</p>
+    <p class="note"${fromAccount ? ' hidden' : ''}>Session de 30 minutes (ou 30 jours si tu restes connecté) · 5 essais par quart d'heure</p>
   </form>
 </section>
 
@@ -185,8 +186,10 @@ function code() { return cells.map(function (c) { return c.value; }).join(''); }
 // serveur), effacé de l'adresse aussitôt, valable le temps du code TOTP (30 s)
 if (/^admin\./.test(location.hostname)) document.querySelectorAll('a.back').forEach(function (a) { a.href = 'https://' + location.hostname.slice(6) + '/'; a.textContent = '← Site'; }); // adresse réservée à l'administration
 var preset = (/^#code=(\d{6})$/.exec(location.hash) || [])[1] || '';
+if (/^admin\./.test(location.hostname)) { $('#viaAccount').hidden = false; $('#viaLink').href = 'https://compte.' + location.hostname.slice(6) + '/#raccourcis'; }
+var ticket = (/^#entree=([0-9a-f]{64})$/.exec(location.hash) || [])[1] || ''; // venu de Mon compte (src/owner-entry.js) : effacé de l'adresse aussitôt
 var first = /^#(accueil|comptes|machines|invitations|salons|journal|entretien)$/.test(location.hash) ? location.hash.slice(1) : 'accueil';
-if (preset) history.replaceState(null, '', location.pathname + location.search);
+if (preset || ticket) history.replaceState(null, '', location.pathname + location.search);
 cells.forEach(function (c, i) {
   c.addEventListener('input', function () { c.value = c.value.replace(/\D/g, '').slice(-1); if (c.value && i < 5) cells[i + 1].focus(); if (code().length === 6) $('#loginForm').requestSubmit(); });
   c.addEventListener('keydown', function (e) { if (e.key === 'Backspace' && !c.value && i) { cells[i - 1].focus(); cells[i - 1].value = ''; } if (e.key === 'ArrowLeft' && i) cells[i - 1].focus(); if (e.key === 'ArrowRight' && i < 5) cells[i + 1].focus(); });
@@ -573,6 +576,6 @@ $('#purge').onclick = async function () {
 
 /* ---- démarrage ---- */
 if (!CONFIGURED) { showLogin('Backoffice pas encore configuré : lance sync-worker/scripts/admin-setup.mjs.'); $('#go').disabled = true; }
-else api('spaces').then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); show(first); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
+else (ticket ? api('enter', { ticket: ticket }).then(function (r) { try { localStorage.setItem('csm_admin_exp', String(r.exp)); } catch (e) { } }) : Promise.resolve()).then(function () { return api('spaces'); }).then(function (j) { data = j.spaces; meta = j; expires = Number(localStorage.getItem('csm_admin_exp')) || Date.now() + 30 * 60e3; $('#login').hidden = true; $('#app').hidden = false; render(); show(first); }).catch(function (x) { if (x.message !== 'session') showLogin(''); });
 setInterval(function () { if (!$('#app').hidden && ['accueil', 'comptes', 'machines'].indexOf(view) >= 0) load(); }, 60e3);
 </script></body></html>`;
