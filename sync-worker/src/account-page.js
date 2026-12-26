@@ -486,7 +486,8 @@ function mirrorHtml(m, err) {
 var files = { app: '', frame: null, ready: false };
 // venu d'une autre page sans accès (?vers=…) : une étape à son nom, jamais l'espace du compte. Reste sur cette adresse : le code de
 // synchro ne se tape qu'ici
-var PASS = { admin: 'Administration', cockpit: 'Cockpit', '/': 'Mes sessions' }, passTo = '';
+var INADMIN = { admin: '', cockpit: '&vers=cockpit', dns: '&vers=dns' }; // pages gardées par l'administration → suite de l'adresse du billet
+var PASS = { admin: 'Administration', cockpit: 'Cockpit', dns: 'DNS', '/': 'Mes sessions' }, passTo = '';
 function passStart(to) {
   passTo = to; var name = PASS[to] || 'Mes fichiers';
   document.body.classList.add('passing'); document.title = name + ' · Kalyxo'; $('#passName').textContent = name; $('#go').textContent = goText = 'Ouvrir ' + name;
@@ -496,9 +497,9 @@ function passShow(msg, acts) { $('#pass').hidden = false; $('#passMsg').textCont
 function passEnd(msg) { if (passTo) passShow(msg || 'Pas ouvert.', true); }
 async function passGo() {
   passShow('Ouverture…');
-  if (passTo !== 'admin' && passTo !== 'cockpit') return sessionsOpen(passTo);
+  if (!Object.hasOwn(INADMIN, passTo)) return sessionsOpen(passTo);
   if (!data.owner || !data.entry) return passEnd('Réservé au propriétaire du serveur.');
-  try { var r = await adminKnown(); if (r && r.url) location.assign(r.url + (passTo === 'cockpit' ? '&vers=cockpit' : '')); else passEnd(); } catch (x) { passEnd(x.message); }
+  try { var r = await adminKnown(); if (r && r.url) location.assign(r.url + INADMIN[passTo]); else passEnd(); } catch (x) { passEnd(x.message); }
 }
 $('#passRetry').onclick = function () { passGo(); };
 $('#passHome').onclick = function () { passTo = toApp = ''; document.body.classList.remove('passing'); $('#pass').hidden = true; document.title = 'Mon compte · Kalyxo Sessions'; history.replaceState(null, '', location.pathname); };
@@ -659,10 +660,11 @@ async function mirrorStop() {
 }
 
 // raccourcis vers les autres pages du même domaine (page servie sur compte.<domaine> seulement) ; ceux du serveur : au propriétaire
-function linksHtml(host, owner, entry) {
+function linksHtml(host, owner, entry, dns) {
   if (!/^compte\.[a-z0-9.-]+$/.test(host)) return '';
   var base = host.slice(7), one = function (u, t, d) { return '<a href="https://' + u + '" target="_blank" rel="noopener"><b>' + t + '</b><small>' + d + '</small></a>'; };
-  return (owner ? (entry ? '<button type="button" data-a="adminopen"><b>Administration</b><small>Comptes, invitations et ventes</small></button>' : one('admin.' + base + '/', 'Administration', 'Comptes, invitations et ventes')) + (entry ? '<button type="button" data-a="adminopen" data-to="cockpit"><b>Cockpit</b><small>État et réglages du serveur</small></button>' : one('admin.' + base + '/cockpit/', 'Cockpit', 'État et réglages du serveur')) : '')
+  return (owner ? (entry ? '<button type="button" data-a="adminopen"><b>Administration</b><small>Comptes, invitations et ventes</small></button>' : one('admin.' + base + '/', 'Administration', 'Comptes, invitations et ventes')) + (entry ? '<button type="button" data-a="adminopen" data-to="cockpit"><b>Cockpit</b><small>État et réglages du serveur</small></button>' : one('admin.' + base + '/cockpit/', 'Cockpit', 'État et réglages du serveur'))
+    + (entry && dns ? '<button type="button" data-a="adminopen" data-to="dns"><b>DNS</b><small>Publicités bloquées, statistiques et réglages</small></button>' : '') : '')
     + one(base + '/sessions/aide/', 'Aide', 'Une page courte par besoin') + one(base + '/sessions/', 'Site', 'Présentation et téléchargement')
     + one(base + '/sessions/roadmap', 'Feuille de route', 'Ce qui arrive bientôt') + one('status.' + base + '/', 'État du service', 'La synchro fonctionne-t-elle ?');
 }
@@ -671,8 +673,8 @@ function render() {
   var d = data, blocks = {}, wipes = {};
   d.deviceBlocks.forEach(function (b) { blocks[b.dev] = b; });
   d.wipes.forEach(function (w) { if (!wipes[w.dev]) wipes[w.dev] = w; });
-  if (toApp === 'admin' || toApp === 'cockpit') { toApp = ''; setTimeout(passGo, 0); }
-  $('#links').innerHTML = linksHtml(location.hostname, d.owner === true, d.entry === true); $('#entryBox').hidden = !(d.owner && d.entry); $('#navPulls').hidden = !d.approve; if (d.approve) pullsLoad(true); else if (view === 'approuver') show('accueil');
+  if (Object.hasOwn(INADMIN, toApp)) { toApp = ''; setTimeout(passGo, 0); }
+  $('#links').innerHTML = linksHtml(location.hostname, d.owner === true, d.entry === true, d.dns === true); $('#entryBox').hidden = !(d.owner && d.entry); $('#navPulls').hidden = !d.approve; if (d.approve) pullsLoad(true); else if (view === 'approuver') show('accueil');
   $('#navLinks').hidden = !$('#links').innerHTML; if (view === 'raccourcis' && $('#navLinks').hidden) show('accueil');
   $('#who').textContent = d.user ? 'Espace de ' + d.user : 'Mon espace';
   $('#banner').innerHTML = d.blocked ? '<div class="banner"><div class="grow"><b>Espace bloqué</b> ' + (d.blocked.by === 'admin' ? 'par l’administrateur du serveur' : 'depuis cette page') + ' le ' + esc(when(d.blocked.at)) + '. Aucune de tes machines ne se synchronise.' + (d.blocked.by === 'admin' ? ' Contacte l’administrateur pour le lever.' : '') + '</div>'
@@ -968,7 +970,7 @@ async function adminConfirm(mail) {
   }
 }
 async function adminKnown() { var r = await api('/admin', {}); return r.url ? r : (await adminConfirm(r.mail)) ? api('/admin', {}) : null; }
-async function adminOpen(to) { var r = await adminKnown(); if (r && r.url) location.assign(r.url + (to === 'cockpit' ? '&vers=cockpit' : '')); }
+async function adminOpen(to) { var r = await adminKnown(); if (r && r.url) location.assign(r.url + (INADMIN[to || 'admin'] || '')); }
 async function adminMail() {
   var err = '', to = null;
   for (;;) {

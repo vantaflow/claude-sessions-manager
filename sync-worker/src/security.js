@@ -418,7 +418,7 @@ export async function accountRoutes(req, env, url, space, ctx, { spaceLimit, usa
       const browsers = (await env.DB.prepare('SELECT COUNT(*) AS n FROM csm_browser_sessions WHERE space = ? AND exp > ?').bind(space, Date.now()).first()).n;
       const mirror = await mirrorStatus(env, space); // undefined si Drive n'est pas configuré
       return json({
-        ...(signupOwner(env, space, await env.DB.prepare('SELECT owner, replaced FROM csm_accounts WHERE space = ?').bind(space).first()) ? { owner: true, entry: entryReady(env), approve: entryReady(env) && approveReady(env) } : {}), // raccourcis de l'administration montrés ; n'ouvre aucun droit
+        ...(signupOwner(env, space, await env.DB.prepare('SELECT owner, replaced FROM csm_accounts WHERE space = ?').bind(space).first()) ? { owner: true, entry: entryReady(env), approve: entryReady(env) && approveReady(env), dns: env.DNS_PAGE === '1' } : {}), // raccourcis de l'administration montrés ; n'ouvre aucun droit
         user: i.user || '', bytes: i.bytes || 0, max: spaceLimit ? await spaceLimit(env, space) : null, sessions: i.sessions || 0,
         parts: usageParts ? await usageParts(env, space) : {},
         blocked: i.blockedBy ? { by: i.blockedBy, at: i.blockedAt } : null,
@@ -695,12 +695,13 @@ export async function adminRoutes(req, env, url, { clearSpace, spaceLimit, defau
     return json({ ok: true, exp }, 200, { ...sec, 'set-cookie': `csm_admin=${session}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200` }); // Path=/ : Cockpit, sur la même adresse, est gardé par cette session
   }
   // Cockpit (facultatif) : le serveur web demande ici, à chaque requête, si l'administration est ouverte (forward_auth). Une page
-  // voisine ne peut rien y lancer ; une adresse ouverte sans accès mène à Mon compte
+  // voisine ne peut rien y lancer ; une adresse ouverte sans accès mène à Mon compte.
+  // ?vers=dns : même garde pour la page d'un DNS personnel posé à côté (facultatif, DNS_PAGE=1 montre son raccourci)
   if (url.pathname === '/admin/api/cockpit') {
     const go = req.headers.get('sec-fetch-mode') === 'navigate', site = req.headers.get('sec-fetch-site');
     if (!go && site !== null && site !== 'same-origin' && site !== 'none') return json({ error: 'demande refusée : venue d’une autre page' }, 403, sec);
     if (await adminOk(req, env)) return new Response(null, { status: 204, headers: sec });
-    return go && url.hostname.startsWith('admin.') ? new Response(null, { status: 302, headers: { ...sec, location: `https://compte.${url.host.slice(6)}/?vers=cockpit` } }) : json({ error: 'connexion requise' }, 401, sec);
+    return go && url.hostname.startsWith('admin.') ? new Response(null, { status: 302, headers: { ...sec, location: `https://compte.${url.host.slice(6)}/?vers=${url.searchParams.get('vers') === 'dns' ? 'dns' : 'cockpit'}` } }) : json({ error: 'connexion requise' }, 401, sec);
   }
   // ADMIN_ENTRY=compte : mot de passe et application de codes retirés
   if (url.pathname === '/admin/api/login' && await entryOnly(env)) return json({ error: 'entre depuis Mon compte' }, 403, sec);
