@@ -3,10 +3,14 @@
 Description=Kalyxo - relais de la porte
 Requires=kalyxo-reseau.service
 After=kalyxo-reseau.service
+# après le réseau, donc hors de sockets.target : sinon systemd voit une boucle au démarrage de la machine et abandonne cette prise
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
 
 [Socket]
 NetworkNamespacePath=/run/netns/kalyxo
 ListenStream=10.77.0.2:7892
 
 [Install]
-WantedBy=sockets.target
+WantedBy=multi-user.target
