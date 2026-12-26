@@ -7,7 +7,7 @@ import { confirmed, hubSpace, memoryEnabled, serviceCall } from './memory-servic
 import { RATE_SPACE, dropSpaceStmts, sha256 } from './oauth-store.js';
 
 const PURGE_TIMEOUT_MS = 5000, BATCH = 20;
-const MISSING = /no such table: csm_(memory|oauth)_/i;
+const MISSING = /no such table: csm_(?:memory_|oauth_|notes)/i;
 
 // demande inscrite, seulement pour un compte qui a déjà activé l'option. at identifie la demande : toujours plus grand
 export const askPurgeStmt = (env, space, now) => env.DB.prepare(`INSERT INTO csm_memory_purge (space, at) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM csm_memory_opt WHERE space = ?1)
@@ -15,7 +15,7 @@ export const askPurgeStmt = (env, space, now) => env.DB.prepare(`INSERT INTO csm
 // tout ce que la base a de la mémoire d'un compte ; la demande d'abord (elle lit l'option)
 export const dropMemoryStmts = (env, space, now) => [
   askPurgeStmt(env, space, now),
-  ...['csm_memory_opt', 'csm_memory_rate', 'csm_memory_tokens'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)),
+  ...['csm_memory_opt', 'csm_memory_rate', 'csm_memory_tokens', 'csm_notes'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(space)),
   ...dropSpaceStmts(env, space),
 ];
 

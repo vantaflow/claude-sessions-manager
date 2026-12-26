@@ -380,7 +380,7 @@ test('raccourcis de Mon compte : administration au propriétaire seulement, aucu
   const a = ACCOUNT_PAGE.indexOf('function linksHtml('), b = ACCOUNT_PAGE.indexOf('var ACTOR = ', a), ctx = {};
   vm.runInNewContext(ACCOUNT_PAGE.slice(a, b) + '\nthis.f = linksHtml;', ctx);
   assert.match(ctx.f('compte.exemple.test', true), /https:\/\/admin\.exemple\.test\/"/); assert.doesNotMatch(ctx.f('compte.exemple.test', false), /admin\./);
-  assert.equal(ctx.f('compte.exemple.test', true, true).match(/data-a="adminopen"/g).length, 2, 'administration et Cockpit par la même entrée');
+  assert.equal(ctx.f('compte.exemple.test', true, true).match(/data-a="adminopen"/g).length, 3, 'administration, Cockpit et invitations par la même entrée');
   assert.match(ctx.f('compte.exemple.test', true, true, true), /data-to="dns"/); assert.doesNotMatch(ctx.f('compte.exemple.test', false, false, true), /dns/);
   assert.match(ctx.f('compte.exemple.test', false), /https:\/\/exemple\.test\/sessions\/aide\//);
   assert.match(ACCOUNT_PAGE, /id="navLinks" data-v="raccourcis" hidden/); assert.match(ACCOUNT_PAGE, /data-view="raccourcis" hidden/); assert.match(ACCOUNT_PAGE, /var VIEWS = \[[^\]]*'raccourcis'/);

@@ -1,1 +1,1 @@
-{ "mcpServers": { "memoire": { "type": "http", "url": "${user_config.serveur}/memory/mcp", "headers": { "Authorization": "Bearer ${user_config.acces}" } } } }
+{ "mcpServers": { "memoire": { "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/memoire.js", "mcp"], "env": { "CLAUDE_PLUGIN_DATA": "${CLAUDE_PLUGIN_DATA}", "CLAUDE_PLUGIN_OPTION_ACCES": "${user_config.acces}", "CLAUDE_PLUGIN_OPTION_SERVEUR": "${user_config.serveur}" } } } }

@@ -2,5 +2,5 @@
   "name": "kalyxo",
   "owner": { "name": "Kalyxo" },
   "description": "Plugins de Kalyxo pour Claude Code",
-  "plugins": [{ "name": "memoire", "source": "./plugin/memoire", "description": "Garde la mémoire de tes sessions Claude Code et la retrouve partout. Gratuit, sur invitation." }]
+  "plugins": [{ "name": "memoire", "source": "./plugin/memoire", "description": "Garde la mémoire de tes sessions Claude Code et la retrouve partout, chiffrée. Gratuit, sur invitation." }]
 }
