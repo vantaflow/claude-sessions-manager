@@ -970,6 +970,9 @@ function render() {
   if (filtering && !list.length && !dList.length) {
     const li = document.createElement('li'); li.className = 'gempty';
     li.textContent = t({ running: 'Aucune session en cours.', sleeping: 'Aucune session en veille.', working: 'Aucune session ne travaille.', attention: 'Aucune session n’attend de réponse.' }[stFilter]);
+    // rien en cours, mais des sessions en veille : montrées d'un appui, pour ne pas les croire perdues
+    const asleep = [...sessions.values()].filter(ST_FILTERS.sleeping).length;
+    if (stFilter === 'running' && asleep) { const b = document.createElement('button'); b.type = 'button'; b.className = 'showAsleep'; b.textContent = `${t('Voir les sessions en veille')} (${asleep})`; b.onclick = () => { stFilter = 'sleeping'; render(); }; li.append(document.createElement('br'), b); }
     ul.appendChild(li);
   }
   function renderItem(s, i, depth) {
@@ -1368,6 +1371,7 @@ const hostedItems = (id, s) => [
   [t('Modifications'), () => window.csmFeatures.showPanel('changes')],
   [t('Consommation'), () => window.csmFeatures.showPanel('usage')],
   [isRemote(s) ? t('Désactiver l’accès depuis l’app Claude') : t('Accès depuis l’app Claude (téléphone)'), () => setRemote(id, !isRemote(s))],
+  [s.noSleep ? t('Autoriser la mise en veille') : t('Ne jamais mettre en veille'), () => api('POST', `/api/sessions/${id}/meta`, { noSleep: !s.noSleep })],
   '-',
   ['Fermer', () => closeSession(id)],
 ];

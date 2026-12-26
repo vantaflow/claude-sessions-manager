@@ -3,6 +3,9 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté
+- Rien en cours dans la liste ? Un bouton montre tes sessions en veille.
+- Kalyxo sur un serveur : « Ne jamais mettre en veille » dans le menu d'une session.
 
 ## [3.146.0] — 2026-12-25
 ### Ajouté
