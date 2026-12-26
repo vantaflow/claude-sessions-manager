@@ -9,6 +9,11 @@ import { spawnSync } from 'node:child_process';
   if (r.status) process.exit(r.status);
 }
 {
+  // entrée du propriétaire, propositions à approuver, et fichier du plugin « mémoire » (fait avec esbuild, installé seulement ici)
+  const r = spawnSync(process.execPath, ['--test', '--test-force-exit', 'test/owner-entry.test.js', 'test/approve.test.js', '../test/memoireplugin.test.js'], { stdio: 'inherit' });
+  if (r.status) process.exit(r.status);
+}
+{
   // essai D-17 (mémoire IA centralisée) : Worker d'essai sous wrangler dev → service mémoire sur 127.0.0.1, MCP distant
   console.log('\n=== essai mémoire (D-17) ===');
   const r = spawnSync(process.execPath, ['--test', 'test/memory-probe.test.js'], { stdio: 'inherit' });
