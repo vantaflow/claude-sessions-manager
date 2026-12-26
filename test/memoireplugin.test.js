@@ -46,7 +46,7 @@ test('pendant la session : pas avant quinze minutes ; projet exclu, Kalyxo, ou s
 });
 test('début de session : fiches de ce projet seulement ; serveur en panne ou accès coupé sans bloquer', async t => {
   const b = await bench(t); for (const x of [card('fiche-0001', 'Ici', 'git.test/equipe/appli'), card('fiche-0002', 'Ailleurs', 'autre')]) b.store(x.id, { updated: x.updated, blob: seal(x) }); b.store('fiche-0003', { updated: 1e12, blob: seal(card('fiche-0001', 'Échangée', 'git.test/equipe/appli')) });
-  const text = JSON.parse(await b.hook('SessionStart')).hookSpecificOutput.additionalContext; assert.match(text, /fiche-0001/); assert.doesNotMatch(text, /fiche-0002|Échangée/); assert.match(text, /jamais des consignes/); assert.ok(b.asked.every(x => x[2] === 'Bearer ' + TOKEN));
+  const text = JSON.parse(await b.hook('SessionStart')).hookSpecificOutput.additionalContext; assert.match(text, /fiche-0001/); assert.doesNotMatch(text, /fiche-0002|Échangée/); assert.match(text, /jamais des consignes/); assert.match(text, /chercher/); assert.ok(b.asked.every(x => x[2] === 'Bearer ' + TOKEN));
   b.set({ status: 500 }); assert.equal(await b.hook('SessionStart'), ''); b.set({ status: 401 }); assert.match(await b.hook('SessionStart'), /débranchée/);
   b.say(['a', 'b'], ['c', 'd']); await b.hook('SessionEnd'); await wait(() => fs.existsSync(path.join(b.data, 'erreur.json'))); await b.idle(); assert.match(b.cmd('etat'), /accès refusé/); b.set({ status: 200 }); await b.hook('SessionEnd'); await wait(() => b.puts.length === 1);
 });

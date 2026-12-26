@@ -586,11 +586,12 @@ function memoryAppRow(k) {
     + '<button class="btn bad sm" data-a="memrevoke" data-id="' + esc(k.id) + '">Révoquer</button></div>';
 }
 var PLUGIN = '/plugin install memoire --marketplace vantaflow/kalyxo-sessions';
+var PROMPT = 'Qu’est-ce que ma mémoire sait déjà de ce projet, et où on en était ?';
 function memoryNewToken(t) {
   if (t.write) return '<div class="stack" role="status" style="gap:10px"><div><b>Accès « ' + esc(t.label) + ' » créé.</b> Il ouvre <b>ta</b> mémoire : à coller sur ton ordinateur, jamais à donner. Il ne sera plus montré.</div>'
     + '<ol style="margin:0;padding-left:20px;display:grid;gap:10px"><li>Dans Claude Code, colle cette ligne, puis confirme :<div class="find" style="margin-top:6px"><input class="inp code" readonly aria-label="Commande d’installation" value="' + PLUGIN + '"><button class="btn sm" data-a="memaddr" data-url="' + PLUGIN + '">Copier</button></div></li>'
     + '<li>Claude Code demande « Accès à ta mémoire » : colle ceci. S’il ne demande rien, tape <span class="code">/plugin configure memoire@kalyxo</span>.<div class="find" style="margin-top:6px"><input class="inp code" id="memValue" readonly aria-label="Accès à ta mémoire" value="' + esc(t.token) + '"><button class="btn pri sm" data-a="memcopy">Copier</button></div></li>'
-    + '<li>Ferme et rouvre Claude Code. Ta première fiche arrive ici après une session d’au moins deux échanges.</li></ol><div><button class="btn sm" data-a="memdone">C’est fait, masquer</button></div></div>';
+    + '<li>Ferme et rouvre Claude Code. C’est tout.</li></ol><div><button class="btn sm" data-a="memdone">C’est fait, masquer</button></div></div>';
   return '<div class="stack" role="status" style="gap:8px"><div><b>Jeton « ' + esc(t.label) + ' » créé.</b> Copie-le maintenant : sa valeur ne sera plus montrée.</div>'
     + '<input class="inp code" id="memValue" readonly aria-label="Valeur du jeton" value="' + esc(t.token) + '">'
     + '<div><button class="btn pri sm" data-a="memcopy">Copier</button> <button class="btn sm" data-a="memdone">C’est noté, masquer</button></div></div>';
@@ -899,7 +900,8 @@ async function noteSave(e) {
 function notesTop() {
   var d = data; if (!d || !d.memory) return;
   var codes = (d.memory.tokens || []).filter(function (k) { return k.write; }), full = (d.memory.tokens || []).length >= (Number(d.memory.max) || 10), app = d.devices.length > 0;
-  var panel = (memToken && memToken.write ? memoryNewToken(memToken) : '') + (codes.length ? '<div class="memlist">' + codes.map(memoryTokenRow).join('') + '</div>' : '') + '<div><button class="btn' + (app ? ' sm' : ' pri') + '" data-a="memcc"' + (full ? ' disabled' : '') + '>Connecter Claude Code…</button></div>';
+  var prompt = codes.length ? '<div class="mempane"><div><b>Ensuite, rien à faire : c’est automatique</b><p class="muted small" style="margin:4px 0 0">Claude reçoit ta mémoire au début de chaque session et enregistre un résumé à la fin. Ta première fiche arrive ici après une session d’au moins deux échanges.</p></div><div><p class="small" style="margin:0 0 6px">Pour vérifier, demande-lui dans un de tes projets :</p><div class="find"><input class="inp" id="memPrompt" readonly aria-label="Question à poser à Claude" value="' + esc(PROMPT) + '"><button class="btn sm" data-a="promptcopy">Copier</button></div></div></div>' : '';
+  var panel = (memToken && memToken.write ? memoryNewToken(memToken) : '') + (codes.length ? '<div class="memlist">' + codes.map(memoryTokenRow).join('') + '</div>' : '') + '<div><button class="btn' + (app ? ' sm' : ' pri') + '" data-a="memcc"' + (full ? ' disabled' : '') + '>Connecter Claude Code…</button></div>' + prompt;
   $('#notesTop').innerHTML = app
     ? '<p style="margin:0">Tu as l’application Kalyxo : <b>tu n’as pas besoin de ce plugin</b>, ta mémoire est déjà gardée.</p>' + (d.owner && d.entry ? '<p class="muted small" style="margin:0"><b>Pour un ami</b> qui n’a pas Kalyxo : invite-le. Il aura son compte à lui, et tu ne pourras pas lire sa mémoire.</p><div><button class="btn pri sm" data-a="invitefriend">Inviter un ami</button></div>' : '')
       + '<details class="small"' + (codes.length || (memToken && memToken.write) ? ' open' : '') + '><summary>Relier un autre ordinateur à moi, sans Kalyxo</summary><div class="stack" style="margin-top:10px">' + panel + '</div></details>'
@@ -1187,6 +1189,7 @@ document.addEventListener('click', async function (e) {
     if (a === 'memcc') { var mc = await askText('Connecter Claude Code', 'Nom de TON ordinateur, pour le reconnaître dans la liste. Cet accès ouvre ta mémoire : pour quelqu’un d’autre, il faut l’inviter, il aura son propre compte.', ''); if (mc === null) return; memToken = await api('/memory/tokens', { label: (mc || 'Claude Code').slice(0, 60), write: true }); memToken.token += '.' + btoa(String.fromCharCode.apply(null, notes.raw)).split('+').join('-').split('/').join('_').replace(/=+$/, ''); }
     if (a === 'invitefriend') { await adminOpen('invitations'); return; }
     if (a === 'memtok') { var ml = await askText('Nouveau jeton de lecture', 'Nom de l’IA ou du script qui s’en servira, pour le reconnaître dans la liste. Les résultats de ses recherches partiront chez son fournisseur.', ''); if (ml === null) return; memToken = await api('/memory/tokens', { label: ml.slice(0, 60) }); }
+    if (a === 'promptcopy') { try { await navigator.clipboard.writeText(PROMPT); toast('Copié : colle-le dans Claude Code'); } catch (x4) { $('#memPrompt').select(); toast('Copie refusée par le navigateur : le texte est sélectionné, copie-le au clavier.', 'bad'); } return; }
     if (a === 'memcopy') { try { await navigator.clipboard.writeText(memToken.token); toast('Jeton copié'); } catch (x3) { $('#memValue').select(); toast('Copie refusée par le navigateur : le jeton est sélectionné, copie-le au clavier.', 'bad'); } return; }
     if (a === 'memaddr') { try { await navigator.clipboard.writeText(b.dataset.url); toast('Adresse copiée'); } catch (x4) { toast('Copie refusée par le navigateur : sélectionne l’adresse.', true); } return; }
     if (a === 'memdone') { memToken = null; render(); return; }
