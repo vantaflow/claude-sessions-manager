@@ -12,7 +12,13 @@ const PAGE = 'sync-worker/src/account-page.js', KEEP = 5, LATER = 'plus tard';
 const sleep = ms => new Promise(r => { setTimeout(r, ms); });
 
 // lignes « auteur committer » : vantaflow, ou GitHub qui fusionne une proposition approuvée
-const strangers = (authors, email) => authors.split('\n').filter(l => l && ![`${email} ${email}`, `${email} noreply@github.com`].includes(l));
+// une ligne « auteur committer parents » par commit. approver : application GitHub de « À approuver » (Mon compte) ; d'elle, seule la fusion
+// d'une proposition est admise (deux parents, faite par GitHub), et ce qu'elle fusionne est contrôlé comme le reste
+const strangers = (authors, email, approver) => authors.split('\n').filter(l => {
+  const [author, committer, ...parents] = l.trim().split(' ');
+  if (!l || (author === email && [email, 'noreply@github.com'].includes(committer))) return false;
+  return !(approver && author === approver && committer === 'noreply@github.com' && parents.length === 2);
+});
 const touches = (files, wanted) => files.some(f => wanted.some(w => f === w || f.startsWith(w + '/')));
 
 async function alive(url, ok) {
@@ -87,7 +93,7 @@ function deployer(o) {
     git('fetch', '-q', '--no-tags', o.source, '+refs/heads/main:refs/heads/main');
     if (git('rev-parse', 'main') !== sha) return '';
     try { git('merge-base', '--is-ancestor', s.sha, sha); } catch { blocked(s, sha, 'l’historique de main a été réécrit'); return ''; }
-    if (!strangers(git('log', '--format=%ae %ce', `${s.sha}..${sha}`), o.email).length) return sha;
+    if (!strangers(git('log', '--format=%ae %ce %P', `${s.sha}..${sha}`), o.email, o.approver).length) return sha;
     blocked(s, sha, 'un commit ne vient pas de vantaflow');
     return '';
   }
@@ -133,5 +139,5 @@ module.exports = { deployer, strangers, touches };
 if (require.main === module) {
   const e = process.env;
   for (const k of ['STATE_DIRECTORY', 'SOURCE', 'API', 'EMAIL', 'APP', 'SYNC', 'PAGE_FILE']) if (!e[k]) { console.error(`variable manquante : ${k}`); process.exit(1); }
-  void deployer({ state: e.STATE_DIRECTORY, source: e.SOURCE, api: e.API, email: e.EMAIL, app: e.APP, sync: e.SYNC, page: e.PAGE_FILE, opt: '/opt/kalyxo' })();
+  void deployer({ state: e.STATE_DIRECTORY, source: e.SOURCE, api: e.API, email: e.EMAIL, approver: e.APPROVER, app: e.APP, sync: e.SYNC, page: e.PAGE_FILE, opt: '/opt/kalyxo' })();
 }

@@ -54,5 +54,10 @@ test('mise en ligne : seulement des commits de vantaflow, fusionnés par GitHub 
   const { strangers, touches } = require('../session-server/enligne');
   assert.deepStrictEqual(strangers(`${ME} ${ME}\n${ME} noreply@github.com`, ME), []);
   assert.strictEqual(strangers(`${ME} ${ME}\nautre@exemple.test noreply@github.com\n${ME} autre@exemple.test`, ME).length, 2);
+  const APP = '1+appro[bot]@users.noreply.github.com';
+  assert.deepStrictEqual(strangers(`${APP} noreply@github.com aa bb\n${ME} ${ME} aa`, ME, APP), []);
+  // la même application hors d'une fusion, un autre auteur, ou aucune application réglée : refusés
+  for (const l of [`${APP} noreply@github.com aa`, `${APP} ${APP} aa bb`, 'autre@exemple.test noreply@github.com aa bb']) assert.strictEqual(strangers(l, ME, APP).length, 1);
+  assert.strictEqual(strangers(`${APP} noreply@github.com aa bb`, ME).length, 1); assert.strictEqual(strangers(`${APP} noreply@github.com aa bb`, ME, '').length, 1);
   assert.ok(touches(['lib/a.js'], ['lib'])); assert.ok(!touches(['library/a.js', 'docs/x'], ['lib', 'server.js']));
 });
