@@ -3,8 +3,8 @@
 
 body.mobile { height: 100dvh; }
 /* liste des sessions : tiroir par-dessus la page */
-body.mobile #side { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); min-width: 0; transform: translateX(-102%); transition: transform .18s ease; box-shadow: 0 0 40px rgba(0,0,0,.4); }
-body.mobile.sideOpen #side { transform: none; }
+body.mobile #side { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); min-width: 0; transform: translateX(-102%); transition: transform .18s ease; }
+body.mobile.sideOpen #side { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.4); } /* fermé : son ombre débordait sur le terminal */
 body.mobile.sideOpen #sideShade { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(0,0,0,.45); }
 body.mobile.compact #side { width: min(300px, 86vw); }
 body.mobile #bar #btnSide { display: inline-flex; font-size: 18px; width: 38px; justify-content: center; }
@@ -44,7 +44,7 @@ body.mobile.nosession #mobileInput { display: none; }
 #mobileInput .mrow button { height: 40px; padding: 0 14px; border-radius: 10px; }
 /* body.phone : écran étroit et tactile (une fenêtre étroite sur ordinateur garde tous ses boutons). Téléphone : barre sur une ligne (relancer, pause et fermer restent dans « … »), menu et cibles assez grands pour le doigt */
 body.phone #bar { flex-wrap: nowrap; padding-top: calc(6px + env(safe-area-inset-top)); }
-body.phone #bar #curId { min-width: 0; flex: 1 1 auto; overflow: hidden; } body.phone #bar .name { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.phone #bar #curId { min-width: 0; flex: 1 1 auto; overflow: hidden; margin-left: 0; } body.phone #bar .name { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.phone #bar .spacer, body.phone #bar #btnRestart, body.phone #bar #btnPause, body.phone #bar #btnClose, body.phone #bar #btnDebate, body.phone #bar #curSonar { display: none; }
 body.phone.stopped #bar #btnRestart { display: inline-flex; }
 body.mobile kbd { display: none; }

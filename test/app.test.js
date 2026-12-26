@@ -1763,6 +1763,7 @@ test('version mobile : tiroir des sessions, saisie et touches, une session à la
     await win.waitForFunction(() => document.body.classList.contains('sideOpen'));
     await win.click('#sideShade', { position: { x: 380, y: 400 } });
     await win.waitForFunction(() => !document.body.classList.contains('sideOpen'));
+    assert.equal(await win.evaluate(() => getComputedStyle(document.querySelector('#side')).boxShadow), 'none', 'liste fermée : pas d’ombre sur le terminal');
     await win.fill('#mobileInput textarea', 'depuis le mobile');
     await win.click('#mobileInput [data-a=send]');
     await win.waitForFunction(() => { const b = terms.get(active).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: depuis le mobile')) return true; return false; }, null, { timeout: 15000 });
