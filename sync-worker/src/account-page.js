@@ -114,11 +114,11 @@ dialog{width:calc(100vw - 24px)}
     <div class="stack">
       <div class="field"><label for="code"><span class="app">Code de synchro</span><span class="solo">Code personnel</span></label>
         <input class="inp code-in" id="code" type="password" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></div>
-      <label class="check" style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="remember"> Rester connecté 30 jours sur cet appareil <span class="muted small">(pas sur un ordinateur partagé)</span></label><button class="btn pri" id="go" type="submit" style="justify-content:center">Ouvrir mon espace</button>
+      <label class="check" style="display:flex;gap:10px;align-items:flex-start;font-size:13px;flex-wrap:nowrap"><input type="checkbox" id="remember" style="margin-top:3px;flex:none"><span>Rester connecté 30 jours sur cet appareil<br><span class="muted">Pas sur un ordinateur partagé</span></span></label><button class="btn pri" id="go" type="submit" style="justify-content:center">Ouvrir mon espace</button>
+      <button class="btn" type="button" id="invOpen" style="justify-content:center">J’ai une invitation : créer mon compte</button>
     </div>
     <div class="err" id="err" role="alert"></div>
     <p class="note">Ton code ne quitte pas ce navigateur : la page en tire la clé d'accès et l'oublie quand tu fermes l'onglet (sauf « Rester connecté » : gardé ici chiffré, illisible sans le serveur).<span class="app"> Tu le trouves dans Kalyxo › Réglages › Synchronisation.</span></p>
-    <p class="note"><button class="btn sm" type="button" id="invOpen">J’ai une invitation</button></p>
   </form>
   <form class="card" id="invForm" novalidate autocomplete="off" hidden>
     <div class="brand"><div class="logo" aria-hidden="true"><img src="/favicon.svg" alt=""></div><div><h1>Créer mon compte</h1><p>Mémoire pour Claude Code · gratuit</p></div></div>
@@ -1246,7 +1246,7 @@ $('#invCopy').onclick = async function () { try { await navigator.clipboard.writ
 $('#invKept').onchange = function () { $('#invEnter').disabled = !this.checked; };
 $('#invEnter').onclick = function () { $('#code').value = invMine; invMine = ''; $('#invMine').value = ''; invShow(false); first = 'memoire'; show('memoire', true); $('#loginForm').requestSubmit(); };
 
-if (toApp) passStart(toApp);
+if (toApp) { $('#invOpen').hidden = true; passStart(toApp); } // étape vers une autre page : rien d'autre à proposer
 try { if (localStorage.getItem('kalyxo-memoire') || /^#(memoire$|invitation=)/.test(location.hash)) document.body.classList.add('seul'); } catch (e) { }
 var invited = (/^#invitation=([\w-]{8,40})$/.exec(location.hash) || [])[1];
 if (invited) { $('#invCode').value = invited; invShow(true); }
