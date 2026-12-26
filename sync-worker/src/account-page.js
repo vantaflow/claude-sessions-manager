@@ -1003,7 +1003,7 @@ function pullsHtml(p) {
       + '<p class="muted small" style="margin:0">Proposition n° ' + x.n + ' · ' + esc(when(x.at)) + '</p>'
       + '<div class="duo" style="margin-top:0"><button class="btn" data-a="pulllater">Pas maintenant</button><button class="btn pri" data-a="pullmerge" data-n="' + x.n + '"' + (x.state === 'vert' ? '' : ' disabled') + '>Mettre en ligne</button></div></div></section>';
   }).join('');
-  var next = p.drafts.length ? '<section class="box"><h2><span class="grow">En préparation</span></h2><div>' + p.drafts.map(function (x) { return '<div class="r"><div class="grow"><b>' + esc(x.name.replace(/-/g, ' ')) + '</b></div>' + tag(x.state) + '</div>'; }).join('') + '</div></section>' : '';
+  var next = p.drafts.length ? '<section class="box"><h2><span class="grow">En préparation</span></h2><div>' + p.drafts.map(function (x) { return '<div class="row"><div class="grow"><b>' + esc(x.name.replace(/-/g, ' ')) + '</b></div>' + tag(x.state) + '</div>'; }).join('') + '</div></section>' : '';
   return (cards || '<section class="box"><div class="empty">Rien à approuver pour l’instant.</div></section>') + next;
 }
 function pullsDraw() { $('#pulls').innerHTML = pullsHtml(pulls); var n = pulls ? pulls.pulls.filter(function (x) { return x.state === 'vert'; }).length : 0, b = $('#nb-approuver'); b.textContent = n || ''; b.hidden = !n; }

@@ -1,0 +1,17 @@
+# Failles publiées de Caddy et de la synchro (session-server/failles.js) : lecture seule, une alerte par faille nouvelle
+[Unit]
+Description=Kalyxo - controle des failles publiees
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+StateDirectory=kalyxo-failles
+StateDirectoryMode=0700
+Environment=SYNC_DIR=/srv/csm/app/repo/sync-worker HOME=/var/lib/kalyxo-failles
+ExecStart=/usr/bin/node /opt/kalyxo-brouillons/failles.js
+TimeoutStartSec=5min
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CPUWeight=30

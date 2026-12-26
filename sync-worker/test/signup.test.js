@@ -319,7 +319,7 @@ test('approbation entre ses propres machines : le code, s’il est envoyé, est 
 test('alerte vers ntfy : texte simple, pas du JSON', async t => {
   const sent = []; t.mock.method(globalThis, 'fetch', async (u, o) => { sent.push(o); return new Response('ok'); });
   const x = server({ ...PRIV, ALERT_WEBHOOK: 'https://ntfy.exemple.test/sujet' }), acc = await x.join((await x.invite()).code); await x.machine(acc, { fp: acc.fp }).start(); sent.length = 0;
-  await x.machine(acc, { name: 'Neuf' }).start(); const m = sent.find(o => /Neuf/.test(o.body)); assert.ok(m); assert.ok(!/^\{/.test(m.body)); assert.match(m.body, /approuver/); assert.equal(m.headers.title, 'CSM');
+  await x.machine(acc, { name: 'Neuf' }).start(); const m = sent.find(o => /Neuf/.test(o.body)); assert.ok(m); assert.ok(!/^\{/.test(m.body)); assert.match(m.body, /approuver/); assert.equal(m.headers.title, 'Kalyxo');
 });
 
 // ---------------------------------------------------------------- revue de sécurité de la 3.129.0

@@ -1,0 +1,8 @@
+[Unit]
+Description=Kalyxo - controle des failles, chaque matin
+[Timer]
+OnCalendar=*-*-* 08:10
+RandomizedDelaySec=600
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -17,4 +17,4 @@ Une session du serveur peut développer Kalyxo lui-même, ordinateurs éteints, 
 3. Le propriétaire approuve depuis son téléphone. L'application GitHub du serveur a sa propre identité : les règles du dépôt lui interdisent de toucher `main` et les étiquettes.
 4. `enligne.js` installe le commit si ses tests sont verts et qu'aucune session ne travaille ; il revient à l'ancienne version si la nouvelle ne répond pas. Une version nouvelle dans `package.json` donne au propriétaire un lien pour la publier.
 
-La porte et ces programmes ne se changent que depuis un ordinateur. Services : `deploy/kalyxo-brouillons.*`, `deploy/kalyxo-enligne.*`, réglages : `deploy/brouillons.env.exemple`.
+La porte et ces programmes ne se changent que depuis un ordinateur. Services : `deploy/kalyxo-brouillons.*`, `deploy/kalyxo-enligne.*`, `deploy/kalyxo-failles.*` (chaque matin, alerte si une faille est publiée pour Caddy ou les paquets de la synchro), réglages : `deploy/brouillons.env.exemple`.

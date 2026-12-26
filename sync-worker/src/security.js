@@ -64,9 +64,9 @@ export function alert(env, ctx, text, space = '') {
   return later(ctx, (async () => {
     const n = space ? await count(env, 'alerte:' + space, 3600e3) : 0;
     if (n > ALERTS_PER_HOUR) return;
-    const content = ('CSM · ' + text + (n === ALERTS_PER_HOUR ? ' (alertes suivantes de cet espace tues pendant une heure : voir le journal)' : '')).slice(0, 1900);
+    const content = ('Kalyxo · ' + text + (n === ALERTS_PER_HOUR ? ' (alertes suivantes de cet espace tues pendant une heure : voir le journal)' : '')).slice(0, 1900);
     const ntfy = env.ALERT_FORMAT === 'ntfy' || /^https:\/\/ntfy\./.test(url);
-    const r = await fetch(url, ntfy ? { method: 'POST', headers: { title: 'CSM' }, body: content.replace(/^CSM · /, '') }
+    const r = await fetch(url, ntfy ? { method: 'POST', headers: { title: 'Kalyxo' }, body: content.replace(/^Kalyxo · /, '') }
       : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content, text: content, allowed_mentions: { parse: [] } }) });
     if (!r.ok) console.error('alerte refusée par le webhook : HTTP ' + r.status);
   })());
