@@ -53,6 +53,7 @@
     current = name;
     const sec = dlg.querySelector(`.setPages > section[data-st="${name}"]`), grp = sec?.dataset.grp;
     dlg.querySelectorAll('.setNav [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === name || (!!grp && b.dataset.grp === grp)));
+    dlg.querySelector('.setNav [data-st].on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); // téléphone : onglets sur une ligne qui défile
     dlg.querySelectorAll('.setPages > section').forEach(s => { s.hidden = s.dataset.st !== name; });
     if (name === 'diag') loadDiag().catch(() => { });
     if (name === 'logs') loadLogs().catch(() => { });

@@ -3,8 +3,8 @@
 
 body.mobile { height: 100dvh; }
 /* liste des sessions : tiroir par-dessus la page */
-body.mobile #side { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); min-width: 0; transform: translateX(-102%); transition: transform .18s ease; box-shadow: 0 0 40px rgba(0,0,0,.4); }
-body.mobile.sideOpen #side { transform: none; }
+body.mobile #side { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); min-width: 0; transform: translateX(-102%); transition: transform .18s ease; }
+body.mobile.sideOpen #side { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.4); } /* fermé : son ombre débordait sur le terminal */
 body.mobile.sideOpen #sideShade { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(0,0,0,.45); }
 body.mobile.compact #side { width: min(300px, 86vw); }
 body.mobile #bar #btnSide { display: inline-flex; font-size: 18px; width: 38px; justify-content: center; }
@@ -44,7 +44,7 @@ body.mobile.nosession #mobileInput { display: none; }
 #mobileInput .mrow button { height: 40px; padding: 0 14px; border-radius: 10px; }
 /* body.phone : écran étroit et tactile (une fenêtre étroite sur ordinateur garde tous ses boutons). Téléphone : barre sur une ligne (relancer, pause et fermer restent dans « … »), menu et cibles assez grands pour le doigt */
 body.phone #bar { flex-wrap: nowrap; padding-top: calc(6px + env(safe-area-inset-top)); }
-body.phone #bar #curId { min-width: 0; flex: 1 1 auto; overflow: hidden; } body.phone #bar .name { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.phone #bar #curId { min-width: 0; flex: 1 1 auto; overflow: hidden; margin-left: 0; } body.phone #bar .name { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.phone #bar .spacer, body.phone #bar #btnRestart, body.phone #bar #btnPause, body.phone #bar #btnClose, body.phone #bar #btnDebate, body.phone #bar #curSonar { display: none; }
 body.phone.stopped #bar #btnRestart { display: inline-flex; }
 body.mobile kbd { display: none; }
@@ -54,3 +54,41 @@ body.mobile dialog { overflow-x: hidden; } body.mobile dialog input:not([type=ch
 body.mobile #formNew .row { flex-direction: column; align-items: stretch; } body.mobile #formNew .row > * { width: 100%; }
 body.mobile dialog menu { flex-wrap: wrap; } body.mobile dialog menu button { height: auto; min-height: 44px; flex: 1 1 auto; }
 body.mobile #terms .xterm { touch-action: none; } body.mobile #dlgNew { width: 100vw; max-width: 100vw; }
+
+/* Fenêtres à la taille du téléphone. « :is(body, #x) » ne change pas ce qui est visé, il donne la force d'un identifiant : plusieurs fenêtres
+   fixent leur largeur par le leur (style.css) */
+body.mobile:is(body, #x) dialog[open] { width: 100vw; max-width: 100vw; max-height: 100dvh; }
+body.mobile:is(body, #x) dialog:is(#dlgHistory, #dlgSkills, #dlgSettings)[open] { height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+body.mobile dialog :is(form, fieldset, label, input, select, textarea, .row, .pick, .fieldCol) { min-width: 0; max-width: 100%; }
+body.mobile dialog :is(p, li, small, h2, h3, code, .hint) { overflow-wrap: anywhere; }
+/* plusieurs colonnes : une seule */
+body.mobile :is(.trPw, #trPwRow, .coRow, .coAddBox, .mcmCols, .svCols, .typeView .tvBody, .typeView .tvHero, .typeView .tvLot) { grid-template-columns: minmax(0, 1fr); }
+body.mobile .boardCols { grid-template-columns: repeat(5, 80vw); scroll-snap-type: x proximity; } body.mobile .boardCols > * { scroll-snap-align: start; }
+body.mobile :is(.vaultForm .row input, .vEdit input, .coMe input, #remoteWeb .row input, .mcmAddr code, .vaultLoad small, .ptDebate > footer textarea) { min-width: 0; flex-basis: 100%; }
+/* en-têtes : titre et boutons sur une ligne, recherche dessous sur toute la largeur */
+body.mobile .histHead { flex-wrap: wrap; row-gap: 8px; } body.mobile .histHead h2 { flex: 1 1 0; min-width: 0; } body.mobile .histHead > .spacer { display: none; }
+body.mobile .histHead > :is(input, .setSearch) { order: 9; flex: 1 0 100%; max-width: 100%; margin: 0; } body.mobile .histHead .setSearch input { max-width: none; }
+body.mobile .setNav { align-items: center; } body.mobile .setNav h6 { display: none; }
+/* réglages : le choix sous son nom, sur toute la largeur */
+body.mobile #dlgSettings .setCard > label:not(.check, .sw):has(> select, > input) { flex-direction: column; align-items: stretch; gap: 6px; }
+body.mobile #dlgSettings .setCard > label > :is(select, input:not([type=checkbox], [type=radio])) { width: 100%; max-width: 100%; flex: none; }
+/* usage */
+body.mobile .dbKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } body.mobile .dbKpi { padding: 12px; } body.mobile .dbKpi .kv { font-size: 22px; }
+body.mobile :is(.dbCard, .dbCard.dbWide) { flex: 1 1 100%; padding: 14px; } body.mobile .dbCardHead { flex-wrap: wrap; }
+body.mobile .dbTable { min-width: 0; font-size: 12px; } body.mobile .dbTable :is(th, td) { padding: 8px 4px; overflow-wrap: anywhere; }
+body.mobile .atTop { flex-wrap: wrap; row-gap: 8px; } body.mobile .atTop .spacer { display: none; }
+/* nouvelle session : « Lancer » toujours à portée */
+body.mobile #dlgNew .seg { flex-wrap: wrap; } body.mobile #dlgNew .seg button { flex: 1 1 40%; }
+body.mobile #dlgNew .tplCards { grid-template-columns: repeat(2, minmax(0, 1fr)); } body.mobile .tplCard { min-width: 0; }
+body.mobile #formNew > menu { position: sticky; bottom: -16px; margin: 14px -16px -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+/* coffre et plafond de quota */
+body.mobile .vaultList li { flex-wrap: wrap; } body.mobile .vaultList li > div:not(.acts) { flex: 1 1 70%; } body.mobile .vaultList .acts { flex: 1 1 100%; justify-content: flex-start; }
+body.mobile #dlgQuotaStop .qsRow { flex-wrap: wrap; } body.mobile #dlgQuotaStop .qsRow .check { min-width: 0; }
+/* palette : la liste prend la place des raccourcis clavier */
+body.mobile dialog.palette[open] { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+body.mobile #palList { flex: 1; max-height: none; overflow-y: auto; } body.mobile .palFoot { display: none; }
+/* historique : la date sous le titre */
+body.mobile #histList li { grid-template-columns: minmax(0, 1fr); } body.mobile #histList .d { text-align: left; } body.mobile #histList .p { grid-column: 1; } body.mobile #histList .d:empty { display: none; }
+/* au doigt : cibles assez grandes */
+body.phone dialog button:not(.link, .ren), body.phone dialog select { min-height: 40px; } body.phone :is(#palList li:not(.palSec), #histList li) { min-height: 48px; }
+body.phone .ctx { max-width: 94vw; max-height: 80dvh; overflow-y: auto; } body.phone .ctx button { min-height: 44px; align-items: center; font-size: 15px; }

@@ -1763,11 +1763,45 @@ test('version mobile : tiroir des sessions, saisie et touches, une session à la
     await win.waitForFunction(() => document.body.classList.contains('sideOpen'));
     await win.click('#sideShade', { position: { x: 380, y: 400 } });
     await win.waitForFunction(() => !document.body.classList.contains('sideOpen'));
+    assert.equal(await win.evaluate(() => getComputedStyle(document.querySelector('#side')).boxShadow), 'none', 'liste fermée : pas d’ombre sur le terminal');
     await win.fill('#mobileInput textarea', 'depuis le mobile');
     await win.click('#mobileInput [data-a=send]');
     await win.waitForFunction(() => { const b = terms.get(active).term.buffer.active; for (let y = 0; y < b.length; y++) if (b.getLine(y).translateToString().includes('echo: depuis le mobile')) return true; return false; }, null, { timeout: 15000 });
     if (process.env.CSM_SHOT) await win.screenshot({ path: process.env.CSM_SHOT.replace(/(\.png)?$/, '-mobile.png') });
   } finally { await win.setViewportSize({ width: 1280, height: 800 }); }
+  await win.waitForFunction(() => !document.body.classList.contains('mobile'));
+});
+test('téléphone : rien ne dépasse de l’écran, dans chaque fenêtre et chaque page de Réglages', async () => {
+  await win.setViewportSize({ width: 390, height: 800 });
+  const bad = [], wait = ms => new Promise(r => setTimeout(r, ms));
+  // éléments visibles hors de l'écran ; ceux d'une zone qui défile de côté (onglets, tableau de bord) y ont droit
+  const look = async name => {
+    const out = await win.evaluate(() => [...document.querySelectorAll('dialog[open]')].flatMap(d => {
+      const slides = e => { for (let x = e.parentElement; x && x !== d; x = x.parentElement) if (['auto', 'scroll'].includes(getComputedStyle(x).overflowX)) return true; return false; };
+      const thin = [...d.querySelectorAll('.histHead input')].filter(e => e.checkVisibility() && e.getBoundingClientRect().width < 200).map(e => `champ #${e.id} écrasé : ${Math.round(e.getBoundingClientRect().width)} px`);
+      const on = d.querySelector('.setNav [data-st].on')?.getBoundingClientRect(), lost = on && (on.left < -1 || on.right > innerWidth + 1) ? ['onglet ouvert hors de l’écran'] : [];
+      return [...thin, ...lost, ...[d, ...d.querySelectorAll('button, input, select, textarea, label, h2, h3, p, table, code, section')].filter(e => {
+        const r = e.getBoundingClientRect();
+        return e.checkVisibility() && r.width > 2 && (r.right > innerWidth + 1 || r.left < -1) && (e === d || !slides(e));
+      }).slice(0, 3).map(e => { const r = e.getBoundingClientRect(); return `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${e.className} ${Math.round(r.left)}-${Math.round(r.right)} ${(e.textContent || '').trim().slice(0, 30)}`; })];
+    }));
+    bad.push(...out.map(x => `${name} : ${x}`));
+    await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close('cancel'); });
+  };
+  try {
+    await win.waitForFunction(() => document.body.classList.contains('mobile'));
+    await win.evaluate(() => document.body.classList.add('phone')); // écran tactile : cibles plus grandes
+    const F = 'window.csmFeatures';
+    for (const [name, open] of [['nouvelle session', 'openNew()'], ['usage', `${F}.openUsage()`], ['coffre', `${F}.openVault()`], ['palette', `${F}.openPalette()`], ['historique', 'openHistory()']]) {
+      await win.evaluate(`void ${open}`); await win.waitForSelector('dialog[open]'); await wait(400); await look(name);
+    }
+    for (const id of ['dlgAttention', 'dlgQuotaStop', 'dlgSkills', 'dlgPrompts', 'dlgSearch', 'dlgBroadcast', 'dlgQueue', 'dlgImport', 'dlgRename']) { await win.evaluate(x => document.querySelector('#' + x).showModal(), id); await look(id); }
+    for (const st of await win.evaluate(() => [...document.querySelectorAll('#dlgSettings .setNav [data-st]')].map(b => b.dataset.st))) {
+      await win.evaluate(x => { void window.csmFeatures.openSettings(x); }, st); await win.waitForSelector('#dlgSettings[open]'); await wait(250); await look('réglages ' + st);
+    }
+  } finally { await win.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close('cancel'); document.body.classList.remove('phone'); }); // une fenêtre laissée ouverte ferait échouer tous les tests suivants
+    await win.setViewportSize({ width: 1280, height: 800 }); }
+  assert.equal(bad.join('\n'), '');
   await win.waitForFunction(() => !document.body.classList.contains('mobile'));
 });
 test('panneau Mémoire de la session ; copie du terminal remise en forme', async () => {

@@ -88,7 +88,7 @@
         <button data-act="merge">${t('Fusionner dans')} ${esc(s.worktree.base)}</button></div>` : ''}`;
   }
   // ---------------------------------------------------------------- hébergeur (GitHub / Azure DevOps, lib/githost.js)
-  const CI = { success: ['ok', 'CI réussie'], failure: ['bad', 'CI en échec'], pending: ['run', 'CI en cours'], warning: ['warn', 'CI partiellement réussie'] };
+  const CI = { success: ['ok', 'CI réussie'], failure: ['bad', 'CI en échec'], pending: ['run', 'CI en cours'], warning: ['warn', 'CI partiellement réussie'], cancelled: ['off', 'CI annulée'] };
   const PRS = { open: 'ouverte', merged: 'fusionnée', closed: 'fermée' };
   // work items Azure Boards liés à la branche ou à sa pull request (lecture seule, lib/githost.js)
   function workItemsHtml(list) {
@@ -97,6 +97,14 @@
       + esc(w.type ? w.type + ' ' : '') + '#' + w.id + ' <small>' + esc(w.state) + '</small> ' + esc(w.title.length > 50 ? w.title.slice(0, 50) + '…' : w.title) + '</a>';
     return '<div class="wiList">' + list.map(chip).join('') + '</div>';
   }
+  // GitHub : pourquoi les tests échouent, et les propositions du dépôt qui attendent une décision
+  const whyItem = r => `<li><b>${esc(r.title)}</b><span>${esc(r.text)}</span></li>`;
+  const whyHtml = list => (list?.length ? `<details class="ciWhy" open><summary>${t('Pourquoi')} (${list.length})</summary><ul>${list.map(whyItem).join('')}</ul></details>` : '');
+  function openItem(p) {
+    const c = CI[p.ci], draft = p.draft ? ` <small>${t('brouillon')}</small>` : '', badge = c ? ` <span class="ciBadge ${c[0]}">● ${t(c[1])}</span>` : '';
+    return `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.branch)}"><b>#${p.id}</b> <span class="ttl">${esc(p.title)}</span>${draft}${badge} ↗</a>`;
+  }
+  const openHtml = list => (list?.length ? `<div class="prWait"><h6>${t('À approuver')}</h6>${list.map(openItem).join('')}</div>` : '');
   function hostHtml() {
     const h = hostState;
     if (!h || h.id !== active) return '';
@@ -109,6 +117,7 @@
       ${ci ? `<a class="ciBadge ${ci[0]}" href="${esc(h.ci.url || h.web)}" target="_blank" rel="noopener" title="${esc(h.ci.name)} ${esc(h.ci.detail || '')}">● ${t(ci[1])}</a>` : ''}
       ${pr ? `<a class="prLink ${pr.state}" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)} · ${esc(pr.author)} → ${esc(pr.target)}">PR #${pr.id} ${pr.draft ? t('brouillon') : t(PRS[pr.state] || pr.state)}</a>` : ''}
       ${workItemsHtml(h.workItems)}
+      ${whyHtml(h.ci?.reasons)}${openHtml(h.open)}
       ${!pr || pr.state !== 'open' ? (h.branch === h.defaultBranch ? '' : h.pushed ? `<button data-act="newpr">${t('Créer une pull request')}</button>` : `<span class="hint">${t('Pousse la branche pour ouvrir une pull request')}</span>`) : ''}
       ${prForm ? `<div class="prForm">
         <label>${t('Vers')} <input id="prTarget" value="${esc(h.defaultBranch || '')}" spellcheck="false"></label>
