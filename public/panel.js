@@ -98,8 +98,13 @@
     return '<div class="wiList">' + list.map(chip).join('') + '</div>';
   }
   // GitHub : pourquoi les tests échouent, et les propositions du dépôt qui attendent une décision
-  const whyHtml = list => (list?.length ? `<details class="ciWhy" open><summary>${t('Pourquoi')} (${list.length})</summary><ul>${list.map(r => `<li><b>${esc(r.title)}</b><span>${esc(r.text)}</span></li>`).join('')}</ul></details>` : '');
-  const openHtml = list => (list?.length ? `<div class="prWait"><h6>${t('À approuver')}</h6>${list.map(p => { const c = CI[p.ci]; return `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.branch)}"><b>#${p.id}</b> <span class="ttl">${esc(p.title)}</span>${p.draft ? ` <small>${t('brouillon')}</small>` : ''}${c ? ` <span class="ciBadge ${c[0]}">● ${t(c[1])}</span>` : ''} ↗</a>`; }).join('')}</div>` : '');
+  const whyItem = r => `<li><b>${esc(r.title)}</b><span>${esc(r.text)}</span></li>`;
+  const whyHtml = list => (list?.length ? `<details class="ciWhy" open><summary>${t('Pourquoi')} (${list.length})</summary><ul>${list.map(whyItem).join('')}</ul></details>` : '');
+  function openItem(p) {
+    const c = CI[p.ci], draft = p.draft ? ` <small>${t('brouillon')}</small>` : '', badge = c ? ` <span class="ciBadge ${c[0]}">● ${t(c[1])}</span>` : '';
+    return `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.branch)}"><b>#${p.id}</b> <span class="ttl">${esc(p.title)}</span>${draft}${badge} ↗</a>`;
+  }
+  const openHtml = list => (list?.length ? `<div class="prWait"><h6>${t('À approuver')}</h6>${list.map(openItem).join('')}</div>` : '');
   function hostHtml() {
     const h = hostState;
     if (!h || h.id !== active) return '';
